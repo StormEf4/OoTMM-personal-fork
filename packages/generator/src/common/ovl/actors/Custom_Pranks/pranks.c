@@ -6,7 +6,7 @@
  * boot and calls it through kPranksApi. Being an overlay, it can't hold asm
  * patches or exported symbols: those stay in the payload.
  *
- * The host: entering the host code on the pause screen sets a save flag,
+ * The host: entering the host code (any time in normal play) sets a save flag,
  * which adds a "Host Pranks" page to the pause menu's info screens (Map page,
  * L or C-Up, after the Sabotage Shop). Picking a prank there sends it through
  * the multiplayer client as WAL item entries for PRANKS_TO.
@@ -143,8 +143,17 @@ static const char kKeys[KB_ROWS][KB_COLS + 1] = {
 static const char* const kActionNames[KB_ACTIONS] = { "Space", "Delete", "Send", "Back" };
 static const u8 kActionCols[KB_ACTIONS] = { 0, 7, 15, 21 };
 
-/* On the pause screen, on the D-pad */
-static const u16 kHostCode[] = { U_JPAD, U_JPAD, D_JPAD, D_JPAD, L_JPAD, R_JPAD, L_JPAD, R_JPAD };
+/*
+ * The host code: the D-pad, then Start three times. It can be entered any
+ * time in normal play, paused or not. Start still pauses and unpauses as it
+ * is pressed: only the presses count, whatever the game does with them.
+ */
+#define HOST_CODE_BUTTONS   (U_JPAD | D_JPAD | L_JPAD | R_JPAD | START_BUTTON)
+
+static const u16 kHostCode[] = {
+    U_JPAD, U_JPAD, D_JPAD, D_JPAD, L_JPAD, R_JPAD, L_JPAD, R_JPAD,
+    START_BUTTON, START_BUTTON, START_BUTTON,
+};
 
 typedef struct
 {
@@ -461,16 +470,12 @@ static void Pranks_UpdateHostCode(PlayState* play)
 {
     u16 pressed;
 
-    if (!play->pauseCtx.state)
-    {
-        sState.code = 0;
-        return;
-    }
-
-    pressed = play->state.input[0].press.button & (U_JPAD | D_JPAD | L_JPAD | R_JPAD);
+    /* Other buttons are ignored. The code survives pausing and unpausing, which its Start presses cause. */
+    pressed = play->state.input[0].press.button & HOST_CODE_BUTTONS;
     if (!pressed)
         return;
 
+    /* A wrong press starts over. Up is the code's first press, so it counts as a new start (a third Up keeps "Up, Up"). */
     if (pressed == kHostCode[sState.code])
         sState.code++;
     else if (pressed != U_JPAD)

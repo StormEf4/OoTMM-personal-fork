@@ -39,4 +39,4 @@ Custom > Versus (1v1) adds a pause menu shop that sends traps and enemies to the
 
 ## Host Pranks (2026-11-28)
 
-Custom > Versus (1v1) also has Host Pranks (see `pranks.md`): a player who enters a button code on the pause screen gets a hidden page that sends harmless pranks to the other players. They travel like the shop's purchases, as WAL item entries, for player 0xFD, which builds without pranks ignore. With pranks on, a Singleplayer seed's patch is marked `coop` for the client, like with the shop.
+Custom > Versus (1v1) also has Host Pranks (see `pranks.md`): a player who enters a button code gets a hidden page that sends harmless pranks to the other players. They travel like the shop's purchases, as WAL item entries, for player 0xFD, which builds without pranks ignore. With pranks on, a Singleplayer seed's patch is marked `coop` for the client, like with the shop.

@@ -1,6 +1,6 @@
 # Host Pranks (1v1)
 
-A hidden "host" menu that plays harmless pranks on the other player through the multiplayer client. A player becomes a host by entering a button code on the pause screen. Pranks are temporary, never touch the other player's save, and nothing about them is written to the spoiler log.
+A hidden "host" menu that plays harmless pranks on the other player through the multiplayer client. A player becomes a host by entering a button code. Pranks are temporary, never touch the other player's save, and nothing about them is written to the spoiler log.
 
 Pranks come in kinds, each with its own list of toggles in the app. **Comedy** is the first kind (2026-11-28). An **Unsettling** kind is planned: Elijah brings his own ideas for it, so ask him before adding pranks he didn't name.
 
@@ -20,7 +20,7 @@ Not tested in game or online yet (2026-11-28). Compile-checked, the hooks checke
 
 1. Everyone uses Project64-EM and the official OoTMM client, exactly like the Rupee Sabotage Shop (see `sabotage-shop.md` and `multiplayer.md`). A Singleplayer seed with pranks on is marked `coop` for the client, like with the shop, and stays a normal Singleplayer seed.
 2. One person generates the seed with Host Pranks on. For the Custom Sky, they add the pictures on the same page before generating (see below). The other player builds their ROM from the same `.ootmm` file (General > Patch mode), which also gives them the pictures.
-3. **Becoming a host:** pause, and on the D-pad press Up, Up, Down, Down, Left, Right, Left, Right. A chime plays. Anyone who enters the code is a host, and it is remembered in that save file.
+3. **Becoming a host:** on the D-pad press Up, Up, Down, Down, Left, Right, Left, Right, then press Start three times (the code is Elijah's, 2026-11-28). A chime plays on the third Start. It works at any time while playing, on the pause screen or not. Start still pauses and unpauses the game as it is pressed, and that doesn't matter: only the presses count, at a normal pace, whatever the game does with them. Other buttons are ignored, and a wrong D-pad or Start press starts the code over. Anyone who enters the code is a host, and it is remembered in that save file.
 4. **The host menu:** pause, go to the Map page and press L or C-Up until "Host Pranks" shows (it comes after the Sabotage Shop when both are on). Move with the stick, press A to send. On "Custom Sky", left and right pick the picture. The bottom line says "Sent!", "Client not connected" or "Busy, try again".
 5. **Typing a message:** "Navi Message" (or "Tatl Message") opens an on-screen keyboard. Stick to move, A to type the highlighted key, C-Left to delete, C-Right for a space. The bottom row has Space, Delete, Send and Back. Up to 48 characters. B and Start still close the pause menu, as always.
 
@@ -54,7 +54,7 @@ MM's game code area is nearly full (see `upstream-sync.md`), so almost none of t
 - **Voice:** a hook at the start of the game's sound function (OoT `Audio_PlaySfxGeneral` 0x800C806C, MM `AudioSfx_PlaySfx` 0x801A5CFC) swaps Link's voice sounds (OoT 0x6800 to 0x683F, MM also 0x6880 to 0x68FF) for the sound in `gPranksVoice` while it isn't zero. The module sets it every frame.
 - **Sky:** the module loads the picture file over the game's two sky textures and its palette, in the game's own buffers, and loads it again whenever the markers are gone (the game reloads its sky when the time of day changes). It never does this while the game is paused, because MM's pause screens reuse the sky buffer, or while the game is loading sky files itself. MM also tints its sky, so a second MM hook on `Skybox_SetColors` (0x80143624) forces plain colors while `gPranksSky` is set. To end, it sets the game's "which sky is loaded" numbers to the value the game uses for "none", so the game loads its own again (MM's palette is put back directly).
 - **Message:** the module sets Link's `naviTextId` (OoT, to -0x0140) or `tatlTextId` (MM, to -0x0224) every frame until the fairy's text box opens, then overwrites the text buffer with the host's message.
-- **Host flag:** `SAVE_FLAG_PRANKS_HOST` in the shared save flags (no change to the save layout). The page is `MENU_PRANKS` (0x41); `Sabotage_MenuNext` cycles through the shop and the pranks page before upstream's pages.
+- **Host code and flag:** `Pranks_UpdateHostCode` in the module looks at the buttons pressed in every frame of normal play, before the game uses them, so it also sees the Start presses that pause and unpause. Entering the code sets `SAVE_FLAG_PRANKS_HOST` in the shared save flags (no change to the save layout). The page is `MENU_PRANKS` (0x41); `Sabotage_MenuNext` cycles through the shop and the pranks page before upstream's pages.
 - **Spoiler log:** settings with `spoiler: false` in `custom.ts` (`customSpoilerHidden`) are skipped in the log's Settings list, and the log's settings string is written with them at their defaults (`lib/combo/spoiler.ts`). A seed with pranks and the same seed without produce the same spoiler log. The `.ootmm` file itself does hold the module and the pictures.
 
 ## Adding a prank
