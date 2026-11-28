@@ -31,9 +31,8 @@
 
 typedef struct PlayState PlayState;
 
-/* multi.c */
+/* multi.c (Multi_SendVersus is in pranks.h) */
 u32  Multi_SabotageId(void);
-int  Multi_SendSabotage(u8 effect);
 
 /* sabotage.c */
 int  Sabotage_Receive(PlayState* play, u16 effect, u32 key, u8 from, const u8* name);

@@ -6,6 +6,7 @@ export * from './util';
 export * from './cosmetics';
 export * from './random-settings';
 export * from './options';
+export * from './prank-sky'; /* Fork: Host Pranks */
 export * from './song-events';
 export * from './mm-age-requirements';
 export * from './enemies';

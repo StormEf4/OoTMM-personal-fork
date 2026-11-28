@@ -66,6 +66,7 @@ export const PATCH_GROUPS = [
   'MM_CS_MAJORA',
   'MM_GIANT_MASK_ANYWHERE',
   'OOT_GIANT_MASK',
+  'CUSTOM_PRANKS', /* Fork: Host Pranks (docs/custom/pranks.md) */
 ] as const;
 
 export type PatchGroup = typeof PATCH_GROUPS[number];

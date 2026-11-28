@@ -292,6 +292,7 @@ ConvertMatrix = 0x800ab6bc;
 _z_malloc = 0x800cda20;
 _z_free = 0x800cd008;
 LoadFile = 0x80000df0;
+Overlay_Load = 0x800ccbb8; /* Fork: Host Pranks (src/common/pranks.c) */
 ActorAlloc = 0x80066c10;
 ActorFree = 0x80066c90;
 

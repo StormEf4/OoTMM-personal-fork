@@ -1,10 +1,11 @@
 import type { TabViewRoute } from '../nav';
 
 import { LuWrench, LuSword, LuDrama, LuSwords, LuScrollText } from 'react-icons/lu';
-import { CUSTOM_CATEGORIES, CUSTOM_SETTINGS } from '@ootmm/core';
+import { CUSTOM_CATEGORIES, CUSTOM_SECTIONS, CUSTOM_SETTINGS } from '@ootmm/core';
 
 import { TabView } from '../nav';
 import { SettingsPanel } from '../settings';
+import { PrankSkyPictures } from '../custom/PrankSkyPictures';
 import changeLog from '../../../../../../CUSTOM_CHANGES.md?raw';
 
 const ICONS: { [k: string]: TabViewRoute['icon'] } = {
@@ -14,14 +15,22 @@ const ICONS: { [k: string]: TabViewRoute['icon'] } = {
   'custom.versus': LuSwords,
 };
 
+/* A page of the Custom tab: its own settings, then its sections (CUSTOM_SECTIONS), each under a heading */
 function CustomCategory({ category }: { category: string }) {
   const hasSettings = (CUSTOM_SETTINGS as ReadonlyArray<{ category: string }>).some(s => s.category === category);
+  const sections = CUSTOM_SECTIONS.filter(s => s.parent === category);
 
   return (
-    <main className="p-8">
-      {hasSettings
-        ? <SettingsPanel category={category}/>
-        : <p className="opacity-70">No custom settings here yet. Run <code>pnpm custom:add</code> to add one.</p>}
+    <main className="p-8 flex flex-col gap-12">
+      {hasSettings && <SettingsPanel category={category}/>}
+      {!hasSettings && sections.length === 0 && <p className="opacity-70">No custom settings here yet. Run <code>pnpm custom:add</code> to add one.</p>}
+      {sections.map(s => (
+        <section key={s.key}>
+          <h1 className="font-bold text-xl mb-4">{s.name}</h1>
+          <SettingsPanel category={s.key}/>
+          {s.key === 'custom.versus.pranks.comedy' && <PrankSkyPictures/>}
+        </section>
+      ))}
     </main>
   );
 }

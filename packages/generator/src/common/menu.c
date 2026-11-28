@@ -8,6 +8,7 @@
 #include <combo/global.h>
 #include <combo/notes.h>
 #include <combo/sabotage.h>
+#include <combo/pranks.h>
 
 #define VTX_COUNT 2048
 
@@ -1371,6 +1372,13 @@ void comboMenuUpdate(PlayState* play)
         return;
     }
 
+    /* Fork: Host Pranks */
+    if (g.menuScreen == MENU_PRANKS)
+    {
+        gPranks->menuUpdate(play);
+        return;
+    }
+
     switch (g.menuScreen)
     {
     case MENU_INFO:
@@ -1559,6 +1567,9 @@ void comboMenuDraw(PlayState* play)
         break;
     case MENU_SABOTAGE: /* Fork: Rupee Sabotage Shop */
         Sabotage_MenuDraw(play);
+        break;
+    case MENU_PRANKS: /* Fork: Host Pranks */
+        gPranks->menuDraw(play);
         break;
     }
 }

@@ -21,6 +21,7 @@
 #define MENU_RUSTY_KEYS_MM      15
 #define MENU_MAX                16
 #define MENU_SABOTAGE           0x40 /* Fork: Rupee Sabotage Shop, outside the L/C-Up cycle (src/common/sabotage.c) */
+#define MENU_PRANKS             0x41 /* Fork: Host Pranks, right after the shop (src/common/pranks.c) */
 
 typedef struct PlayState PlayState;
 

@@ -3,6 +3,7 @@
 #include <combo/message.h>
 #include <combo/dungeon.h>
 #include <combo/sabotage.h>
+#include <combo/pranks.h>
 #include "multi.h"
 
 #define TTL_RESEND 60
@@ -138,6 +139,14 @@ static int MultiProcessMessageItemWAL(MultiPacketWalItemIn* pkt, int size)
     /* Fork: Rupee Sabotage Shop (src/common/sabotage.c) */
     if (pkt->to == SABOTAGE_TO)
         return Sabotage_Receive(gPlay, pkt->gi, pkt->key, pkt->wal.from, pkt->wal.playerName);
+
+    /* Fork: Host Pranks (src/common/pranks.c). Never holds the WAL up */
+    if (pkt->to == PRANKS_TO)
+    {
+        if (gPranks)
+            gPranks->receive(pkt->unused, pkt->gi, pkt->flags, pkt->key, pkt->wal.from);
+        return 1;
+    }
 
     if (!Item_IsPlayerSelf(pkt->to))
         return 1;
@@ -376,8 +385,8 @@ int Multi_SendPacket(MultiPacketHeader* pkt, u32 size)
 
 static void Multi_Resend(void)
 {
-    /* Fork: the Sabotage Shop also sends from Singleplayer seeds */
-    if (!Config_Flag(CFG_MULTIPLAYER) && !Config_Flag(CFG_CUSTOM_SABOTAGE_SHOP))
+    /* Fork: the Sabotage Shop and the pranks also send from Singleplayer seeds */
+    if (!Config_Flag(CFG_MULTIPLAYER) && !Config_Flag(CFG_CUSTOM_SABOTAGE_SHOP) && !gPranks)
         return;
 
     if (!gComboCtx.isMultiConnected)
@@ -418,6 +427,8 @@ static void Multi_QueryWal(void)
 
 void Multi_Update(PlayState* play)
 {
+    Pranks_Update(play); /* Fork: Host Pranks, first so the module is loaded before any message comes in */
+
     /* Ignore non-play */
     /* Decrease TTL, if any */
     if (gMulti.ttl)
@@ -578,9 +589,11 @@ u32 Multi_SabotageId(void)
     return id & 0xffffff;
 }
 
-/* Fork: Rupee Sabotage Shop. Never waits: fails unless the client is
- * connected and nothing else is waiting to be sent */
-int Multi_SendSabotage(u8 effect)
+/* Fork: Versus (1v1). Sends a WAL item entry to a "player" no world uses
+ * (SABOTAGE_TO for the Rupee Sabotage Shop, PRANKS_TO for the pranks). Never
+ * waits: fails unless the client is connected and nothing else is waiting to
+ * be sent */
+int Multi_SendVersus(u8 to, u8 op, u16 gi, u16 flags, u32 key)
 {
     MultiPacketWalItemOut pkt;
 
@@ -590,10 +603,11 @@ int Multi_SendSabotage(u8 effect)
     memset(&pkt, 0, sizeof(pkt));
     pkt.wal.header.op = MULTI_OP_WAL;
     pkt.wal.type = WAL_ITEM;
-    pkt.to = SABOTAGE_TO;
-    pkt.gi = effect;
-    pkt.flags = OVF_RENEW; /* The client adds a nonce, so repeats aren't merged */
-    pkt.key = ((u32)SABOTAGE_KEY_MAGIC << 24) | Multi_SabotageId();
+    pkt.to = to;
+    pkt.unused = op;
+    pkt.gi = gi;
+    pkt.flags = flags | OVF_RENEW; /* The client adds a nonce, so repeats aren't merged */
+    pkt.key = key;
     Multi_ReliableSendWAL(&pkt.wal, sizeof(pkt));
     return 1;
 }

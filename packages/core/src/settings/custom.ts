@@ -2,7 +2,9 @@
  * Custom settings for this fork.
  *
  * Every setting in CUSTOM_SETTINGS shows up in the generator under the
- * "Custom" page, grouped by its category (see CUSTOM_CATEGORIES).
+ * "Custom" page, grouped by its category (see CUSTOM_CATEGORIES), or under a
+ * heading inside a page when its category is a section (see CUSTOM_SECTIONS).
+ * `spoiler: false` keeps a setting out of the spoiler log.
  *
  * Boolean and enum settings are also passed to the game automatically as
  * config flags, so C code can read them without any extra wiring:
@@ -28,6 +30,23 @@ export const CUSTOM_CATEGORIES = [
   { key: 'custom.mm', name: "Majora's Mask" },
   { key: 'custom.versus', name: 'Versus (1v1)' },
 ] as const;
+
+/*
+ * Sections inside a Custom page, each with its own heading below the page's
+ * main settings. A setting goes in a section by using the section's key as
+ * its category. The pranks have one section per kind (Comedy now, Unsettling
+ * later), so each kind keeps its own list of toggles.
+ */
+export const CUSTOM_SECTIONS = [
+  { key: 'custom.versus.pranks', parent: 'custom.versus', name: 'Pranks' },
+  { key: 'custom.versus.pranks.comedy', parent: 'custom.versus', name: 'Pranks: Comedy' },
+] as const;
+
+/* Settings with `spoiler: false` are left out of the spoiler log, its settings string included */
+export const customSpoilerHidden = (): string[] => (CUSTOM_SETTINGS as ReadonlyArray<any>).filter(s => s.spoiler === false).map(s => s.key);
+
+/* How many sky images the "Custom Sky" prank can hold (cosmetics `prankSky1`...) */
+export const PRANK_SKY_MAX = 4;
 
 export const CUSTOM_SETTINGS = [
   {
@@ -280,6 +299,57 @@ export const CUSTOM_SETTINGS = [
     min: 0,
     max: 600,
     cond: (s: any) => s.sabotageShop,
+  },
+  {
+    key: 'pranks',
+    name: 'Host Pranks',
+    category: 'custom.versus.pranks',
+    type: 'boolean',
+    description: 'For two (or more) players connected through the OoTMM multiplayer client: a hidden host menu that plays harmless pranks on the other player. To become a host, pause the game and press Up, Up, Down, Down, Left, Right, Left, Right on the D-pad (a chime plays). The host then finds a "Host Pranks" page on the pause menu: Map page, L or C-Up. Pick a prank with the stick and press A to send it. The other player never sees who sent it, and nothing about the pranks is written to the spoiler log. Pranks are temporary and never touch the save. Works on a Singleplayer seed that both players race (the other player builds their ROM from the same .ootmm file in Patch mode) and on Multiworld seeds. Both players need Project64-EM and the OoTMM client, like for Multiworld.',
+    default: false,
+    spoiler: false,
+  },
+  {
+    key: 'prankDuration',
+    name: 'Prank Duration (seconds)',
+    category: 'custom.versus.pranks',
+    type: 'number',
+    description: 'How long the pranks that last (the voice and the sky) stay on the other player.',
+    default: 60,
+    min: 5,
+    max: 600,
+    cond: (s: any) => s.pranks,
+    spoiler: false,
+  },
+  {
+    key: 'prankVoice',
+    name: 'Hey! Listen! Voice',
+    category: 'custom.versus.pranks.comedy',
+    type: 'boolean',
+    description: 'The other player\'s Link yells Navi\'s "Hey!" and "Listen!" instead of his own voice (attacks, rolls, getting hurt...). Majora\'s Mask has no Navi voice, so Link chimes like Tatl there.',
+    default: true,
+    cond: (s: any) => s.pranks,
+    spoiler: false,
+  },
+  {
+    key: 'prankSky',
+    name: 'Custom Sky',
+    category: 'custom.versus.pranks.comedy',
+    type: 'boolean',
+    description: 'The other player\'s sky becomes one of your pictures. Add up to 4 pictures below before generating: they are stored in the .ootmm file, and the host picks which one to send in the host menu. Shows wherever the game draws its normal sky (outdoors).',
+    default: true,
+    cond: (s: any) => s.pranks,
+    spoiler: false,
+  },
+  {
+    key: 'prankNavi',
+    name: 'Navi Message',
+    category: 'custom.versus.pranks.comedy',
+    type: 'boolean',
+    description: 'The host types a message (up to 48 characters) on an on-screen keyboard. The other player\'s Navi (Tatl in Majora\'s Mask) stops them and says it, like one of her own messages.',
+    default: true,
+    cond: (s: any) => s.pranks,
+    spoiler: false,
   },
   // @custom-settings-end
 ] as const;

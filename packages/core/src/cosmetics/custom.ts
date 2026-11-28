@@ -21,4 +21,31 @@ export const CUSTOM_COSMETICS = [{
     { value: 'furbyRgb', name: 'Talking Furbies + RGB Glow' },
   ],
   default: 'default',
+}, {
+  /* Fork: Host Pranks. The pictures of the "Custom Sky" prank are picked on
+   * the Custom page (Versus (1v1) > Pranks: Comedy), not here: `hidden` keeps
+   * them out of the Cosmetics tab. They are stored like the other files. */
+  key: 'prankSky1',
+  name: 'Prank Sky Picture 1',
+  type: 'file',
+  ext: 'png',
+  hidden: true,
+}, {
+  key: 'prankSky2',
+  name: 'Prank Sky Picture 2',
+  type: 'file',
+  ext: 'png',
+  hidden: true,
+}, {
+  key: 'prankSky3',
+  name: 'Prank Sky Picture 3',
+  type: 'file',
+  ext: 'png',
+  hidden: true,
+}, {
+  key: 'prankSky4',
+  name: 'Prank Sky Picture 4',
+  type: 'file',
+  ext: 'png',
+  hidden: true,
 }] as const;
