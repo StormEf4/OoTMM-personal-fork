@@ -3,7 +3,7 @@
  *
  * A page of the pause menu's info screens (Map page, L or C-Up) sells effects
  * for rupees. Buying one sends it through the multiplayer client as a WAL item
- * entry for SABOTAGE_TO (multi.c, Multi_SendSabotage). Every other player in
+ * entry for SABOTAGE_TO (multi.c, Multi_SendVersus). Every other player in
  * the session gets it in Sabotage_Receive: a text box says who sent what, then
  * the effect hits. Trap effects reuse upstream's traps (traps.c), the others
  * are run here from Sabotage_Update, every frame before Play_Main.
@@ -21,6 +21,7 @@
 #include <combo/message.h>
 #include <combo/multi.h>
 #include <combo/player.h>
+#include <combo/pranks.h>
 #include <combo/rand.h>
 #include <combo/sabotage.h>
 #include <combo/text.h>
@@ -125,7 +126,7 @@ static void Sabotage_Buy(int effect)
         status = STATUS_WAIT;
     else if (gSave.info.playerData.rupees < price)
         status = STATUS_POOR;
-    else if (!Multi_SendSabotage(effect))
+    else if (!Multi_SendVersus(SABOTAGE_TO, 0, effect, 0, ((u32)SABOTAGE_KEY_MAGIC << 24) | Multi_SabotageId()))
         status = STATUS_OFFLINE;
     else
     {
@@ -139,21 +140,31 @@ static void Sabotage_Buy(int effect)
     PlaySound(status == STATUS_SENT ? 0x4808 : 0x4806);
 }
 
+/* The Versus pages come first: the shop, then the pranks for a host
+ * (src/common/pranks.c), then upstream's pages */
 int Sabotage_MenuNext(void)
 {
-    if (!Config_Flag(CFG_CUSTOM_SABOTAGE_SHOP))
+    int screen;
+
+    screen = g.menuScreen;
+    if (screen != MENU_NONE && screen < MENU_SABOTAGE)
         return 0;
 
-    /* The shop comes first, then upstream's pages */
-    if (g.menuScreen == MENU_NONE)
+    for (;;)
     {
-        PlaySound(0x4809);
-        g.menuScreen = MENU_SABOTAGE;
-        return 1;
+        screen = screen ? screen + 1 : MENU_SABOTAGE;
+        if (screen > MENU_PRANKS)
+        {
+            g.menuScreen = MENU_NONE;
+            return 0;
+        }
+        if (screen == MENU_SABOTAGE ? Config_Flag(CFG_CUSTOM_SABOTAGE_SHOP) : (gPranks && SaveFlag_Get(SAVE_FLAG_PRANKS_HOST)))
+            break;
     }
-    if (g.menuScreen == MENU_SABOTAGE)
-        g.menuScreen = MENU_NONE;
-    return 0;
+
+    PlaySound(0x4809);
+    g.menuScreen = screen;
+    return 1;
 }
 
 void Sabotage_MenuUpdate(PlayState* play)

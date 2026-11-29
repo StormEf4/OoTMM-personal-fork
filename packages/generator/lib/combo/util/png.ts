@@ -26,6 +26,17 @@ const rawPng = async (data: Uint8Array) => new Promise<Uint8Array>(async (resolv
   });
 });
 
+/* Fork: any PNG as RGBA bytes with its size (Host Pranks sky pictures) */
+export const pngRgba = async (data: Uint8Array) => new Promise<{ width: number, height: number, data: Uint8Array }>(async (resolve, reject) => {
+  const { PNG } = await import('pngjs');
+
+  new PNG().parse(Buffer.from(data), (err: any, res: any) => {
+    if (err)
+      return reject(err);
+    resolve({ width: res.width, height: res.height, data: new Uint8Array(res.data) });
+  });
+});
+
 const parsePngRgba32 = async (data: Uint8Array) => {
   return rawPng(data);
 };

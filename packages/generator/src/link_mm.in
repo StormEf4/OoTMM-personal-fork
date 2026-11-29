@@ -213,6 +213,9 @@ PreDraw1 = 0x800b8050;
 PreDraw2 = 0x800b8118;
 
 LoadFile = 0x80080c90;
+Overlay_Load = 0x8008501c; /* Fork: Host Pranks (src/common/pranks.c) */
+Skybox_Reload = 0x80143324; /* Fork: Host Pranks (the Custom_Pranks module) */
+Sched_FlushTaskQueue = 0x8010c1b0; /* Fork: Host Pranks (the Custom_Pranks module) */
 _z_malloc = 0x80086dd0;
 _z_free = 0x80086310;
 osSetIntMask = 0x80088010;

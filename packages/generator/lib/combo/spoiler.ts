@@ -3,7 +3,7 @@ import type { PlayerItem, LogicResult, HintGossipFoolish, HintGossipPath, HintGo
 
 import { sortBy } from 'lodash-es';
 import { ENTRANCES, hintLocations, SCENES, ENEMY_LOGIC_MM_ROOMS } from '@ootmm/data';
-import { SETTINGS, TRICKS, MM_GENERIC_GROTTOS, exportSettings, regionData, SONG_EVENT_LOCATIONS_OOT, SONG_EVENT_LOCATIONS_MM, SONG_EVENT_SONGS, enemyDefinition, ENEMIES, ENEMY_GOLD_SOURCES, OOT_DESERT_LEEVER_SLOTS, OOT_FIELD_STALCHILD_SLOTS, OOT_FOREST_BOW_SLOTS, OOT_BURIAL_ENEMY_SLOTS, OOT_ENCOUNTER_MEMORY_ROOMS } from '@ootmm/core';
+import { SETTINGS, DEFAULT_SETTINGS, customSpoilerHidden, TRICKS, MM_GENERIC_GROTTOS, exportSettings, regionData, SONG_EVENT_LOCATIONS_OOT, SONG_EVENT_LOCATIONS_MM, SONG_EVENT_SONGS, enemyDefinition, ENEMIES, ENEMY_GOLD_SOURCES, OOT_DESERT_LEEVER_SLOTS, OOT_FIELD_STALCHILD_SLOTS, OOT_FOREST_BOW_SLOTS, OOT_BURIAL_ENEMY_SLOTS, OOT_ENCOUNTER_MEMORY_ROOMS } from '@ootmm/core';
 import { DUNGEONS_BY_KEY, PATH_EVENT_DATA, BOSS_METADATA_BY_DUNGEON, ANALYSIS_EVENTS, WORLD_FLAGS, locationData, makeLocation } from '@ootmm/logic';
 
 import { itemName } from './names';
@@ -75,16 +75,25 @@ class SpoilerWriter {
   }
 
   private writeHeader() {
+    /* Fork: settings marked `spoiler: false` (custom.ts) are not in the log, so its settings string has their defaults */
+    const settings: any = { ...this.opts.settings };
+    for (const key of customSpoilerHidden()) {
+      settings[key] = (DEFAULT_SETTINGS as any)[key];
+    }
     this.writer.write(`Seed: ${this.opts.seed}`);
     this.writer.write(`Version: ${VERSION}`);
-    this.writer.write(`SettingsString: ${exportSettings(this.opts.settings)}`);
+    this.writer.write(`SettingsString: ${exportSettings(settings)}`);
     this.writer.write('');
   }
 
   private writeSettings() {
+    const hidden = customSpoilerHidden(); /* Fork */
     this.writer.indent('Settings');
     for (const s in this.opts.settings) {
       if (s === 'startingItems' || s === 'tricks' || s === 'junkLocations' || s === 'specialConds' || s === 'plando' || s === 'hints') {
+        continue;
+      }
+      if (hidden.includes(s)) {
         continue;
       }
       if (this.opts.settings.goal !== 'triforce' && (s === 'triforceGoal' || s === 'triforcePieces')) {

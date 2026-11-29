@@ -8,6 +8,7 @@
 #include <combo/global.h>
 #include <combo/notes.h>
 #include <combo/sabotage.h>
+#include <combo/pranks.h>
 
 #define VTX_COUNT 2048
 
@@ -1364,10 +1365,15 @@ static void updateCursor(PlayState* play)
 
 void comboMenuUpdate(PlayState* play)
 {
-    /* Fork: Rupee Sabotage Shop */
-    if (g.menuScreen == MENU_SABOTAGE)
+    /* Fork: the Versus pages, the Rupee Sabotage Shop and the Host Pranks. They take input only while the pause menu itself does (state 6, idle): not while it opens, turns a page or asks to save, where A would buy or send */
+    if (g.menuScreen >= MENU_SABOTAGE)
     {
-        Sabotage_MenuUpdate(play);
+        if (play->pauseCtx.state != 6 || play->pauseCtx.mainState != 0)
+            return;
+        if (g.menuScreen == MENU_SABOTAGE)
+            Sabotage_MenuUpdate(play);
+        else
+            gPranks->menuUpdate(play);
         return;
     }
 
@@ -1559,6 +1565,9 @@ void comboMenuDraw(PlayState* play)
         break;
     case MENU_SABOTAGE: /* Fork: Rupee Sabotage Shop */
         Sabotage_MenuDraw(play);
+        break;
+    case MENU_PRANKS: /* Fork: Host Pranks */
+        gPranks->menuDraw(play);
         break;
     }
 }

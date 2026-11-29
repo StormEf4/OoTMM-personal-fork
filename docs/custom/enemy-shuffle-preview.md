@@ -43,7 +43,7 @@ For the same reason, generating an enemy shuffle seed from a cloud build needs t
 
 - `lib/combo/enemies/oot-gameplay-memory.ts`: the "Refresh OoT gameplay memory bounds" checks fail on gcc 12 sizes; turn them into warnings for the test.
 - Keep the refreshed `enemy-memory-data.ts` while generating, then `git checkout` it.
-- Since `d5e19be6`, MM code is over 512 KB with gcc 12 (it fits with the real toolchain). For a cloud seed, raise the MM limit to `0x81000` in `lib/build.ts`, `lib/build/payload-size.ts`, `lib/combo/patch-build/index.ts` and `lib/combo/randomizer/enemies.ts` (`verifyNativeActivationSource`), and the `0x80780000` payload-end checks in `lib/combo/enemies/overlay.ts` (`verifyMmEnemySetupFilter`) and `lib/combo/randomizer/enemies.ts`. Mark each `LOCAL-ONLY` and restore them all before committing.
+- Since `d5e19be6`, MM code is over 512 KB with gcc 12 (it fits with the real toolchain). For a cloud seed, raise the MM limit (`0x81000` was enough then; since the Sabotage Shop and Host Pranks the cloud MM payload is 529,832 bytes in Release and 542,648 in Debug, so it takes more, see `upstream-sync.md`) in `lib/build.ts`, `lib/build/payload-size.ts`, `lib/combo/patch-build/index.ts` and `lib/combo/randomizer/enemies.ts` (`verifyNativeActivationSource`), and the `0x80780000` payload-end checks in `lib/combo/enemies/overlay.ts` (`verifyMmEnemySetupFilter`) and `lib/combo/randomizer/enemies.ts`. Mark each `LOCAL-ONLY` and restore them all before committing.
 
 ## Seeds tested in the cloud (2026-11-25)
 

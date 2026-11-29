@@ -36,3 +36,7 @@ Custom > Versus (1v1) adds a pause menu shop that sends traps and enemies to the
 - The Pot God and its 20 field pots are not tested in game. In multiworld another player's item can be in one of those pots, so until the fight has been played, turn Pot God off for multiworld or add the 20 "Hyrule Field Pot God Pot NN" locations to Junk Locations.
 - External auto-trackers don't know the fork's item names (`OOT_MASK_GIANT`, `OOT_MAGIC_INFINITE`, ...), so they skip or show them as unknown.
 - The auto-tracker reports the Pot God arena as Volvagia's boss room (`OOT_BOSS_TEMPLE_FIRE`).
+
+## Host Pranks (2026-11-28)
+
+Custom > Versus (1v1) also has Host Pranks (see `pranks.md`): a player who enters a button code gets a hidden page that sends harmless pranks to the other players. They travel like the shop's purchases, as WAL item entries, for player 0xFD, which builds without pranks ignore. With pranks on, a Singleplayer seed's patch is marked `coop` for the client, like with the shop.

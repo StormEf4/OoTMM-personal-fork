@@ -16,6 +16,7 @@ import { patchEnemies } from '../randomizer/enemies';
 import { bufReadU16BE, bufReadU32BE, bufWriteU32BE } from '../util/buffer';
 import { FileResolver } from '../file-resolver';
 import { archiveEnemyPort } from '../enemies/overlay';
+import { OVL_TYPE_PRANKS, patchPranksModule, patchPrankSkies } from '../pranks';
 
 export type BuildPatchfileIn = {
   patch: Patchfile;
@@ -24,6 +25,7 @@ export type BuildPatchfileIn = {
   addresses: GameAddresses;
   logic: LogicResult;
   settings: Settings;
+  prankSkies?: Uint8Array[]; /* Fork: Host Pranks sky images (lib/combo/pranks.ts) */
 };
 
 function asmPatchGroups(world: LogicResultWorld, settings: Settings) {
@@ -94,7 +96,8 @@ function asmPatchGroups(world: LogicResultWorld, settings: Settings) {
     MM_CS_IGOS: settings.cutsceneIntroIgos,
     MM_CS_GOMESS: settings.cutsceneIntroGomess,
     MM_CS_TWINMOLD: settings.cutsceneIntroTwinmold,
-    MM_CS_MAJORA: settings.cutsceneIntroMajora
+    MM_CS_MAJORA: settings.cutsceneIntroMajora,
+    CUSTOM_PRANKS: settings.pranks, /* Fork: Host Pranks */
   };
   const keys = Object.keys(groups) as PatchGroup[];
   return keys.filter((k) => groups[k]);
@@ -162,6 +165,8 @@ export async function buildPatchfiles(args: BuildPatchfileIn): Promise<Patchfile
             profile < 0 || profile % 4 || profile + 32 > data.length || bufReadU32BE(data, profile + 12) > bound.instance)
             throw Error(`Enemy memory facts need refreshing after overlay growth: ${ov}`);
         }
+        /* Fork: the Host Pranks module is only in seeds with pranks */
+        if (type === OVL_TYPE_PRANKS && !args.settings.pranks) continue;
         let vromStart: number;
         if (type === 0x04 || type === 0x05) {
           vromStart = archiveEnemyPort(p, game, bufReadU32BE(header, 0x04), data);
@@ -174,6 +179,9 @@ export async function buildPatchfiles(args: BuildPatchfileIn): Promise<Patchfile
           ovlAddr += data.length;
         }
         const vromEnd = vromStart + data.length;
+        if (type === OVL_TYPE_PRANKS) {
+          patchPranksModule(p, game, args.settings, [vromStart, vromEnd, vramStart, vramEnd, bufReadU32BE(header, 0x08)], args.prankSkies?.length ?? 0);
+        }
         if (type === 0x05) {
           const profile = bufReadU32BE(header, 8) - vramStart;
           if (!ov.endsWith('_ovl_Enemy_Soul_Preview.zovlx') || profile < 0 || profile + 32 > data.length ||
@@ -302,6 +310,7 @@ export async function buildPatchfiles(args: BuildPatchfileIn): Promise<Patchfile
       }
     }
 
+    patchPrankSkies(p, args.settings, args.prankSkies ?? []);
     patchRandomizer(world, args.logic, args.settings, p);
     patchEnemies(args.logic.worlds[world].enemyPlan, args.roms, args.addresses, p, args.settings, args.monitor);
     patches.push(p);

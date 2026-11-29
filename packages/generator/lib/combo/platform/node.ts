@@ -3,7 +3,7 @@ import path from 'node:path';
 
 export { codegen } from '../codegen';
 export { compressFile } from '../compress';
-export { png } from '../util/png';
+export { png, pngRgba } from '../util/png';
 export { raw } from '../custom/raw';
 
 export async function loadDataZip(): Promise<Uint8Array> {

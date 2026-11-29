@@ -11,6 +11,7 @@ import { Patchfile } from './patch-build/patchfile';
 import { makeAddresses } from './addresses';
 import { makeEnemySpoilerLog, makeSpoilerLog } from './spoiler';
 import { versusPatchMode } from './randomizer/custom-versus';
+import { loadPrankSkies } from './pranks';
 
 const env = process.env.NODE_ENV || 'development';
 const isDev = (env !== 'production');
@@ -137,6 +138,7 @@ export class Generator {
         addresses,
         logic: logicResult,
         settings: this.opts.settings,
+        prankSkies: await loadPrankSkies(this.opts), /* Fork: Host Pranks */
       });
 
       const hash = patchfiles[0].hash;

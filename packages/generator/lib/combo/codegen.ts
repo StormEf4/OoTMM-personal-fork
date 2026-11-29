@@ -195,6 +195,7 @@ async function genDefaultConfig() {
   defaultConfig.raw('');
   defaultConfig.raw('# cosmetics:')
   for (const c of COSMETICS) {
+    if ((c as any).hidden) continue; /* Fork */
     defaultConfig.raw(`#  ${c.key}: random`)
   }
   await defaultConfig.emit();

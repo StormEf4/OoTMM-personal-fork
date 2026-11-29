@@ -100,7 +100,7 @@ function Cosmetic({ cosmetic }: { cosmetic: keyof Cosmetics }) {
 
 export function CosmeticsEditor() {
   const nonFiles = COSMETICS.filter(c => c.type !== 'file');
-  const files = COSMETICS.filter(c => c.type === 'file');
+  const files = COSMETICS.filter(c => c.type === 'file' && !(c as any).hidden); /* Fork: hidden files have their own picker (Custom page) */
 
   return <main className="p-8">
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

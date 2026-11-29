@@ -32,3 +32,8 @@ export async function writeCustomObject(name: string, data: Uint8Array): Promise
 export async function readCosmeticFile(filename: string): Promise<Uint8Array> {
   throw new Error('Cannot load buffers from path');
 }
+
+/* Fork: the app converts pictures itself (GeneratorCustom.tsx) */
+export async function pngRgba(data: Uint8Array): Promise<{ width: number, height: number, data: Uint8Array }> {
+  throw new Error('Cannot read PNG files here');
+}

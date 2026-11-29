@@ -12,7 +12,7 @@ Written 2026-11-23 to hand this project to a new Claude account. Read this first
 ## 2. Working rules (from CLAUDE.md and Elijah's preferences)
 
 1. Log every change at the top of `CUSTOM_CHANGES.md` (below the marker comment): date, title, where it shows in the app, what it does, files changed. `pnpm custom:log` / `pnpm custom:add` write entries in the right format.
-2. Every new behavior gets a control on the Custom page, defined in `packages/core/src/settings/custom.ts` with category `custom.general`, `custom.oot`, `custom.mm` or `custom.versus` (Versus (1v1), added 2026-11-27) (or an upstream category if it belongs next to upstream options, still in `custom.ts`). Never add fork settings to `data.ts`, to keep upstream merges clean.
+2. Every new behavior gets a control on the Custom page, defined in `packages/core/src/settings/custom.ts` with category `custom.general`, `custom.oot`, `custom.mm` or `custom.versus` (Versus (1v1), added 2026-11-27; its Host Pranks use sections of that page, `CUSTOM_SECTIONS`, see `docs/custom/pranks.md`) (or an upstream category if it belongs next to upstream options, still in `custom.ts`). Never add fork settings to `data.ts`, to keep upstream merges clean.
 3. Toggles and drop-downs become C flags automatically: `CFG_CUSTOM_<KEY>` and `CFG_CUSTOM_<KEY>_<VALUE>` (`packages/generator/lib/combo/confvars.ts`).
 4. Run `pnpm typecheck` and `pnpm test` before pushing.
 5. **Exception, cosmetics:** Elijah wants cosmetic options in the **Cosmetics** tab, not the Custom page. They live in `packages/core/src/cosmetics/custom.ts`.
@@ -89,7 +89,7 @@ Nothing above has been tested in game by Claude (no ROMs). Elijah tests on his m
 - **Emulator first.** A crash unrelated to the change may be the emulator (see section 1).
 - **Song collisions.** Songs match on suffix; a new song must not equal the tail of any OoT or MM song.
 - **Flag budget.** About 149 config flags left (section 4).
-- **MM code space.** The MM payload is limited to 0x60000 bytes and only 3,896 bytes (3.8 KB) are left after the 2026-11-25 sync. See `docs/custom/upstream-sync.md`.
+- **MM code space.** The MM payload was limited to 0x60000 bytes with only 3,896 bytes (3.8 KB) left after the 2026-11-25 sync. Since then (2026-11-29): the limit is 0x80000 with the enemy shuffle preview, and about 1.4 KB is left after the Sabotage Shop and Host Pranks. See `docs/custom/upstream-sync.md` for the current figures.
 - **CRLF.** Some files keep CRLF endings (e.g. `mmAgeRequirements.tsx`, see commit f736a8c). Don't normalize them.
 - **gcc 12 vs C23** `bool` (section 3 wrapper).
 
