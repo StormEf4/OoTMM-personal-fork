@@ -1365,17 +1365,15 @@ static void updateCursor(PlayState* play)
 
 void comboMenuUpdate(PlayState* play)
 {
-    /* Fork: Rupee Sabotage Shop */
-    if (g.menuScreen == MENU_SABOTAGE)
+    /* Fork: the Versus pages, the Rupee Sabotage Shop and the Host Pranks. They take input only while the pause menu itself does (state 6, idle): not while it opens, turns a page or asks to save, where A would buy or send */
+    if (g.menuScreen >= MENU_SABOTAGE)
     {
-        Sabotage_MenuUpdate(play);
-        return;
-    }
-
-    /* Fork: Host Pranks */
-    if (g.menuScreen == MENU_PRANKS)
-    {
-        gPranks->menuUpdate(play);
+        if (play->pauseCtx.state != 6 || play->pauseCtx.mainState != 0)
+            return;
+        if (g.menuScreen == MENU_SABOTAGE)
+            Sabotage_MenuUpdate(play);
+        else
+            gPranks->menuUpdate(play);
         return;
     }
 

@@ -7,7 +7,9 @@
  *
  * Every side shows the picture, cut to 2:1 around its center. The top shows
  * its center square. The game only draws the first 125 columns and 63 (125
- * for the top) rows of each face.
+ * for the top) rows of each face. It draws each side from 45 degrees up down
+ * to eye level, then once more upside down below that: row 62 of a side is
+ * the horizon.
  *
  * Colors 0, 1, 128 and 129 are markers and colors 252-255 belong to the
  * first four pixels (see include/combo/pranks.h), which leaves 248 colors

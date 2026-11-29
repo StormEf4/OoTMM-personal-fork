@@ -20,8 +20,10 @@ typedef struct PlayState PlayState;
 
 #define PRANK_OP_VOICE          0x00
 #define PRANK_OP_SKY            0x01    /* gi: image number */
-#define PRANK_OP_TEXT           0x80    /* Plus the chunk number. gi and key: 6 characters */
+#define PRANK_OP_TEXT           0x80    /* A chunk of a text. gi and key: 6 characters */
 #define PRANK_OP_TEXT_LAST      0x40    /* Set on the last chunk */
+#define PRANK_OP_TEXT_ID        0x38    /* Bits 3-5: the text's number, so chunks of two texts never mix */
+#define PRANK_OP_TEXT_SEQ       0x07    /* Bits 0-2: the chunk's number in its text */
 #define PRANK_TEXT_CHUNK        6
 #define PRANK_TEXT_MAX          48
 

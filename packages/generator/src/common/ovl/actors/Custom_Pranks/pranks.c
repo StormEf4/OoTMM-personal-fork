@@ -56,7 +56,7 @@
 # define SKY_CTX(play)      ((SkyboxContext*)((play)->unk_1db4 + 0x1c4)) /* PlayState.skyboxCtx, at 0x1f78 */
 # define SKY_SEG(play, i)   (SKY_CTX(play)->staticSegments[i])
 # define SKY_PAL(play)      ((u16*)SKY_CTX(play)->palettes)
-# define SPECIAL_POS(play)  ((play)->pauseCtx.cursorSpecialPos)
+# define PAGE_TURN_TIMER(play) ((play)->pauseCtx.pageSwitchInputTimer)
 # define SFX_HEY            0x6843      /* NA_SE_VO_NAVY_CALL, "Hey!" */
 # define SFX_LISTEN         0x6842      /* NA_SE_VO_NAVY_HEAR, "Listen!" */
 #else
@@ -80,7 +80,9 @@ PrankSkyboxContext;
 # define SKY_CTX(play)      ((PrankSkyboxContext*)(play)->unk_046e0)
 # define SKY_SEG(play, i)   (SKY_CTX(play)->staticSegments[i])
 # define SKY_PAL(play)      ((u16*)SKY_CTX(play)->palette)
-# define SPECIAL_POS(play)  (*(s16*)((char*)&(play)->pauseCtx + 0x258))
+# define PAGE_TURN_TIMER(play) (*(s16*)((char*)&(play)->pauseCtx + 0x25a)) /* PauseContext.pageSwitchInputTimer */
+# define SKYBOX_STORM       3           /* The Ikana storm: drawn from the normal sky's buffers */
+# define PAUSE_UNPAUSE      0x1b        /* PauseContext.state for the frame in which the game loads its sky back */
 # define SFX_HEY            0x6843      /* NA_SE_VO_NAVY_CALL, Tatl's chime: MM has no Navi voice */
 # define SKY_PAL_VROM       0x01f0a000  /* d2_fine_pal_static, MM's own sky colors */
 #endif
@@ -178,15 +180,19 @@ static struct
     u8          status;
     u8          statusTimer;
     u8          textLen;
+    u8          textId;
     char        text[PRANK_TEXT_MAX + 1];
 
     /* Target */
+    u8          resumed;
     u16         voiceTimer;
     u16         skyTimer;
     u8          skyImage;
     u8          skyReload;
     u8          skyShown;
-    u8          rxLen;
+    u8          rxMask;
+    u8          rxCount;
+    u8          rxId;
     u16         rxTag;
     char        rx[PRANK_TEXT_MAX + 1];
     u8          textCount;
@@ -237,19 +243,21 @@ static void Pranks_Flush(void)
     memmove(p, p + 1, sState.sendCount * sizeof(*p));
 }
 
-/* The text goes out 6 characters per entry */
+/* The text goes out 6 characters per entry, each with the text's number and its own */
 static int Pranks_SendText(void)
 {
     const u8* c;
     int chunks;
+    u8 id;
     u8 op;
 
     chunks = (sState.textLen + PRANK_TEXT_CHUNK - 1) / PRANK_TEXT_CHUNK;
+    id = (sState.textId++ << 3) & PRANK_OP_TEXT_ID;
     for (int i = 0; i < chunks; ++i)
     {
         /* Zeros follow the text */
         c = (const u8*)&sState.text[i * PRANK_TEXT_CHUNK];
-        op = PRANK_OP_TEXT | i;
+        op = PRANK_OP_TEXT | id | i;
         if (i == chunks - 1)
             op |= PRANK_OP_TEXT_LAST;
         if (!Pranks_Queue(op, (c[0] << 8) | c[1], ((u32)c[2] << 24) | (c[3] << 16) | (c[4] << 8) | c[5], chunks - i))
@@ -262,11 +270,57 @@ static int Pranks_SendText(void)
  * Receiving
  */
 
+/*
+ * A chunk of a text. The chunks of one text can come in any order (the client
+ * sends what it kept while its link to the server was down in no order at
+ * all), so each one goes to its own place and the text is shown once they
+ * are all there. A chunk of another text, or from another sender, starts
+ * over: texts whose chunks are mixed on the way are lost, never spliced.
+ */
+static void Pranks_ReceiveText(u8 op, u16 gi, u32 key, u16 tag)
+{
+    char* dst;
+    int seq;
+    int id;
+    int all;
+    u8 c;
+
+    seq = op & PRANK_OP_TEXT_SEQ;
+    id = op & PRANK_OP_TEXT_ID;
+    if (!sState.rxMask || tag != sState.rxTag || id != sState.rxId)
+    {
+        sState.rxTag = tag;
+        sState.rxId = id;
+        sState.rxMask = 0;
+        sState.rxCount = 0;
+        memset(sState.rx, 0, sizeof(sState.rx));
+    }
+
+    dst = &sState.rx[seq * PRANK_TEXT_CHUNK];
+    for (int i = 0; i < PRANK_TEXT_CHUNK; ++i)
+    {
+        c = (i < 2) ? (gi >> (8 - 8 * i)) : (key >> (40 - 8 * i));
+        if (c && (c < ' ' || c > '~'))
+            c = '?';
+        dst[i] = c;
+    }
+    sState.rxMask |= 1 << seq;
+    if (op & PRANK_OP_TEXT_LAST)
+        sState.rxCount = seq + 1;
+
+    /* Not before the last chunk said how many there are */
+    all = (1 << sState.rxCount) - 1;
+    if (!sState.rxCount || (sState.rxMask & all) != all)
+        return;
+    sState.rx[sState.rxCount * PRANK_TEXT_CHUNK] = 0;
+    if (sState.rx[0] && sState.textCount < TEXT_QUEUE)
+        memcpy(sState.texts[sState.textCount++], sState.rx, sizeof(sState.rx));
+    sState.rxMask = 0;
+}
+
 static void Pranks_Receive(u8 op, u16 gi, u16 flags, u32 key, u8 from)
 {
     u16 tag;
-    int seq;
-    u8 c;
 
     /* Our own prank coming back */
     tag = flags & 0xfffe;
@@ -275,39 +329,8 @@ static void Pranks_Receive(u8 op, u16 gi, u16 flags, u32 key, u8 from)
 
     if (op & PRANK_OP_TEXT)
     {
-        if (!Config_Flag(CFG_CUSTOM_PRANK_NAVI))
-            return;
-
-        /* A text only counts when all of its chunks come in order from one sender */
-        seq = op & 0x3f;
-        if (seq == 0)
-        {
-            sState.rxLen = 0;
-            sState.rxTag = tag;
-        }
-        else if (seq >= PRANK_TEXT_MAX / PRANK_TEXT_CHUNK || tag != sState.rxTag || sState.rxLen != seq * PRANK_TEXT_CHUNK)
-        {
-            sState.rxLen = 0xff;
-            return;
-        }
-
-        for (int i = 0; i < PRANK_TEXT_CHUNK; ++i)
-        {
-            c = (i < 2) ? (gi >> (8 - 8 * i)) : (key >> (40 - 8 * i));
-            if (!c)
-                break;
-            if (c < ' ' || c > '~')
-                c = '?';
-            sState.rx[sState.rxLen++] = c;
-        }
-
-        if (op & PRANK_OP_TEXT_LAST)
-        {
-            sState.rx[sState.rxLen] = 0;
-            if (sState.rxLen && sState.textCount < TEXT_QUEUE)
-                memcpy(sState.texts[sState.textCount++], sState.rx, sizeof(sState.rx));
-            sState.rxLen = 0xff;
-        }
+        if (Config_Flag(CFG_CUSTOM_PRANK_NAVI))
+            Pranks_ReceiveText(op, gi, key, tag);
         return;
     }
 
@@ -350,6 +373,12 @@ static void Pranks_UpdateVoice(PlayState* play)
     gPranksVoice = sfx;
 }
 
+/* The image's colors are in the game's sky colors */
+static int Pranks_SkyMarked(const u16* pal)
+{
+    return pal[0] == PRANK_SKY_MARK_A && pal[1] == PRANK_SKY_MARK_B && pal[128] == PRANK_SKY_MARK_A && pal[129] == PRANK_SKY_MARK_B;
+}
+
 /*
  * The sky: the image is loaded over the textures and colors of the game's
  * normal sky, in the game's own buffers. The game loads its sky again when
@@ -362,8 +391,8 @@ static void Pranks_UpdateSky(PlayState* play)
     void* seg[2];
     u16* pal;
     u32 vrom;
-    int normalSky;
-    int show;
+    int buffers;
+    int live;
 
     if (sState.skyTimer)
         sState.skyTimer--;
@@ -371,39 +400,71 @@ static void Pranks_UpdateSky(PlayState* play)
     seg[0] = SKY_SEG(play, 0);
     seg[1] = SKY_SEG(play, 1);
     pal = SKY_PAL(play);
-    normalSky = (play->skyboxId == SKYBOX_NORMAL && seg[0] && seg[1] && pal && !play->pauseCtx.state);
-    show = (normalSky && sState.skyTimer);
 
-    if (show && !play->envCtx.skyboxDmaState)
+    /*
+     * buffers: the scene has the normal sky's buffers.
+     * live: the game is drawing its sky from them and loading into them.
+     */
+#if defined(GAME_OOT)
+    /* Other kinds of sky use the same pointers for other things */
+    buffers = (play->skyboxId == SKYBOX_NORMAL && seg[0] && seg[1] && pal);
+    live = buffers;
+#else
+    /*
+     * MM only sets them for the normal sky, and a scene can then change its
+     * kind of sky while playing. The Ikana storm (3) is the normal sky under
+     * a filter. Twinmold's (2) draws from the buffers but never loads into
+     * them, so nothing is done while it is on.
+     */
+    buffers = (seg[0] && seg[1] && pal);
+    live = (buffers && (play->skyboxId == SKYBOX_NORMAL || play->skyboxId == SKYBOX_STORM));
+#endif
+    if (play->pauseCtx.state)
+        live = 0;
+
+    if (sState.skyTimer)
     {
-        vrom = PRANK_SKY_VROM + sState.skyImage * PRANK_SKY_VROM_STEP;
-        for (int i = 0; i < 2; ++i)
+        if (live && !play->envCtx.skyboxDmaState)
         {
-            if (sState.skyReload || *(u32*)seg[i] != PRANK_SKY_MARK_TEX)
-                LoadFile(seg[i], vrom, PRANK_SKY_TEX_SIZE);
+            vrom = PRANK_SKY_VROM + sState.skyImage * PRANK_SKY_VROM_STEP;
+            for (int i = 0; i < 2; ++i)
+            {
+                if (sState.skyReload || *(u32*)seg[i] != PRANK_SKY_MARK_TEX)
+                    LoadFile(seg[i], vrom, PRANK_SKY_TEX_SIZE);
+            }
+            if (sState.skyReload || !Pranks_SkyMarked(pal))
+                LoadFile(pal, vrom + PRANK_SKY_TEX_SIZE, PRANK_SKY_PAL_SIZE);
+            sState.skyReload = 0;
+            sState.skyShown = 1;
         }
-        if (sState.skyReload || pal[0] != PRANK_SKY_MARK_A || pal[1] != PRANK_SKY_MARK_B || pal[128] != PRANK_SKY_MARK_A || pal[129] != PRANK_SKY_MARK_B)
-            LoadFile(pal, vrom + PRANK_SKY_TEX_SIZE, PRANK_SKY_PAL_SIZE);
-        sState.skyReload = 0;
-        sState.skyShown = 1;
     }
-    else if (sState.skyShown && !sState.skyTimer)
+    else if (sState.skyShown)
     {
         /* Over: have the game load its own sky again */
-        if (normalSky)
+        if (!buffers)
+        {
+            /* A scene without the sky: nothing is left of the image */
+            sState.skyShown = 0;
+        }
+        else if (live)
         {
 #if defined(GAME_MM)
             LoadFile(pal, SKY_PAL_VROM, PRANK_SKY_PAL_SIZE);
 #endif
             play->envCtx.skybox1Index = 99; /* Like a new scene */
             play->envCtx.skybox2Index = 99;
-        }
-        if (normalSky || play->skyboxId != SKYBOX_NORMAL)
             sState.skyShown = 0;
+        }
+        /* Else later: the game is paused, or isn't loading its sky right now */
     }
 
 #if defined(GAME_MM)
-    gPranksSky = show;
+    /*
+     * MM tints its sky: plain colors for as long as the image's colors are
+     * the ones in use, whatever the timer or the pause menu say. The world is
+     * still drawn while the pause menu opens, and that frame stays behind it.
+     */
+    gPranksSky = (buffers && Pranks_SkyMarked(pal) && play->pauseCtx.state != PAUSE_UNPAUSE);
 #endif
 }
 
@@ -491,16 +552,67 @@ static void Pranks_UpdateHostCode(PlayState* play)
     }
 }
 
+/*
+ * Going between OoT and MM boots the other game, which loads its own copy of
+ * the module. What is left of the voice and the sky travels in the context
+ * the two games share (ComboContext.prank, 3 spare bytes: 10 bits of seconds
+ * for the voice, 10 for the sky, 2 for the sky's image), so they go on in the
+ * other game. Nothing else does: texts that were waiting are dropped.
+ */
+static void Pranks_Resume(void)
+{
+    u32 left;
+    int sky;
+    int image;
+
+    sState.resumed = 1;
+    sState.textId = Rand_Next() >> 8; /* So a text can't carry on one that an earlier copy left half sent */
+
+    left = (gComboCtx.prank[0] << 16) | (gComboCtx.prank[1] << 8) | gComboCtx.prank[2];
+    sky = (left >> 2) & 0x3ff;
+    image = left & 3;
+    if (Config_Flag(CFG_CUSTOM_PRANK_VOICE))
+        sState.voiceTimer = (left >> 12) * FPS;
+    if (Config_Flag(CFG_CUSTOM_PRANK_SKY) && sky && image < gPranksInfo.skyCount)
+    {
+        sState.skyTimer = sky * FPS;
+        sState.skyImage = image;
+        sState.skyReload = 1;
+    }
+}
+
+static void Pranks_Keep(void)
+{
+    u32 left;
+
+    left = ((sState.voiceTimer + FPS - 1) / FPS) << 12;
+    left |= ((sState.skyTimer + FPS - 1) / FPS) << 2;
+    left |= sState.skyImage & 3;
+    gComboCtx.prank[0] = left >> 16;
+    gComboCtx.prank[1] = left >> 8;
+    gComboCtx.prank[2] = left;
+}
+
 static void Pranks_Tick(PlayState* play)
 {
+    if (!sState.resumed)
+        Pranks_Resume();
+
     if (sState.statusTimer)
         sState.statusTimer--;
+
+    /* The page is for hosts: another save file may have been loaded since it was opened */
+    if (g.menuScreen == MENU_PRANKS && !SaveFlag_Get(SAVE_FLAG_PRANKS_HOST))
+        g.menuScreen = MENU_NONE;
 
     Pranks_UpdateHostCode(play);
     Pranks_Flush();
     Pranks_UpdateVoice(play);
     Pranks_UpdateSky(play);
     Pranks_UpdateText(play);
+
+    /* For the other game, see Pranks_Resume */
+    Pranks_Keep();
 }
 
 /*
@@ -674,8 +786,13 @@ static void Pranks_MenuUpdate(PlayState* play)
     int dy;
     int sky;
 
-    /* The stick is ours here: off the page arrows, where it would turn the page */
-    SPECIAL_POS(play) = 0;
+    /*
+     * The stick is ours here. With the cursor on a page arrow, the game turns
+     * the page once the stick has been held toward it for 10 frames, or right
+     * away when its count is at -1: hold the count low. The cursor itself
+     * stays where it is, so the map is as it was after this page.
+     */
+    PAGE_TURN_TIMER(play) = 1;
 
     if (sState.page == PAGE_KEYBOARD)
     {
