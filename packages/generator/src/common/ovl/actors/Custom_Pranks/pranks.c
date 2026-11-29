@@ -449,6 +449,7 @@ static void Pranks_RestoreSky(PlayState* play, void** seg, u16* pal)
     const SkyboxFile* file2;
     u32 vrom;
     u32 size;
+    u32 half;
     int index1;
     int index2;
 
@@ -462,7 +463,7 @@ static void Pranks_RestoreSky(PlayState* play, void** seg, u16* pal)
         return;
     }
 
-    /* The same loads as the game's Skybox_Setup makes for a new scene */
+    /* The two textures the game's numbers name */
     file1 = &gNormalSkyFiles[index1];
     file2 = &gNormalSkyFiles[index2];
     vrom = (u32)file1->file.vromStart;
@@ -470,16 +471,20 @@ static void Pranks_RestoreSky(PlayState* play, void** seg, u16* pal)
     vrom = (u32)file2->file.vromStart;
     LoadFile(seg[1], vrom, (u32)file2->file.vromEnd - vrom);
 
-    /* Each texture has half of the colors: which one has the first half depends on the first texture's number */
-    if (!((index1 ^ (index1 >> 2)) & 1))
-    {
-        file1 = file2;
-        file2 = &gNormalSkyFiles[index1];
-    }
-    vrom = (u32)file1->palette.vromStart;
-    size = (u32)file1->palette.vromEnd - vrom;
-    LoadFile(pal, vrom, size);
-    LoadFile((u8*)pal + size, (u32)file2->palette.vromStart, size);
+    /*
+     * The colors. Each texture uses one half of them, and its number says
+     * which. The second texture's colors go to its half and the first's to
+     * the other half. For the pairs in the game's sky tables, which use
+     * different halves, those are the loads of the game's Skybox_Setup for
+     * a new scene. When both textures use the same half (a jump in time
+     * during a weather change), the second's are in it, as the game's own
+     * loads leave them.
+     */
+    vrom = (u32)file2->palette.vromStart;
+    size = (u32)file2->palette.vromEnd - vrom;
+    half = ((index2 ^ (index2 >> 2)) & 1) ? 0 : size;
+    LoadFile((u8*)pal + half, vrom, size);
+    LoadFile((u8*)pal + (size - half), (u32)file1->palette.vromStart, size);
 #endif
 }
 
