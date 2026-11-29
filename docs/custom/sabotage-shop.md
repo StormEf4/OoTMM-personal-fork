@@ -60,4 +60,5 @@ Code: `src/common/sabotage.c` (shop page, receive, effects), `include/combo/sabo
 - On a Singleplayer seed with the shop on, the players see each other as wisps (the client connects them as a co-op session).
 - MM can only spawn enemies whose models the scene already has, so in MM the Enemy Ambush mostly turns into a Bomb Drop. OoT loads the models when needed.
 - The cooldown and Reverse Controls timers are not saved: they reset when the game is reset.
-- Code space: the shop adds about 3.6 KB to both games (gcc 12 measure). MM had 5,832 bytes free in the app build before it (CI run 63), so roughly 2.2 KB is left. See `upstream-sync.md`.
+- A purchase can arrive twice if the client's confirmation of it doesn't reach the buyer's game within 60 frames (3 seconds in play, 2 on the pause screen; a stalled or dropped link between the game and the client): the game sends it again and the client counts it as a new one, so the effect hits twice for one payment. The client gives every such entry a new number on purpose, so that buying the same effect twice works.
+- Code space: the shop adds about 3.6 KB to both games (gcc 12 measure). MM had 5,832 bytes free in the app build before it (CI run 63), so roughly 2.2 KB was left after the shop. Host Pranks then took about 0.75 KB, so about 1.4 KB is left. See `upstream-sync.md`.

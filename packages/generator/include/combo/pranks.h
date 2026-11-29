@@ -20,14 +20,14 @@ typedef struct PlayState PlayState;
 
 #define PRANK_OP_VOICE          0x00
 #define PRANK_OP_SKY            0x01    /* gi: image number */
-#define PRANK_OP_TEXT           0x80    /* A chunk of a text. gi and key: 6 characters */
+#define PRANK_OP_TEXT           0x80    /* A chunk of a text. gi and key: 6 characters of 7 bits. Their top bits: 6 check bits of the whole text */
 #define PRANK_OP_TEXT_LAST      0x40    /* Set on the last chunk */
-#define PRANK_OP_TEXT_ID        0x38    /* Bits 3-5: the text's number, so chunks of two texts never mix */
+#define PRANK_OP_TEXT_ID        0x38    /* Bits 3-5: the text's number. With the check bits, it keeps chunks of two texts apart */
 #define PRANK_OP_TEXT_SEQ       0x07    /* Bits 0-2: the chunk's number in its text */
 #define PRANK_TEXT_CHUNK        6
 #define PRANK_TEXT_MAX          48
 
-/* Sky images, added by the generator (lib/combo/randomizer/custom-versus.ts):
+/* Sky images, added by the generator (lib/combo/pranks.ts, patchPrankSkies):
  * the textures of the game's normal sky (four 128x64 sides then a 128x128
  * top, 8-bit color indices) followed by 256 RGBA16 colors */
 #define PRANK_SKY_VROM          0xf1200000

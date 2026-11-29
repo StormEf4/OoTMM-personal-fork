@@ -45,6 +45,9 @@
 
 #define SKYBOX_NORMAL       1
 
+/* Vanilla: waits until every display list sent so far has been drawn. MM's pause menu calls it on unpausing, before it loads the sky back into these buffers, and both games' Play_Draw call it before they work on the frame saved behind the pause menu */
+void Sched_FlushTaskQueue(void);
+
 #if defined(GAME_OOT)
 # define FAIRY_TEXT_LABEL   "Navi Message"
 # define FAIRY_TEXT_ID      0x0140      /* A Navi text: black box at the bottom, replaced once it opens */
@@ -57,6 +60,7 @@
 # define SKY_SEG(play, i)   (SKY_CTX(play)->staticSegments[i])
 # define SKY_PAL(play)      ((u16*)SKY_CTX(play)->palettes)
 # define PAGE_TURN_TIMER(play) ((play)->pauseCtx.pageSwitchInputTimer)
+# define SKY_FILES          8           /* The normal sky's textures in gNormalSkyFiles, the game's table of sky files (its ninth entry is a bigger one for another kind of sky). envCtx.skybox1Index and skybox2Index are 99 until the game loaded one */
 # define SFX_HEY            0x6843      /* NA_SE_VO_NAVY_CALL, "Hey!" */
 # define SFX_LISTEN         0x6842      /* NA_SE_VO_NAVY_HEAR, "Listen!" */
 #else
@@ -81,10 +85,13 @@ PrankSkyboxContext;
 # define SKY_SEG(play, i)   (SKY_CTX(play)->staticSegments[i])
 # define SKY_PAL(play)      ((u16*)SKY_CTX(play)->palette)
 # define PAGE_TURN_TIMER(play) (*(s16*)((char*)&(play)->pauseCtx + 0x25a)) /* PauseContext.pageSwitchInputTimer */
+# define SKY_FILES          2           /* The game's two sky textures (clear and cloudy). envCtx.skybox1Index and skybox2Index are 99 until the game loaded one */
 # define SKYBOX_STORM       3           /* The Ikana storm: drawn from the normal sky's buffers */
 # define PAUSE_UNPAUSE      0x1b        /* PauseContext.state for the frame in which the game loads its sky back */
 # define SFX_HEY            0x6843      /* NA_SE_VO_NAVY_CALL, Tatl's chime: MM has no Navi voice */
-# define SKY_PAL_VROM       0x01f0a000  /* d2_fine_pal_static, MM's own sky colors */
+
+/* Vanilla: loads both textures of the normal sky (the ones envCtx.skybox1Index and skybox2Index name) and its colors, and waits for them. Does nothing for another skyboxId. */
+void Skybox_Reload(PlayState* play, void* skyboxCtx, s16 skyboxId);
 #endif
 
 enum
@@ -192,7 +199,7 @@ static struct
     u8          skyShown;
     u8          rxMask;
     u8          rxCount;
-    u8          rxId;
+    u16         rxId;
     u16         rxTag;
     char        rx[PRANK_TEXT_MAX + 1];
     u8          textCount;
@@ -243,26 +250,48 @@ static void Pranks_Flush(void)
     memmove(p, p + 1, sState.sendCount * sizeof(*p));
 }
 
-/* The text goes out 6 characters per entry, each with the text's number and its own */
+/*
+ * 6 check bits made from a whole text. Characters are 7 bits, so every chunk
+ * carries them in the top bits of its 6 characters.
+ */
+static int Pranks_TextSum(const char* text)
+{
+    u32 sum;
+
+    sum = 0;
+    while (*text)
+        sum = sum * 31 + (u8)*text++;
+    return (sum ^ (sum >> 6) ^ (sum >> 12) ^ (sum >> 18) ^ (sum >> 24) ^ (sum >> 30)) & 0x3f;
+}
+
+/* The text goes out 6 characters per entry, each with the text's number, its check bits and its own number */
 static int Pranks_SendText(void)
 {
     const u8* c;
+    u8 b[PRANK_TEXT_CHUNK];
     int chunks;
+    int sum;
     u8 id;
     u8 op;
 
     chunks = (sState.textLen + PRANK_TEXT_CHUNK - 1) / PRANK_TEXT_CHUNK;
-    id = (sState.textId++ << 3) & PRANK_OP_TEXT_ID;
+    id = (sState.textId << 3) & PRANK_OP_TEXT_ID;
+    sum = Pranks_TextSum(sState.text);
     for (int i = 0; i < chunks; ++i)
     {
         /* Zeros follow the text */
         c = (const u8*)&sState.text[i * PRANK_TEXT_CHUNK];
+        for (int j = 0; j < PRANK_TEXT_CHUNK; ++j)
+            b[j] = c[j] | (((sum >> j) & 1) << 7);
         op = PRANK_OP_TEXT | id | i;
         if (i == chunks - 1)
             op |= PRANK_OP_TEXT_LAST;
-        if (!Pranks_Queue(op, (c[0] << 8) | c[1], ((u32)c[2] << 24) | (c[3] << 16) | (c[4] << 8) | c[5], chunks - i))
+
+        /* All of the text's chunks or none: the first call fails if they don't all fit */
+        if (!Pranks_Queue(op, (b[0] << 8) | b[1], ((u32)b[2] << 24) | (b[3] << 16) | (b[4] << 8) | b[5], chunks - i))
             return 0;
     }
+    sState.textId++;
     return 1;
 }
 
@@ -275,18 +304,33 @@ static int Pranks_SendText(void)
  * sends what it kept while its link to the server was down in no order at
  * all), so each one goes to its own place and the text is shown once they
  * are all there. A chunk of another text, or from another sender, starts
- * over: texts whose chunks are mixed on the way are lost, never spliced.
+ * over: texts whose chunks are mixed on the way are lost, not spliced. Two
+ * texts of one sender are told apart by their number, which repeats after 8
+ * texts, and by their check bits, which the finished text must match as well.
  */
 static void Pranks_ReceiveText(u8 op, u16 gi, u32 key, u16 tag)
 {
-    char* dst;
+    char b[PRANK_TEXT_CHUNK];
     int seq;
+    int sum;
     int id;
     int all;
     u8 c;
 
+    /* The characters, and the text's check bits from their top bits */
+    sum = 0;
+    for (int i = 0; i < PRANK_TEXT_CHUNK; ++i)
+    {
+        c = (i < 2) ? (gi >> (8 - 8 * i)) : (key >> (40 - 8 * i));
+        sum |= (c >> 7) << i;
+        c &= 0x7f;
+        if (c && (c < ' ' || c > '~'))
+            c = '?';
+        b[i] = c;
+    }
+
     seq = op & PRANK_OP_TEXT_SEQ;
-    id = op & PRANK_OP_TEXT_ID;
+    id = ((op & PRANK_OP_TEXT_ID) << 3) | sum;
     if (!sState.rxMask || tag != sState.rxTag || id != sState.rxId)
     {
         sState.rxTag = tag;
@@ -296,14 +340,7 @@ static void Pranks_ReceiveText(u8 op, u16 gi, u32 key, u16 tag)
         memset(sState.rx, 0, sizeof(sState.rx));
     }
 
-    dst = &sState.rx[seq * PRANK_TEXT_CHUNK];
-    for (int i = 0; i < PRANK_TEXT_CHUNK; ++i)
-    {
-        c = (i < 2) ? (gi >> (8 - 8 * i)) : (key >> (40 - 8 * i));
-        if (c && (c < ' ' || c > '~'))
-            c = '?';
-        dst[i] = c;
-    }
+    memcpy(&sState.rx[seq * PRANK_TEXT_CHUNK], b, sizeof(b));
     sState.rxMask |= 1 << seq;
     if (op & PRANK_OP_TEXT_LAST)
         sState.rxCount = seq + 1;
@@ -313,10 +350,12 @@ static void Pranks_ReceiveText(u8 op, u16 gi, u32 key, u16 tag)
     if (!sState.rxCount || (sState.rxMask & all) != all)
         return;
     sState.rx[sState.rxCount * PRANK_TEXT_CHUNK] = 0;
-    if (sState.rx[0] && sState.textCount < TEXT_QUEUE)
+    if (sState.rx[0] && Pranks_TextSum(sState.rx) == sum && sState.textCount < TEXT_QUEUE)
         memcpy(sState.texts[sState.textCount++], sState.rx, sizeof(sState.rx));
     sState.rxMask = 0;
 }
+
+static void Pranks_Keep(void);
 
 static void Pranks_Receive(u8 op, u16 gi, u16 flags, u32 key, u8 from)
 {
@@ -349,6 +388,10 @@ static void Pranks_Receive(u8 op, u16 gi, u16 flags, u32 key, u8 from)
         }
         break;
     }
+
+    /* Entries come in after this frame's Pranks_Tick, and the game can go to the other one before the next */
+    if (sState.resumed)
+        Pranks_Keep();
 }
 
 /*
@@ -379,6 +422,67 @@ static int Pranks_SkyMarked(const u16* pal)
     return pal[0] == PRANK_SKY_MARK_A && pal[1] == PRANK_SKY_MARK_B && pal[128] == PRANK_SKY_MARK_A && pal[129] == PRANK_SKY_MARK_B;
 }
 
+/* Something of the image is still in the game's sky buffers */
+static int Pranks_SkyLeft(void** seg, const u16* pal)
+{
+    if (*(u32*)seg[0] == PRANK_SKY_MARK_TEX || *(u32*)seg[1] == PRANK_SKY_MARK_TEX)
+        return 1;
+    if (pal[0] == PRANK_SKY_MARK_A && pal[1] == PRANK_SKY_MARK_B)
+        return 1;
+    return pal[128] == PRANK_SKY_MARK_A && pal[129] == PRANK_SKY_MARK_B;
+}
+
+/*
+ * The image is over: the game's own sky goes back into its buffers, both
+ * textures and the colors at once (the caller had the frame already sent
+ * drawn first), so that no frame is drawn with half of each. The image is
+ * only ever loaded over two files the game named (Pranks_UpdateSky), and
+ * those go back.
+ */
+static void Pranks_RestoreSky(PlayState* play, void** seg, u16* pal)
+{
+#if defined(GAME_MM)
+    /* What the game does on unpausing. Its number is the normal sky's, so that it also runs under the Ikana storm. */
+    Skybox_Reload(play, SKY_CTX(play), SKYBOX_NORMAL);
+#else
+    const SkyboxFile* file1;
+    const SkyboxFile* file2;
+    u32 vrom;
+    u32 size;
+    int index1;
+    int index2;
+
+    index1 = play->envCtx.skybox1Index;
+    index2 = play->envCtx.skybox2Index;
+    if (index1 >= SKY_FILES || index2 >= SKY_FILES)
+    {
+        /* Can't be. If it ever is, have the game load both again, like after a new scene */
+        play->envCtx.skybox1Index = 99;
+        play->envCtx.skybox2Index = 99;
+        return;
+    }
+
+    /* The same loads as the game's Skybox_Setup makes for a new scene */
+    file1 = &gNormalSkyFiles[index1];
+    file2 = &gNormalSkyFiles[index2];
+    vrom = (u32)file1->file.vromStart;
+    LoadFile(seg[0], vrom, (u32)file1->file.vromEnd - vrom);
+    vrom = (u32)file2->file.vromStart;
+    LoadFile(seg[1], vrom, (u32)file2->file.vromEnd - vrom);
+
+    /* Each texture has half of the colors: which one has the first half depends on the first texture's number */
+    if (!((index1 ^ (index1 >> 2)) & 1))
+    {
+        file1 = file2;
+        file2 = &gNormalSkyFiles[index1];
+    }
+    vrom = (u32)file1->palette.vromStart;
+    size = (u32)file1->palette.vromEnd - vrom;
+    LoadFile(pal, vrom, size);
+    LoadFile((u8*)pal + size, (u32)file2->palette.vromStart, size);
+#endif
+}
+
 /*
  * The sky: the image is loaded over the textures and colors of the game's
  * normal sky, in the game's own buffers. The game loads its sky again when
@@ -393,6 +497,7 @@ static void Pranks_UpdateSky(PlayState* play)
     u32 vrom;
     int buffers;
     int live;
+    int load;
 
     if (sState.skyTimer)
         sState.skyTimer--;
@@ -424,23 +529,45 @@ static void Pranks_UpdateSky(PlayState* play)
 
     if (sState.skyTimer)
     {
-        if (live && !play->envCtx.skyboxDmaState)
+        /*
+         * Not while the game is loading sky files itself, and not before it
+         * loaded both textures once in this scene: its loads would go over
+         * the image, and the two numbers say what to put back when the image
+         * is over. It normally does in the scene's first frames. In MM it
+         * does later, or never, where the sky is covered or not drawn (the
+         * Ikana storm at full strength, rooms without sky).
+         */
+        if (live && !play->envCtx.skyboxDmaState && play->envCtx.skybox1Index < SKY_FILES && play->envCtx.skybox2Index < SKY_FILES)
         {
-            vrom = PRANK_SKY_VROM + sState.skyImage * PRANK_SKY_VROM_STEP;
+            /* What to load: bits 0 and 1 the textures, bit 2 the colors */
+            load = sState.skyReload ? 7 : 0;
             for (int i = 0; i < 2; ++i)
             {
-                if (sState.skyReload || *(u32*)seg[i] != PRANK_SKY_MARK_TEX)
-                    LoadFile(seg[i], vrom, PRANK_SKY_TEX_SIZE);
+                if (*(u32*)seg[i] != PRANK_SKY_MARK_TEX)
+                    load |= 1 << i;
             }
-            if (sState.skyReload || !Pranks_SkyMarked(pal))
-                LoadFile(pal, vrom + PRANK_SKY_TEX_SIZE, PRANK_SKY_PAL_SIZE);
+            if (!Pranks_SkyMarked(pal))
+                load |= 4;
+            if (load)
+            {
+                /* The frame already sent still reads these buffers when it is drawn: it goes first */
+                Sched_FlushTaskQueue();
+                vrom = PRANK_SKY_VROM + sState.skyImage * PRANK_SKY_VROM_STEP;
+                for (int i = 0; i < 2; ++i)
+                {
+                    if (load & (1 << i))
+                        LoadFile(seg[i], vrom, PRANK_SKY_TEX_SIZE);
+                }
+                if (load & 4)
+                    LoadFile(pal, vrom + PRANK_SKY_TEX_SIZE, PRANK_SKY_PAL_SIZE);
+            }
             sState.skyReload = 0;
             sState.skyShown = 1;
         }
     }
     else if (sState.skyShown)
     {
-        /* Over: have the game load its own sky again */
+        /* Over */
         if (!buffers)
         {
             /* A scene without the sky: nothing is left of the image */
@@ -448,14 +575,15 @@ static void Pranks_UpdateSky(PlayState* play)
         }
         else if (live)
         {
-#if defined(GAME_MM)
-            LoadFile(pal, SKY_PAL_VROM, PRANK_SKY_PAL_SIZE);
-#endif
-            play->envCtx.skybox1Index = 99; /* Like a new scene */
-            play->envCtx.skybox2Index = 99;
+            /* Unless a new scene or the game's own reload on unpausing already left nothing of it */
+            if (Pranks_SkyLeft(seg, pal))
+            {
+                Sched_FlushTaskQueue(); /* As above */
+                Pranks_RestoreSky(play, seg, pal);
+            }
             sState.skyShown = 0;
         }
-        /* Else later: the game is paused, or isn't loading its sky right now */
+        /* Else later: the game is paused, or MM is in Twinmold's sandstorm, which is left alone (see above) */
     }
 
 #if defined(GAME_MM)
