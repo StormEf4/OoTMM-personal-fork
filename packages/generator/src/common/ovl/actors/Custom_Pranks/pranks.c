@@ -474,11 +474,11 @@ static void Pranks_RestoreSky(PlayState* play, void** seg, u16* pal)
     /*
      * The colors. Each texture uses one half of them, and its number says
      * which. The second texture's colors go to its half and the first's to
-     * the other half. For the pairs in the game's sky tables, which use
-     * different halves, those are the loads of the game's Skybox_Setup for
-     * a new scene. When both textures use the same half (a jump in time
-     * during a weather change), the second's are in it, as the game's own
-     * loads leave them.
+     * the other half. For the pairs in the game's sky tables (one texture
+     * twice, or two that use different halves), those are the loads of the
+     * game's Skybox_Setup for a new scene. When two different textures use
+     * the same half (a jump in time during a weather change), the second's
+     * are in it, as the game's own loads leave them.
      */
     vrom = (u32)file2->palette.vromStart;
     size = (u32)file2->palette.vromEnd - vrom;
