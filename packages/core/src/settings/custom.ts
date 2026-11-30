@@ -2,9 +2,9 @@
  * Custom settings for this fork.
  *
  * Every setting in CUSTOM_SETTINGS shows up in the generator under the
- * "Custom" page, grouped by its category (see CUSTOM_CATEGORIES), or under a
- * heading inside a page when its category is a section (see CUSTOM_SECTIONS).
- * `spoiler: false` keeps a setting out of the spoiler log.
+ * "Custom" page, grouped by its category (see CUSTOM_CATEGORIES), or in a
+ * titled group inside a page when its category is a section (see
+ * CUSTOM_SECTIONS). `spoiler: false` keeps a setting out of the spoiler log.
  *
  * Boolean and enum settings are also passed to the game automatically as
  * config flags, so C code can read them without any extra wiring:
@@ -24,23 +24,64 @@ const hasOoTMM = (x: any) => x.games === 'ootmm';
 /* Avoid unused warnings when no setting uses a helper yet */
 void hasOoT; void hasMM; void hasOoTMM;
 
-export const CUSTOM_CATEGORIES = [
+/* A page of the Custom tab. `description` is a line shown at the top of the page */
+export type CustomCategory = {
+  key: string;
+  name: string;
+  description?: string;
+};
+
+/*
+ * A titled group of settings inside a Custom page (`parent` is the page's
+ * key) or inside a group of the page (`parent` is that group's key). Only
+ * that one level: the app has no look for a group nested deeper.
+ * `toggle` is the key of the group's own on/off setting: the app shows it as
+ * the group's title instead of `name`, with the other settings below it.
+ * `description` is a line shown under the title.
+ */
+export type CustomSection = {
+  key: string;
+  parent: string;
+  name: string;
+  toggle?: string;
+  description?: string;
+};
+
+export const CUSTOM_CATEGORIES: ReadonlyArray<CustomCategory> = [
   { key: 'custom.general', name: 'General' },
   { key: 'custom.oot', name: 'Ocarina of Time' },
   { key: 'custom.mm', name: "Majora's Mask" },
-  { key: 'custom.versus', name: 'Versus (1v1)' },
-] as const;
+  {
+    key: 'custom.versus',
+    name: 'Versus',
+    description: 'Ways for players to mess with each other, made for 1v1 races. Everything here works through the OoTMM multiplayer client: every player needs Project64-EM and the client connected, like for Multiworld.',
+  },
+];
 
 /*
- * Sections inside a Custom page, each with its own heading below the page's
- * main settings. A setting goes in a section by using the section's key as
- * its category. The pranks have one section per kind (Comedy now, Unsettling
- * later), so each kind keeps its own list of toggles.
+ * The groups inside the Custom pages. A setting goes in a group by using the
+ * group's key as its category. On the Versus page each feature is a group
+ * with its on/off setting as the title, and the pranks have one group per
+ * kind inside it (Comedy now, Unsettling later), so each kind keeps its own
+ * list of toggles.
  */
-export const CUSTOM_SECTIONS = [
-  { key: 'custom.versus.pranks', parent: 'custom.versus', name: 'Pranks' },
-  { key: 'custom.versus.pranks.comedy', parent: 'custom.versus', name: 'Pranks: Comedy' },
-] as const;
+export const CUSTOM_SECTIONS: ReadonlyArray<CustomSection> = [
+  {
+    key: 'custom.versus.shop',
+    parent: 'custom.versus',
+    name: 'Rupee Sabotage Shop',
+    toggle: 'sabotageShop',
+    description: 'A pause menu shop where players spend rupees to send traps and enemies to each other.',
+  },
+  {
+    key: 'custom.versus.pranks',
+    parent: 'custom.versus',
+    name: 'Host Pranks',
+    toggle: 'pranks',
+    description: 'A hidden host menu that plays harmless pranks on the other player. Nothing about the pranks is written to the spoiler log.',
+  },
+  { key: 'custom.versus.pranks.comedy', parent: 'custom.versus.pranks', name: 'Comedy' },
+];
 
 /* Settings with `spoiler: false` are left out of the spoiler log, its settings string included */
 export const customSpoilerHidden = (): string[] => (CUSTOM_SETTINGS as ReadonlyArray<any>).filter(s => s.spoiler === false).map(s => s.key);
@@ -252,7 +293,7 @@ export const CUSTOM_SETTINGS = [
   {
     key: 'sabotageShop',
     name: 'Rupee Sabotage Shop',
-    category: 'custom.versus',
+    category: 'custom.versus.shop',
     type: 'boolean',
     description: 'For two (or more) players connected through the OoTMM multiplayer client: spend your rupees to mess with your rival. Pause, go to the Map page and press L (or C-Up) to open the "Sabotage Shop". Pick an effect with the stick and press A to buy it: the rupees are taken and the effect hits your rival a moment later, with a message saying who sent it. Works on a Singleplayer seed that both players race (one person generates it and the other builds their ROM from the same .ootmm file in Patch mode) and on Multiworld seeds (it hits every other player). Both players need Project64-EM and the OoTMM client running, like for Multiworld. Purchases only go through while the client is connected.',
     default: false,
@@ -260,7 +301,7 @@ export const CUSTOM_SETTINGS = [
   {
     key: 'sabotageEffects',
     name: 'Sabotage Effects',
-    category: 'custom.versus',
+    category: 'custom.versus.shop',
     type: 'set',
     description: 'Which effects the Sabotage Shop sells. Prices are for "Sabotage Prices" at 100%.',
     values: [
@@ -281,7 +322,7 @@ export const CUSTOM_SETTINGS = [
   {
     key: 'sabotagePrices',
     name: 'Sabotage Prices (%)',
-    category: 'custom.versus',
+    category: 'custom.versus.shop',
     type: 'number',
     description: 'Scales every Sabotage Shop price. 100 uses the prices listed in "Sabotage Effects", 50 halves them, 200 doubles them. Prices are capped at 999 rupees.',
     default: 100,
@@ -292,7 +333,7 @@ export const CUSTOM_SETTINGS = [
   {
     key: 'sabotageCooldown',
     name: 'Sabotage Cooldown (seconds)',
-    category: 'custom.versus',
+    category: 'custom.versus.shop',
     type: 'number',
     description: 'How long a player has to wait after buying something in the Sabotage Shop before they can buy again.',
     default: 30,

@@ -4,7 +4,7 @@ A hidden "host" menu that plays harmless pranks on the other player through the 
 
 Pranks come in kinds, each with its own list of toggles in the app. **Comedy** is the first kind (2026-11-28). An **Unsettling** kind is planned: Elijah brings his own ideas for it, so ask him before adding pranks he didn't name.
 
-Settings: Custom > Versus (1v1), under the "Pranks" and "Pranks: Comedy" headings (`packages/core/src/settings/custom.ts`):
+Settings: Custom > Versus, in the "Host Pranks" card, whose title is the on/off toggle and which holds one group per kind of prank ("Comedy" for now) (`packages/core/src/settings/custom.ts`):
 
 | Setting | Key | What it does |
 | --- | --- | --- |
@@ -38,7 +38,7 @@ The voice and the sky carry on when the other player goes between OoT and MM.
 
 Pictures can't be sent while playing (the client only carries a few bytes per message), so they are added when the seed is made and stored in the `.ootmm` patch file.
 
-- In the app: Custom > Versus (1v1) > Pranks: Comedy shows four picture slots when Host Pranks and Custom Sky are on (`packages/gui/src/app/components/custom/PrankSkyPictures.tsx`). Any picture the browser can open works. The app converts it right away and shows one side of the sky as the game will draw it. The pictures are remembered like the other cosmetic files.
+- In the app: Custom > Versus > Host Pranks > Comedy shows four picture slots when Host Pranks and Custom Sky are on (`packages/gui/src/app/components/custom/PrankSkyPictures.tsx`). Any picture the browser can open works. The app converts it right away and shows one side of the sky as the game will draw it. The pictures are remembered like the other cosmetic files.
 - They are stored as hidden cosmetic files `prankSky1` to `prankSky4` (`packages/core/src/cosmetics/custom.ts`, `hidden: true` keeps them off the Cosmetics tab), because that is the app's existing way to keep files and pass them to the generator. Unlike real cosmetics they are read when the seed is made, not when a patch is applied, so the person patching can't change them.
 - From the command line: `cosmetics: { prankSky1: path }` in the config file takes a PNG or an already converted file.
 - Format (`packages/core/src/prank-sky.ts`, `makePrankSky`): the game's own sky format, 0xC200 bytes. Four 128x64 sides then a 128x128 top, one byte per pixel, then 256 RGBA16 colors. The game only draws 125x63 (125x125 for the top) of each face. The picture gets 248 colors (median cut). Colors 0, 1, 128 and 129 are fixed markers and the first four pixels use colors 252 to 255, which is how the game code notices that the game loaded its own sky over the picture.
@@ -63,7 +63,7 @@ MM's game code area is nearly full (see `upstream-sync.md`), so almost none of t
 
 ## Adding a prank
 
-1. Add a toggle in `custom.ts` with `spoiler: false`, `cond: s => s.pranks` and the section of its kind as its category (`custom.versus.pranks.comedy`, or a new section in `CUSTOM_SECTIONS` for a new kind).
+1. Add a toggle in `custom.ts` with `spoiler: false`, `cond: s => s.pranks` and the group of its kind as its category (`custom.versus.pranks.comedy`, or a new group in `CUSTOM_SECTIONS` with `parent: 'custom.versus.pranks'` for a new kind).
 2. Give it a `PRANK_OP_*` number in `include/combo/pranks.h` (below 0x80).
 3. In the module: an entry in the host list (`Pranks_Entries`, `kEntryNames`, `Pranks_MenuUpdate`), a case in `Pranks_Receive`, and its effect from `Pranks_Tick`.
 4. Only if it needs to change game code that an overlay can't reach, add a hook to `patches/pranks.S` inside the `PG_CUSTOM_PRANKS` group, driven by a variable in `src/common/pranks.c`.

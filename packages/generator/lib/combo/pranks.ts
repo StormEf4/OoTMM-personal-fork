@@ -1,5 +1,5 @@
 /*
- * Fork: Host Pranks (Custom > Versus (1v1) > "Host Pranks").
+ * Fork: Host Pranks (Custom > Versus > "Host Pranks").
  *
  * The pranks are a module built like an overlay (src/common/ovl/actors/
  * Custom_Pranks/pranks.c) that the payload loads when PRANKS_INFO says where

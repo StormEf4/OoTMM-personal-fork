@@ -1,5 +1,5 @@
 /*
- * Fork: Custom > Versus (1v1) settings.
+ * Fork: Custom > Versus settings.
  *
  * The Rupee Sabotage Shop (src/common/sabotage.c) reads its effects, prices
  * and cooldown from SABOTAGE_CONFIG. See docs/custom/sabotage-shop.md.

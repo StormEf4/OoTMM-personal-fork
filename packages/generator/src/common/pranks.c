@@ -1,5 +1,5 @@
 /*
- * Fork: Host Pranks (Custom > Versus (1v1) > "Host Pranks").
+ * Fork: Host Pranks (Custom > Versus > "Host Pranks").
  *
  * MM's payload is nearly full, so the pranks themselves live in a module that
  * is built like an actor overlay but loaded here, once, into the custom heap

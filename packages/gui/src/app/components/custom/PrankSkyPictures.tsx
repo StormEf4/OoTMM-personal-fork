@@ -1,6 +1,6 @@
 /*
  * Fork: Host Pranks, the pictures of the "Custom Sky" prank
- * (Custom > Versus (1v1) > Pranks: Comedy). See docs/custom/pranks.md.
+ * (Custom > Versus > Host Pranks > Comedy). See docs/custom/pranks.md.
  *
  * A picture is turned into the game's sky format as soon as it is picked
  * (core/src/prank-sky.ts) and kept with the cosmetic files (prankSky1-4), so
@@ -81,8 +81,8 @@ function Picture({ index }: { index: number }) {
   };
 
   return (
-    <div className="flex flex-col gap-1 w-64">
-      <div className="ux-bg ux-border relative w-64 h-32 overflow-hidden">
+    <div className="flex flex-col gap-1 min-w-0">
+      <div className="ux-bg ux-border relative w-full aspect-[2/1] overflow-hidden">
         <input type="file" accept="image/*" title="Pick a picture" className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" onInput={onInput}/>
         {src
           ? <img src={src} alt="" className="absolute inset-0 w-full h-full pointer-events-none"/>
@@ -102,15 +102,16 @@ export function PrankSkyPictures() {
     return null;
 
   return (
-    <div className="mt-8 flex flex-col gap-4">
+    <div className="mt-2 flex flex-col gap-4">
       <div>
-        <h2 className="font-semibold text-lg">Custom Sky pictures</h2>
-        <p className="opacity-70 max-w-3xl">
+        <h4 className="font-semibold">Custom Sky pictures</h4>
+        <p className="opacity-70 max-w-3xl text-pretty">
           Add up to {PRANK_SKY_MAX} pictures before generating. They are saved in the patch file, so every player who patches with it gets them, and the host picks one in the host menu.
           Each picture is shown on all four sides of the sky, cut to twice as wide as it is tall, with its center square overhead. The previews show one side as the game will draw it: the bottom edge sits on the horizon, so a picture with its subject in the upper half works best. Where the ground doesn't hide it, the game shows a mirror image below the horizon.
         </p>
       </div>
-      <div className="flex flex-wrap gap-4">
+      {/* Four in a row where they fit, two by two otherwise, never bigger than 256 x 128 */}
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 max-w-[33rem] xl:max-w-[67rem]">
         {Array.from({ length: PRANK_SKY_MAX }, (_, i) => <Picture key={i} index={i + 1}/>)}
       </div>
     </div>

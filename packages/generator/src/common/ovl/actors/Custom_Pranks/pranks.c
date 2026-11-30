@@ -1,5 +1,5 @@
 /*
- * Fork: Host Pranks (Custom > Versus (1v1) > "Host Pranks"): the module.
+ * Fork: Host Pranks (Custom > Versus > "Host Pranks"): the module.
  *
  * Not an actor: it is built like an actor overlay so it stays out of the
  * payload (MM's is nearly full), and src/common/pranks.c loads it once per

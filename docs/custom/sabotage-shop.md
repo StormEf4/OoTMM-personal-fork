@@ -2,7 +2,7 @@
 
 A pause menu shop where a player spends rupees to send traps, enemies and other bad effects to the other player. Made for 1v1 races, and it works with any number of players in one session.
 
-Settings: Custom > Versus (1v1) (`packages/core/src/settings/custom.ts`, category `custom.versus`):
+Settings: Custom > Versus, in the "Rupee Sabotage Shop" card, whose title is the on/off toggle (`packages/core/src/settings/custom.ts`, category `custom.versus.shop`):
 
 | Setting | Key | What it does |
 | --- | --- | --- |
