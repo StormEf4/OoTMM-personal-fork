@@ -171,7 +171,7 @@ export class Generator {
 
       for (let i = 0; i < patchfiles.length; i++) {
         const patchfile = patchfiles[i];
-        patchfile.meta['mode'] = versusPatchMode(this.opts.settings); /* Fork: Custom > Versus (1v1) */
+        patchfile.meta['mode'] = versusPatchMode(this.opts.settings); /* Fork: Custom > Versus */
         patchfile.meta['worldId'] = (i + 1);
         for (let team = 0; team < this.opts.settings.teams; ++team) {
           const sessionId = sessionIds[team];

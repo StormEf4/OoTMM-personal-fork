@@ -4,6 +4,13 @@ Every change made in this fork, newest first. Each entry says where the change s
 
 <!-- new entries go below this line -->
 
+## 2026-11-30: Versus tab tidied up and renamed
+
+- Where in the app: Custom > Versus (the tab was "Versus (1v1)")
+- What it does: only the layout of the page changes, every setting keeps its name, its value and what it does. The tab is now called "Versus". Each feature has its own card: "Rupee Sabotage Shop" and "Host Pranks". The on/off toggle of a feature is the card's title, with a line saying what the feature is, and its options sit below it (the shop's effects, prices and cooldown on one row). The prank kinds are groups inside the Host Pranks card: "Comedy" (was the separate heading "Pranks: Comedy") with its three toggles and the Custom Sky pictures; an Unsettling group can go below it later. A line at the top of the page says what every Versus feature needs (Project64-EM and the multiplayer client)
+- For later additions: a group is an entry of `CUSTOM_SECTIONS` in `custom.ts`, which can now have a `toggle` (the setting shown as its title), a `description` and another group as its `parent`. A new Versus feature gets its own group, see `CUSTOMIZING.md`
+- Files: `packages/core/src/settings/custom.ts`, `packages/core/src/settings/index.ts`, `packages/gui/src/app/components/generator/GeneratorCustom.tsx`, `packages/gui/src/app/components/custom/PrankSkyPictures.tsx`, `packages/logic/tests/custom/custom-page.test.ts` (new), `scripts/custom.mts`, `CLAUDE.md`, `CUSTOMIZING.md`, `HANDOFF.md`, `docs/custom/pranks.md`, `docs/custom/sabotage-shop.md`, `docs/custom/multiplayer.md`, and the tab's name in comments of the pranks and shop code
+
 ## 2026-11-29: Sabotage Shop: saving from the pause menu no longer buys an effect
 
 - Where in the app: nothing new. In game: the "Sabotage Shop" page on the pause menu's Map page (Custom > Versus (1v1) > "Rupee Sabotage Shop")

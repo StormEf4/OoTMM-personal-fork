@@ -1,6 +1,6 @@
 /*
  * Fork: Host Pranks, the pictures of the "Custom Sky" prank
- * (Custom > Versus (1v1) > Pranks: Comedy). See docs/custom/pranks.md.
+ * (Custom > Versus > Host Pranks > Comedy). See docs/custom/pranks.md.
  *
  * A picture is turned into the game's sky format as soon as it is picked
  * (core/src/prank-sky.ts) and kept with the cosmetic files (prankSky1-4), so
@@ -102,9 +102,9 @@ export function PrankSkyPictures() {
     return null;
 
   return (
-    <div className="mt-8 flex flex-col gap-4">
+    <div className="mt-2 flex flex-col gap-4">
       <div>
-        <h2 className="font-semibold text-lg">Custom Sky pictures</h2>
+        <h4 className="font-semibold">Custom Sky pictures</h4>
         <p className="opacity-70 max-w-3xl">
           Add up to {PRANK_SKY_MAX} pictures before generating. They are saved in the patch file, so every player who patches with it gets them, and the host picks one in the host menu.
           Each picture is shown on all four sides of the sky, cut to twice as wide as it is tall, with its center square overhead. The previews show one side as the game will draw it: the bottom edge sits on the horizon, so a picture with its subject in the upper half works best. Where the ground doesn't hide it, the game shows a mirror image below the horizon.

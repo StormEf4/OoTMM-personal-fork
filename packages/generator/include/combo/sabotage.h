@@ -2,7 +2,7 @@
 #define COMBO_SABOTAGE_H
 
 /*
- * Fork: Rupee Sabotage Shop (Custom > Versus (1v1) > "Rupee Sabotage Shop").
+ * Fork: Rupee Sabotage Shop (Custom > Versus > "Rupee Sabotage Shop").
  * See src/common/sabotage.c and docs/custom/sabotage-shop.md.
  */
 

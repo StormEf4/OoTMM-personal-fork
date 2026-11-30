@@ -2,7 +2,7 @@
 #define COMBO_PRANKS_H
 
 /*
- * Fork: Host Pranks (Custom > Versus (1v1) > "Host Pranks").
+ * Fork: Host Pranks (Custom > Versus > "Host Pranks").
  * See src/common/pranks.c, src/common/ovl/actors/Custom_Pranks/pranks.c and
  * docs/custom/pranks.md.
  */

@@ -30,13 +30,13 @@ Then, any time:
 
 Run `pnpm custom:add` and answer the questions: which game, the name, the description, and the kind of control (toggle, drop-down, number or multi-select). It then:
 
-- adds the setting to `packages/core/src/settings/custom.ts`, so it appears on the Custom page under General, Ocarina of Time, Majora's Mask or Versus (1v1);
+- adds the setting to `packages/core/src/settings/custom.ts`, so it appears on the Custom page under General, Ocarina of Time, Majora's Mask or Versus;
 - adds an entry to `CUSTOM_CHANGES.md`;
 - prints the game flag(s) the C code can check.
 
 Restart `pnpm local` (or refresh `pnpm local:ui`) to see it. You can also edit `custom.ts` by hand; its comment at the top explains the format.
 
-A Custom page can also have sections with their own heading (`CUSTOM_SECTIONS` in `custom.ts`): a setting goes in a section by using the section's key as its category, like the pranks under Versus (1v1). A setting with `spoiler: false` is left out of the spoiler log.
+A Custom page can also have titled groups of settings (`CUSTOM_SECTIONS` in `custom.ts`), each drawn as a card. A setting goes in a group by using the group's key as its category. A group can name its on/off setting as its `toggle`: the app then shows that setting as the card's title, with the group's other settings below it. A group can sit inside another group (its `parent` is that group's key) and is then drawn inside the card, under a line. The Versus page works this way: "Rupee Sabotage Shop" (`custom.versus.shop`) and "Host Pranks" (`custom.versus.pranks`) are cards, and "Comedy" (`custom.versus.pranks.comedy`) is a group inside Host Pranks. A new Versus feature gets its own group. `pnpm custom:add` puts a Versus setting on the page itself, above the cards, so change its category to its group by hand. A setting with `spoiler: false` is left out of the spoiler log.
 
 ## Make the setting do something in the game
 
@@ -61,8 +61,8 @@ More reference notes live in `docs/custom/`:
 - [oot-addresses.md](docs/custom/oot-addresses.md): finding OoT 1.0 addresses without the ROM (rebuilt from the decomp), and the rules for hooking the player overlay.
 - [multiplayer.md](docs/custom/multiplayer.md): playing Multiworld and Co-op with this fork: Project64-EM, building every ROM in this app, why the fork's items and bosses stay in sync, and the known limits.
 - [upstream-sync.md](docs/custom/upstream-sync.md): bringing upstream OoTMM into the fork, the spots that conflict every time, and how much game code space (payload) is left.
-- [sabotage-shop.md](docs/custom/sabotage-shop.md): the Rupee Sabotage Shop for 1v1 races (Custom > Versus (1v1)): how to play it on a Singleplayer or Multiworld seed, the effects, how purchases travel through the multiplayer client, and the known limits.
-- [pranks.md](docs/custom/pranks.md): Host Pranks for 1v1 (Custom > Versus (1v1)): the host code and host menu, the Comedy pranks (Hey! Listen! voice, Custom Sky pictures, Navi Message), the module that keeps them out of the nearly full MM code area, how they stay out of the spoiler log, and how to add a prank.
+- [sabotage-shop.md](docs/custom/sabotage-shop.md): the Rupee Sabotage Shop for 1v1 races (Custom > Versus): how to play it on a Singleplayer or Multiworld seed, the effects, how purchases travel through the multiplayer client, and the known limits.
+- [pranks.md](docs/custom/pranks.md): Host Pranks for 1v1 (Custom > Versus): the host code and host menu, the Comedy pranks (Hey! Listen! voice, Custom Sky pictures, Navi Message), the module that keeps them out of the nearly full MM code area, how they stay out of the spoiler log, and how to add a prank.
 - [enemy-shuffle-preview.md](docs/custom/enemy-shuffle-preview.md): the test branch with upstream's enemy randomizer preview: what the fork had to change (Pot God actor id, OoT memory layout, MM code size), how to re-merge upstream's newer preview commits, and what to test.
 
 A custom setting can also use an upstream category when it belongs next to upstream options, as long as it stays in `custom.ts`. The Giant's Mask (OoT) settings use `items.extensions.crossGame.masks`, so they show in Items > Extended Items > Cross-Game Masks with the other masks.

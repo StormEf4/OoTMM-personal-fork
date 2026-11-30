@@ -1,5 +1,5 @@
 /*
- * Fork: Rupee Sabotage Shop (Custom > Versus (1v1) > "Rupee Sabotage Shop").
+ * Fork: Rupee Sabotage Shop (Custom > Versus > "Rupee Sabotage Shop").
  *
  * A page of the pause menu's info screens (Map page, L or C-Up) sells effects
  * for rupees. Buying one sends it through the multiplayer client as a WAL item

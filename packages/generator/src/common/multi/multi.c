@@ -589,7 +589,7 @@ u32 Multi_SabotageId(void)
     return id & 0xffffff;
 }
 
-/* Fork: Versus (1v1). Sends a WAL item entry to a "player" no world uses
+/* Fork: Versus. Sends a WAL item entry to a "player" no world uses
  * (SABOTAGE_TO for the Rupee Sabotage Shop, PRANKS_TO for the pranks). Never
  * waits: fails unless the client is connected and nothing else is waiting to
  * be sent */

@@ -23,7 +23,7 @@ export const CUSTOM_COSMETICS = [{
   default: 'default',
 }, {
   /* Fork: Host Pranks. The pictures of the "Custom Sky" prank are picked on
-   * the Custom page (Versus (1v1) > Pranks: Comedy), not here: `hidden` keeps
+   * the Custom page (Versus > Host Pranks > Comedy), not here: `hidden` keeps
    * them out of the Cosmetics tab. They are stored like the other files. */
   key: 'prankSky1',
   name: 'Prank Sky Picture 1',
