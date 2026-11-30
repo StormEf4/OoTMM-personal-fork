@@ -18,7 +18,7 @@ const ICONS: { [k: string]: TabViewRoute['icon'] } = {
   'custom.versus': LuSwords,
 };
 
-/* What a group shows below its settings, on top of them */
+/* Extra content a group shows below its settings */
 const SECTION_EXTRAS: { [k: string]: () => ComponentChildren } = {
   'custom.versus.pranks.comedy': () => <PrankSkyPictures/>,
 };
@@ -26,14 +26,14 @@ const SECTION_EXTRAS: { [k: string]: () => ComponentChildren } = {
 const settingsIn = (category: string) => (CUSTOM_SETTINGS as ReadonlyArray<{ key: string; category: string }>).filter(s => s.category === category);
 const sectionsIn = (parent: string) => CUSTOM_SECTIONS.filter(s => s.parent === parent);
 
-/* The inside of a group: its settings (but the one shown as its title), what it adds below them, then its own groups */
+/* The inside of a group: its settings (except the one shown as its title), its extra content, then its own groups */
 function SectionBody({ section }: { section: CustomSection }) {
   const settings = settingsIn(section.key).filter(s => s.key !== section.toggle);
   const Extra = SECTION_EXTRAS[section.key];
 
   return <>
     {settings.length > 0 &&
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-4 items-start">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-x-6 gap-y-4 items-start">
         {settings.map(s => <Setting key={s.key} setting={s.key}/>)}
       </div>
     }
@@ -49,7 +49,7 @@ function SectionTitle({ section, level }: { section: CustomSection; level: 2 | 3
       <div role="heading" aria-level={level} className={level === 2 ? 'text-xl font-bold' : 'text-lg font-semibold'}>
         {section.toggle ? <Setting setting={section.toggle}/> : section.name}
       </div>
-      {section.description && <p className="mt-1 max-w-3xl opacity-70">{section.description}</p>}
+      {section.description && <p className="mt-1 max-w-3xl opacity-70 text-pretty">{section.description}</p>}
     </header>
   );
 }
@@ -82,7 +82,7 @@ function CustomCategory({ category }: { category: string }) {
 
   return (
     <main className="p-8 flex flex-col gap-6">
-      {description && <p className="max-w-4xl opacity-70">{description}</p>}
+      {description && <p className="max-w-4xl opacity-70 text-pretty">{description}</p>}
       {hasSettings && <SettingsPanel category={category}/>}
       {!hasSettings && sections.length === 0 && <p className="opacity-70">No custom settings here yet. Run <code>pnpm custom:add</code> to add one.</p>}
       {sections.map(s => <Section key={s.key} section={s}/>)}

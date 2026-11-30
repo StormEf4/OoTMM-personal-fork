@@ -33,7 +33,8 @@ export type CustomCategory = {
 
 /*
  * A titled group of settings inside a Custom page (`parent` is the page's
- * key) or inside another group (`parent` is that group's key).
+ * key) or inside a group of the page (`parent` is that group's key). Only
+ * that one level: the app has no look for a group nested deeper.
  * `toggle` is the key of the group's own on/off setting: the app shows it as
  * the group's title instead of `name`, with the other settings below it.
  * `description` is a line shown under the title.
@@ -70,7 +71,7 @@ export const CUSTOM_SECTIONS: ReadonlyArray<CustomSection> = [
     parent: 'custom.versus',
     name: 'Rupee Sabotage Shop',
     toggle: 'sabotageShop',
-    description: 'A shop on the pause menu where players spend their rupees to send traps and enemies to each other.',
+    description: 'A pause menu shop where players spend rupees to send traps and enemies to each other.',
   },
   {
     key: 'custom.versus.pranks',
