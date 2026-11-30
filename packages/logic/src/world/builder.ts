@@ -113,6 +113,7 @@ type LogicPassWorldState = {
   monitor: Monitor,
   settings: Settings,
   random: Random;
+  settingsListsOnly?: boolean;
   enemyCompatibility?: readonly EnemyPlanCompatibility[];
   resolvedWorldFlags?: readonly ResolvedWorldFlags[];
 };
@@ -170,8 +171,9 @@ class LogicPassWorld {
     const rolledFlags = resolveWorldFlags(this.state.settings, this.state.random);
     const resolvedFlags = this.state.resolvedWorldFlags?.[worldId] ?? rolledFlags;
 
+    const { settings, settingsListsOnly } = this.state;
     let lastMessage = '';
-    const enemyPlan = makeEnemyPlan(this.state.settings, this.state.random, {
+    const enemyPlan = settingsListsOnly ? [] : makeEnemyPlan(settings, this.state.random, {
       compatibility: this.state.enemyCompatibility?.[worldId],
       mqDungeons: new Set(['DT', 'DC', 'JJ', 'Forest', 'Fire', 'Water', 'Spirit', 'Shadow', 'BotW', 'IC', 'GTG', 'Ganon'].filter(key => resolvedFlags.mqDungeons.has(key)))
     }, (message, completed, total) => {

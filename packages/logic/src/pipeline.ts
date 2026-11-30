@@ -65,8 +65,8 @@ function pipeline<State>(state: State): LogicPipeline<State> {
   return new LogicPipeline(state);
 }
 
-export const worldState = async (monitor: Monitor, opts: Options, compatibility: readonly EnemyPlanCompatibility[] = [],
-  attempt = 0, resolvedWorldFlags?: readonly ResolvedWorldFlags[]) => {
+async function buildWorldState(monitor: Monitor, opts: Options, settingsListsOnly: boolean, compatibility: readonly EnemyPlanCompatibility[] = [],
+  attempt = 0, resolvedWorldFlags?: readonly ResolvedWorldFlags[]) {
   const random = new Random();
   const seedKey = [opts.seed.length.toString(16), opts.seed, opts.settings.generateSpoilerLog ? '1' : '0'].join('\0');
   await random.seed(attempt ? seedKey + '\0enemy-compatibility-' + attempt : seedKey);
@@ -75,11 +75,24 @@ export const worldState = async (monitor: Monitor, opts: Options, compatibility:
   return pipeline(state)
     .apply(logicPassConfig)
     .apply(logicPassItemProperties)
-    .apply(state => logicPassWorld({ ...state, enemyCompatibility: compatibility, resolvedWorldFlags }))
+    .apply(state => logicPassWorld({ ...state, settingsListsOnly, enemyCompatibility: compatibility, resolvedWorldFlags }))
     .apply(logicPassFixer)
-    .apply(logicPassWorldTransform)
+    .apply(state => logicPassWorldTransform({ ...state, settingsListsOnly }))
     .exec();
-};
+}
+
+export const worldState = (monitor: Monitor, opts: Options, compatibility: readonly EnemyPlanCompatibility[] = [],
+  attempt = 0, resolvedWorldFlags?: readonly ResolvedWorldFlags[]) =>
+  buildWorldState(monitor, opts, false, compatibility, attempt, resolvedWorldFlags);
+
+/* The item and location lists the app shows for the current settings. No enemies are placed for them:
+ * the lists never needed the enemy plan, and placing enemies takes from 30 seconds to minutes
+ * (ported from upstream's newer enemy shuffle preview). */
+export async function settingsListData(monitor: Monitor, opts: Options) {
+  const { worlds, fixedLocations, pool, itemProperties } = await buildWorldState(monitor, opts, true);
+  const { locations, checkItems } = worlds[0];
+  return { locations, checkItems, fixedLocations, pool, itemProperties };
+}
 
 function enemyCompatibilityRules(world: World, settings: Options['settings']) {
   const expressions = new Map<string, Expr>();

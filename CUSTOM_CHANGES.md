@@ -4,6 +4,13 @@ Every change made in this fork, newest first. Each entry says where the change s
 
 <!-- new entries go below this line -->
 
+## 2026-11-30: Enemy randomizer: generating no longer waits minutes on "Preparing generator…"
+
+- Where in the app: nothing new. Shows with any Enemies option on: the Generate button's "Preparing generator…" step, and the item lists in Starting Items, Plando and Hints
+- What it does: fixes the generator looking stuck on "Preparing generator…" (about 10 minutes for Elijah) with the enemy randomizer on. After every settings change the app rebuilds its lists of items and locations, and since the enemy randomizer was merged that rebuild also placed every enemy: 26 seconds with the two enemy randomizers on, over 2 minutes with every enemy option. The rebuilds run one after another, and a generation waits behind all of them, so flipping a few settings added up to minutes with nothing on screen. The lists now skip placing enemies (0.3 seconds), which is how upstream's newer preview does it (`settingsListData`). The lists of locations are the same as before. With Enemy Souls on, the item lists now offer every soul the enemy randomizer can add (Arwing, Giant Bee, Moth, Garahna, and with Cross-Game Enemies the other game's souls) instead of only the ones of a made-up seed. Seeds themselves are generated exactly as before
+- For later additions: nothing the app shows for the settings may depend on the enemy plan. A new test fails when the lists place enemies
+- Files: `packages/logic/src/pipeline.ts`, `packages/logic/src/world/builder.ts`, `packages/logic/src/world/transform.ts`, `packages/generator/lib/combo/item-pool.ts`, `packages/generator/lib/combo/location-list.ts`, `packages/logic/tests/custom/settings-lists.test.ts` (new), `docs/custom/enemy-shuffle-preview.md`
+
 ## 2026-11-30: Versus tab tidied up and renamed
 
 - Where in the app: Custom > Versus (the tab was "Versus (1v1)")
