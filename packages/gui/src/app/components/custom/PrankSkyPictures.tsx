@@ -105,7 +105,7 @@ export function PrankSkyPictures() {
     <div className="mt-2 flex flex-col gap-4">
       <div>
         <h4 className="font-semibold">Custom Sky pictures</h4>
-        <p className="opacity-70 max-w-3xl">
+        <p className="opacity-70 max-w-3xl text-pretty">
           Add up to {PRANK_SKY_MAX} pictures before generating. They are saved in the patch file, so every player who patches with it gets them, and the host picks one in the host menu.
           Each picture is shown on all four sides of the sky, cut to twice as wide as it is tall, with its center square overhead. The previews show one side as the game will draw it: the bottom edge sits on the horizon, so a picture with its subject in the upper half works best. Where the ground doesn't hide it, the game shows a mirror image below the horizon.
         </p>

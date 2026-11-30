@@ -88,8 +88,8 @@ async function addSetting() {
   const groupAt = (k: string) => groups.find(g => g.key === k);
   const trail = (k: string): string[] => { const g = groupAt(k); return g ? [...trail(g.parent), g.name] : []; };
   const topOf = (k: string): string => { const g = groupAt(k); return g ? topOf(g.parent) : k; };
-  /* The on/off setting of the group, or of the nearest group above it */
-  const toggleOf = (k: string): string | undefined => { const g = groupAt(k); return g ? (g.toggle ?? toggleOf(g.parent)) : undefined; };
+  /* The on/off settings the group hangs on: its own and those of the groups above it, outermost first */
+  const togglesOf = (k: string): string[] => { const g = groupAt(k); return g ? [...togglesOf(g.parent), ...(g.toggle ? [g.toggle] : [])] : []; };
 
   const pageGroups = groups.filter(g => topOf(g.key) === pageKey);
   let category = pageKey;
@@ -100,9 +100,9 @@ async function addSetting() {
     ], pageGroups[0].key);
   }
   const where = ['Custom', page, ...trail(category)].join(' > ');
-  const toggle = toggleOf(category);
-  const toggleName = settings.find(s => s.key === toggle)?.name;
-  const noSpoiler = settings.find(s => s.key === toggle)?.spoiler === false;
+  const toggles = togglesOf(category);
+  const toggleNames = toggles.map(t => `"${settings.find(s => s.key === t)?.name}"`).join(' and ');
+  const noSpoiler = toggles.some(t => settings.find(s => s.key === t)?.spoiler === false);
 
   const name = await ask('Name shown in the app (e.g. "Faster Epona")');
   if (!name) throw new Error('A name is required');
@@ -167,7 +167,7 @@ async function addSetting() {
 
   /* Only available with its game, and while its group is switched on */
   const gameCond = game === 'oot' ? 'hasOoT' : game === 'mm' ? 'hasMM' : null;
-  const cond = toggle ? `(s: any) => ${gameCond ? `${gameCond}(s) && ` : ''}s.${toggle}` : gameCond;
+  const cond = toggles.length ? `(s: any) => ${[...(gameCond ? [`${gameCond}(s)`] : []), ...toggles.map(t => `s.${t}`)].join(' && ')}` : gameCond;
 
   const lines = [
     '{',
@@ -200,9 +200,12 @@ async function addSetting() {
   ]);
 
   console.log(`\nAdded "${name}" to ${where}, and logged it in CUSTOM_CHANGES.md.`);
-  if (toggle) console.log(`It can only be changed while "${toggleName}" is on (its \`cond\`)${noSpoiler ? ', and it stays out of the spoiler log like the rest of that group (`spoiler: false`)' : ''}.`);
+  if (toggles.length) console.log(`It can only be changed while ${toggleNames} ${toggles.length > 1 ? "are" : "is"} on (its \`cond\`)${noSpoiler ? ', and it stays out of the spoiler log like the rest of that group (`spoiler: false`)' : ''}.`);
   if (pageGroups.length && category === pageKey) {
-    console.log(`It sits on the ${page} page itself, above the cards. A new feature gets a group of its own: add one to CUSTOM_SECTIONS in custom.ts with this setting as its \`toggle\`, and use the group's key as the setting's category (see CUSTOMIZING.md, "Add a setting")${game === 'versus' ? '. `pnpm test` fails until then' : ''}.`);
+    const how = type === 'boolean'
+      ? 'add one to CUSTOM_SECTIONS in custom.ts with this setting as its `toggle`, and use the group\'s key as the setting\'s category'
+      : 'add the feature\'s on/off toggle first, add a group to CUSTOM_SECTIONS in custom.ts with that toggle as its `toggle`, and give this setting the group\'s key as category and a `cond` on the toggle';
+    console.log(`It sits on the ${page} page itself, above the cards. A new feature gets a group of its own: ${how} (see CUSTOMIZING.md, "Add a setting")${game === 'versus' ? '. `pnpm test` fails until then' : ''}.`);
   }
   if (flags.length) console.log(`In C, check it with: ${flags.map(f => `Config_Flag(${f})`).join(', ')}`);
   console.log('Restart `pnpm local` (or refresh the page) to see it.');

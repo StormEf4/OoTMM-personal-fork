@@ -23,6 +23,13 @@ const SECTION_EXTRAS: { [k: string]: () => ComponentChildren } = {
   'custom.versus.pranks.comedy': () => <PrankSkyPictures/>,
 };
 
+/*
+ * The settings of a group sit in up to three columns, as many as fit with a
+ * column at least 17rem wide: the longest label then stays on one line, and
+ * a wrapped label would push its input lower than its neighbours.
+ */
+const SETTINGS_COLUMNS = 'repeat(auto-fill, minmax(min(100%, max(17rem, (100% - 3rem) / 3)), 1fr))';
+
 const settingsIn = (category: string) => (CUSTOM_SETTINGS as ReadonlyArray<{ key: string; category: string }>).filter(s => s.category === category);
 const sectionsIn = (parent: string) => CUSTOM_SECTIONS.filter(s => s.parent === parent);
 
@@ -33,7 +40,7 @@ function SectionBody({ section }: { section: CustomSection }) {
 
   return <>
     {settings.length > 0 &&
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-x-6 gap-y-4 items-start">
+      <div className="grid gap-x-6 gap-y-4 items-start" style={{ gridTemplateColumns: SETTINGS_COLUMNS }}>
         {settings.map(s => <Setting key={s.key} setting={s.key}/>)}
       </div>
     }

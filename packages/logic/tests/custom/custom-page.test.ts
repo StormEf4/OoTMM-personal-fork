@@ -49,7 +49,8 @@ test('The settings of a group are only available while its title toggle is on', 
   for (const group of CUSTOM_SECTIONS) {
     if (!group.toggle)
       continue;
-    const off = { ...DEFAULT_SETTINGS, [group.toggle]: false };
+    /* Every other toggle is on, so that a cond on another feature's toggle is caught too */
+    const off = { ...DEFAULT_SETTINGS, ...Object.fromEntries(settings.filter(s => s.type === 'boolean').map(s => [s.key, true])), [group.toggle]: false };
     for (const s of settings.filter(s => below(group.key).includes(s.category) && s.key !== group.toggle)) {
       expect(typeof s.cond, `${s.key} needs a cond on ${group.toggle}`).toBe('function');
       expect(s.cond(off), `${s.key} must be unavailable while ${group.toggle} is off`).toBe(false);
