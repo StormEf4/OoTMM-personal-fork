@@ -469,6 +469,7 @@
 "short_hook_anywhere": "can_hookshot_short && (setting(hookshotAnywhereMm, logical) || magic_hookshot)"
 "hookshot_anywhere": "can_hookshot && (setting(hookshotAnywhereMm, logical) || magic_hookshot)"
 "magic_hookshot": "setting(magicHookshotMm, logical) && has(HOOKSHOT_MAGIC)"
+"has_gun": "setting(gun) && has(GUN)"
 "gs": "soul_gs"
 
 # Enemies

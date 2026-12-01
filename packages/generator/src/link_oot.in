@@ -195,6 +195,7 @@ SkelAnime_Update = 0x8008c9c0;
 Camera_GetCamDir = 0x80049730;
 Matrix_SetTranslateRotateYXZ = 0x800ab510;
 Actor_Noop = 0x80027ef4;
+Npc_UpdateTalking = 0x800271fc;
 
 sinf = 0x800cf470;
 cosf = 0x800d2cd0;

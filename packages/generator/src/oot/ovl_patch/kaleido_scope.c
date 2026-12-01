@@ -1,4 +1,6 @@
 #include <combo.h>
+#include <combo/custom.h>
+#include <combo/gun.h>
 #include <combo/menu.h>
 #include <combo/dma.h>
 #include <combo/item.h>
@@ -212,6 +214,18 @@ static int checkItemToggle(PlayState* play)
                     {
                         removeButtonItem(&gOotSave.info.equips, newItem);
                     }
+                }
+
+                /* Fork: adult Link can hold the Gun but not the slingshot (the toggle also rewrites the stored adult buttons) */
+                if (itemCursor == ITS_OOT_SLINGSHOT && newItem == ITEM_OOT_SLINGSHOT && !Config_Flag(CFG_OOT_AGELESS_SLINGSHOT))
+                {
+                    if (gSave.age == AGE_ADULT)
+                    {
+                        if (wasEquipped)
+                            removeButtonItem(&gOotSave.info.equips, newItem);
+                    }
+                    else
+                        removeButtonItem(&gOotSave.info.adultEquips, newItem);
                 }
 
                 if (itemCursor == ITS_OOT_TRADE_ADULT
@@ -842,6 +856,25 @@ static void OotUpdateHammerSharedSlotAgeReq(PlayState* play)
     }
 }
 
+/* Fork: the slingshot slot also holds the Gun, which both ages can use. Unlike the hammer slot, the slot's age
+ * requirement follows the item the slot shows, so the Gun's icon isn't grayed out for adult Link. */
+#define OOT_SLINGSHOT_SLOT_AGE_REQ_ADDR (0x80829d74 + ITS_OOT_SLINGSHOT)
+
+static u8 sSlingshotSlotAgeReqBackup;
+static u8 sSlingshotSlotAgeReqBackupValid;
+
+static void OotUpdateSlingshotSlotAgeReq(void)
+{
+    u8* ageReq = OverlayAddr(OOT_SLINGSHOT_SLOT_AGE_REQ_ADDR);
+
+    if (!sSlingshotSlotAgeReqBackupValid)
+    {
+        sSlingshotSlotAgeReqBackup = *ageReq;
+        sSlingshotSlotAgeReqBackupValid = 1;
+    }
+    *ageReq = gSave.info.inventory.items[ITS_OOT_SLINGSHOT] == ITEM_OOT_GUN ? OOT_AGE_REQ_NONE : sSlingshotSlotAgeReqBackup;
+}
+
 static u32 sMapPageBgTextures[15];
 
 static s16 KaleidoScope_RepeatOwlWarpStick(s16 stick, s16* timer, s16* state)
@@ -903,6 +936,7 @@ void KaleidoScope_BeforeUpdate(PlayState* play)
     }
 
     OotUpdateHammerSharedSlotAgeReq(play);
+    OotUpdateSlingshotSlotAgeReq();
     if (pauseCtx->state >= PAUSE_STATE_OWLWARP_2 && pauseCtx->state <= PAUSE_STATE_OWLWARP_6)
     {
         pauseCtx->stickAdjX = KaleidoScope_RepeatOwlWarpStick(input->rel.stick_x, &sStickXRepeatTimer, &sStickXRepeatState);
@@ -1892,7 +1926,7 @@ s32 KaleidoScope_BeforeDraw(PlayState* play)
     return 0;
 }
 
-#define CUSTOM_ICON_SLOT_MAX 8
+#define CUSTOM_ICON_SLOT_MAX 9
 
 u32 GetItemTexture(u32 slotId, u8 item, u32 index)
 {
@@ -1930,6 +1964,9 @@ u32 GetItemTexture(u32 slotId, u8 item, u32 index)
         break;
     case ITS_OOT_HAMMER:
         iconSlot = 7;
+        break;
+    case ITS_OOT_SLINGSHOT: /* Fork: the Gun */
+        iconSlot = 8;
         break;
     default:
         iconSlot = -1;
@@ -2013,7 +2050,7 @@ static u8 GetNextItem(u32 slot, s32* outTableIndex)
     return ITEM_NONE;
 }
 
-#define MAX_CUSTOM_VERTEX 6
+#define MAX_CUSTOM_VERTEX 7 /* Fork: +1 for the slingshot/Gun slot */
 
 /* Vertex buffers. */
 static Vtx gVertexBufs[(4 * MAX_CUSTOM_VERTEX) * 2];
@@ -2026,6 +2063,7 @@ static Vtx* gVertex[MAX_CUSTOM_VERTEX] = {
     &gVertexBufs[(4 * 3) * 2],
     &gVertexBufs[(4 * 4) * 2],
     &gVertexBufs[(4 * 5) * 2],
+    &gVertexBufs[(4 * 6) * 2],
 };
 
 static Vtx* GetVtxBuffer(PlayState* play, u32 vertIdx, u32 slot) {
@@ -2143,6 +2181,17 @@ void KaleidoScope_LoadItemName(void* dst, s16 id)
     case ITEM_OOT_MASK_DEKU:      mmItem = ITEM_MM_MASK_DEKU; break;
     case ITEM_OOT_MASK_GORON_MM_TRANSFORM: mmItem = ITEM_MM_MASK_GORON; break;
     case ITEM_OOT_MASK_ZORA_MM_TRANSFORM:  mmItem = ITEM_MM_MASK_ZORA; break;
+    }
+
+    if (itemId == ITEM_OOT_GUN)
+    {
+        /* Fork: the Gun */
+        void* src = comboCacheGetFile(CUSTOM_GUN_TEXT_ADDR);
+        if (src)
+            memcpy(dst, src, 0x400);
+        else
+            memset(dst, 0, 0x400);
+        return;
     }
 
     if (mmItem != ITEM_NONE)
@@ -2471,6 +2520,12 @@ void KaleidoScope_CustomDrawAmmoCount(PauseContext* pauseCtx, GraphicsContext* g
         itemQuad = ITEM_BOMBCHU_10;
         canEquip = 1;
         break;
+    case ITEM_OOT_GUN: /* Fork: the Gun's bullets */
+        ammo = gOotExtraAmmo.gunBullets;
+        maxAmmo = GUN_BULLETS_MAX;
+        itemQuad = ITEM_SLINGSHOT;
+        canEquip = 1;
+        break;
     default:
         return;
     }
@@ -2522,6 +2577,7 @@ void KaleidoScope_DrawAmmoCountWrapper(PauseContext* pauseCtx, GraphicsContext* 
     {
     case ITEM_OOT_POWDER_KEG:
     case ITEM_OOT_BOMBCHU_10:
+    case ITEM_OOT_GUN:
         KaleidoScope_CustomDrawAmmoCount(pauseCtx, gfxCtx, item);
         break;
     default:

@@ -188,6 +188,9 @@ export const customFiles = async (): Promise<{[k: string]: Uint8Array}> => ({
   SONG_TAG_NOCTURNE: await png('song_tags/nocturne', 'ia8'),
   SONG_TAG_REQUIEM: await png('song_tags/requiem', 'ia8'),
   SONG_TAG_PRELUDE: await png('song_tags/prelude', 'ia8'),
+  /* Fork: the Gun's pause menu icon and item name (docs/custom/gun.md) */
+  GUN_ICON: await png('gun_icon', 'rgba32'),
+  GUN_TEXT: await png('gun_text', 'ia4'),
 });
 
 export const customAssetsKeep = async (): Promise<{[k: string]: Uint8Array}> => ({

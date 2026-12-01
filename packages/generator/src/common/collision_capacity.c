@@ -1,4 +1,5 @@
 #include <combo.h>
+#include <combo/gun.h>
 
 #define COLLIDER_CAPACITY 512
 
@@ -209,7 +210,10 @@ void comboCollisionDamage(PlayState* play, CollisionCheckContext* ctx)
     {
         Collider* col = colliders[i];
         if (col && !(col->acFlags & AC_NO_DAMAGE))
+        {
             gCollisionDamage[col->shape](play, ctx, col);
+            Gun_ApplyHit(col); /* Fork: the Gun one-shots enemies */
+        }
     }
 }
 

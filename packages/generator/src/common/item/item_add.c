@@ -1,4 +1,5 @@
 #include <combo.h>
+#include <combo/gun.h>
 #include <combo/item.h>
 #include <combo/sr.h>
 #include <combo/souls.h>
@@ -541,7 +542,8 @@ static void addSeedsRawOot(u8 count)
     if (gOotSave.info.inventory.upgrades.bulletBag == 0)
         return;
     max = kMaxSeeds[gOotSave.info.inventory.upgrades.bulletBag];
-    addAmmoOot(ITS_OOT_SLINGSHOT, ITEM_OOT_SLINGSHOT, max, count);
+    /* Fork: picking up seeds keeps the Gun in the slot if it is there */
+    addAmmoOot(ITS_OOT_SLINGSHOT, gOotSave.info.inventory.items[ITS_OOT_SLINGSHOT] == ITEM_OOT_GUN ? ITEM_OOT_GUN : ITEM_OOT_SLINGSHOT, max, count);
     BITMAP16_SET(gOotSave.info.eventsItem, EV_OOT_ITEM_DEKU_SEEDS);
 }
 
@@ -2541,6 +2543,28 @@ static int addItemSaveFlag(PlayState* play, u8 itemId, s16 gi, u16 param)
     return 0;
 }
 
+/*
+ * Fork: the Gun. param 0 = OoT, 1 = MM. It comes with an empty pouch: bullets are only sold (OoT Market beggar,
+ * MM bank man). It shares the slingshot slot in OoT and the bow/slingshot slot in MM.
+ */
+static int addItemGun(PlayState* play, u8 itemId, s16 gi, u16 param)
+{
+    if (param == GUN_GAME_OOT)
+    {
+        SaveFlag_Set(SAVE_FLAG_GUN_OOT);
+        if (gOotSave.info.inventory.items[ITS_OOT_SLINGSHOT] == ITEM_NONE)
+            gOotSave.info.inventory.items[ITS_OOT_SLINGSHOT] = ITEM_OOT_GUN;
+    }
+    else
+    {
+        SaveFlag_Set(SAVE_FLAG_GUN_MM);
+        if (gMmSave.info.inventory.items[ITS_MM_BOW] == ITEM_NONE)
+            gMmSave.info.inventory.items[ITS_MM_BOW] = ITEM_MM_GUN;
+    }
+    return 0;
+}
+
+
 static const AddItemFunc kAddItemHandlers[] = {
     addItemRupeesOot,
     addItemRupeesMm,
@@ -2670,6 +2694,7 @@ static const AddItemFunc kAddItemHandlers[] = {
     addItemGibdoSpookyMm,
     addItemFierceDeityAdult,
     addItemSaveFlag,
+    addItemGun,
 };
 
 _Static_assert(ARRAY_COUNT(kAddItemHandlers) == IA_MAX, "kAddItemHandlers length is wrong");

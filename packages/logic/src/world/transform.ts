@@ -1873,6 +1873,14 @@ class LogicPassWorldTransform {
       this.addItem(Items.MM_HOOKSHOT_MAGIC);
     }
 
+    /* Add the Gun (custom fork item), one in each game */
+    if (settings.gun) {
+      if (settings.games !== 'mm')
+        this.addItem(Items.OOT_GUN);
+      if (settings.games !== 'oot')
+        this.addItem(Items.MM_GUN);
+    }
+
     /* Add Infinite Magic (custom fork item): a third progressive Magic Upgrade, or its own item */
     if (settings.infiniteMagic !== 'off') {
       const hasOot = settings.games !== 'mm';

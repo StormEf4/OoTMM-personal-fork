@@ -442,6 +442,7 @@
 "hookshot_anywhere": "can_hookshot && (setting(hookshotAnywhereOot, logical) || magic_hookshot)"
 "longshot_anywhere": "can_longshot && (setting(hookshotAnywhereOot, logical) || magic_hookshot)"
 "magic_hookshot": "setting(magicHookshotOot, logical) && has(HOOKSHOT_MAGIC)"
+"has_gun": "setting(gun) && has(GUN)"
 "evade_gerudo": "can_use_bow || can_hookshot || has(GERUDO_CARD) || can_use_mask_stone"
 "break_hive_with_slingbow": "setting(bowSlingshotBreakHives) && (can_use_bow || can_use_slingshot)"
 "break_hive_low": "can_collect_distance || has_bombs || (has_bombchu && trick(OOT_HIVE_BOMBCHU)) || break_hive_with_slingbow"

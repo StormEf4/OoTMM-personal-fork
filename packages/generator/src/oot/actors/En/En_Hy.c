@@ -1,5 +1,6 @@
 #include <combo.h>
 #include <combo/item.h>
+#include <combo/gun.h>
 
 void EnHy_GiveItem(Actor* actor, PlayState* play, s16 gi, float a, float b)
 {
@@ -64,7 +65,8 @@ void EnHy_OfferBuyBottledItem(Actor* this, PlayState* play)
             default:
                 if (Player_GetMask(play) == 0) /* PLAYER_MASK_NONE */
                 {
-                    this->messageId = 0x70ED;
+                    /* Fork: with the Gun, he offers bullets (0x700C becomes the offer, see EnHy_TalkedTo) */
+                    this->messageId = Gun_IsOwned() ? 0x700C : 0x70ED;
                 }
                 break;
             }
@@ -143,3 +145,82 @@ void EnHy_ExchangeItemForRupees()
 }
 
 PATCH_CALL(0x80ae5c1c, EnHy_ExchangeItemForRupees)
+
+/*
+ * Fork: once Link owns the Gun, the kneeling beggar in the Market also sells bullets, always 10 for 80 Rupees
+ * (never shuffled or repriced). When Link talks to him (A, no bottle presented, no mask), his text is 0x700C and it
+ * becomes the offer (EnHy_OfferBuyBottledItem picks 0x700C instead of 0x70ED once Link owns the Gun). Selling him
+ * bottles by presenting them is unchanged.
+ */
+#define ENHY_TEXT_BEGGAR 0x700C
+
+static u8 sBulletOffer;
+
+s32 Npc_UpdateTalking(PlayState* play, Actor* actor, s16* talkState, f32 interactRange, void* getTextId, void* updateTalkState);
+
+void EnHy_TalkedTo(Actor* this, PlayState* play, s16 textId)
+{
+    char* b;
+
+    sBulletOffer = 0;
+    if (textId != ENHY_TEXT_BEGGAR || (this->params & 0x7f) != 5 || !Gun_IsOwned())
+        return;
+
+    sBulletOffer = 1;
+    b = play->msgCtx.font.msgBuf;
+    comboTextAppendHeader(&b);
+    comboTextAppendStr(&b, "Psst... I've got bullets for that" TEXT_NL "gun of yours. " TEXT_COLOR_RED "10 bullets" TEXT_CZ " for " TEXT_COLOR_RED "80 Rupees");
+    comboTextAppendClearColor(&b);
+    comboTextAppendStr(&b, "?" TEXT_NL TEXT_COLOR_GREEN TEXT_CHOICE2 "Buy" TEXT_NL "No thanks" TEXT_END);
+}
+
+static void EnHy_BulletOfferUpdate(PlayState* play)
+{
+    char* b;
+
+    if (play->msgCtx.textId != ENHY_TEXT_BEGGAR)
+    {
+        sBulletOffer = 0;
+        return;
+    }
+    if (Message_GetState(&play->msgCtx) != 4 || !Message_ShouldAdvance(play))
+        return;
+    sBulletOffer = 0;
+    if (play->msgCtx.choiceIndex != 0)
+    {
+        Message_Close(play);
+        return;
+    }
+
+    DisplayTextBox2(play, 0x85);
+    if (Gun_Bullets() >= GUN_BULLETS_MAX)
+    {
+        comboTextMessageCantBuy(play, 0);
+        return;
+    }
+    if (gSave.info.playerData.rupees < GUN_BULLETS_PRICE)
+    {
+        comboTextMessageNoRupees(play, 0);
+        return;
+    }
+    AddRupeesRaw(-GUN_BULLETS_PRICE);
+    Gun_AddBullets(GUN_BULLETS_SHOP);
+    PlaySound(NA_SE_SY_GET_ITEM);
+    b = play->msgCtx.font.msgBuf;
+    comboTextAppendHeader(&b);
+    comboTextAppendStr(&b, "Heh heh... pleasure doing" TEXT_NL "business. Here are your " TEXT_COLOR_RED "bullets");
+    comboTextAppendClearColor(&b);
+    comboTextAppendStr(&b, "." TEXT_END);
+}
+
+s32 EnHy_UpdateTalking(PlayState* play, Actor* actor, s16* talkState, f32 interactRange, void* getTextId, void* updateTalkState)
+{
+    s32 ret;
+
+    ret = Npc_UpdateTalking(play, actor, talkState, interactRange, getTextId, updateTalkState);
+    if (sBulletOffer && (actor->params & 0x7f) == 5)
+        EnHy_BulletOfferUpdate(play);
+    return ret;
+}
+
+PATCH_CALL(0x80ae6404, EnHy_UpdateTalking);

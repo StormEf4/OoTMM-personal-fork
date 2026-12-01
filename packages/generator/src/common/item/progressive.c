@@ -90,7 +90,8 @@ static s16 progressiveBowMm(void)
 
 static s16 progressiveSlingshotOot(void)
 {
-    if (gOotSave.info.inventory.items[ITS_OOT_SLINGSHOT] == ITEM_NONE)
+    /* Fork: the slot can hold the Gun before the slingshot, so check the bag rather than the slot */
+    if (gOotSave.info.inventory.upgrades.bulletBag == 0)
         return GI_OOT_SLINGSHOT;
     switch (gOotSave.info.inventory.upgrades.bulletBag)
     {

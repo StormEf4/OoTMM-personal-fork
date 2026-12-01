@@ -81,6 +81,7 @@ void Sram_SaveEndOfCycle(PlayState* play)
         for (int i = 0; i < 24; ++i)
             gSave.info.inventory.ammo[i] = 0;
         gMmExtraAmmo.slingshotSeeds = 0;
+        gMmExtraAmmo.gunBullets = 0; /* Fork: the Gun */
 
         /* Reset rupees */
         gSave.info.playerData.rupees = 0;

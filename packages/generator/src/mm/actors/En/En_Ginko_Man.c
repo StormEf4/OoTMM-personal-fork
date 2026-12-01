@@ -1,6 +1,7 @@
 #include <combo.h>
 #include <combo/item.h>
 #include <combo/player.h>
+#include <combo/gun.h>
 
 #define SET_HANDLER(a, h)   do { *(void**)(((char*)(a)) + 0x188) = (h); } while (0)
 #define BANK_MAX            99999
@@ -13,10 +14,18 @@ static const u16 kRequiredRupeeReward[] = { 200, 500, 1000 };
 
 static void EnGinkoMan_CheckRewardHandler(Actor* this, PlayState* play);
 static void EnGinkoMan_DefaultHandler(Actor* this, PlayState* play);
+static s32 EnGinkoMan_CurrentRupees(void);
+
+/* Fork: once Link owns the Gun, the bank man also sells bullets (10 for 80 Rupees, never shuffled or repriced). */
+static int EnGinkoMan_SellsBullets(void)
+{
+    return Gun_IsOwned();
+}
 
 static void EnGinkoMan_DisplayMainBox(Actor* this, PlayState* play)
 {
     char* b;
+    int bullets;
 
     PlayerDisplayTextBox(play, 0x44c, this);
     b = play->msgCtx.font.textBuffer.schar;
@@ -31,7 +40,16 @@ static void EnGinkoMan_DisplayMainBox(Actor* this, PlayState* play)
     comboTextAppendStr(&b, gSave.info.bankRupees == BANK_MAX ? TEXT_COLOR_RED : TEXT_COLOR_GREEN);
     comboTextAppendStr(&b, " Deposit" TEXT_NL);
     comboTextAppendStr(&b, gSave.info.bankRupees <= BANK_FEE ? TEXT_COLOR_RED : TEXT_COLOR_GREEN);
-    comboTextAppendStr(&b, " Withdraw" TEXT_NL TEXT_COLOR_GREEN " Cancel" TEXT_END);
+    comboTextAppendStr(&b, " Withdraw" TEXT_NL);
+    if (!EnGinkoMan_SellsBullets())
+    {
+        comboTextAppendStr(&b, TEXT_COLOR_GREEN " Cancel" TEXT_END);
+        return;
+    }
+    /* Only three choices fit in a box: the third buys bullets, and B still cancels */
+    bullets = Gun_Bullets();
+    comboTextAppendStr(&b, (bullets >= GUN_BULLETS_MAX || EnGinkoMan_CurrentRupees() < GUN_BULLETS_PRICE) ? TEXT_COLOR_RED : TEXT_COLOR_GREEN);
+    comboTextAppendStr(&b, " Buy 10 bullets (80 Rupees)" TEXT_END);
 }
 
 static int EnGinkoMan_ButtonPress(PlayState* play)
@@ -208,9 +226,24 @@ static void EnGinkoMan_MainBoxHandler(Actor* this, PlayState* play)
         action = play->msgCtx.choiceIndex;
         break;
     case B_BUTTON:
-        action = 2;
+        action = 3;
         break;
     default:
+        return;
+    }
+
+    if (action == 2 && EnGinkoMan_SellsBullets())
+    {
+        if (Gun_Bullets() >= GUN_BULLETS_MAX || EnGinkoMan_CurrentRupees() < GUN_BULLETS_PRICE)
+        {
+            PlaySound(NA_SE_SY_ERROR);
+            EnGinkoMan_DisplayMainBox(this, play);
+            return;
+        }
+        AddRupeesRaw(-GUN_BULLETS_PRICE);
+        Gun_AddBullets(GUN_BULLETS_SHOP);
+        PlaySound(NA_SE_SY_GET_ITEM);
+        EnGinkoMan_DisplayMainBox(this, play);
         return;
     }
 
@@ -225,6 +258,7 @@ static void EnGinkoMan_MainBoxHandler(Actor* this, PlayState* play)
         SET_HANDLER(this, EnGinkoMan_TransferHandler);
         break;
     case 2:
+    case 3:
         Message_Close(play);
         SET_HANDLER(this, EnGinkoMan_DefaultHandler);
         break;

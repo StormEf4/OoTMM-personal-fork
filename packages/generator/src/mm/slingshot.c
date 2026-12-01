@@ -5,6 +5,7 @@
 #include <combo/math.h>
 #include <combo/global.h>
 #include <combo/common/animation.h>
+#include <combo/gun.h>
 #include <assets/mm/objects/gameplay_keep.h>
 #include "../../src/mm/ovl/actors/Custom_SlingshotProjectile/Custom_SlingshotProjecticle.h"
 
@@ -194,6 +195,10 @@ s32 Player_GetSlingshotAmmo(PlayState* play, Player* this, s32* itemPtr, s32* ty
     *itemPtr = ITEM_MM_SLINGSHOT;
     *typePtr = ACTOR_CUSTOM_SLINGSHOT_PROJECTILE;
 
+    /* Fork: the Gun fires like the slingshot, with its own bullets */
+    if (this->heldItemId == ITEM_MM_GUN)
+        return Gun_Bullets();
+
     return MM_GetSlingshotAmmo();
 }
 
@@ -283,7 +288,13 @@ s32 Player_FireHeldSlingshotSeed(PlayState* play, Player* this)
 
     if (this->heldActor != NULL)
     {
-        if (MM_GetSlingshotAmmo() > 0)
+        if (this->heldItemId == ITEM_MM_GUN)
+        {
+            Gun_AddBullets(-1);
+            PlaySound(NA_SE_SY_START_SHOT);
+            Gun_MarkBullet(this->heldActor);
+        }
+        else if (MM_GetSlingshotAmmo() > 0)
         {
             MM_SetSlingshotAmmo(MM_GetSlingshotAmmo() - 1);
         }
@@ -415,4 +426,4 @@ s32 Player_CheckSlingshotReadyOrStart(Player* this, PlayState* play) {
     }
 
     return true;
-}
+}

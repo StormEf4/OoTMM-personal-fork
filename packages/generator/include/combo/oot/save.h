@@ -436,7 +436,7 @@ OotExtraItems;
 typedef struct
 {
     s8 kegAmmo;
-    s8 unused0;
+    s8 gunBullets; /* Fork: the Gun */
     s8 unused1;
     s8 unused2;
 }
