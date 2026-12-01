@@ -43,7 +43,6 @@ static f32 FighterPointDistance(Actor* a, Vec3f* b)
 #define NA_SE_SY_TRE_BOX_APPEAR 0x4807
 
 #define ACTOR_EN_GELDB 0x197
-#define NAVI_ENEMY_GERUDO_THIEF 0xff
 #define damageReaction damageEffect
 #define yDistToPlayer yDistanceFromLink
 #define Gfx_SetupDL_25Opa Gfx_SetupDL25_Opa
@@ -369,6 +368,7 @@ void EnGeldB_SetupAction(EnGeldB* this, EnGeldBActionFunc actionFunc) {
 }
 
 void EnGeldB_Init(Actor* thisx, PlayState* play) {
+    comboRegisterEnemyHint(NAVI_ENEMY_GERUDO_THIEF, 0x93b3ec, 100);
 
     EffectBlureInit1 blureInit;
     EnGeldB* this = (EnGeldB*)thisx;

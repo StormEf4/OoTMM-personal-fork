@@ -7,14 +7,14 @@
 #include <combo/play.h>
 #include <combo/time.h>
 
-#define GOLD_CHOICE_AIR    1
-
 typedef struct
 {
-    u16 scene, reward, id, params, flags, operation;
+    u16 scene, reward, id, params, operation;
+    Vec3s anchor;
 } GoldChoice;
 
-_Static_assert(sizeof(GoldChoice) == 12, "Gold choice ABI");
+_Static_assert(sizeof(GoldChoice) == 16, "Gold choice ABI");
+_Static_assert(sizeof(Vec3s) == 6, "Gold anchor ABI");
 
 typedef struct GoldMonitor
 {
@@ -33,9 +33,9 @@ static GoldMonitor* sMonitors;
 static u32 sChoicesVrom __attribute__((section(".data"))) = 0;
 static int sSpawning;
 #if defined(GAME_OOT)
-EXPORT_SYMBOL(ENEMY_GOLD_CHOICES_OOT_V1, sChoicesVrom);
+EXPORT_SYMBOL(ENEMY_GOLD_CHOICES_OOT_V2, sChoicesVrom);
 #else
-EXPORT_SYMBOL(ENEMY_GOLD_CHOICES_MM_V1, sChoicesVrom);
+EXPORT_SYMBOL(ENEMY_GOLD_CHOICES_MM_V2, sChoicesVrom);
 #endif
 int comboEnemyGoldSpawning(void)
 {
@@ -63,9 +63,9 @@ static int goldLookup(PlayState* play, u16 params, GoldChoice* result)
 #endif
     DmaEntry file;
     u32 header[2];
-    if (!sChoicesVrom || !comboDmaLookup(&file, sChoicesVrom) || file.vstart != sChoicesVrom || file.pend ||
+    if (!sChoicesVrom || !comboDmaLookup(&file, sChoicesVrom) || file.vstart != sChoicesVrom || file.pend || file.vend < file.vstart ||
         file.vend - file.vstart < 8 || comboDmaLoadFilePartial(header, sChoicesVrom, 0, 8) != 8 ||
-        header[0] != 0x45475331 || header[1] > (file.vend - file.vstart - 8) / sizeof(*result))
+        header[0] != 0x45475332 || header[1] > (file.vend - file.vstart - 8) / sizeof(*result))
         return 0;
 
     u32 low = 0, high = header[1];
@@ -118,8 +118,11 @@ static void goldUpdate(Actor* actor, PlayState* play)
     }
     if (comboEnemyFamilyRewardReady(&m->family))
     {
-        Vec3f pos = GET_PLAYER(play)->actor.world.pos;
-        Actor_EnItem00* item = EnItem00_DropGoldReward(play, &pos, m->choice.scene, m->choice.reward);
+        Player* player = GET_PLAYER(play);
+        if (player->stateFlags1 & PLAYER_ACTOR_STATE_CUTSCENE_FROZEN)
+            return;
+
+        Actor_EnItem00* item = EnItem00_DropGoldReward(play, &player->actor.world.pos, m->choice.scene, m->choice.reward);
         if (item)
         {
             PlaySound(NA_SE_SY_KINSTA_MARK_APPEAR);
@@ -138,33 +141,9 @@ static void goldUpdate(Actor* actor, PlayState* play)
     if (((u16)actor->params >> 13) == 2 && IS_DAY)
         return;
 #endif
-    Vec3f pos = actor->world.pos;
-#if defined(GAME_MM)
-    if (m->choice.scene == 0x28)
-    {
-        switch (m->choice.reward)
-        {
-        case 14: pos = (Vec3f){ -83.f, -98.f, -1690.f }; break;
-        case 2: pos = (Vec3f){ -810.f, 276.f, -720.f }; break;
-        case 3: pos = (Vec3f){ -780.f, 210.f, -1310.f }; break;
-        }
-    }
-#endif
-    if (!comboEnemyFindFloor(play, actor, &pos, (m->choice.flags & GOLD_CHOICE_AIR) ? 40.f : 0.f, 50, 0) &&
-        !comboEnemyFindFloor(play, actor, &pos, (m->choice.flags & GOLD_CHOICE_AIR) ? 40.f : 0.f, 150, 0))
-        pos = actor->world.pos;
-    if (!(m->choice.flags & GOLD_CHOICE_AIR))
-    {
-        Actor probe = { 0 };
-        probe.world.pos = probe.prevPos = pos;
-        probe.scale = (Vec3f){ 1.f, 1.f, 1.f };
-        Actor_UpdateBgCheckInfo(play, &probe, 40.f, 32.f, 0.f, UPDBGCHECKINFO_FLAG_WALL);
-        pos.x = probe.world.pos.x;
-        pos.z = probe.world.pos.z;
-    }
     int previous = sSpawning;
     sSpawning = 1;
-    ActorEntry entry = { .id = m->choice.id, .pos = { pos.x, pos.y, pos.z }, .params = m->choice.params };
+    ActorEntry entry = { .id = m->choice.id, .pos = m->choice.anchor, .params = m->choice.params };
 #if defined(GAME_MM)
     entry.rot = (Vec3s){ 7, 0x7f, 0x7f };
 #else
@@ -188,7 +167,8 @@ static void goldUpdate(Actor* actor, PlayState* play)
         return;
     }
     target->room = actor->room;
-    Actor_ChangeCategory(play, &play->actorCtx, target, ACTORCAT_NPC);
+    if (target->category == ACTORCAT_ENEMY)
+        Actor_ChangeCategory(play, &play->actorCtx, target, ACTORCAT_BOSS);
 
 }
 

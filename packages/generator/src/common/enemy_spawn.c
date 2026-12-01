@@ -13,6 +13,7 @@
 #include <combo/global.h>
 #include <combo/souls.h>
 #include <combo/enemy_native.h>
+#include <combo/enemy_debris.h>
 
 typedef struct
 {
@@ -652,8 +653,12 @@ static int enemyTailChildRequest(Actor* owner, s16 id, s16 rx, s16 ry, s16 rz, s
 }
 #endif
 
-static int enemyHasSoul(const ForeignEnemyRegistration* registration)
+static int enemyHasSoul(const ForeignEnemyRegistration* registration, s16 actorId, u16 params)
 {
+#if defined(GAME_MM)
+    if (actorId == FOREIGN_ENEMY_ACTOR_BASE + 0x25 && params == 0xfffe)
+        return comboHasSoulMm(GI_MM_SOUL_ENEMY_DINOLFOS);
+#endif
     if (!registration->soulGi)
         return 1;
     return
@@ -665,12 +670,12 @@ static int enemyHasSoul(const ForeignEnemyRegistration* registration)
     ;
 }
 
-int comboEnemyForeignSoulCheck(s16 actorId)
+int comboEnemyForeignSoulCheck(s16 actorId, u16 params)
 {
     ForeignEnemyRegistration registration;
     if (!enemyLookupRegistration(actorId, &registration))
         return -1;
-    return enemyHasSoul(&registration);
+    return enemyHasSoul(&registration, actorId, params);
 }
 
 static Actor* enemySpawnRegistered(ActorContext* actorCtx, PlayState* play, s16 actorId,
@@ -687,6 +692,9 @@ static Actor* enemySpawnRegistered(ActorContext* actorCtx, PlayState* play, s16 
     s32 objectSlot;
     u32 previousSegment;
     int allocationFailed, previousLackSoul;
+
+    if (!comboEnemyDebrisActorAllowed(actorCtx, actorId, params))
+        return NULL;
 
     if (!comboIsForeignEnemyActor(actorId) || !enemyLookupRegistration(actorId, &registration))
     {
@@ -743,13 +751,11 @@ static Actor* enemySpawnRegistered(ActorContext* actorCtx, PlayState* play, s16 
     if (actorId == 0xd15 && (params == 0x817f || params == 0x827f || params == 0x837f))
     {
         Actor* owner = comboEnemyCurrentActor();
-        if (split || parent || !owner || owner->id != actorId || (u16)owner->params != 0x807f ||
-            comboEnemyCurrentCallback() != 2)
-        {
-
+        if (!split && !parent && owner && owner->id == actorId && (u16)owner->params == 0x807f &&
+            comboEnemyCurrentCallback() == 2)
+            registration.flags &= ~FOREIGN_ENEMY_ROOT;
+        else if (params == 0x837f)
             goto rejected;
-        }
-        registration.flags &= ~FOREIGN_ENEMY_ROOT;
     }
     if (actorId == 0xd8e)
     {
@@ -876,7 +882,7 @@ static Actor* enemySpawnRegistered(ActorContext* actorCtx, PlayState* play, s16 
     }
 
     comboEnemySoulPreviewGateBegin();
-    int soulAllowed = debugSpawn || inheritedSoul || enemyHasSoul(&registration);
+    int soulAllowed = debugSpawn || inheritedSoul || enemyHasSoul(&registration, actorId, params);
     if (!comboEnemySoulPreviewGate(play, 1 - ENEMY_NATIVE_GAME, actorId - FOREIGN_ENEMY_ACTOR_BASE, params, x, y, z, ry, soulAllowed))
     {
         if (registration.flags & FOREIGN_ENEMY_ROOT)
@@ -1038,7 +1044,16 @@ static Actor* enemyBioBabaMember(ActorContext* ctx, PlayState* play, Actor* pare
                  (owner->params == 3 && params == 4) ||
                  (owner->params == 4 && params >= 10 && params < 24));
     if (valid && play && ctx == &play->actorCtx && play->roomCtx.curRoom.num == group.room)
+    {
+        int cosmetic = params >= 10 && params < 24;
+        int previousLackSoul = g.roomEnemyLackSoul;
         child = enemySpawnRegistered(ctx, play, 0xd2d, x, y, z, rx, ry, rz, params, csId, halfDays, parent, &group, 0, 0);
+        if (cosmetic && (!child || !child->update))
+        {
+            g.roomEnemyLackSoul = previousLackSoul;
+            return child;
+        }
+    }
     if (!child || !child->update)
         comboEnemyEncounterBlock(&group);
     return child;
@@ -1517,8 +1532,14 @@ static Actor* enemyEggDebris(ActorContext* ctx, Actor* parent, PlayState* play, 
         g.roomEnemyLackSoul = 1;
         return NULL;
     }
-    Actor* child = enemySpawnMember(&group, play, ctx, id == 0x2b && params >= 10 && params <= 24 && !rx && !rz,
-                                    id, 0, x, y, z, rx, ry, rz, params);
+    if (id != 0x2b || params < 10 || params > 24 || rx || rz || !play ||
+        ctx != &play->actorCtx || play->roomCtx.curRoom.num != group.room)
+        return NULL;
+    int previousLackSoul = g.roomEnemyLackSoul;
+    Actor* child = enemySpawnRegistered(ctx, play, 0xc2b, x, y, z, rx, ry, rz,
+                                        params, 0x7f, 0x3ff, NULL, &group, 0, 0);
+    if (!child || !child->update)
+        g.roomEnemyLackSoul = previousLackSoul;
     if (child)
     {
         child->parent = parent;
@@ -2031,10 +2052,8 @@ ActorProfile* comboLoadForeignEnemyOverlay(void* dst, u32 capacity,
         return NULL;
     if (comboDmaLoadFilePartial(dst, vrom, 0, overlay->fileSize) != overlay->fileSize)
         return NULL;
-
     if (comboEnemyCrc32(dst, overlay->fileSize) != overlay->sourceCrc32)
         return NULL;
-
     if (!enemyOverlayRelocate(dst, capacity, overlay->fileSize, overlay->vramStart, overlay->memorySize, overlay->profileOffset))
         return NULL;
     profile = (ActorProfile*)((u8*)dst + overlay->profileOffset);
@@ -2059,7 +2078,8 @@ u8 comboEnemyHintLeave(Actor* actor)
     if (!actor)
         return 0xff;
     source = actor->hintId;
-    actor->hintId = 0xff;
+    if (source < FOREIGN_ENEMY_HINT_BASE)
+        actor->hintId = FOREIGN_ENEMY_HINT_BASE + source;
     return source;
 }
 

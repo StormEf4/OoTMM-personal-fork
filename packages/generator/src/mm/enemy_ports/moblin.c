@@ -288,7 +288,7 @@ static DamageTable sClubMoblinDamageTable = { {
 } };
 
 static InitChainEntry sInitChain[] = {
-    ICHAIN_S8(hintId, 0x4a, ICHAIN_CONTINUE),
+    ICHAIN_S8(hintId, NAVI_ENEMY_MOBLIN, ICHAIN_CONTINUE),
     ICHAIN_F32_DIV1000(gravity, -1000, ICHAIN_CONTINUE),
     ICHAIN_F32(targetArrowOffset, 5300, ICHAIN_STOP),
 };
@@ -298,6 +298,8 @@ void EnMb_SetupAction(EnMb* this, EnMbActionFunc actionFunc) {
 }
 
 void EnMb_Init(Actor* thisx, PlayState* play) {
+    comboRegisterEnemyHint(NAVI_ENEMY_MOBLIN, 0x93b108, 8);
+    comboRegisterEnemyHint(NAVI_ENEMY_MOBLIN_CLUB, 0x93b110, 8);
     EnMb* this = (EnMb*)thisx;
 
     Player* player = GET_PLAYER(play);
@@ -325,6 +327,7 @@ void EnMb_Init(Actor* thisx, PlayState* play) {
         case ENMB_TYPE_SPEAR_GUARD:
             SkelAnime_InitFlex(play, &this->skelAnime, (FlexSkeletonHeader*)gEnMbSpearSkel,
                                (AnimationHeader*)gEnMbSpearStandStillAnim, this->jointTable, this->morphTable, 28);
+            Actor_SetScale(&this->actor, 0.014f);
             this->actor.colChkInfo.health = 2;
             this->actor.colChkInfo.mass = MASS_HEAVY;
             this->maxHomeDist = 1000.0f;
@@ -357,7 +360,7 @@ void EnMb_Init(Actor* thisx, PlayState* play) {
 
             ActorShape_Init(&this->actor.shape, 0.0f, moblinShadowFeet, 90.0f);
             this->actor.flags &= ~ACTOR_FLAG_ATTENTION_ENABLED;
-            this->actor.hintId += 0x4b - 0x4a;
+            this->actor.hintId += NAVI_ENEMY_MOBLIN_CLUB - NAVI_ENEMY_MOBLIN;
             EnMb_SetupClubWaitPlayerNear(this);
             break;
         default:

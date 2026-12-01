@@ -132,8 +132,6 @@ static void func_800AE2A0(PlayState* play, Color_RGBA8* color, s16 arg2, s16 arg
     gSPFogPosition(POLY_OPA_DISP++, 0, (s16)(shade * 3000.f) + 1500);
     CLOSE_DISPS();
 }
-#define TATL_HINT_ID_MINI_BABA 0xff
-#define TATL_HINT_ID_WILTED_DEKU_BABA 0xff
 
 #define FLAGS (ACTOR_FLAG_ATTENTION_ENABLED | ACTOR_FLAG_HOSTILE)
 
@@ -238,6 +236,8 @@ static InitChainEntry sInitChain[] = {
 };
 
 void EnKarebaba_Init(Actor* thisx, PlayState* play) {
+    comboRegisterEnemyHint(TATL_HINT_ID_MINI_BABA, 0xb1441c, 104);
+    comboRegisterEnemyHint(TATL_HINT_ID_WILTED_DEKU_BABA, 0xb14784, 136);
     EnKarebaba* this = (EnKarebaba*)thisx;
 
     Actor_ProcessInitChain(&this->actor, sInitChain);

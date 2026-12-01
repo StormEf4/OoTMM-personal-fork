@@ -1,4 +1,3 @@
-import { enemyDefinition, enemySoulDependencies } from '../../../core/src/enemies';
 import type { CheckType } from '@ootmm/data';
 import type { Settings } from '@ootmm/core';
 import type { ItemID, Item, PlayerItem, PlayerItems, ItemSharedDef, ItemProperties } from '../items';
@@ -422,7 +421,6 @@ type LogicPassWorldTransformState = {
   fixedLocations: Set<Location>;
   itemProperties: ItemProperties;
   startingItems: PlayerItems;
-  settingsListsOnly?: boolean;
 };
 
 class LogicPassWorldTransform {
@@ -1446,6 +1444,7 @@ class LogicPassWorldTransform {
   }
 
   private removeWorldLocations(worldId: number, locs: string[]) {
+    if (!locs.length) return;
     const world = this.state.worlds[worldId];
     for (const loc of locs) {
       world.checkItems.delete(loc);
@@ -1453,11 +1452,11 @@ class LogicPassWorldTransform {
       world.locations.delete(loc);
       this.fixedLocations.delete(makeLocation(loc, worldId));
     }
+    const removed = new Set(locs);
     for (const areaName in world.areas) {
-      const area = world.areas[areaName];
-      const locations = area.locations;
-      for (const loc of locs) {
-        delete locations[loc];
+      const locations = world.areas[areaName].locations;
+      for (const loc in locations) {
+        if (removed.has(loc)) delete locations[loc];
       }
     }
     for (const dungeonId of Object.keys(world.dungeons)) {
@@ -1803,16 +1802,11 @@ class LogicPassWorldTransform {
     }
 
     /* Add souls */
-    /* Fork: the lists the app shows for the settings place no enemies (settingsListData), so they offer every soul
-     * the enemy randomizer can add. A seed still only gets the souls of the enemies it placed. */
-    const listsOnly = !!this.state.settingsListsOnly;
-    const enemyTargets = this.state.worlds.map(world => new Set(world.enemyPlan.flatMap(row =>
-      [row.target, ...(row.splitChildren ?? []), ...(row.splitPool ?? [])])));
     if (settings.soulsEnemyOot) {
-      this.addItems([...ItemGroups.OOT_SOULS_ENEMY].filter(item => item !== Items.OOT_SOUL_ENEMY_ARWING));
-      for (const [player, targets] of enemyTargets.entries()) {
-        if (listsOnly ? settings.enemyShuffleOot : targets.has('oot-arwing'))
-          this.addPlayerItem(makePlayerItem(Items.OOT_SOUL_ENEMY_ARWING, player));
+      this.addItems(ItemGroups.OOT_SOULS_ENEMY);
+      if ((settings.enemyShuffleOot && settings.crossGameEnemies) || settings.enemyShuffleOotMinibossOnly) {
+        for (const { sourceGame, soul } of FOREIGN_ENEMY_SOULS)
+          if (sourceGame === 'mm') this.addItem(Items[`OOT_${soul}`]);
       }
     }
     if (settings.soulsBossOot) this.addItems(ItemGroups.OOT_SOULS_BOSS);
@@ -1820,48 +1814,11 @@ class LogicPassWorldTransform {
     if (settings.soulsAnimalOot) this.addItems(ItemGroups.OOT_SOULS_ANIMAL);
     if (settings.soulsMiscOot) this.addItems(ItemGroups.OOT_SOULS_MISC);
     if (settings.soulsEnemyMm) {
-      this.addItems([...ItemGroups.MM_SOULS_ENEMY].filter(item => item !== Items.MM_SOUL_ENEMY_ARWING));
-      for (const [player, world] of this.state.worlds.entries()) {
-        const targets = enemyTargets[player];
-        const any = listsOnly && settings.enemyShuffleMm;
-        if (any || targets.has('mm-arwing'))
-          this.addPlayerItem(makePlayerItem(Items.MM_SOUL_ENEMY_ARWING, player));
-        const hasMmActor = (actorId: number) => world.enemyPlan.some(({ placement, ootr: ootPlacement, chaoticMmChoices }) =>
-          (placement?.targetGame === 'mm' && placement.targetActorId === actorId) ||
-          (ootPlacement?.foreign && ootPlacement.target.actorId === actorId) ||
-          chaoticMmChoices?.some(choice => choice.targetGame === 'mm' && choice.targetActorId === actorId));
-        if (any || targets.has('mm-bee') || hasMmActor(0x204))
-          this.addPlayerItem(makePlayerItem(Items.MM_SOUL_ENEMY_GIANT_BEE, player));
-        if (any || targets.has('mm-moth-foreign') || targets.has('mm-moth-native-target') || hasMmActor(0x23d))
-          this.addPlayerItem(makePlayerItem(Items.MM_SOUL_ENEMY_MOTH, player));
-        if (any || hasMmActor(0x23f))
-          this.addPlayerItem(makePlayerItem(Items.MM_SOUL_ENEMY_GARAHNA, player));
-      }
-    }
-    for (const [player, world] of this.state.worlds.entries()) {
-      if (!settings.crossGameEnemies) break;
-      const foreignSouls = new Set<ItemID>();
-      const foreignTargets = new Set<string>();
-      const hostSouls = (host: 'oot' | 'mm') => host === 'oot' ? (settings.enemyShuffleOot || settings.enemyShuffleOotMinibossOnly) && settings.soulsEnemyOot : (settings.enemyShuffleMm || settings.enemyShuffleMmMinibossOnly) && settings.soulsEnemyMm;
-      for (const row of world.enemyPlan) {
-        const host = row.ootr ? 'oot' : row.placement ? 'mm' : enemyDefinition(row.source).game;
-        if (!hostSouls(host)) continue;
-        for (const key of [row.target, ...(row.splitChildren ?? []), ...(row.splitPool ?? [])])
-          if (enemyDefinition(key).game !== host) foreignTargets.add(key);
-      }
-      for (const key of foreignTargets) {
-        const { game } = enemyDefinition(key);
-        const host = game === 'oot' ? 'mm' : 'oot';
-        const souls = enemySoulDependencies(key);
+      this.addItems(ItemGroups.MM_SOULS_ENEMY);
+      if ((settings.enemyShuffleMm && settings.crossGameEnemies) || settings.enemyShuffleMmMinibossOnly) {
         for (const { sourceGame, soul } of FOREIGN_ENEMY_SOULS)
-          if (sourceGame === game && souls.has(soul))
-            foreignSouls.add((host.toUpperCase() + '_' + soul) as ItemID);
+          if (sourceGame === 'oot') this.addItem(Items[`MM_${soul}`]);
       }
-      if (listsOnly) for (const { sourceGame, soul } of FOREIGN_ENEMY_SOULS) {
-        const host = sourceGame === 'oot' ? 'mm' : 'oot';
-        if (hostSouls(host)) foreignSouls.add((host.toUpperCase() + '_' + soul) as ItemID);
-      }
-      for (const id of foreignSouls) this.addPlayerItem(makePlayerItem(itemByID(id), player));
     }
     if (settings.soulsBossMm) this.addItems(ItemGroups.MM_SOULS_BOSS);
     if (settings.soulsNpcMm) this.addItems(ItemGroups.MM_SOULS_NPC);

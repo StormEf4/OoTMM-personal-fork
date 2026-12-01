@@ -5,7 +5,6 @@
 #define gSkullFishSwimAnim (*(AnimationHeader*)0x06004340)
 
 #include "types/en_pr2.h"
-#define TATL_HINT_ID_SKULLFISH 0xff
 #undef ACTOR_EN_PR2
 #define ACTOR_EN_PR2 0x180
 #undef OBJECT_PR
@@ -178,6 +177,7 @@ static u8 sAnimationModes[PR2_ANIM_MAX] = {
 };
 
 void EnPr2_Init(Actor* thisx, PlayState* play) {
+    comboRegisterEnemyHint(TATL_HINT_ID_SKULLFISH, 0xb166ac, 88);
     if (((thisx->params & 15) != 2) && (((thisx->params & 15) < 10) || ((thisx->params & 15) > 14))) {
         Actor_Kill(thisx);
         return;

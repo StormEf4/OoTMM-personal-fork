@@ -48,6 +48,8 @@ export type EnemySpawnEncounter = {
   minibossEncounter: boolean;
   excluded: boolean;
   virtualFloor?: boolean;
+  spawnOffset?: [number, number, number];
+  spawnHabitat?: 'ground' | 'air';
   policies: Record<string, EnemySpawnRule>;
 };
 
@@ -225,7 +227,7 @@ export function parseEnemySpawnRules(value: unknown): EnemySpawnRules {
   const rules = Object.fromEntries(Object.entries(record(root.rules, 'shared policies')).map(([name, input]) => [name, normalizeRule(name, input)]));
   const encounters: Record<string, EnemySpawnEncounter> = {};
   for (const [id, input] of Object.entries(record(root.encounters ?? {}, 'encounters'))) {
-    const row = object(input, ['game', 'actorId', 'sourceKey', 'locations', 'sharedController', 'minibossEncounter', 'excluded', 'virtualFloor', 'policies', ...encounterPolicyFields], id);
+    const row = object(input, ['game', 'actorId', 'sourceKey', 'locations', 'sharedController', 'minibossEncounter', 'excluded', 'virtualFloor', 'spawnOffset', 'spawnHabitat', 'policies', ...encounterPolicyFields], id);
     const game = row.game;
     if (game !== 'oot' && game !== 'mm') return fail(id + ': invalid game');
     const locations = stringList(row.locations, id + ': locations');
@@ -235,6 +237,21 @@ export function parseEnemySpawnRules(value: unknown): EnemySpawnRules {
       if (typeof row.sourceKey !== 'string' || id !== `${game}/named/${row.sourceKey}`) fail(id + ': named source mismatch');
     } else if (!spawnPointFromId(id) || !locations.includes(id) || locations.some(point => !spawnPointFromId(point))) fail(id + ': invalid physical locations');
     const policies: Record<string, EnemySpawnRule> = {};
+    const placement: Pick<EnemySpawnEncounter, 'spawnOffset' | 'spawnHabitat'> = {};
+    const gold = id.startsWith(game + '/named/' + game + '-gold-');
+    if (gold || (id.startsWith('mm/normal/') && row.spawnOffset !== undefined)) {
+      const offset = row.spawnOffset;
+      if (!Array.isArray(offset) || offset.length !== 3 || !offset.every(Number.isSafeInteger))
+        return fail(id + ': expected spawnOffset [dx, dy, dz]');
+      placement.spawnOffset = [offset[0], offset[1], offset[2]];
+      if (row.spawnHabitat !== undefined) {
+        if (!gold) return fail(id + ': spawnHabitat requires a Gold Skulltula source');
+        if (row.spawnHabitat !== 'ground' && row.spawnHabitat !== 'air') return fail(id + ': invalid spawnHabitat');
+        placement.spawnHabitat = row.spawnHabitat;
+      }
+    } else if (row.spawnOffset !== undefined || row.spawnHabitat !== undefined) {
+      return fail(id + ': unsupported fixed placement');
+    }
     const local = (name: string, input: unknown) => {
       const body = object(input, [...encounterPolicyFields, 'preserve'], id + ': ' + name);
       if (game === 'mm' && nativePlacementFields.some(field => Object.hasOwn(body, field))) fail(id + ': OoT placement attribute on MM spawn');
@@ -247,7 +264,7 @@ export function parseEnemySpawnRules(value: unknown): EnemySpawnRules {
     if (Object.keys(inline).length) local('@encounter/' + id, inline);
     encounters[id] = { game, actorId: integer(row.actorId, 0xffff, id + ': actorId'), ...(row.sourceKey === undefined ? {} : { sourceKey: row.sourceKey as string }), locations,
       sharedController: bool(row.sharedController, id + ': sharedController'), minibossEncounter: bool(row.minibossEncounter, id + ': minibossEncounter'), excluded: bool(row.excluded, id + ': excluded'),
-      ...(row.virtualFloor === undefined ? {} : { virtualFloor: bool(row.virtualFloor, id + ': virtualFloor') }), policies };
+      ...(row.virtualFloor === undefined ? {} : { virtualFloor: bool(row.virtualFloor, id + ': virtualFloor') }), ...placement, policies };
   }
   const policyOrder = root.policyOrder === undefined ? undefined : stringList(root.policyOrder, 'policyOrder');
   const result: EnemySpawnRules = { macros, rules, ...(root.encounters === undefined ? {} : { encounters }), ...(policyOrder === undefined ? {} : { policyOrder }) };

@@ -573,6 +573,7 @@ void EnFd_Fade(EnFd* this, PlayState* play) {
 }
 
 void EnFd_Init(Actor* thisx, PlayState* play) {
+    comboRegisterEnemyHint(NAVI_ENEMY_FLARE_DANCER, 0x93a4c0, 64);
     EnFd* this = (EnFd*)thisx;
 
     SkelAnime_InitFlex(play, &this->skelAnime, &gFlareDancerSkel, NULL, this->jointTable, this->morphTable, 27);
@@ -586,7 +587,7 @@ void EnFd_Init(Actor* thisx, PlayState* play) {
     this->firstUpdateFlag = true;
     this->actor.gravity = -1.0f;
     this->runDir = Rand_ZeroOne() < 0.5f ? -1 : 1;
-    this->actor.hintId = 0xff;
+    this->actor.hintId = NAVI_ENEMY_FLARE_DANCER;
     this->actionFunc = EnFd_Reappear;
 }
 

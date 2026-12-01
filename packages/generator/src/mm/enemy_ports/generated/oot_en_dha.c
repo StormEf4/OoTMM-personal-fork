@@ -189,7 +189,7 @@ static ColliderJntSphInit sJntSphInit = {
 };
 
 static InitChainEntry sInitChain[] = {
-    ICHAIN_S8(naviEnemyId, 0xff, ICHAIN_CONTINUE),
+    ICHAIN_S8(naviEnemyId, NAVI_ENEMY_DEAD_HANDS_HAND, ICHAIN_CONTINUE),
     ICHAIN_F32(lockOnArrowOffset, 2000, ICHAIN_CONTINUE),
     ICHAIN_VEC3F_DIV1000(scale, 10, ICHAIN_STOP),
 };
@@ -199,6 +199,7 @@ void EnDha_SetupAction(EnDha* this, EnDhaActionFunc actionFunc) {
 }
 
 void EnDha_Init(Actor* thisx, PlayState* play) {
+    comboRegisterEnemyHint(NAVI_ENEMY_DEAD_HANDS_HAND, 0x93a854, 72);
     EnDha* this = (EnDha*)thisx;
 
     Actor_ProcessInitChain(&this->actor, sInitChain);

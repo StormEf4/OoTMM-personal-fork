@@ -68,6 +68,7 @@ typedef struct {
     u8 laughed;
     u8 defeatStage;
     s16 defeatSpin;
+    Gfx* detachedLimb;
     Vec3f recoil;
     u8 damageEffect;
     u8 damageTimer;
@@ -1203,6 +1204,26 @@ static void Igos_InitHead(IgosFlyingHead* igos, PlayState* play)
 
 static void Duel_Init(Actor* actor, PlayState* play)
 {
+#if defined(GAME_OOT)
+    if (DUEL_FIXED_FORM == DUEL_KEETA)
+        comboRegisterEnemyHint(TATL_HINT_ID_CAPTAIN_KEETA, 0xb151e8, 112);
+    if (DUEL_FIXED_FORM == DUEL_GARO)
+        comboRegisterEnemyHint(TATL_HINT_ID_GARO_MASTER, 0xb14e40, 112);
+    if (DUEL_FIXED_FORM == DUEL_SLIME)
+        comboRegisterEnemyHint(TATL_HINT_ID_GEKKO_GIANT_SLIME, 0xb16838, 100);
+    if (DUEL_FIXED_FORM == DUEL_SNAPPER)
+        comboRegisterEnemyHint(TATL_HINT_ID_GEKKO_SNAPPER, 0xb15dcc, 124);
+    if (DUEL_FIXED_FORM == DUEL_GOMESS)
+        comboRegisterEnemyHint(TATL_HINT_ID_GOMESS, 0xb14f24, 140);
+    if (DUEL_FIXED_FORM == DUEL_IGOS)
+        comboRegisterEnemyHint(TATL_HINT_ID_IGOS_DU_IKANA, 0xb14d50, 136);
+    if (DUEL_FIXED_FORM == DUEL_IGOS)
+        comboRegisterEnemyHint(TATL_HINT_ID_KINGS_LACKEYS_LIGHT_ROOM, 0xb1511c, 104);
+    if (DUEL_FIXED_FORM == DUEL_SLIME)
+        comboRegisterEnemyHint(TATL_HINT_ID_MAD_JELLY, 0xb14484, 132);
+    if (DUEL_FIXED_FORM == DUEL_WART)
+        comboRegisterEnemyHint(TATL_HINT_ID_WART, 0xb14eb0, 116);
+#endif
     if (DUEL_FIXED_FORM == DUEL_IGOS && (u16)actor->params == 0x837f)
     {
         actor->focus.pos = actor->world.pos;
@@ -1220,8 +1241,18 @@ static void Duel_Init(Actor* actor, PlayState* play)
     }
     StandaloneDuel* duel = (StandaloneDuel*)actor;
     const DuelForm* form = &sForms[DUEL_FIXED_FORM];
+    static const u8 hints[] = {
+        [DUEL_GARO] = TATL_HINT_ID_GARO_MASTER, [DUEL_GOMESS] = TATL_HINT_ID_GOMESS,
+        [DUEL_WART] = TATL_HINT_ID_WART, [DUEL_SNAPPER] = TATL_HINT_ID_GEKKO_SNAPPER,
+        [DUEL_SLIME] = TATL_HINT_ID_GEKKO_GIANT_SLIME, [DUEL_IGOS] = TATL_HINT_ID_IGOS_DU_IKANA,
+        [DUEL_KEETA] = TATL_HINT_ID_CAPTAIN_KEETA,
+    };
+    actor->hintId = hints[DUEL_FIXED_FORM];
+    if (DUEL_FIXED_FORM == DUEL_IGOS && (u16)actor->params != 0x807f)
+        actor->hintId = TATL_HINT_ID_KINGS_LACKEYS_LIGHT_ROOM;
     actor->flags |= ACTOR_FLAG_ATTENTION_ENABLED | ACTOR_FLAG_HOSTILE | ACTOR_FLAG_UPDATE_CULLING_DISABLED;
-    if (DUEL_FIXED_FORM == DUEL_SLIME || DUEL_FIXED_FORM == DUEL_SNAPPER)
+    /* Wart draws detached bubbles from its own draw callback. */
+    if (DUEL_FIXED_FORM == DUEL_SLIME || DUEL_FIXED_FORM == DUEL_SNAPPER || DUEL_FIXED_FORM == DUEL_WART)
         actor->flags |= ACTOR_FLAG_DRAW_CULLING_DISABLED;
     actor->gravity = DUEL_FIXED_FORM == DUEL_IGOS ? -1.5f : -2.f;
     Actor_SetScale(actor, form->scale);
@@ -1300,9 +1331,6 @@ static void Duel_Init(Actor* actor, PlayState* play)
     if (DUEL_FIXED_FORM == DUEL_GARO)
     {
         StandaloneGaroMaster* garo = (StandaloneGaroMaster*)duel;
-#if defined(GAME_MM)
-        actor->hintId = TATL_HINT_ID_GARO_MASTER;
-#endif
         garo->flameScroll = (u8)(Rand_ZeroOne() * 7.f);
         Garo_InitSwords(garo, play);
     }
@@ -5591,9 +5619,7 @@ static void Slime_Shatter(StandaloneSlime* slime, PlayState* play)
     Duel_Sfx(actor, 0x38db);
     slime->waitingForShatterLanding = 1;
     actor->colChkInfo.mass = 50;
-#if defined(GAME_MM)
     actor->hintId = TATL_HINT_ID_GEKKO_GIANT_SLIME;
-#endif
     actor->flags &= ~ACTOR_FLAG_ATTENTION_ENABLED;
     actor->bgCheckFlags &= ~BGCHECKFLAG_GROUND;
     actor->gravity = -2.f;
@@ -5916,6 +5942,7 @@ static void Slime_Rise(StandaloneSlime* slime)
         (fabsf(actor->world.pos.y - (slime->ceiling - 1000.f * Slime_RiseHeightScale(slime))) < 1.f ||
          (actor->bgCheckFlags & BGCHECKFLAG_CEILING)))
     {
+        duel->actor.hintId = TATL_HINT_ID_MAD_JELLY;
         duel->phase = SLIME_CEILING;
         slime->ceilingMoveTimer = 320;
         slime->waveTimer = 0;
@@ -7970,6 +7997,42 @@ static void Keeta_Quake(PlayState* play, Actor* actor, int strength, int duratio
     Rumble_Request(actor->xyzDistToPlayerSq, 100, duration, 30);
 }
 
+enum { KEETA_DEFEAT_AIRBORNE, KEETA_DEFEAT_FALLEN, KEETA_DEFEAT_FINAL_POSE, KEETA_DEFEAT_BONES };
+enum { KEETA_BONE_FRAMES = 32 };
+
+static int Keeta_DetachLimb(PlayState* play, s32 limb, Gfx** list, Vec3f* pos, Vec3s* rot, void* arg)
+{
+    StandaloneKeeta* keeta = arg;
+    keeta->detachedLimb = *list;
+    *list = NULL;
+    return false;
+}
+
+static void Keeta_DrawBone(PlayState* play, s32 limb, Gfx** list, Vec3s* rot, void* arg)
+{
+    StandaloneKeeta* keeta = arg;
+    if (!keeta->detachedLimb)
+        return;
+
+    Actor* actor = &keeta->duel.actor;
+    f32 t = KEETA_BONE_FRAMES - keeta->duel.timer;
+    s16 yaw = actor->shape.rot.y + limb * 0x61c9;
+    Matrix_Push();
+    MtxF* pose = Matrix_GetCurrent();
+    pose->xw += Math_SinS(yaw) * (2.f + (limb % 3)) * t;
+    pose->zw += Math_CosS(yaw) * (2.f + (limb % 3)) * t;
+    pose->yw += (6.f + (limb % 5) - 0.5f * t) * t;
+    pose->yw = MAX(pose->yw, actor->floorHeight + 3.f);
+    Matrix_RotateX(t * ((limb & 1) ? .12f : -.15f), MTXMODE_APPLY);
+    f32 scale = MIN(keeta->duel.timer / 8.f, 1.f);
+    Matrix_Scale(scale, scale, scale, MTXMODE_APPLY);
+    OPEN_DISPS(play->state.gfxCtx);
+    MATRIX_FINALIZE_AND_LOAD(POLY_OPA_DISP++, play->state.gfxCtx);
+    gSPDisplayList(POLY_OPA_DISP++, keeta->detachedLimb);
+    CLOSE_DISPS();
+    Matrix_Pop();
+}
+
 static void Keeta_DrawLimb(PlayState* play, s32 limb, Gfx** list, Vec3s* rot, void* arg)
 {
     StandaloneKeeta* keeta = arg;
@@ -8022,7 +8085,6 @@ static void Keeta_RegisterBlade(StandaloneKeeta* keeta, PlayState* play, Player*
         CollisionCheck_SetAT(play, &play->colChkCtx, &keeta->bodySpheres.base);
 }
 
-enum { KEETA_DEFEAT_AIRBORNE, KEETA_DEFEAT_FALLEN, KEETA_DEFEAT_FINAL_POSE };
 
 static void Keeta_StartDefeat(StandaloneKeeta* keeta)
 {
@@ -8089,6 +8151,13 @@ static void Keeta_Defeat(StandaloneKeeta* keeta, PlayState* play, int finished)
         Keeta_Play(duel, 0x7120, ANIMMODE_ONCE);
     }
     else if (keeta->defeatStage == KEETA_DEFEAT_FINAL_POSE && finished)
+    {
+        keeta->defeatStage = KEETA_DEFEAT_BONES;
+        duel->timer = KEETA_BONE_FRAMES;
+        actor->shape.shadowDraw = NULL;
+        Duel_Sfx(actor, NA_SE_EN_STAL_DAMAGE);
+    }
+    else if (keeta->defeatStage == KEETA_DEFEAT_BONES && !duel->timer)
     {
         Actor_Kill(actor);
     }
@@ -8412,7 +8481,7 @@ static void Keeta_Combat(StandaloneKeeta* keeta, PlayState* play, int finished)
     int firstFoot = Animation_OnFrame(&duel->skel, 4.f) || Animation_OnFrame(&duel->skel, 8.f);
     if (firstFoot || Animation_OnFrame(&duel->skel, 2.f) || Animation_OnFrame(&duel->skel, 6.f))
     {
-        Duel_Sfx(actor, 0x3aa0);
+        Duel_Sfx(actor, 0x3aa2); /* MM NA_SE_EN_KTIA_WALK */
         if (actor->speed)
         {
             Keeta_Quake(play, actor, 1, 2);
@@ -11298,6 +11367,15 @@ static void Duel_Draw(Actor* actor, PlayState* play)
         Matrix_RotateY(((StandaloneSnapper*)duel)->wallSpinYaw * (M_PI / 32768.f), MTXMODE_APPLY);
     if (DUEL_FIXED_FORM == DUEL_KEETA)
     {
+        /* Every bone calls the opaque material at segment 0x0c + 0x10. */
+        Scene_SetRenderModeXlu(play, 0, 1);
+        gDPPipeSync(POLY_OPA_DISP++);
+        gDPSetEnvColor(POLY_OPA_DISP++, 255, 255, 255, 255);
+        if (duel->phase == DUEL_DEFEAT && ((StandaloneKeeta*)duel)->defeatStage == KEETA_DEFEAT_BONES)
+        {
+            SkelAnime_DrawOpa(play, duel->skel.skeleton, duel->skel.jointTable, Keeta_DetachLimb, Keeta_DrawBone, actor);
+            return;
+        }
         SkelAnime_DrawOpa(play, duel->skel.skeleton, duel->skel.jointTable, NULL, Keeta_DrawLimb, actor);
         Keeta_DrawDamage((StandaloneKeeta*)duel, play);
     }

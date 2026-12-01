@@ -1,6 +1,17 @@
 export const animation_audit = {
   'objects': [
     {
+      'game': 'oot', 'objectId': 110, 'vrom': 26329088, 'size': 28576, 'crc32': 1318269722,
+      'skeletons': [{ 'offset': 0x6f90, 'jointCount': 12, 'type': 'Flex', 'limbType': 'Standard' }],
+      'animations': [0x20c, 0x570, 0x708, 0x9dc, 0xfe4, 0x1440].map(offset => ({ offset, jointCount: 12 })),
+    },
+    {
+      'game': 'mm', 'objectId': 23, 'vrom': 19058688, 'size': 54848, 'crc32': 783660787,
+      'skeletons': [{ 'offset': 0x9570, 'jointCount': 21, 'type': 'Flex', 'limbType': 'Standard' }],
+      'animations': [0x580, 0xaf0, 0x1040, 0x13c0, 0x17b8, 0x1ccc, 0x25b4, 0x2e40,
+        0x9b70, 0xabd0, 0xd21c, 0xd62c].map(offset => ({ offset, jointCount: 21 })),
+    },
+    {
       'game': 'oot',
       'objectId': 361,
       'vrom': 25751552,
@@ -1048,6 +1059,8 @@ export const animation_audit = {
     },
   ],
   'actors': [
+    { 'game': 'oot', 'actorId': 13, 'objectId': 1 },
+    { 'game': 'mm', 'actorId': 25, 'objectId': 23 },
     {
       'game': 'oot',
       'actorId': 407,

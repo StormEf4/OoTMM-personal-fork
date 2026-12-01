@@ -301,11 +301,12 @@ static u8 sAnimationModes[EN_JSO_ANIM_MAX] = {
 };
 
 void EnJso_Init(Actor* thisx, PlayState* play) {
+    comboRegisterEnemyHint(TATL_HINT_ID_GARO, 0xb14dd8, 104);
     EnJso* this = (EnJso*)thisx;
     EffectBlureInit1 rightSwordBlureInit;
     EffectBlureInit1 leftSwordBlureInit;
 
-    this->actor.hintId = 0xff;
+    this->actor.hintId = TATL_HINT_ID_GARO;
     this->actor.attentionRangeType = ATTENTION_RANGE_5;
     this->actor.colChkInfo.mass = 80;
     this->actor.colChkInfo.health = 3;

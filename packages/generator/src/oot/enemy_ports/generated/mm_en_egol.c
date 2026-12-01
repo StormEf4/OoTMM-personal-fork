@@ -26,7 +26,6 @@
 
 #include "types/en_estone.h"
 #include "types/en_egol.h"
-#define TATL_HINT_ID_EYEGORE 0xff
 #undef ACTOR_EN_ARROW
 #define ACTOR_EN_ARROW 0xf
 #undef ACTOR_EN_CLEAR_TAG
@@ -603,6 +602,7 @@ void EnEgol_GetWaypoint(EnEgol* this) {
     element.dim.modelSphere.center.z = centerZ
 
 void EnEgol_Init(Actor* thisx, PlayState* play) {
+    comboRegisterEnemyHint(TATL_HINT_ID_EYEGORE, 0xb16004, 128);
     EnEgol* this = (EnEgol*)thisx;
 
     this->actor.gravity = -2.0f;

@@ -9,7 +9,6 @@
 #define gTakkuriAttackAnim (*(AnimationHeader*)0x060063c4)
 
 #include "types/en_thiefbird.h"
-#define TATL_HINT_ID_TAKKURI 0xff
 #undef ACTOR_EN_ITEM00
 #define ACTOR_EN_ITEM00 0x15
 #undef ACTOR_EN_CLEAR_TAG
@@ -290,6 +289,7 @@ Vec3f D_80C13920;
 s32 D_80C1392C;
 
 void EnThiefbird_Init(Actor* thisx, PlayState* play) {
+    comboRegisterEnemyHint(TATL_HINT_ID_TAKKURI, 0xb152d4, 116);
     if (thisx->params != 0) {
         Actor_Kill(thisx);
         return;

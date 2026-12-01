@@ -59,11 +59,11 @@ export const DUNGEONS_REGIONS: { [k: string]: string } = {
   TCG: "ENTRANCE",
 };
 
-const mapExprs = (exprParser: ExprParser, game: Game, char: string, data: any) => {
+const mapExprs = (exprParser: ExprParser | undefined, game: Game, char: string, data: any) => {
   const result: ExprMap = {};
   for (const [k, v] of Object.entries(data)) {
     const name = gameId(game, k, char);
-    result[name] = exprParser.parse(v as string);
+    result[name] = exprParser ? exprParser.parse(v as string) : exprTrue();
   }
   return result;
 }
@@ -113,6 +113,8 @@ type LogicPassWorldState = {
   monitor: Monitor,
   settings: Settings,
   random: Random;
+  enemyRandom?: Random;
+  mmModelReserve?: number;
   settingsListsOnly?: boolean;
   enemyCompatibility?: readonly EnemyPlanCompatibility[];
   resolvedWorldFlags?: readonly ResolvedWorldFlags[];
@@ -173,7 +175,8 @@ class LogicPassWorld {
 
     const { settings, settingsListsOnly } = this.state;
     let lastMessage = '';
-    const enemyPlan = settingsListsOnly ? [] : makeEnemyPlan(settings, this.state.random, {
+    const enemyPlan = settingsListsOnly ? [] : makeEnemyPlan(settings, this.state.enemyRandom ?? this.state.random, {
+      mmModelReserve: this.state.mmModelReserve,
       compatibility: this.state.enemyCompatibility?.[worldId],
       mqDungeons: new Set(['DT', 'DC', 'JJ', 'Forest', 'Fire', 'Water', 'Spirit', 'Shadow', 'BotW', 'IC', 'GTG', 'Ganon'].filter(key => resolvedFlags.mqDungeons.has(key)))
     }, (message, completed, total) => {
@@ -190,6 +193,8 @@ class LogicPassWorld {
     const exprParsers = {} as ExprParsers;
     for (const g of GAMES) {
       const parser = new ExprParser(this.state.settings, resolvedFlags, g);
+      exprParsers[g] = parser;
+      if (settingsListsOnly) continue;
       const macros = { ...MACROS.common, ...MACROS[g] };
       this.loadMacrosFile(parser, enemyLogicMacros(macros, enemyPlan, g));
       if (this.state.settings.logic === 'allLocations') for (const row of enemyPlan) {
@@ -199,7 +204,6 @@ class LogicPassWorld {
       }
       for (const specialization of enemySoulSpecializations(macros, enemyPlan, g))
         parser.addMacroSpecialization(specialization.name, specialization.args, specialization.buffer);
-      exprParsers[g] = parser;
     }
 
     /* Expr parser settings */
@@ -330,7 +334,8 @@ class LogicPassWorld {
       }
       for (let name in areaSet) {
         const originalArea = areaSet[name];
-        const area = game === 'oot' ? ootEnemizerWorldLogic(game, name, this.world.resolvedFlags.mqDungeons.has(areaSetName), originalArea, this.world.enemyPlan) :
+        const listsOnly = this.state.settingsListsOnly;
+        const area = listsOnly ? originalArea : game === 'oot' ? ootEnemizerWorldLogic(game, name, this.world.resolvedFlags.mqDungeons.has(areaSetName), originalArea, this.world.enemyPlan) :
           mmEnemyAreaLogic(name, originalArea, this.world.enemyPlan, areaSetName,
             this.world.resolvedFlags.jpLayouts.has(areaSetName) ? 'mm_jp' : 'mm_us');
         name = gameId(game, name, ' ');
@@ -344,10 +349,11 @@ class LogicPassWorld {
         if (dungeon) {
           region = DUNGEONS_REGIONS[dungeon];
         }
-        const locations = mapExprs(exprParser, game, ' ', enemyGoldLocationLogic(game, area.locations || {}, this.world.enemyPlan, originalArea.locations || {}));
-        const exits = mapExprs(exprParser, game, ' ', area.exits || {});
-        const events = mapExprs(exprParser, game, '_', { ...area.events, ...enemyPlacementAreaEvents(game, name.slice(game.length + 1), this.world.enemyPlan) });
-        const gossip = mapExprs(exprParser, game, ' ', area.gossip || {});
+        const locationRules = listsOnly ? area.locations || {} : enemyGoldLocationLogic(game, area.locations || {}, this.world.enemyPlan, originalArea.locations || {});
+        const locations = mapExprs(listsOnly ? undefined : exprParser, game, ' ', locationRules);
+        const exits = listsOnly ? {} : mapExprs(exprParser, game, ' ', area.exits || {});
+        const events = listsOnly ? {} : mapExprs(exprParser, game, '_', { ...area.events, ...enemyPlacementAreaEvents(game, name.slice(game.length + 1), this.world.enemyPlan) });
+        const gossip = listsOnly ? {} : mapExprs(exprParser, game, ' ', area.gossip || {});
         const time = area.time || 'still';
         let stay: Expr[] | null = null;
 
@@ -363,7 +369,7 @@ class LogicPassWorld {
           throw new Error(`Unknown region ${region}`);
         }
 
-        if (area.stay) {
+        if (area.stay && !listsOnly) {
           stay = Object.values(MM_TIME_SLICES).map(x => exprTrue());
           for (const [k, v] of Object.entries(area.stay)) {
             const timeId = MM_TIME_SLICES.indexOf(k as any);

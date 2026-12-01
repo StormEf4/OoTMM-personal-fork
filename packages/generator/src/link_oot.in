@@ -306,6 +306,7 @@ Actor_OfferCarry = 0x80022d20;
 ActorEnableTalk = 0x80022a68;
 Actor_OfferTalkExchangeEquiCylinder = 0x80022a34;
 ActorTalkedTo = 0x80022930;
+Message_FindMessageNES = 0x800d6a90;
 PlayerDisplayTextBox = 0x800dce14;
 Message_Close = 0x800d6218;
 Message_GetState = 0x800dd464;

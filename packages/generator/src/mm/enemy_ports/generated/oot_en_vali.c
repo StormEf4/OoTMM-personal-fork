@@ -241,12 +241,13 @@ static DamageTable sDamageTable = { {
 } };
 
 static InitChainEntry sInitChain[3] = {
-    ICHAIN_S8(naviEnemyId, 0xff, ICHAIN_CONTINUE),
+    ICHAIN_S8(naviEnemyId, NAVI_ENEMY_BARI, ICHAIN_CONTINUE),
     ICHAIN_VEC3F_DIV1000(scale, 10, ICHAIN_CONTINUE),
     ICHAIN_F32(lockOnArrowOffset, 5000, ICHAIN_STOP),
 };
 
 void EnVali_Init(Actor* thisx, PlayState* play) {
+    comboRegisterEnemyHint(NAVI_ENEMY_BARI, 0x93a184, 56);
     EnVali* this = (EnVali*)thisx;
     s32 bgId;
 

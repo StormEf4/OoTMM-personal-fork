@@ -10,8 +10,6 @@
 #define gHiploopWalkAnim (*(AnimationHeader*)0x06012ae4)
 
 #include "types/en_pp.h"
-#define TATL_HINT_ID_HIPLOOP 0xff
-#define TATL_HINT_ID_MASKED_HIPLOOP 0xff
 #undef ACTOR_EN_CLEAR_TAG
 #define ACTOR_EN_CLEAR_TAG 0xa2
 #undef ACTOR_EN_PP
@@ -346,6 +344,8 @@ static Color_RGBA8 sDustPrimColor = { 60, 50, 20, 255 };
 static Color_RGBA8 sDustEnvColor = { 40, 30, 30, 255 };
 
 void EnPp_Init(Actor* thisx, PlayState* play) {
+    comboRegisterEnemyHint(TATL_HINT_ID_HIPLOOP, 0xb153d0, 136);
+    comboRegisterEnemyHint(TATL_HINT_ID_MASKED_HIPLOOP, 0xb15458, 132);
     EnPp* this = (EnPp*)thisx;
     EffectBlureInit1 blureInit;
 

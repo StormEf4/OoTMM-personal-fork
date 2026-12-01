@@ -15,10 +15,6 @@ static Gfx sEmptyDisplayList[] = { gsSPEndDisplayList() };
 #define gChuchuEyeClosedTex (*((u64 (*)[1])0x06001170))
 
 #include "types/en_slime.h"
-#define TATL_HINT_ID_BLUE_CHUCHU 0xff
-#define TATL_HINT_ID_GREEN_CHUCHU 0xff
-#define TATL_HINT_ID_RED_CHUCHU 0xff
-#define TATL_HINT_ID_YELLOW_CHUCHU 0xff
 #undef ACTOR_EN_CLEAR_TAG
 #define ACTOR_EN_CLEAR_TAG 0xa2
 #undef ACTOR_OBJ_ICEBLOCK
@@ -280,6 +276,10 @@ static Vec3f sBubbleAccel = { 0.0f, -0.8f, 0.0f };
 AnimatedMaterial* sSlimeTexAnim;
 
 void EnSlime_Init(Actor* thisx, PlayState* play) {
+    comboRegisterEnemyHint(TATL_HINT_ID_BLUE_CHUCHU, 0xb14610, 108);
+    comboRegisterEnemyHint(TATL_HINT_ID_GREEN_CHUCHU, 0xb1676c, 124);
+    comboRegisterEnemyHint(TATL_HINT_ID_RED_CHUCHU, 0xb14580, 144);
+    comboRegisterEnemyHint(TATL_HINT_ID_YELLOW_CHUCHU, 0xb15258, 124);
     EnSlime* this = (EnSlime*)thisx;
     s32 reviveTimeSeconds;
     s32 i;

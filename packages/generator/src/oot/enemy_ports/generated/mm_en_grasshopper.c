@@ -11,7 +11,6 @@
 #define gDragonflyHoverAnim (*(AnimationHeader*)0x0600524c)
 
 #include "types/en_grasshopper.h"
-#define TATL_HINT_ID_DRAGONFLY 0xff
 #undef ACTOR_EN_CLEAR_TAG
 #define ACTOR_EN_CLEAR_TAG 0xa2
 #undef ACTOR_EN_GRASSHOPPER
@@ -363,6 +362,7 @@ static ColliderJntSphInit sJntSphInit = {
 };
 
 void EnGrasshopper_Init(Actor* thisx, PlayState* play) {
+    comboRegisterEnemyHint(TATL_HINT_ID_DRAGONFLY, 0xb14cec, 100);
     EnGrasshopper* this = (EnGrasshopper*)thisx;
     s32 i;
 

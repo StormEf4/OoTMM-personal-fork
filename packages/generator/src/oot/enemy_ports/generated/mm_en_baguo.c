@@ -6,7 +6,6 @@
 #define gNejironSkel (*(SkeletonHeader*)0x060020e8)
 
 #include "types/en_baguo.h"
-#define TATL_HINT_ID_NEJIRON 0xff
 #undef ACTOR_EN_CLEAR_TAG
 #define ACTOR_EN_CLEAR_TAG 0xa2
 #undef ACTOR_EN_BAGUO
@@ -169,6 +168,7 @@ static DamageTable sDamageTable = { {
 } };
 
 void EnBaguo_Init(Actor* thisx, PlayState* play) {
+    comboRegisterEnemyHint(TATL_HINT_ID_NEJIRON, 0xb14880, 104);
     EnBaguo* this = (EnBaguo*)thisx;
 
     ActorShape_Init(&this->actor.shape, 0.0f, ActorShadow_DrawCircle, 0.0f);

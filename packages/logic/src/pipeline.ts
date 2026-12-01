@@ -6,7 +6,7 @@ import type { Analysis } from './analysis';
 import type { DungeonEntrance, ResolvedWorldFlags, World } from './world';
 import type { Location } from './types';
 
-import { Monitor, Random, enemyDefinition, enemyWeight, enemyPlacementLogicName, enemyLogicMacros, EnemyMemoryAllocationError } from '@ootmm/core';
+import { mmModelEnemyReserve, Monitor, Random, enemyDefinition, enemyWeight, enemyPlacementLogicName, enemyLogicMacros, EnemyMemoryAllocationError } from '@ootmm/core';
 import { MACROS } from '@ootmm/data';
 import { ExprParser, exprAnd, exprOr, exprTrue, type Expr } from './expr';
 import { ItemGroups } from './items';
@@ -61,34 +61,43 @@ export type LogicResult = {
   hash: string;
 };
 
+type PlanningOptions = Options & { mmModelReserve?: number };
+
 function pipeline<State>(state: State): LogicPipeline<State> {
   return new LogicPipeline(state);
 }
 
-async function buildWorldState(monitor: Monitor, opts: Options, settingsListsOnly: boolean, compatibility: readonly EnemyPlanCompatibility[] = [],
+async function buildWorldState(monitor: Monitor, opts: PlanningOptions, settingsListsOnly: boolean, compatibility: readonly EnemyPlanCompatibility[] = [],
   attempt = 0, resolvedWorldFlags?: readonly ResolvedWorldFlags[]) {
   const random = new Random();
   const seedKey = [opts.seed.length.toString(16), opts.seed, opts.settings.generateSpoilerLog ? '1' : '0'].join('\0');
-  await random.seed(attempt ? seedKey + '\0enemy-compatibility-' + attempt : seedKey);
-  const state = { monitor, opts, settings: opts.settings, random };
+  const attemptSeed = attempt ? seedKey + '\0enemy-compatibility-' + attempt : seedKey;
+  await random.seed(attemptSeed);
+
+  // Later players' layouts, fish weights and bottle contents must be reproducible
+  // without rolling enemies. Keep the original stream for other seed settings.
+  const { settings } = opts;
+  let enemyRandom = random;
+  if (!settingsListsOnly && (settings.players > 1 || settings.pondFishShuffle || settings.bottleContentShuffle)) {
+    enemyRandom = new Random();
+    await enemyRandom.seed(attemptSeed + '\0enemy-placement');
+  }
+  const state = { monitor, opts, settings, random };
 
   return pipeline(state)
     .apply(logicPassConfig)
     .apply(logicPassItemProperties)
-    .apply(state => logicPassWorld({ ...state, settingsListsOnly, enemyCompatibility: compatibility, resolvedWorldFlags }))
+    .apply(state => logicPassWorld({ ...state, enemyRandom, settingsListsOnly, mmModelReserve: opts.mmModelReserve ?? mmModelEnemyReserve(opts.cosmetics), enemyCompatibility: compatibility, resolvedWorldFlags }))
     .apply(logicPassFixer)
-    .apply(state => logicPassWorldTransform({ ...state, settingsListsOnly }))
+    .apply(logicPassWorldTransform)
     .exec();
 }
 
-export const worldState = (monitor: Monitor, opts: Options, compatibility: readonly EnemyPlanCompatibility[] = [],
+export const worldState = (monitor: Monitor, opts: PlanningOptions, compatibility: readonly EnemyPlanCompatibility[] = [],
   attempt = 0, resolvedWorldFlags?: readonly ResolvedWorldFlags[]) =>
   buildWorldState(monitor, opts, false, compatibility, attempt, resolvedWorldFlags);
 
-/* The item and location lists the app shows for the current settings. No enemies are placed for them:
- * the lists never needed the enemy plan, and placing enemies takes from 30 seconds to minutes
- * (ported from upstream's newer enemy shuffle preview). */
-export async function settingsListData(monitor: Monitor, opts: Options) {
+export async function settingsListData(monitor: Monitor, opts: PlanningOptions) {
   const { worlds, fixedLocations, pool, itemProperties } = await buildWorldState(monitor, opts, true);
   const { locations, checkItems } = worlds[0];
   return { locations, checkItems, fixedLocations, pool, itemProperties };
@@ -131,7 +140,7 @@ function enemyCompatibilityRules(world: World, settings: Options['settings']) {
   };
 }
 
-export const solvedWorldState = async (monitor: Monitor, opts: Options) => {
+export const solvedWorldState = async (monitor: Monitor, opts: PlanningOptions) => {
   const compatibility = Array.from({ length: opts.settings.players }, () => new Map<string, (target: EnemyDefinition) => boolean>());
   let resolvedWorldFlags: ResolvedWorldFlags[] | undefined;
   let retryWorlds: World[] | undefined;
@@ -183,7 +192,7 @@ export const solvedWorldState = async (monitor: Monitor, opts: Options) => {
   }
 };
 
-export async function logic(monitor: Monitor, opts: Options): Promise<LogicResult> {
+export async function logic(monitor: Monitor, opts: PlanningOptions): Promise<LogicResult> {
   const state = await solvedWorldState(monitor, opts);
 
   const data = pipeline(state)

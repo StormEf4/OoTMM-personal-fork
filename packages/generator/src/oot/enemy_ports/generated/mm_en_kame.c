@@ -18,7 +18,6 @@
 #define gSnapperWalkAnim (*(AnimationHeader*)0x0600823c)
 
 #include "types/en_kame.h"
-#define TATL_HINT_ID_SNAPPER 0xff
 #undef ACTOR_EN_CLEAR_TAG
 #define ACTOR_EN_CLEAR_TAG 0xa2
 #undef ACTOR_EN_KAME
@@ -281,6 +280,7 @@ static InitChainEntry sInitChain[] = {
 static s32 sTexturesDesegmented = false;
 
 void EnKame_Init(Actor* thisx, PlayState* play) {
+    comboRegisterEnemyHint(TATL_HINT_ID_SNAPPER, 0xb143b4, 104);
     EnKame* this = (EnKame*)thisx;
 
     Actor_ProcessInitChain(&this->actor, sInitChain);

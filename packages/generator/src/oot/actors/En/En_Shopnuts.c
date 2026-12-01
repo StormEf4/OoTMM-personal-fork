@@ -1,4 +1,5 @@
 #include <combo.h>
+#include <combo/enemy_oot_enemizer.h>
 #include <combo/sfx.h>
 
 typedef struct
@@ -45,7 +46,7 @@ static void EnShopnuts_SpawnSalesman(Actor* actor, PlayState* play)
         Math_ApproachS(&actor->shape.rot.y, actor->yawTowardsPlayer, 2, 0xe38);
         return;
     }
-    if ((u16)actor->params == 0x4000)
+    if (actor->params == OOT_SHOPNUTS_COMBAT_PARAMS)
     {
         Animation_MorphToPlayOnce(&scrub->skelAnime, (AnimationHeader*)0x06004404, -3.f);
         scrub->actionFunc = EnShopnuts_LeaveAfterHit;
