@@ -218,6 +218,18 @@ export const forkAssetsKeep = async (): Promise<{[k: string]: Uint8Array}> => ({
   FAIRY_GLOW_TEXTURE: await raw('fairy_glow.i8.bin'), /* 32x32 I8 */
 });
 
+/* Fork: files of their own, loaded only when a feature needs them.
+ * FD_BEAM_DATA: the Fierce Deity sword beam of MM's gameplay_keep (two textures, vertices and gSwordBeamDL, at segment 4
+ * offsets 0x269e0 to 0x281dc) for Fierce Deity in OoT. It is a copy from the vanilla ROM because the cosmetics can
+ * replace MM's gameplay_keep file (equipment files), and to load it without unpacking the whole 600 KB file. */
+export const FD_BEAM_DATA_START = 0x269e0;
+export const FD_BEAM_DATA_END = 0x281dc;
+export const forkExtractedFiles = async (roms: DecompressedRoms): Promise<{[k: string]: Uint8Array}> => {
+  const beam = new Uint8Array((FD_BEAM_DATA_END - FD_BEAM_DATA_START + 0xf) & ~0xf);
+  beam.set(await extractRaw(roms, 'mm', 'objects/gameplay_keep', FD_BEAM_DATA_START, FD_BEAM_DATA_END - FD_BEAM_DATA_START));
+  return { FD_BEAM_DATA: beam };
+};
+
 export const extractedAssets = async (roms: DecompressedRoms): Promise<{[k: string]: Uint8Array}> => ({
   MAGIC_WIND_TEXTURE: await extractRaw(roms, 'oot', 'actors/ovl_Magic_Wind', 0x8E0, 32 * 64),
   MAGIC_DARK_TEXTURE: await extractRaw(roms, 'oot', 'actors/ovl_Magic_Dark', 0xC90, 32 * 64),
@@ -1226,7 +1238,7 @@ class CustomAssetsBuilder {
   }
 
   async addCustomExtractedFiles() {
-    const cfiles = await customExtractedFiles(this.roms);
+    const cfiles = { ...await customExtractedFiles(this.roms), ...await forkExtractedFiles(this.roms) }; /* Fork: its files go last */
     for (const [name, data] of Object.entries(cfiles)) {
       const vrom = this.addRawData(null, data, true);
       this.cg.define('CUSTOM_' + name + '_ADDR', vrom);
