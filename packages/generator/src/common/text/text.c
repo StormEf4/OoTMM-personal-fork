@@ -3,6 +3,7 @@
 #include <combo/item.h>
 #include <combo/config.h>
 #include <combo/multi.h>
+#include <combo/dma.h>
 
 typedef struct
 {
@@ -1116,13 +1117,17 @@ static const char* nameOverride(s16 gi)
 
 void comboTextAppendItemNameEx(char** b, s16 gi, int flags, int importance)
 {
+    ALIGNED(16) char nameBuf[ITEM_NAME_SIZE]; /* Fork: the names are in the ROM (COMBO_VROM_ITEM_NAMES), not in RAM */
     char* start;
     const char* itemName;
     const char* tmp;
     int ambiguous;
 
     ambiguous = isItemAmbiguous(gi);
-    itemName = kItemNames[gi - 1];
+    if (gi < 1 || gi > GI_COUNT || !comboDmaLoadFilePartial(nameBuf, COMBO_VROM_ITEM_NAMES, (gi - 1) * ITEM_NAME_SIZE, ITEM_NAME_SIZE))
+        nameBuf[0] = 0;
+    nameBuf[ITEM_NAME_SIZE - 1] = 0;
+    itemName = nameBuf;
 
     if (gi == GI_OOT_ARROW_ICE)
     {

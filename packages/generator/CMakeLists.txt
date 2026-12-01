@@ -203,24 +203,27 @@ function(build game)
   set(game_patch "${CMAKE_BINARY_DIR}/${game}_patch.bin")
   set(game_symbols_name "${CMAKE_BINARY_DIR}/${game}_symbols_name.bin")
   set(game_symbols_addr "${CMAKE_BINARY_DIR}/${game}_symbols_addr.bin")
+  set(game_item_names "${CMAKE_BINARY_DIR}/${game}_item_names.bin") # Fork: item names ROM file
   add_custom_command(
     OUTPUT
       "${game_payload}"
       "${game_patch}"
       "${game_symbols_name}"
       "${game_symbols_addr}"
+      "${game_item_names}"
     COMMAND "${ARCH}-objcopy" --only-section=.text -O binary "$<TARGET_FILE:${game}>" ${game_payload}
     COMMAND "${ARCH}-objcopy" --only-section=.patch -O binary "$<TARGET_FILE:${game}>" ${game_patch}
     COMMAND "${ARCH}-objcopy" --only-section=.symbols_name -O binary "$<TARGET_FILE:${game}>" ${game_symbols_name}
     COMMAND "${ARCH}-objcopy" --only-section=.symbols_addr -O binary "$<TARGET_FILE:${game}>" ${game_symbols_addr}
+    COMMAND "${ARCH}-objcopy" --only-section=.item_names -O binary "$<TARGET_FILE:${game}>" ${game_item_names}
     DEPENDS ${game}
     COMMENT "Extracting sections for ${game}"
     VERBATIM
   )
   add_custom_target(
-    ${game}_sections ALL DEPENDS "${game_payload}" "${game_patch}" "${game_symbols_name}" "${game_symbols_addr}"
+    ${game}_sections ALL DEPENDS "${game_payload}" "${game_patch}" "${game_symbols_name}" "${game_symbols_addr}" "${game_item_names}"
   )
-  install(FILES ${game_payload} ${game_patch} ${game_symbols_name} ${game_symbols_addr} DESTINATION "bin")
+  install(FILES ${game_payload} ${game_patch} ${game_symbols_name} ${game_symbols_addr} ${game_item_names} DESTINATION "bin")
 
   # Extract overlays
   foreach(ovl ${OVL_NAMES})

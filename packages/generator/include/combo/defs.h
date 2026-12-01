@@ -13,9 +13,11 @@
 #if defined(GAME_OOT)
 #define COMBO_VROM_PAYLOAD      (COMBO_EXTRA_DMA_VROM | 0x00000000)
 #define COMBO_VROM_HINTS        (COMBO_EXTRA_DMA_VROM | 0x00600000)
+#define COMBO_VROM_ITEM_NAMES   0xf1400000 /* Fork: item names (lib/combo/patch-build/index.ts) */
 #else
 #define COMBO_VROM_PAYLOAD      (COMBO_EXTRA_DMA_VROM | 0x00100000)
 #define COMBO_VROM_HINTS        (COMBO_EXTRA_DMA_VROM | 0x00700000)
+#define COMBO_VROM_ITEM_NAMES   0xf1500000 /* Fork: item names (lib/combo/patch-build/index.ts) */
 #endif
 
 #define COMBO_META_ROM     0x03fff000
