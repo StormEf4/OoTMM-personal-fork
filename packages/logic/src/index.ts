@@ -16,3 +16,4 @@ export * from './hints';
 export * from './misc';
 export * from './pipeline';
 export * from './items';
+export * from './elegy-hints'; /* Fork: Elegy Statue Hints */

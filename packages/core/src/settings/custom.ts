@@ -407,5 +407,14 @@ export const CUSTOM_SETTINGS = [
     description: 'Adds the Gun, a Hylian flintlock pistol, to the item pool of each game. It shares the Slingshot\'s place in Ocarina of Time and the Bow\'s place in Majora\'s Mask (press L or C-Up on it in the pause menu to switch). Aim and fire it like the Slingshot, as child or adult Link in Ocarina of Time and human Link in Majora\'s Mask. It hits everything an arrow or a slingshot seed can, and kills any enemy in one shot, except bosses; Iron Knuckles ignore it. Each game has its own pouch of up to 20 bullets, and the Gun comes empty. Bullets are only sold, always 10 for 80 Rupees: by the kneeling beggar in the Castle Town Market (Ocarina of Time) and by the Clock Town bank man, as a choice next to Deposit and Withdraw (Majora\'s Mask). Majora\'s Mask bullets are lost on the 3-day reset. The logic never needs the Gun.',
     default: false,
   },
+  {
+    key: 'elegyHints',
+    name: 'Elegy Statue Hints',
+    category: 'custom.general',
+    type: 'boolean',
+    description: 'Elegy of Emptiness statues can tell you where an item is. Face a statue and press A, pick any item of your pool (except junk like rupees, ammo and recovery hearts) from lists grouped by game and kind, and pay 500 Rupees: the statue names the region(s) that hold it. Each save file can do this only once per seed, so in Co-op or Multiworld every player gets one use. It works on the statues of both games (in Ocarina of Time with "Elegy of Emptiness (OoT)"), and the 500 Rupees come from the wallet of the game you are in, so it needs a wallet that holds 500 there.',
+    default: false,
+    cond: (s: any) => hasMM(s) || (hasOoT(s) && s.elegyOot),
+  },
   // @custom-settings-end
 ] as const;
