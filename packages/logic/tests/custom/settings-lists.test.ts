@@ -56,24 +56,24 @@ test('The settings lists offer every soul the enemy randomizer can add', async (
   planner.calls = 0;
   const souls = { soulsEnemyOot: true, soulsEnemyMm: true };
   const has = (list: { pool: string[] }, id: string) => list.pool.includes(`0:${id}:1`);
+  const foreign = FOREIGN_ENEMY_SOULS.map(({ sourceGame, soul }) => `${sourceGame === 'oot' ? 'MM' : 'OOT'}_${soul}`);
 
-  /* No enemy randomizer: only the souls of the enemies each game has by itself */
+  /* The soul list depends on the settings only (upstream's rule), never on which enemies a seed places */
   const off = await lists(souls);
-  expect(has(off, 'OOT_SOUL_ENEMY_STALFOS')).toBe(true);
-  expect(has(off, 'OOT_SOUL_ENEMY_ARWING')).toBe(false);
-  expect(has(off, 'MM_SOUL_ENEMY_GIANT_BEE')).toBe(false);
+  for (const id of ['OOT_SOUL_ENEMY_STALFOS', 'OOT_SOUL_ENEMY_ARWING', 'MM_SOUL_ENEMY_ARWING', 'MM_SOUL_ENEMY_GIANT_BEE', 'MM_SOUL_ENEMY_MOTH', 'MM_SOUL_ENEMY_GARAHNA'])
+    expect(has(off, id), id).toBe(true);
+  for (const id of foreign) expect(has(off, id), id).toBe(false);
 
-  /* Enemy randomizer: the souls a seed only gets when it places their enemy */
+  /* Enemy randomizer without Cross-Game Enemies: the same souls */
   const shuffled = await lists({ enemyShuffleOot: true, enemyShuffleMm: true, ...souls });
-  for (const id of ['OOT_SOUL_ENEMY_ARWING', 'MM_SOUL_ENEMY_ARWING', 'MM_SOUL_ENEMY_GIANT_BEE', 'MM_SOUL_ENEMY_MOTH', 'MM_SOUL_ENEMY_GARAHNA'])
-    expect(has(shuffled, id), id).toBe(true);
-  expect(has(shuffled, 'OOT_SOUL_ENEMY_BOE')).toBe(false);
+  expect(shuffled).toEqual(off);
 
-  /* Cross-Game Enemies: the souls of the other game's enemies too */
+  /* Cross-Game Enemies or miniboss-only shuffle: the souls of the other game's enemies too */
   const cross = await lists({ ...ENEMIES, ...souls });
-  for (const { sourceGame, soul } of FOREIGN_ENEMY_SOULS) {
-    const id = `${sourceGame === 'oot' ? 'MM' : 'OOT'}_${soul}`;
+  const minibosses = await lists({ enemyShuffleOotMinibossOnly: true, enemyShuffleMmMinibossOnly: true, ...souls });
+  for (const id of foreign) {
     expect(has(cross, id), id).toBe(true);
+    expect(has(minibosses, id), id).toBe(true);
   }
   expect(cross.locations).toEqual(off.locations);
   expect(planner.calls).toBe(0);

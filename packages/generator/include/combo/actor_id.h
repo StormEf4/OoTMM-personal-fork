@@ -327,6 +327,7 @@
 #define ACTOR_EN_GANON_ORGAN        0x15e
 #define ACTOR_EN_SIOFUKI            0x15f
 #define ACTOR_EN_STREAM             0x160
+#define ACTOR_CUSTOM_POT_GOD_WATCHER 0x161 /* Fork: was 0x006, which upstream enemy shuffle now uses (it also uses 0x1aa) */
 #define ACTOR_EN_MM                 0x162
 #define ACTOR_EN_KO                 0x163
 #define ACTOR_EN_KZ                 0x164
@@ -399,7 +400,6 @@
 #define ACTOR_DEMO_KEKKAI           0x1a7
 #define ACTOR_BG_SPOT08_BAKUDANKABE 0x1a8
 #define ACTOR_BG_SPOT17_BAKUDANKABE 0x1a9
-#define ACTOR_CUSTOM_POT_GOD_WATCHER 0x1aa /* Fork: was 0x006, which upstream enemy shuffle now uses */
 #define ACTOR_OBJ_MURE3             0x1ab
 #define ACTOR_EN_TG                 0x1ac
 #define ACTOR_EN_MU                 0x1ad
