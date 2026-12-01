@@ -48,6 +48,11 @@ SECTIONS
 
   __OVERLAYS__
 
+  /* Fork: the item names, extracted as their own ROM file (<game>_item_names.bin) and read one name at a time.
+   * The address is never used: the file is read by offset. */
+  . = 0x90000000;
+  .item_names : { KEEP(*(.item_names)); }
+
 
   /DISCARD/ : { *(.*); }
 }

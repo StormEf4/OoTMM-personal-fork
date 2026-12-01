@@ -33,6 +33,9 @@ const codegenFile = async (data: {[k: string]: number}, prefix: string, filename
 
 /* Split on <> tags and extract the inner macro */
 /* TODO: Make this less ugly */
+/* Fork: bytes per item name in the item names ROM file (kItemNames) */
+const ITEM_NAME_SIZE = 64;
+
 function textMacro(data: string) {
   data = `"${data}"`;
   data = data.replace(/<[^>]+>/g, (match) => {
@@ -49,6 +52,7 @@ async function genGI() {
   const cgHeader = new CodeGen(path.resolve('build', 'include', 'combo', 'gi_data.h'), "GENERATED_GI_DATA_H");
   cgHeader.define('GI_NONE', 0);
   cgHeader.define('GI_COUNT', Object.keys(GI).length);
+  cgHeader.define('ITEM_NAME_SIZE', ITEM_NAME_SIZE); /* Fork: see kItemNames */
   for (const gi of Object.values(GI)) {
     cgHeader.define(`GI_${gi.id}`, gi.index);
   }
@@ -92,7 +96,15 @@ async function genGI() {
   cgSource.raw('');
   cgSource.table('kGetItemDrawGiParam', 'u8', Object.values(GI).map(gi => gi.drawParam));
   cgSource.raw('');
-  cgSource.raw('const char* const kItemNames[] = {');
+  /* Fork: the item names are not loaded with the game code. They go to their own ROM file (section .item_names,
+   * ITEM_NAME_SIZE bytes per item) and comboTextAppendItemNameEx reads the one it needs (docs/custom/code-space.md). */
+  for (const gi of Object.values(GI)) {
+    /* A text macro is at most 2 bytes, and the name needs its terminating zero */
+    const size = gi.name.replace(/<[^>]+>/g, 'XX').length + 1;
+    if (size > ITEM_NAME_SIZE)
+      throw new Error(`Item name too long for ITEM_NAME_SIZE (${ITEM_NAME_SIZE}): ${gi.name}`);
+  }
+  cgSource.raw('__attribute__((section(".item_names"))) const char kItemNames[][ITEM_NAME_SIZE] = {');
   for (const gi of Object.values(GI)) {
     cgSource.raw(`    ${textMacro(gi.name)},`);
   }

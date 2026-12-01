@@ -145,6 +145,9 @@ export async function buildPatchfiles(args: BuildPatchfileIn): Promise<Patchfile
       const payloadVram = game === 'oot' ? 0x80400000 : 0x80700000; /* TODO: Codegen this */
       const payloadVramEnd = payloadVram + payload.length;
       p.addNewFile({ name: `${game}/payload`, vrom: payloadVrom, vram: { [game]: [payloadVram, payloadVramEnd] }, data: payload, compressed: false });
+      /* Fork: the item names, read one at a time by the game (COMBO_VROM_ITEM_NAMES, docs/custom/code-space.md) */
+      const itemNames = await fileResolver.fetch(`${game}_item_names.bin`);
+      p.addNewFile({ name: `${game}/item_names`, vrom: game === 'oot' ? 0xf1400000 : 0xf1500000, data: itemNames, compressed: false });
 
       /* Handle extra overlays */
       const allOverlays = await fileResolver.glob(/ovl\/(oot|mm)\/.+\.zovlx$/);

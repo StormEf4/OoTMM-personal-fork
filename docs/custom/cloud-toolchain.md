@@ -35,8 +35,8 @@ NODE_ENV=production pnpm build                                   # Release, like
 NODE_ENV=production pnpm exec tsx ./lib/cli.ts --config my.yml   # seed in out/
 ```
 
-- Build Release (`NODE_ENV=production`), like the app. A Debug build is about 12.6 KB bigger in MM and goes over the
-  512 KiB limit ("mm payload exceeds its reserved 512 KiB").
+- Build Release (`NODE_ENV=production`), like the app. A Debug build is about 13 KB bigger in MM: it fits again since
+  the item names moved to the ROM (8,784 bytes free on 2026-12-01, `code-space.md`), but its sizes aren't the app's.
 - The build prints `Payload oot:` and `Payload mm:` with the room left. These are the app's numbers now, so use them for
   code-space notes in `upstream-sync.md`.
 - `enemy-memory-data.ts` and `oot-gameplay-memory-data.ts` stay as they are. If the build changes one of them, the

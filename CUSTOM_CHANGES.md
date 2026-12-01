@@ -4,6 +4,14 @@ Every change made in this fork, newest first. Each entry says where the change s
 
 <!-- new entries go below this line -->
 
+## 2026-12-01: More game code space: item names moved to the ROM
+
+- Where in the app: nowhere (no setting; every seed gets it, and the game plays and reads the same)
+- What it does: the names of all 1,009 items were kept in each game's code memory, about 22 KB per game, though they are only needed when a text box names an item. They are now a ROM file per game, and the game reads the one name it needs when it writes the text box. Room left in the app's code: MM from 224 bytes to 21,728, OoT from 23,040 to 45,312
+- Checked: both games build with the app's compiler, an enemy randomizer seed generated, both name files are in its ROM (uncompressed, same bytes as the build), typecheck and tests pass. Not played in game: worth a look at any text box that names an item (a chest or shop item, a hint, an Elegy statue)
+- For later additions: a new reader of `kItemNames` has to read the ROM file (`comboTextAppendItemNameEx` shows how). `scripts/payload-usage.py mm` lists what fills a game's code memory. How it works and what else was considered: `docs/custom/code-space.md`
+- Files: `packages/generator/lib/combo/codegen.ts`, `packages/generator/include/combo/gi.h`, `packages/generator/include/combo/defs.h`, `packages/generator/src/link.ld.in`, `packages/generator/CMakeLists.txt`, `packages/generator/lib/combo/patch-build/index.ts`, `packages/generator/src/common/text/text.c`, `scripts/payload-usage.py` (new), `docs/custom/code-space.md` (new), `docs/custom/upstream-sync.md`, `CUSTOMIZING.md`
+
 ## 2026-12-01: Cloud builds use the app's exact compiler
 
 - Where in the app: nowhere (build tooling for cloud sessions, no setting)
