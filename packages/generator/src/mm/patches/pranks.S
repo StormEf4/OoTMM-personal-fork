@@ -3,26 +3,43 @@
 /*
  * Fork: Host Pranks (docs/custom/pranks.md).
  *
- * "Hey! Listen! Voice": AudioSfx_PlaySfx(u16 sfxId, ...). While gPranksVoice
- * is set, Link's voice in any form (0x6800-0x683f and 0x6880-0x68ff) plays
- * that sound instead (Tatl's chime: MM has no Navi voice).
+ * "Hey! Listen! Sounds": AudioSfx_PlaySfx(u16 sfxId, ...), which every sound
+ * effect goes through. While gPranksVoice.sfx is set, one sound plays as
+ * that sound (Tatl's chime: MM has no Navi voice), and the function returns
+ * at once for the others until the pranks module clears gPranksVoice.used,
+ * when that sound is over. Left alone: no sound (id 0), and the bank of the
+ * instruments' notes (0x5000).
  */
 Pranks_VoiceHook:
-    lhu     t0, gPranksVoice
-    beqz    t0, 2f
+    la      t2, gPranksVoice
+    lhu     t0, 0(t2)
+    beqz    t0, 1f              /* Off */
      andi   t1, a0, 0xffff
-    addiu   t1, t1, -0x6800
-    sltiu   t2, t1, 0x40
-    bnez    t2, 1f
-     addiu  t1, t1, -0x80
-    sltiu   t2, t1, 0x80
-    beqz    t2, 2f
-     nop
+    beqz    t1, 1f
+     srl    t1, t1, 12
+    li      t3, 5
+    beq     t1, t3, 1f
+     lbu    t1, 2(t2)
+    bnez    t1, 2f              /* One is playing */
+     move   a0, t0
+    sb      t0, 2(t2)           /* Not 0: the low byte of the sound */
 1:
-    move    a0, t0
-2:
     j       0x801a5d04
      sw     a0, 8(sp)           /* Displaced */
+2:
+    jr      ra
+     addiu  sp, sp, 8           /* The patch moved it */
+
+/*
+ * "Custom Sky": Environment_Draw's call of
+ * Environment_DrawSkyboxFilters(play), right after the game drew the sky. It
+ * goes to the pranks module once that is loaded, which draws the sky it gave
+ * to a scene without one over the fog's color (Pranks_SkyFilters).
+ */
+Pranks_SkyFiltersHook:
+    lw      t9, gPranksSkyFilters
+    jr      t9
+     nop
 
 /*
  * "Custom Sky": Skybox_SetColors(SkyboxContext*, primR, primG, primB, envR,
@@ -55,5 +72,9 @@ PATCH_END
 PATCH_START 0x80143624
     j       Pranks_SkyColorsHook
      nop
+PATCH_END
+
+PATCH_START 0x800fe3c4
+    jal     Pranks_SkyFiltersHook
 PATCH_END
 PATCH_GROUP_END

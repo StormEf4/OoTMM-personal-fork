@@ -4,6 +4,16 @@ Every change made in this fork, newest first. Each entry says where the change s
 
 <!-- new entries go below this line -->
 
+## 2026-11-30: Host Pranks: every sound is "Hey! Listen!", and the Custom Sky shows where the game has no sky
+
+- Where in the app: Custom > Versus > Host Pranks > Comedy. "Hey! Listen! Voice" is now "Hey! Listen! Sounds" (same setting, same key `prankVoice`, so saved settings keep working), and the description of "Custom Sky" says where it shows. In the game, the host menu's first line is "Hey! Listen! Sounds". No new setting
+- What it does: two changes Elijah asked for after his first test in game.
+  - Hey! Listen! Sounds: for the prank's duration every sound effect of the other player's game is replaced, not only Link's voice: steps, sword swings, items, enemies, doors, menus, text boxes. OoT says Navi's "Hey!" and "Listen!" in turn, MM chimes like Tatl (it has no Navi voice). One plays at a time and the next starts when it is over, so the words stay whole. Music, fanfares and the notes of the ocarina (and of MM's instruments) are not replaced, so songs can still be played
+  - Custom Sky: the picture now shows wherever the player is under an open sky. In his test it showed in Hyrule Field but not in Kokiri Forest, because the game draws no sky there at all, only the fog's color. It now also shows in those places: Kokiri Forest, the Lost Woods, the Sacred Forest Meadow and Zora's Fountain in OoT, and MM's mountains before spring (Mountain Village and its paths, Twin Islands, Goron Village, the Goron Racetrack, Snowhead). It also shows around Ganon's Castle. Where there is no open sky (indoors, caves, dungeons, OoT's Market, the Haunted Wasteland's sandstorm) the picture waits: its time only runs while it is on screen, so it shows for its full time the next time the player is under a sky
+- Not played in game: both games compile, the new hooks were checked against the disassembled ROMs, and a seed was generated with the ROMs
+- For later additions: the sound hook is driven by `gPranksVoice` (`sfx`, `used`) and the sky's filter call goes through the pointer `gPranksSkyFilters`, both set by the module, so a later prank can reuse either without more payload code. MM's payload grew by 48 bytes (about 1.4 KB left in the app). How it works: `docs/custom/pranks.md`
+- Files: `packages/generator/src/common/ovl/actors/Custom_Pranks/pranks.c`, `packages/generator/src/common/pranks.c`, `packages/generator/include/combo/pranks.h`, `packages/generator/src/common/multi/multi.c`, `packages/generator/src/oot/patches/pranks.S`, `packages/generator/src/mm/patches/pranks.S`, `packages/generator/src/link_oot.in`, `packages/generator/src/link_mm.in`, `packages/core/src/settings/custom.ts`, `docs/custom/pranks.md`, `docs/custom/upstream-sync.md`
+
 ## 2026-11-30: Versus tab tidied up and renamed
 
 - Where in the app: Custom > Versus (the tab was "Versus (1v1)")

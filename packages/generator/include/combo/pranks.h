@@ -67,10 +67,23 @@ typedef struct
 }
 PranksInfo;
 
+/* "Hey! Listen! Sounds", for the hook on the game's sound function (patches/pranks.S) */
+typedef struct
+{
+    u16 sfx;    /* The sound that replaces the others, 0 when off */
+    u8  used;   /* Set by the hook when it played `sfx`: it drops every other sound until the module clears this */
+}
+PranksVoice;
+
 extern PranksInfo       gPranksInfo;
 extern const PranksApi* gPranks;        /* NULL until the module is loaded */
-extern u16              gPranksVoice;   /* Sound that replaces Link's voice, 0 when off (patches/pranks.S) */
+extern PranksVoice      gPranksVoice;
 extern u8               gPranksSky;     /* MM: a sky image is shown (patches/pranks.S) */
+
+/* Called by both games in place of their Environment_DrawSkyboxFilters
+ * (patches/pranks.S): that function, until the module is loaded and puts
+ * its own here */
+extern void (*gPranksSkyFilters)(PlayState* play);
 
 /* pranks.c */
 void Pranks_Update(PlayState* play);
