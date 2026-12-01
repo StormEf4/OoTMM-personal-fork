@@ -33,7 +33,7 @@ Without 500 Rupees the statue says what it would do. Nothing about this is in th
   count, offset of the items), 8 bytes per group (`game << 4 | kind`, first item, item count), then 16 bytes per item
   (GI, group, number of regions, 4 region ids, their 1-based worlds). Items are sorted by name inside a group. The C
   structs are in `include/combo/elegy_hints.h`.
-- **Payload** (the resident code, which MM has little room for: 112 bytes in MM, 80 in OoT, gcc 12 Release measure):
+- **Payload** (the resident code, which MM has little room for: 96 bytes in MM, 80 in OoT, in the app build):
   `ElegyHints_Spawn` (inline, `include/combo/elegy_hints.h`) spawns the overlay actor once (`gElegyHint`, in
   `src/common/elegy_hints.c`). The statues call it every frame: OoT's from `EnTorch2_Update`
   (`src/oot/actors/Custom/Custom_Torch2.c`), MM's from `Elegy_FadeSpeed` (`src/mm/patches/elegy_speedups.c`), which
