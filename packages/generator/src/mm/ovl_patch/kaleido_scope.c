@@ -1772,6 +1772,7 @@ void KaleidoScope_DrawAmmoCountWrapper(PauseContext* pauseCtx, GraphicsContext* 
     case ITEM_MM_POWDER_KEG:
     case ITEM_MM_PICTOGRAPH_BOX:
     case ITEM_MM_SLINGSHOT:
+    case ITEM_MM_GUN:
         KaleidoScope_CustomDrawAmmoCount(pauseCtx, gfxCtx, item, ammoIndex);
         break;
     case ITEM_MM_BOOMERANG:

@@ -289,6 +289,7 @@ void Interface_DrawAmmoCountWrapper(PlayState* play, s16 button, s16 alpha)
     {
     case ITEM_MM_SLINGSHOT:
     case ITEM_MM_BOMBCHU:
+    case ITEM_MM_GUN:
         Interface_CustomDrawAmmoCount(play, button, alpha);
         break;
     case ITEM_MM_BOOMERANG:

@@ -65,7 +65,8 @@ void EnHy_OfferBuyBottledItem(Actor* this, PlayState* play)
             default:
                 if (Player_GetMask(play) == 0) /* PLAYER_MASK_NONE */
                 {
-                    this->messageId = 0x70ED;
+                    /* Fork: with the Gun, he offers bullets (0x700C becomes the offer, see EnHy_TalkedTo) */
+                    this->messageId = Gun_IsOwned() ? 0x700C : 0x70ED;
                 }
                 break;
             }
@@ -147,7 +148,9 @@ PATCH_CALL(0x80ae5c1c, EnHy_ExchangeItemForRupees)
 
 /*
  * Fork: once Link owns the Gun, the kneeling beggar in the Market also sells bullets, always 10 for 80 Rupees
- * (never shuffled or repriced). His plain talk text (0x700C) becomes the offer; selling bottles to him is unchanged.
+ * (never shuffled or repriced). When Link talks to him (A, no bottle presented, no mask), his text is 0x700C and it
+ * becomes the offer (EnHy_OfferBuyBottledItem picks 0x700C instead of 0x70ED once Link owns the Gun). Selling him
+ * bottles by presenting them is unchanged.
  */
 #define ENHY_TEXT_BEGGAR 0x700C
 

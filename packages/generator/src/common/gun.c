@@ -30,16 +30,20 @@ void Gun_AddBulletsGame(int game, int count)
 }
 
 /*
- * Shots: the Gun fires the slingshot's projectile (En_Arrow), retagged so it hits everything a bow arrow or a
+ * Shots: the Gun fires the slingshot's projectile (En_Arrow in OoT, the fork's custom seed in MM), retagged so it hits everything a bow arrow or a
  * slingshot seed can (switches, targets, eyes). The tag is also how a hit is recognized as a gunshot. A gunshot
  * kills any enemy in one hit, except bosses (their own actor category) and Iron Knuckles, which ignore it.
  */
 #if defined(GAME_OOT)
+/* OoT fires a vanilla En_Arrow (params ARROW_SEED) */
+# define GUN_PROJECTILE_ID      ACTOR_EN_ARROW
 # define ARROW_COLLIDER_OFFSET  0x190
 # define GUN_DMG_FLAGS          ((1 << 2) | (1 << 5)) /* DMG_SLINGSHOT | DMG_ARROW_NORMAL */
 #else
-# define ARROW_COLLIDER_OFFSET  0x1a8
-# define GUN_DMG_FLAGS          ((1 << 0) | (1 << 5)) /* DMG_DEKU_NUT (MM's slingshot seed) | DMG_NORMAL_ARROW */
+/* MM fires the fork's own seed (Custom_SlingshotProjectile, collider right after Actor) */
+# define GUN_PROJECTILE_ID      ACTOR_CUSTOM_SLINGSHOT_PROJECTILE
+# define ARROW_COLLIDER_OFFSET  0x14c
+# define GUN_DMG_FLAGS          ((1 << 0x10) | (1 << 5)) /* the custom seed's own flag | DMG_NORMAL_ARROW */
 #endif
 
 static ColliderQuad* Gun_ArrowCollider(Actor* arrow)
@@ -49,13 +53,13 @@ static ColliderQuad* Gun_ArrowCollider(Actor* arrow)
 
 void Gun_MarkBullet(Actor* arrow)
 {
-    if (arrow && arrow->id == ACTOR_EN_ARROW)
+    if (arrow && arrow->id == GUN_PROJECTILE_ID)
         Gun_ArrowCollider(arrow)->elem.atDmgInfo.dmgFlags = GUN_DMG_FLAGS;
 }
 
 static int Gun_IsBullet(Actor* actor)
 {
-    return actor && actor->id == ACTOR_EN_ARROW && Gun_ArrowCollider(actor)->elem.atDmgInfo.dmgFlags == GUN_DMG_FLAGS;
+    return actor && actor->id == GUN_PROJECTILE_ID && Gun_ArrowCollider(actor)->elem.atDmgInfo.dmgFlags == GUN_DMG_FLAGS;
 }
 
 /* Called for each AC collider once its damage for the frame is computed */

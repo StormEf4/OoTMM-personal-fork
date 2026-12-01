@@ -216,11 +216,16 @@ static int checkItemToggle(PlayState* play)
                     }
                 }
 
-                /* Fork: adult Link can hold the Gun but not the slingshot */
-                if (itemCursor == ITS_OOT_SLINGSHOT && wasEquipped && newItem == ITEM_OOT_SLINGSHOT
-                    && gSave.age == AGE_ADULT && !Config_Flag(CFG_OOT_AGELESS_SLINGSHOT))
+                /* Fork: adult Link can hold the Gun but not the slingshot (the toggle also rewrites the stored adult buttons) */
+                if (itemCursor == ITS_OOT_SLINGSHOT && newItem == ITEM_OOT_SLINGSHOT && !Config_Flag(CFG_OOT_AGELESS_SLINGSHOT))
                 {
-                    removeButtonItem(&gOotSave.info.equips, newItem);
+                    if (gSave.age == AGE_ADULT)
+                    {
+                        if (wasEquipped)
+                            removeButtonItem(&gOotSave.info.equips, newItem);
+                    }
+                    else
+                        removeButtonItem(&gOotSave.info.adultEquips, newItem);
                 }
 
                 if (itemCursor == ITS_OOT_TRADE_ADULT

@@ -13,7 +13,9 @@ part), then NPCs that beg while aimed at and NPC kill checks, then Song of Heali
   `src/common/item/item_add.c`), param 0 = OoT, 1 = MM. It only fills an empty slot, it never replaces what is there.
 - Slots: in OoT it shares the slingshot slot (cycle with A in the pause menu, `kOotSlingshotGun` in
   `src/common/trade.c`, pause vertex index 6). The slingshot slot is child-only in vanilla, so
-  `OotUpdateSlingshotSlotAgeReq` in `src/oot/ovl_patch/kaleido_scope.c` makes it ageless while it shows the Gun. In MM
+  `OotUpdateSlingshotSlotAgeReq` in `src/oot/ovl_patch/kaleido_scope.c` makes it ageless while it shows the Gun; toggling
+  back to the slingshot takes it off adult Link's C buttons (current and stored) unless Ageless Slingshot is on. Because
+  the slot can hold the Gun first, the progressive slingshot checks the bullet bag, not the slot (`progressive.c`). In MM
   it is the third item of the bow/slingshot slot (`kMmBowSlingshot`, flag bit 2). Human form only in MM.
 - Using it: it reuses the slingshot's item action (OoT action 15, MM `PLAYER_CUSTOM_IA_SLINGSHOT`), told apart by
   `heldItemId`. It plays the race starting pistol (`NA_SE_SY_START_SHOT`) and uses one bullet.
@@ -34,16 +36,18 @@ part), then NPCs that beg while aimed at and NPC kill checks, then Song of Heali
   `include/combo/gun.h`). The Gun comes empty. MM's pouch empties on the 3-day reset (`src/mm/save.c`).
 - There are no bullet drops or bullet items. Bullets are only sold, always 10 for 80 Rupees, never shuffled or
   repriced:
-  - OoT: the kneeling beggar in the Market (En_Hy type 5). His plain talk text (0x700C) becomes the offer once Link owns
-    the Gun (`EnHy_TalkedTo`, called from `Player_TalkDisplayTextBox`); the Yes/No choice is read in a wrapper around
-    `Npc_UpdateTalking` (`PATCH_CALL(0x80ae6404)`). Selling him bottles works as before.
+  - OoT: the kneeling beggar in the Market (En_Hy type 5). Talking to him (A, no mask) shows 0x700C with a sellable
+    bottle and 0x70ED without one; once Link owns the Gun, `EnHy_OfferBuyBottledItem` always picks 0x700C and
+    `EnHy_TalkedTo` (called from `Player_TalkDisplayTextBox`) turns it into the offer. The Yes/No choice is read in a
+    wrapper around `Npc_UpdateTalking` (`PATCH_CALL(0x80ae6404)`). Selling him bottles by presenting them works as before.
   - MM: the Clock Town bank man. Once Link owns the Gun, his menu's third choice is "Buy 10 bullets (80 Rupees)"
     instead of "Cancel" (a text box fits only three choices); B still cancels (`En_Ginko_Man.c`).
 
 ## Shots
 
-- At the moment of firing, the projectile (En_Arrow) gets damage flags no vanilla projectile has: slingshot seed plus
-  normal arrow (OoT `DMG_SLINGSHOT | DMG_ARROW_NORMAL`, MM `DMG_DEKU_NUT | DMG_NORMAL_ARROW`). So it hits everything
+- At the moment of firing, the projectile gets damage flags no vanilla projectile has: its seed flag plus normal arrow.
+  OoT fires a vanilla En_Arrow (`DMG_SLINGSHOT | DMG_ARROW_NORMAL`); MM fires the fork's own seed,
+  `Custom_SlingshotProjectile` (`1 << 0x10 | DMG_NORMAL_ARROW`). So it hits everything
   either can (eye switches, targets), and the pair of flags is how a gunshot is recognized (`Gun_MarkBullet`).
 - `Gun_ApplyHit`, called from the fork's collision damage pass (`src/common/collision_capacity.c`), sets the damage
   of any enemy (actor category `ENEMY`) hit by a gunshot to 255 with a plain damage effect: one shot kills. Bosses have
