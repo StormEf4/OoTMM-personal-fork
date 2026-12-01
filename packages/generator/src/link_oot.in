@@ -295,6 +295,8 @@ LoadFile = 0x80000df0;
 Overlay_Load = 0x800ccbb8; /* Fork: Host Pranks (src/common/pranks.c) */
 gNormalSkyFiles = 0x800f184c; /* Fork: Host Pranks (the Custom_Pranks module) */
 Sched_FlushTaskQueue = 0x80067500; /* Fork: Host Pranks (the Custom_Pranks module) */
+Skybox_Calculate128 = 0x80095c4c; /* Fork: Host Pranks (the Custom_Pranks module) */
+Environment_DrawSkyboxFilters = 0x80060d6c; /* Fork: Host Pranks (src/common/pranks.c, the Custom_Pranks module) */
 ActorAlloc = 0x80066c10;
 ActorFree = 0x80066c90;
 

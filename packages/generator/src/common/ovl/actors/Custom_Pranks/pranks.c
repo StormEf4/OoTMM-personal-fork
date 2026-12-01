@@ -44,9 +44,16 @@
 #define LINE_CHARS          24
 
 #define SKYBOX_NORMAL       1
+#define SKYBOX_OWN          0x3d        /* Not a kind of sky of the games: a sky this module gave a scene that had none (Pranks_OwnSkyStart). The games draw it like their fixed skies: no loading, no change with the time of day */
 
 /* Vanilla: waits until every display list sent so far has been drawn. MM's pause menu calls it on unpausing, before it loads the sky back into these buffers, and both games' Play_Draw call it before they work on the frame saved behind the pause menu */
 void Sched_FlushTaskQueue(void);
+
+/* Vanilla: builds the sky's display lists and vertices (5 faces: no bottom), with the addresses of the sky's textures in them */
+void Skybox_Calculate128(void* skyboxCtx, s32 faces);
+
+/* Vanilla: lays the fog's color over the sky the game just drew, by how thick the fog is. All of it in a scene without a sky. */
+void Environment_DrawSkyboxFilters(PlayState* play);
 
 #if defined(GAME_OOT)
 # define FAIRY_TEXT_LABEL   "Navi Message"
@@ -59,10 +66,16 @@ void Sched_FlushTaskQueue(void);
 # define SKY_CTX(play)      ((SkyboxContext*)((play)->unk_1db4 + 0x1c4)) /* PlayState.skyboxCtx, at 0x1f78 */
 # define SKY_SEG(play, i)   (SKY_CTX(play)->staticSegments[i])
 # define SKY_PAL(play)      ((u16*)SKY_CTX(play)->palettes)
+# define SKY_PAL_SET(play, p) (SKY_CTX(play)->palettes = (void*)(p))
 # define PAGE_TURN_TIMER(play) ((play)->pauseCtx.pageSwitchInputTimer)
 # define SKY_FILES          8           /* The normal sky's textures in gNormalSkyFiles, the game's table of sky files (its ninth entry is a bigger one for another kind of sky). envCtx.skybox1Index and skybox2Index are 99 until the game loaded one */
+# define SKY_FILE_SUNSET    6           /* The one of them that SKYBOX_SUNSET shows */
+# define SKYBOX_SUNSET      3           /* Around Ganon's Castle: one texture of the normal sky, loaded once, in buffers like the normal sky's */
+# define SKYBOX_EMPTY       0x1d        /* No sky: the game fills the screen with the fog's color and draws the scene over it */
+# define OWN_SKY_RESERVE    0x20000     /* What the fork's heap must still have in one piece once a sky was taken from it, for the item models it loads */
 # define SFX_HEY            0x6843      /* NA_SE_VO_NAVY_CALL, "Hey!" */
 # define SFX_LISTEN         0x6842      /* NA_SE_VO_NAVY_HEAR, "Listen!" */
+# define VOICE_GAP(word)    ((word) ? 14 : 9) /* Frames from the start of "Hey!" (0) or "Listen!" (1) to the next sound: a little more than they last */
 #else
 # define FAIRY_TEXT_LABEL   "Tatl Message"
 # define FAIRY_TEXT_ID      0x0224      /* A Tatl text: black box, replaced once it opens */
@@ -72,26 +85,37 @@ void Sched_FlushTaskQueue(void);
 # define MSG_TEXT_ID(play)  ((play)->msgCtx.currentTextId)
 # define MSG_ACTOR(play)    ((play)->msgCtx.unkActor)
 
-/* The start of MM's SkyboxContext (PlayState.unk_046e0) */
+/* MM's SkyboxContext (PlayState.unk_046e0) */
 typedef struct
 {
     char    view[0x168];
     void*   staticSegments[4];
     void*   palette;
+    char    unk_17c[0xa6];
+    u8      prim[3];            /* The two colors the sky is tinted between */
+    u8      env[3];
 }
 PrankSkyboxContext;
 
 # define SKY_CTX(play)      ((PrankSkyboxContext*)(play)->unk_046e0)
 # define SKY_SEG(play, i)   (SKY_CTX(play)->staticSegments[i])
 # define SKY_PAL(play)      ((u16*)SKY_CTX(play)->palette)
+# define SKY_PAL_SET(play, p) (SKY_CTX(play)->palette = (void*)(p))
+# define SKY_BUFFER         ((u8*)0x80025d00) /* gLoBuffer.skyboxBuffer: where the game keeps the normal sky's textures and colors, in every scene. Scenes without that sky leave it unused. */
+# define SKYBOX_EMPTY       2           /* No sky: the game fills the screen with the fog's color and draws the scene over it. Twinmold's sandstorm is this too, in a scene that has the normal sky. */
 # define PAGE_TURN_TIMER(play) (*(s16*)((char*)&(play)->pauseCtx + 0x25a)) /* PauseContext.pageSwitchInputTimer */
 # define SKY_FILES          2           /* The game's two sky textures (clear and cloudy). envCtx.skybox1Index and skybox2Index are 99 until the game loaded one */
 # define SKYBOX_STORM       3           /* The Ikana storm: drawn from the normal sky's buffers */
 # define PAUSE_UNPAUSE      0x1b        /* PauseContext.state for the frame in which the game loads its sky back */
 # define SFX_HEY            0x6843      /* NA_SE_VO_NAVY_CALL, Tatl's chime: MM has no Navi voice */
+# define SFX_LISTEN         SFX_HEY
+# define VOICE_GAP(word)    10          /* Frames from the start of a chime to the next sound */
 
 /* Vanilla: loads both textures of the normal sky (the ones envCtx.skybox1Index and skybox2Index name) and its colors, and waits for them. Does nothing for another skyboxId. */
 void Skybox_Reload(PlayState* play, void* skyboxCtx, s16 skyboxId);
+
+/* Vanilla: draws the sky around a point, the first texture only when blend is 0 */
+void Skybox_Draw(void* skyboxCtx, GraphicsContext* gfxCtx, s16 skyboxId, s16 blend, f32 x, f32 y, f32 z);
 #endif
 
 enum
@@ -134,7 +158,7 @@ static const char* const kStatusText[] = {
 };
 
 static const char* const kEntryNames[ENTRY_MAX] = {
-    "Hey! Listen! Voice",
+    "Hey! Listen! Sounds",
     "Custom Sky",
     FAIRY_TEXT_LABEL,
 };
@@ -192,11 +216,16 @@ static struct
 
     /* Target */
     u8          resumed;
+    u8          voiceWord;
+    u8          voiceGap;
     u16         voiceTimer;
     u16         skyTimer;
     u8          skyImage;
     u8          skyReload;
     u8          skyShown;
+#if defined(GAME_OOT)
+    void*       skyOwn;     /* The buffer of a sky of ours, from the fork's heap */
+#endif
     u8          rxMask;
     u8          rxCount;
     u16         rxId;
@@ -398,22 +427,37 @@ static void Pranks_Receive(u8 op, u16 gi, u16 flags, u32 key, u8 from)
  * The pranks, on the target's side
  */
 
-/* Link's voice: the hook on the game's sound function swaps it (patches/pranks.S) */
-static void Pranks_UpdateVoice(PlayState* play)
+/*
+ * Every sound: the hook on the game's sound function swaps them
+ * (patches/pranks.S). It plays one sound as gPranksVoice.sfx and drops the
+ * others until this clears gPranksVoice.used, once that sound is over. Each
+ * one starting where the last one stopped keeps the words whole, whatever
+ * the game plays: steps become "Hey! Listen! Hey!", not "He-He-He-".
+ */
+static void Pranks_UpdateVoice(void)
 {
-    u16 sfx;
-
-    sfx = 0;
-    if (sState.voiceTimer)
+    if (!sState.voiceTimer)
     {
-        sState.voiceTimer--;
-        sfx = SFX_HEY;
-#if defined(GAME_OOT)
-        if (play->gameplayFrames & 8)
-            sfx = SFX_LISTEN;
-#endif
+        gPranksVoice.sfx = 0;
+        return;
     }
-    gPranksVoice = sfx;
+    sState.voiceTimer--;
+
+    if (!gPranksVoice.sfx)
+    {
+        /* Starting, or back in normal play */
+        sState.voiceWord = 0;
+        sState.voiceGap = 0;
+        gPranksVoice.used = 0;
+    }
+    else if (gPranksVoice.used && ++sState.voiceGap >= VOICE_GAP(sState.voiceWord))
+    {
+        /* The other word next */
+        sState.voiceWord ^= 1;
+        sState.voiceGap = 0;
+        gPranksVoice.used = 0;
+    }
+    gPranksVoice.sfx = sState.voiceWord ? SFX_LISTEN : SFX_HEY;
 }
 
 /* The image's colors are in the game's sky colors */
@@ -455,6 +499,12 @@ static void Pranks_RestoreSky(PlayState* play, void** seg, u16* pal)
 
     index1 = play->envCtx.skybox1Index;
     index2 = play->envCtx.skybox2Index;
+    if (play->skyboxId == SKYBOX_SUNSET)
+    {
+        /* The game loaded this one into both, and never changes it */
+        index1 = SKY_FILE_SUNSET;
+        index2 = SKY_FILE_SUNSET;
+    }
     if (index1 >= SKY_FILES || index2 >= SKY_FILES)
     {
         /* Can't be. If it ever is, have the game load both again, like after a new scene */
@@ -489,11 +539,132 @@ static void Pranks_RestoreSky(PlayState* play, void** seg, u16* pal)
 }
 
 /*
+ * Open places where the game draws no sky (SKYBOX_EMPTY): it fills the screen
+ * with the fog's color. The other scenes without a sky are indoors, their
+ * backdrop is a painting (OoT's Market), or a sandstorm hides everything
+ * (OoT's Haunted Wasteland): the image waits there.
+ */
+static const u8 kOpenScenes[] = {
+#if defined(GAME_OOT)
+    SCE_OOT_KOKIRI_FOREST,
+    SCE_OOT_SACRED_FOREST_MEADOW,
+    SCE_OOT_LOST_WOODS,
+    SCE_OOT_ZORA_FOUNTAIN,
+#else
+    /* The mountains before spring */
+    SCE_MM_PATH_MOUNTAIN_VILLAGE,
+    SCE_MM_MOUNTAIN_VILLAGE_WINTER,
+    SCE_MM_TWIN_ISLANDS_WINTER,
+    SCE_MM_GORON_VILLAGE_WINTER,
+    SCE_MM_GORON_RACETRACK,
+    SCE_MM_PATH_SNOWHEAD,
+    SCE_MM_SNOWHEAD,
+#endif
+};
+
+/* The player is in one of them, and it has no sky right now (three of MM's have the normal sky in spring) */
+static int Pranks_NoSky(PlayState* play)
+{
+    if (play->skyboxId != SKYBOX_EMPTY || play->envCtx.skyboxDisabled)
+        return 0;
+#if defined(GAME_MM)
+    /* Twinmold's sandstorm */
+    if (SKY_SEG(play, 0))
+        return 0;
+#endif
+    for (int i = 0; i < ARRAY_COUNT(kOpenScenes); ++i)
+    {
+        if (play->sceneId == kOpenScenes[i])
+            return 1;
+    }
+    return 0;
+}
+
+/*
+ * A sky for a scene without one, for as long as an image is shown. Both
+ * games set up the sky's display lists in these scenes like in any other,
+ * only with no textures behind them: they get a buffer for the image, and
+ * the scene's kind of sky becomes SKYBOX_OWN, which the game draws. Being
+ * set by every scene as it loads, that number also says whose sky it is.
+ */
+static void Pranks_OwnSkyStart(PlayState* play)
+{
+    u8* buf;
+
+#if defined(GAME_OOT)
+    /* From the fork's heap (1 MB in OoT), not from the scene's memory, which the actors need. If it is ever that full: no sky, and the image waits. */
+    buf = mallocWithReserve(PRANK_SKY_TEX_SIZE + PRANK_SKY_PAL_SIZE, OWN_SKY_RESERVE);
+    if (!buf)
+        return;
+    sState.skyOwn = buf;
+#else
+    buf = SKY_BUFFER;
+#endif
+
+    /* MM draws its empty sky under the fog's color: the frame already sent reads the display lists */
+    Sched_FlushTaskQueue();
+
+    /* One texture for both of the sky's: only the first one is seen */
+    SKY_SEG(play, 0) = buf;
+    SKY_SEG(play, 1) = buf;
+    SKY_PAL_SET(play, buf + PRANK_SKY_TEX_SIZE);
+    Skybox_Calculate128(SKY_CTX(play), 5);
+    play->skyboxId = SKYBOX_OWN;
+    sState.skyReload = 1;
+}
+
+/*
+ * The scene is as the game made it again. The caller had the frame already
+ * sent drawn first. The display lists keep the buffer's address: OoT doesn't
+ * draw them now, and MM goes on drawing them under the fog's color, from
+ * its sky buffer, which the scene makes no use of.
+ */
+static void Pranks_OwnSkyEnd(PlayState* play)
+{
+    play->skyboxId = SKYBOX_EMPTY;
+    SKY_SEG(play, 0) = NULL;
+    SKY_SEG(play, 1) = NULL;
+    SKY_PAL_SET(play, NULL);
+#if defined(GAME_OOT)
+    free(sState.skyOwn);
+    sState.skyOwn = NULL;
+#endif
+}
+
+/*
+ * Both games call this in place of Environment_DrawSkyboxFilters, right
+ * after they drew the sky (patches/pranks.S). In a scene with a sky of ours,
+ * the fog's color goes everywhere first, as the scene was made, and the sky
+ * is drawn again over it. The sky has no bottom: below the horizon, where
+ * these scenes show nothing but that color, it stays.
+ */
+static void Pranks_SkyFilters(PlayState* play)
+{
+    if (play->skyboxId != SKYBOX_OWN)
+    {
+        Environment_DrawSkyboxFilters(play);
+        return;
+    }
+
+    play->skyboxId = SKYBOX_EMPTY;
+    Environment_DrawSkyboxFilters(play);
+    play->skyboxId = SKYBOX_OWN;
+
+    /* Like the game: not in a room that turns the sky off */
+    if (!play->envCtx.skyboxDisabled)
+        Skybox_Draw((void*)SKY_CTX(play), play->state.gfxCtx, SKYBOX_OWN, 0, play->view.eye.x, play->view.eye.y, play->view.eye.z);
+}
+
+/*
  * The sky: the image is loaded over the textures and colors of the game's
  * normal sky, in the game's own buffers. The game loads its sky again when
  * the time of day or the scene changes, which the image's markers show, so
  * the image is put back then. Never while paused: MM's pause screens can
  * reuse the sky buffer.
+ *
+ * Open places without a sky get one for the image (Pranks_OwnSkyStart).
+ * Everywhere else (indoors, or where the sky is covered or turned off) the
+ * image waits: its time only runs while it is in a sky that the game draws.
  */
 static void Pranks_UpdateSky(PlayState* play)
 {
@@ -501,11 +672,25 @@ static void Pranks_UpdateSky(PlayState* play)
     u16* pal;
     u32 vrom;
     int buffers;
+    int fixed;
+    int ready;
     int live;
     int load;
+    int own;
+    int unpausing;
 
-    if (sState.skyTimer)
-        sState.skyTimer--;
+#if defined(GAME_OOT)
+    /* A new scene since a sky of ours: its buffer isn't the scene's, so it is still there */
+    if (sState.skyOwn && play->skyboxId != SKYBOX_OWN)
+    {
+        free(sState.skyOwn);
+        sState.skyOwn = NULL;
+    }
+#endif
+
+    if (sState.skyTimer && !play->pauseCtx.state && Pranks_NoSky(play))
+        Pranks_OwnSkyStart(play);
+    own = (play->skyboxId == SKYBOX_OWN);
 
     seg[0] = SKY_SEG(play, 0);
     seg[1] = SKY_SEG(play, 1);
@@ -513,24 +698,43 @@ static void Pranks_UpdateSky(PlayState* play)
 
     /*
      * buffers: the scene has the normal sky's buffers.
-     * live: the game is drawing its sky from them and loading into them.
+     * live: the game is drawing its sky from them.
+     * fixed: and never loads into them.
      */
 #if defined(GAME_OOT)
-    /* Other kinds of sky use the same pointers for other things */
-    buffers = (play->skyboxId == SKYBOX_NORMAL && seg[0] && seg[1] && pal);
+    /* Other kinds of sky use the same pointers for other things, and scenes without a sky leave old ones in them */
+    fixed = (own || play->skyboxId == SKYBOX_SUNSET);
+    buffers = ((fixed || play->skyboxId == SKYBOX_NORMAL) && seg[0] && seg[1] && pal);
     live = buffers;
 #else
     /*
      * MM only sets them for the normal sky, and a scene can then change its
      * kind of sky while playing. The Ikana storm (3) is the normal sky under
-     * a filter. Twinmold's (2) draws from the buffers but never loads into
-     * them, so nothing is done while it is on.
+     * a filter. Twinmold's sandstorm (2) draws from the buffers but never
+     * loads into them, so nothing is done while it is on.
      */
+    fixed = own;
     buffers = (seg[0] && seg[1] && pal);
-    live = (buffers && (play->skyboxId == SKYBOX_NORMAL || play->skyboxId == SKYBOX_STORM));
+    live = (buffers && (own || play->skyboxId == SKYBOX_NORMAL || play->skyboxId == SKYBOX_STORM));
 #endif
     if (play->pauseCtx.state)
         live = 0;
+
+    /*
+     * MM's pause menu uses the sky's buffer and loads the normal sky back as
+     * it closes, but not a sky of ours: the image goes back now, before the
+     * frame in which the game draws the world again (or the sky goes, if the
+     * image's time ran out in the frame the game was paused).
+     */
+    unpausing = 0;
+#if defined(GAME_MM)
+    if (own && buffers && play->pauseCtx.state == PAUSE_UNPAUSE)
+    {
+        unpausing = 1;
+        live = 1;
+        sState.skyReload = 1;
+    }
+#endif
 
     if (sState.skyTimer)
     {
@@ -542,7 +746,10 @@ static void Pranks_UpdateSky(PlayState* play)
          * does later, or never, where the sky is covered or not drawn (the
          * Ikana storm at full strength, rooms without sky).
          */
-        if (live && !play->envCtx.skyboxDmaState && play->envCtx.skybox1Index < SKY_FILES && play->envCtx.skybox2Index < SKY_FILES)
+        ready = live;
+        if (!fixed && (play->envCtx.skyboxDmaState || play->envCtx.skybox1Index >= SKY_FILES || play->envCtx.skybox2Index >= SKY_FILES))
+            ready = 0;
+        if (ready)
         {
             /* What to load: bits 0 and 1 the textures, bit 2 the colors */
             load = sState.skyReload ? 7 : 0;
@@ -553,6 +760,8 @@ static void Pranks_UpdateSky(PlayState* play)
             }
             if (!Pranks_SkyMarked(pal))
                 load |= 4;
+            if (seg[1] == seg[0])
+                load &= ~2;
             if (load)
             {
                 /* The frame already sent still reads these buffers when it is drawn: it goes first */
@@ -568,12 +777,35 @@ static void Pranks_UpdateSky(PlayState* play)
             }
             sState.skyReload = 0;
             sState.skyShown = 1;
+
+#if defined(GAME_MM)
+            /* The game only sets the sky's two colors for its normal sky (see gPranksSky below) */
+            if (own)
+            {
+                memset(SKY_CTX(play)->prim, 0xff, 3);
+                memset(SKY_CTX(play)->env, 0x00, 3);
+            }
+#endif
+
+            /* Its time runs while the game draws it */
+            if (!play->pauseCtx.state && !play->envCtx.skyboxDisabled)
+                sState.skyTimer--;
         }
     }
     else if (sState.skyShown)
     {
         /* Over */
-        if (!buffers)
+        if (own)
+        {
+            /* The scene has no sky again */
+            if (!play->pauseCtx.state || unpausing)
+            {
+                Sched_FlushTaskQueue(); /* As above */
+                Pranks_OwnSkyEnd(play);
+                sState.skyShown = 0;
+            }
+        }
+        else if (!buffers)
         {
             /* A scene without the sky: nothing is left of the image */
             sState.skyShown = 0;
@@ -699,6 +931,7 @@ static void Pranks_Resume(void)
     int image;
 
     sState.resumed = 1;
+    gPranksSkyFilters = Pranks_SkyFilters;
     sState.textId = Rand_Next() >> 8; /* So a text can't carry on one that an earlier copy left half sent */
 
     left = (gComboCtx.prank[0] << 16) | (gComboCtx.prank[1] << 8) | gComboCtx.prank[2];
@@ -740,7 +973,7 @@ static void Pranks_Tick(PlayState* play)
 
     Pranks_UpdateHostCode(play);
     Pranks_Flush();
-    Pranks_UpdateVoice(play);
+    Pranks_UpdateVoice();
     Pranks_UpdateSky(play);
     Pranks_UpdateText(play);
 

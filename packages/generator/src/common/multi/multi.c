@@ -465,6 +465,7 @@ void Multi_Disconnect(void)
 {
     gComboCtx.isMultiConnected = 0;
     gMulti.ttl = 0;
+    gPranksVoice.sfx = 0; /* Fork: Host Pranks, no sound is swapped outside of normal play */
 }
 
 static void Multi_EnsureSendBufferEmpty(void)

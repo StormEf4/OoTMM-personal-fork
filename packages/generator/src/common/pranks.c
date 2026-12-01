@@ -6,6 +6,8 @@
  * (src/common/ovl/actors/Custom_Pranks/pranks.c). Only this loader, the
  * routing in multi.c and menu.c, and the sound and sky hooks
  * (src/oot/patches/pranks.S, src/mm/patches/pranks.S) are in the payload.
+ * Multi_Disconnect, which runs outside of normal play, turns the sound hook
+ * off: the module isn't run there to turn it off itself.
  *
  * Notes: docs/custom/pranks.md.
  */
@@ -23,9 +25,13 @@ EXPORT_SYMBOL(PRANKS_INFO_OOT, gPranksInfo);
 EXPORT_SYMBOL(PRANKS_INFO_MM, gPranksInfo);
 #endif
 
+/* Vanilla: lays the fog's color over the sky the game just drew, by how thick the fog is */
+void Environment_DrawSkyboxFilters(PlayState* play);
+
 const PranksApi* gPranks;
-u16 gPranksVoice;
+PranksVoice gPranksVoice;
 u8 gPranksSky;
+void (*gPranksSkyFilters)(PlayState* play) = Environment_DrawSkyboxFilters;
 
 /* Every frame of normal play, pause included (Multi_Update) */
 void Pranks_Update(PlayState* play)
