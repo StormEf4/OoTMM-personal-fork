@@ -17,6 +17,7 @@ enum {
     SAVE_FLAG_PRANKS_HOST,          /* Fork: this file's player entered the host code (Host Pranks) */
     SAVE_FLAG_GUN_OOT,              /* Fork: the Gun */
     SAVE_FLAG_GUN_MM,
+    SAVE_FLAG_ELEGY_HINT_USED,      /* Fork: this file asked an Elegy statue for its hint (Elegy Statue Hints) */
     SAVE_FLAG_MAX,
 };
 

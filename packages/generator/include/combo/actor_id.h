@@ -324,6 +324,7 @@
 #define ACTOR_BG_JYA_AMISHUTTER     0x15a
 #define ACTOR_BG_JYA_BOMBIWA        0x15b
 #define ACTOR_BG_SPOT18_BASKET      0x15c
+#define ACTOR_CUSTOM_ELEGY_HINT     0x15d /* Fork: Elegy Statue Hints (src/common/ovl/actors/Custom_Elegy_Hint) */
 #define ACTOR_EN_GANON_ORGAN        0x15e
 #define ACTOR_EN_SIOFUKI            0x15f
 #define ACTOR_EN_STREAM             0x160
@@ -863,6 +864,7 @@
 #define ACTOR_EN_INVADEPOH                0x200
 #define ACTOR_EN_GK                       0x201
 #define ACTOR_EN_AN                       0x202
+#define ACTOR_CUSTOM_ELEGY_HINT           0x203 /* Fork: Elegy Statue Hints (src/common/ovl/actors/Custom_Elegy_Hint) */
 #define ACTOR_EN_BEE                      0x204
 #define ACTOR_EN_OT                       0x205
 #define ACTOR_EN_DRAGON                   0x206

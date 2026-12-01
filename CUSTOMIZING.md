@@ -63,6 +63,7 @@ More reference notes live in `docs/custom/`:
 - [upstream-sync.md](docs/custom/upstream-sync.md): bringing upstream OoTMM into the fork, the spots that conflict every time, and how much game code space (payload) is left.
 - [sabotage-shop.md](docs/custom/sabotage-shop.md): the Rupee Sabotage Shop for 1v1 races (Custom > Versus): how to play it on a Singleplayer or Multiworld seed, the effects, how purchases travel through the multiplayer client, and the known limits.
 - [pranks.md](docs/custom/pranks.md): Host Pranks for 1v1 (Custom > Versus): the host code and host menu, the Comedy pranks (Hey! Listen! voice, Custom Sky pictures, Navi Message), the module that keeps them out of the nearly full MM code area, how they stay out of the spoiler log, and how to add a prank.
+- [elegy-hints.md](docs/custom/elegy-hints.md): Elegy Statue Hints (Custom > General): the item list an Elegy statue offers, the ROM table the generator writes, the tiny payload spawn hook, and the overlay actor that runs the talk.
 - [enemy-shuffle-preview.md](docs/custom/enemy-shuffle-preview.md): the test branch with upstream's enemy randomizer preview: what the fork had to change (Pot God actor id, OoT memory layout, MM code size), how to re-merge upstream's newer preview commits, and what to test.
 
 A custom setting can also use an upstream category when it belongs next to upstream options, as long as it stays in `custom.ts`. The Giant's Mask (OoT) settings use `items.extensions.crossGame.masks`, so they show in Items > Extended Items > Cross-Game Masks with the other masks.

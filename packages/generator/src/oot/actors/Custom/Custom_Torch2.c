@@ -8,6 +8,7 @@
 #include <combo/custom.h>
 #include <combo/math.h>
 #include <combo/actor.h>
+#include <combo/elegy_hints.h>
 
 #define FLAGS (ACTOR_FLAG_UPDATE_CULLING_DISABLED)
 
@@ -79,6 +80,8 @@ void EnTorch2_Update(Actor_CustomEnTorch2 *this, PlayState *play)
 {
     u16 targetAlpha;
     u16 remainingFrames;
+
+    ElegyHints_Spawn(play); /* Fork: Elegy Statue Hints */
 
     if (this->state == TORCH2_STATE_IDLE)
     {

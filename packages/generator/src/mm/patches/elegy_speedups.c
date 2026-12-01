@@ -1,4 +1,5 @@
 #include <combo.h>
+#include <combo/elegy_hints.h>
 
 union ElegyLockParams
 {
@@ -29,8 +30,10 @@ u16 Elegy_DespawnCounter(PlayState* play, Player* player)
     return 0x1;
 }
 
-u16 Elegy_FadeSpeed(PlayState* play, Player* player)
+/* Called by every statue, every frame once it has appeared (Elegy_FadeSpeed_Hook passes the statue and play) */
+u16 Elegy_FadeSpeed(Actor* statue, PlayState* play)
 {
+    ElegyHints_Spawn(play); /* Fork: Elegy Statue Hints */
     return 0x20;
 }
 
