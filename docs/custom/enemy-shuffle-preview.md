@@ -54,13 +54,9 @@ Re-merge of the rewritten preview (2026-11-30), where upstream's side won unless
 
 ## Building and generating seeds in the cloud
 
-The build runs `refreshEnemyMemory`, which measures every enemy overlay and rewrites `packages/core/src/enemy-memory-data.ts` when it isn't in CI. **Don't commit that file from a cloud build**: gcc 12 makes different (bigger) overlays than the real toolchain, and CI (`CI=true`) fails with "Enemy memory facts are stale" if the committed numbers don't match the real toolchain. If CI ever does fail with that message, its log lists the real numbers (`Enemy memory: <overlay>: old -> new`); copy those in.
+The build runs `refreshEnemyMemory`, which measures every enemy overlay and rewrites `packages/core/src/enemy-memory-data.ts` when it isn't in CI; CI (`CI=true`) fails with "Enemy memory facts are stale" if the committed numbers don't match. Since 2026-12-01 cloud sessions build with the app's own compiler (`scripts/cloud-toolchain.sh`, see `cloud-toolchain.md`), so the cloud measures the same numbers as CI: a change the build makes to that file (or to `oot-gameplay-memory-data.ts`) is real and belongs in the commit. Enemy shuffle seeds generate in the cloud with no local-only tweaks. If CI ever does fail with that message, its log lists the right numbers (`Enemy memory: <overlay>: old -> new`).
 
-For the same reason, generating an enemy shuffle seed from a cloud build needs two local-only tweaks, never committed:
-
-- `lib/combo/enemies/oot-gameplay-memory.ts`: the "Refresh OoT gameplay memory bounds" checks fail on gcc 12 sizes; turn them into warnings for the test.
-- Keep the refreshed `enemy-memory-data.ts` while generating, then `git checkout` it.
-- Since `d5e19be6`, MM code is over 512 KB with gcc 12 (it fits with the real toolchain). For a cloud seed, raise the MM limit (`0x81000` was enough then; since the Sabotage Shop and Host Pranks the cloud MM payload is 529,832 bytes in Release and 542,648 in Debug, so it takes more, see `upstream-sync.md`) in `lib/build.ts`, `lib/build/payload-size.ts`, `lib/combo/patch-build/index.ts` and `lib/combo/randomizer/enemies.ts` (`verifyNativeActivationSource`), and the `0x80780000` payload-end checks in `lib/combo/enemies/overlay.ts` (`verifyMmEnemySetupFilter`) and `lib/combo/randomizer/enemies.ts`. Mark each `LOCAL-ONLY` and restore them all before committing.
+Before that, cloud sessions used Ubuntu's gcc 12, which made bigger overlays and code: the memory files could not be committed from a cloud build, and enemy seeds needed the MM limit raised in several files and the memory checks turned off. None of that is needed now.
 
 ## Seeds tested in the cloud (2026-11-25)
 
