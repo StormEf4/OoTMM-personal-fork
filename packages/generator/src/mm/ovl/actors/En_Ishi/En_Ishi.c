@@ -326,16 +326,14 @@ int EnIshi_DropCustom(EnIshi* this, PlayState* play)
 }
 
 void EnIshi_DropItem(EnIshi* this, PlayState* play) {
-    int small = ENISHI_GET_SIZE_FLAG(&this->actor) == ISHI_SIZE_SMALL_ROCK;
-    Vec3f pos = small ? this->actor.world.pos : GET_PLAYER(play)->actor.world.pos;
-    if (!small)
-        pos.y += 20.0f;
+    Vec3f pos = GET_PLAYER(play)->actor.world.pos;
+    pos.y += 20.0f;
 
     if (this->xflag != XFLAGID_NONE) {
-        if (small)
-            EnItem00_DropCustomEx(play, &pos, this->xflag, XFDROP_NONE);
-        else
+        if (ENISHI_GET_SIZE_FLAG(&this->actor) == ISHI_SIZE_SILVER_BOULDER)
             EnItem00_DropCustomEx(play, &pos, this->xflag, XFDROP_NO_INERTIA);
+        else
+            EnIshi_DropCustom(this, play);
         return;
     }
 
@@ -436,8 +434,8 @@ void EnIshi_Init(Actor* thisx, PlayState* play) {
         this->flags |= ISHI_FLAG_CUTSCENE_ROCK;
     }
 
-    this->xflag = Xflag_InitEx(&this->actor, play);
-    if (!Xflag_IsShuffledEx(this->xflag))
+    this->xflag = Xflag_Init(&this->actor, play);
+    if (!Xflag_IsShuffled(this->xflag))
         this->xflag = XFLAGID_NONE;
 
     Actor_ProcessInitChain(&this->actor, sInitChain[rockSize]);

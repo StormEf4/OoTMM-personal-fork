@@ -345,6 +345,8 @@ void EnPeehat_SetupAction(EnPeehat* this, EnPeehatActionFunc actionFunc) {
 }
 
 void EnPeehat_Init(Actor* thisx, PlayState* play) {
+    comboRegisterEnemyHint(NAVI_ENEMY_PEAHAT, 0x93b0a8, 48);
+    comboRegisterEnemyHint(NAVI_ENEMY_PEAHAT_LARVA, 0x93b0d8, 48);
     EnPeehat* this = (EnPeehat*)thisx;
 
     Actor_ProcessInitChain(&this->actor, sInitChain);
@@ -365,7 +367,7 @@ void EnPeehat_Init(Actor* thisx, PlayState* play) {
     Collider_InitJntSph(play, &this->colliderJntSph);
     Collider_SetJntSph(play, &this->colliderJntSph, &this->actor, &sJntSphInit, this->colliderJntSphElements);
 
-    this->actor.naviEnemyId = TATL_HINT_ID_PEAHAT;
+    this->actor.naviEnemyId = NAVI_ENEMY_PEAHAT;
     this->xzDistToRise = 740.0f;
     this->xzDistMax = 1200.0f;
     this->actor.cullingVolumeDistance = 4000.0f;
@@ -391,7 +393,7 @@ void EnPeehat_Init(Actor* thisx, PlayState* play) {
             this->colliderCylinder.elem.acDmgInfo.dmgFlags = DMG_ARROW | DMG_SLINGSHOT;
             this->colliderQuad.base.atFlags = AT_ON | AT_TYPE_ENEMY;
             this->colliderQuad.base.acFlags = AC_ON | AC_TYPE_PLAYER;
-            this->actor.naviEnemyId = TATL_HINT_ID_PEAHAT_LARVA;
+            this->actor.naviEnemyId = NAVI_ENEMY_PEAHAT_LARVA;
             EnPeehat_Larva_SetStateSeekPlayer(this);
             break;
     }

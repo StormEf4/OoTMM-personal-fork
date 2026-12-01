@@ -3,7 +3,6 @@
 #define gBeeSkel (*(SkeletonHeader*)0x06001398)
 
 #include "types/en_bee.h"
-#define TATL_HINT_ID_GIANT_BEE 0xff
 #undef ACTOR_EN_BEE
 #define ACTOR_EN_BEE 0x204
 #undef OBJECT_BEE
@@ -138,6 +137,7 @@ static ColliderCylinderInit sCylinderInit = {
 };
 
 void EnBee_Init(Actor* thisx, PlayState* play) {
+    comboRegisterEnemyHint(TATL_HINT_ID_GIANT_BEE, 0xb148e8, 96);
     EnBee* this = (EnBee*)thisx;
 
     this->actor.colChkInfo.mass = 10;

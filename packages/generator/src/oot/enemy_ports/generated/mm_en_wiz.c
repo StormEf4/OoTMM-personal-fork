@@ -193,6 +193,10 @@ static ColliderCylinderInit sBolt = {
 };
 
 static void Wiz_Init(Actor* actor, PlayState* play) {
+#if defined(GAME_OOT)
+    comboRegisterEnemyHint(TATL_HINT_ID_WIZROBE, 0xb16084, 112);
+#endif
+    actor->hintId = TATL_HINT_ID_WIZROBE;
     StandaloneWiz* wiz = (StandaloneWiz*)actor;
     wiz->staffFlameScroll = (u8)(Rand_ZeroOne() * 7.f);
     wiz->ice = (actor->params & 0x100) != 0;

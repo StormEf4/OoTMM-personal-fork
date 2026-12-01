@@ -151,11 +151,12 @@ static void EnSkj_SetupAction(EnSkj* this, u8 action) {
 }
 
 static void EnSkj_Init(Actor* thisx, PlayState* play) {
+    comboRegisterEnemyHint(NAVI_ENEMY_SKULL_KID_ADULT, 0x93ab3c, 116);
     EnSkj* this = (EnSkj*)thisx;
     thisx->params = 3;
     thisx->attentionRangeType = 2;
     thisx->targetArrowOffset = 30;
-    thisx->hintId = 0xff;
+    thisx->hintId = NAVI_ENEMY_SKULL_KID_ADULT;
     SkelAnime_InitFlex(play, &this->skelAnime, gSkullKidSkel, gSkullKidPlayFluteAnim, this->jointTable,
                        this->morphTable, 19);
     this->alpha = 255;

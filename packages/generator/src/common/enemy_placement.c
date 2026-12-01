@@ -5,11 +5,13 @@
 #include <combo/rand.h>
 #include <combo/enemy_placement.h>
 #include <combo/enemy_ground.h>
+#include <combo/enemy_gold.h>
 #include <combo/enemy_soul_preview.h>
 #include <combo/enemy.h>
 #include <combo/enemy_room_models.h>
 #include <combo/enemy_resource.h>
 #include <combo/enemy_native.h>
+#include <combo/enemy_debris.h>
 #if defined(GAME_OOT)
 #include <combo/actor_ovl.h>
 #include <combo/enemy_oot_enemizer.h>
@@ -408,10 +410,10 @@ void comboEnemyFlyingAttackAim(Actor* actor, PlayState* play, int launch)
     }
     else
     {
-        /* Half the yaw correction and vertical tracking, without slowing flight. */
-        Math_SmoothStepToS(&actor->world.rot.y, actor->yawTowardsPlayer, 4, 0x400, 1);
+        /* Allow only gradual course corrections after launch. */
+        Math_SmoothStepToS(&actor->world.rot.y, actor->yawTowardsPlayer, 16, 0x100, 1);
         f32 targetY = 10.f * dy / distance;
-        actor->velocity.y += 0.5f * (targetY - actor->velocity.y);
+        actor->velocity.y += 0.125f * (targetY - actor->velocity.y);
         actor->velocity.y = MAX(-10.f, MIN(10.f, actor->velocity.y));
         actor->speed = sqrtf(MAX(0.f, 100.f - SQ(actor->velocity.y)));
     }
@@ -2039,6 +2041,8 @@ int comboEnemyAirPlacement(PlayState* play, Actor* actor, f32 clearance)
     s32 bgId;
     if (!play || !actor || !(clearance > 0.f && clearance <= 200.f))
         return 0;
+    if (comboEnemyGoldSpawning() || comboEnemyGoldIsTarget(actor))
+        return 0;
     probe = actor->home.pos;
     if (!(probe.x >= -32768.f && probe.x <= 32767.f &&
           probe.z >= -32768.f && probe.z <= 32767.f &&
@@ -2112,7 +2116,11 @@ static int sAllocationRetryPhase;
 static EnemyPlacement sAllocationRetryPlacement;
 static ActorEntry* sAllocationRetryList;
 static EnemyRoom sRooms[32];
+#if defined(GAME_OOT)
+static EnemyEncounter sEncounters[224];
+#else
 static EnemyEncounter sEncounters[256];
+#endif
 static ActorEntry* sRoomList;
 static u32 sRoomCount;
 static s32 sListRoom = -1;
@@ -2512,7 +2520,8 @@ void comboEnemyEndSpawnBatch(ActorContext* ctx, PlayState* play)
         sAllocationRetryList = sRoomList;
     }
     int previousLackSoul = g.roomEnemyLackSoul;
-    if (!comboEnemyRoomModelsPreload(play))
+    int modelsLoaded = comboEnemyRoomModelsPreload(play);
+    if (!modelsLoaded)
     {
 #if defined(GAME_MM)
         if (sAllocationRetryPhase)
@@ -2790,6 +2799,7 @@ int comboEnemyEncounterRetryAllocation(const EnemyPlacement* placement)
 
 void comboEnemyEncounterPostFrame(PlayState* play)
 {
+    comboEnemyDebrisPostFrame(play);
 #if defined(GAME_MM)
     comboEnemyDependenciesSpawnActors(play);
 #endif
@@ -2970,7 +2980,7 @@ void comboEnemyEncounterReconcile(PlayState* play)
     s32 activeRoom = sCompletingRoom >= 0 ? sCompletingRoom : play->roomCtx.curRoom.num;
     for (Actor* actor = play->actorCtx.actors[ACTORCAT_ENEMY].first; actor; actor = actor->next)
     {
-        if (!actor->update || (actor->room >= 0 && actor->room != activeRoom))
+        if (!comboEnemyActiveInRoom(actor, activeRoom))
             continue;
         EnemyEncounter* entry = enemyEncounter(actor);
         if (!entry || !entry->complete)

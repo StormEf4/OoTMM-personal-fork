@@ -13,7 +13,6 @@
 #define gBioDekuBabaHeadWalkAnim (*(AnimationHeader*)0x06007908)
 
 #include "types/boss_05.h"
-#define TATL_HINT_ID_BIO_DEKU_BABA 0xff
 #undef ACTOR_BOSS_05
 #define ACTOR_BOSS_05 0x12d
 #undef OBJECT_BOSS05
@@ -438,6 +437,7 @@ ActorProfile Boss_05_Profile = {
 };
 
 void Boss05_Init(Actor* thisx, PlayState* play) {
+    comboRegisterEnemyHint(TATL_HINT_ID_BIO_DEKU_BABA, 0xb14710, 116);
     Boss05* this = (Boss05*)thisx;
     CollisionHeader* colHeader = NULL;
 

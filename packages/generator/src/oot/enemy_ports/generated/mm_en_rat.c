@@ -11,7 +11,6 @@
 #define gRealBombchuSkel (*(FlexSkeletonHeader*)0x06001858)
 
 #include "types/en_rat.h"
-#define TATL_HINT_ID_REAL_BOMBCHU 0xff
 #undef ACTOR_EN_BOM
 #define ACTOR_EN_BOM 0x9
 #undef ACTOR_EN_RAT
@@ -271,6 +270,7 @@ static EffectBlureInit2 sBlureInit = {
 };
 
 void EnRat_Init(Actor* thisx, PlayState* play) {
+    comboRegisterEnemyHint(TATL_HINT_ID_REAL_BOMBCHU, 0xb16918, 112);
     EnRat* this = (EnRat*)thisx;
     s32 attackRange;
 

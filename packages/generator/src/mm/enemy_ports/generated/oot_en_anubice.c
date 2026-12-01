@@ -189,13 +189,14 @@ void EnAnubice_AimFireball(EnAnubice* this, PlayState* play) {
 }
 
 void EnAnubice_Init(Actor* thisx, PlayState* play) {
+    comboRegisterEnemyHint(NAVI_ENEMY_ANUBIS, 0x93ac8c, 44);
     EnAnubice* this = (EnAnubice*)thisx;
 
     ActorShape_Init(&this->actor.shape, 0.0f, ActorShadow_DrawCircle, 20.0f);
     SkelAnime_Init(play, &this->skelAnime, &gAnubiceSkel, &gAnubiceIdleAnim, this->jointTable, this->morphTable,
                    ANUBICE_LIMB_MAX);
 
-    this->actor.hintId = 0xff;
+    this->actor.hintId = NAVI_ENEMY_ANUBIS;
 
     Collider_InitCylinder(play, &this->collider);
     Collider_SetCylinder(play, &this->collider, &this->actor, &sCylinderInit);

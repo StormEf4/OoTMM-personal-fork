@@ -17,6 +17,9 @@ static void EnMb_RunAction(Actor* actor, PlayState* play)
         return;
     }
 
+    if (actor->params == -1 && actor->scale.x == 0.01f)
+        Actor_SetScale(actor, 0.014f);
+
     ActorFunc guard = actorAddr(ACTOR_EN_MB, 0x808e7478);
     ActorFunc patrolPrepare = actorAddr(ACTOR_EN_MB, 0x808e7958);
     ActorFunc patrol = actorAddr(ACTOR_EN_MB, 0x808e7c9c);

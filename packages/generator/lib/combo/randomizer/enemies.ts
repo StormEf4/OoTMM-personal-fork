@@ -16,7 +16,7 @@ import {
   enemyIsElevatedSource, enemyPreservesNativeHeight, enemyRequiresGroundPlacement,
   mmAquaticSlot, enemyIsCarnivorousLily, ootWaterSurfaceSlot, mmWaterSurfaceSlot, tentacleSlotAt, MM_NATIVE_SCENES, isOotEnemizerNativeExtensionChoice, ootNativeChoiceAllows,
   OOT_ENEMIZER, ENEMY_SOURCE_ADDITIONS, ootEnemizerLocationKey,
-  enemyPlanVirtualFloor, enemyPlanEncounterId,
+  enemyPlanVirtualFloor, enemyPlanEncounterId, spawnEncounter,
   type EnemyDefinition, type EnemyPlan, type Settings, type Monitor, type BigOctoArenaCombatTargetKey, type NativeArenaCombatTargetKey, type NativeMinibossVariantKey, type OotEnemizerReplacement, type OotEnemizerChoice,
 } from '@ootmm/core';
 import { debugEnemyForms, installDebugEnemyCatalog } from '../enemies/debug-catalog';
@@ -70,10 +70,20 @@ function verifyMmSkullwalltulaSlot(rom: Uint8Array, placement: NonNullable<Enemy
     throw new Error('MM native Skullwalltula requires a certified authored wall slot without cutscene');
 }
 
+function mmSpawnPositionChanges(rom: Uint8Array, actorOffset: number, delta?: readonly number[]): Change[] {
+  return (delta ?? []).map((amount, axis) => {
+    const offset = actorOffset + 2 + axis * 2;
+    const value = bufReadI16BE(rom, offset) + amount;
+    if (value < -0x8000 || value > 0x7fff) throw new Error('MM spawn position outside signed coordinate range');
+    return { offset, value: value & 0xffff };
+  });
+}
+
 function planExactMmPlacements(rom: Uint8Array, plan: EnemyPlan, foreign: ReadonlyMap<string, ForeignEnemyPlacement>,
   addresses: GameAddresses, patch: Patchfile): Change[] {
   const writes = new Map<number, number>();
-  for (const { placement, target } of plan) {
+  for (const row of plan) {
+    const { placement, target } = row;
     if (!placement || placement.grotto !== undefined || placement.sourceActorId === 0x13a) continue;
     const { actorOffset, raw, targetGame, targetActorId, targetParams, dryAquatic } = placement;
     if (!matchesMmActorEntry(rom, actorOffset, raw))
@@ -90,6 +100,9 @@ function planExactMmPlacements(rom: Uint8Array, plan: EnemyPlan, foreign: Readon
     }
     writes.set(actorOffset, (bufReadU16BE(rom, actorOffset) & 0xf000) | actorId);
     writes.set(actorOffset + 14, targetParams);
+    const { spawnOffset } = spawnEncounter(enemyPlanEncounterId(row));
+    for (const change of mmSpawnPositionChanges(rom, actorOffset, spawnOffset))
+      writes.set(change.offset, change.value);
     if (enemyIsCarnivorousLily(targetGame, targetActorId) && mmWaterSurfaceSlot(actorOffset))
       writes.set(actorOffset + 4, lilyWaterSurfaceY('mm', rom, actorOffset, mmWaterSurfaceSlot(actorOffset)!, addresses, patch) & 0xffff);
     if (targetGame === 'mm' && targetActorId === 0x1a8)
@@ -108,6 +121,12 @@ const MM_PLACEMENT_OPERATIONS: Readonly<Partial<Record<number, number>>> = {
   0x8d: 15, 0x208: 11, 0x21d: 12, 0x113: 9, 0x216: 10,
 };
 
+function mmPlacementOperation(actorId: number, params: number): number {
+  // Mini and Withered Babas must leave the enemy list after dropping their item.
+  if (actorId === 0x66 && (params === 1 || params === 2)) return 6;
+  return MM_PLACEMENT_OPERATIONS[actorId] ?? 0;
+}
+
 const elevatedEnemySources = new Set(ENEMIES.filter(enemy => enemy.habitat === 'air')
   .map(enemy => `${enemy.game}/${enemy.actorId}`));
 
@@ -124,7 +143,7 @@ function exactMmActivationRecords(rom: Uint8Array, plan: EnemyPlan, patch: Patch
   return plan.flatMap(row => {
     const placement = row.placement;
     if (!placement || placement.sourceActorId === 0x13a) return [];
-    const virtualFloor = enemyPlanVirtualFloor(row);
+    const { virtualFloor, spawnOffset } = spawnEncounter(enemyPlanEncounterId(row));
     const { actorOffset, raw, targetGame, targetActorId, targetParams, sourceActorId, dryAquatic } = placement;
     const peahat = targetGame === 'mm' && targetActorId === 0x14 && targetParams === 0 && sourceActorId !== 0x14;
     const skullwall = targetGame === 'mm' && targetActorId === 0x50;
@@ -134,17 +153,18 @@ function exactMmActivationRecords(rom: Uint8Array, plan: EnemyPlan, patch: Patch
     const imported = targetGame !== 'mm';
     const attached = skullwall || targetActorId === 0x24;
     const air = !attached && (definition.habitat === 'air' || dryAquatic);
-    const base = imported ? 0 : dryAquatic ? 29 : skullwall ? 5 : peahat ? 4 : MM_PLACEMENT_OPERATIONS[targetActorId] ?? 0;
+    const base = imported ? 0 : dryAquatic ? 29 : skullwall ? 5 : peahat ? 4 : mmPlacementOperation(targetActorId, targetParams);
     const grounded = !dryAquatic && needsGroundPlacement('mm', sourceActorId, definition);
     const operation = base | (imported ? 0 : (air ? 256 : 0) | (attached ? 0 : 512)) | (grounded ? 1024 : 0);
-    if (!virtualFloor && imported && !grounded && placement.grotto === undefined) return [];
+    if (!spawnOffset && !virtualFloor && imported && !grounded && placement.grotto === undefined) return [];
     const runtimeId = targetActorId + (imported ? 0xc00 : 0);
-    if (!virtualFloor && !operation && !row.chaoticMmChoices?.length && placement.grotto === undefined) return [];
+    if (!spawnOffset && !virtualFloor && !operation && !row.chaoticMmChoices?.length && placement.grotto === undefined) return [];
     if (!matchesMmActorEntry(rom, actorOffset, raw))
       throw new Error('MM activation original actor entry mismatch');
     if (skullwall) verifyMmSkullwalltulaSlot(rom, placement);
 
     const changes = [
+      ...mmSpawnPositionChanges(rom, actorOffset, spawnOffset),
       { offset: actorOffset, value: (bufReadU16BE(rom, actorOffset) & 0xf000) | runtimeId },
       { offset: actorOffset + 14, value: targetParams },
     ];
@@ -2419,7 +2439,7 @@ function dynamicEnemyChoice(host: Game, target: EnemyDefinition, foreign: Readon
     return { id: imported.actorId, params: target.spawnParams, operation: 0 };
   }
   const id = target.actorId, params = target.spawnParams;
-  let operation = (host === 'oot' ? OOT_ACTOR_ADJUSTMENTS : MM_PLACEMENT_OPERATIONS)[id] ?? 0;
+  let operation = host === 'oot' ? OOT_ACTOR_ADJUSTMENTS[id] ?? 0 : mmPlacementOperation(id, params);
   if (host === 'oot') {
     if (id === 0x113) operation = 64;
     else if (id === 0xc7 && params === 1) operation = 6;
@@ -2429,7 +2449,6 @@ function dynamicEnemyChoice(host: Game, target: EnemyDefinition, foreign: Readon
   } else {
     if (id === 0x50) operation = 5;
     else if (id === 0x14) operation = 4;
-    else if (id === 0x66 && [1, 2].includes(params)) operation = 6;
   }
   if (host === 'oot' && ['Octorok', 'Stinger', 'Stingray'].includes(target.name)) operation = 28;
   if (host === 'mm' && mmAquaticTarget(host, id, params)) operation = 29;
@@ -2626,8 +2645,8 @@ function installGoldSkulltulaChoices(plan: EnemyPlan, roms: DecompressedRoms, pa
       return x.scene - y.scene || x.reward - y.reward;
     });
     if (!selected.length) continue;
-    const data = new Uint8Array(8 + selected.length * 12);
-    bufWriteU32BE(data, 0, 0x45475331);
+    const data = new Uint8Array(8 + selected.length * 16);
+    bufWriteU32BE(data, 0, 0x45475332);
     bufWriteU32BE(data, 4, selected.length);
     for (let i = 0; i < selected.length; i++) {
       const row = selected[i], source = ENEMY_GOLD_SOURCES.find(s => s.key === row.source)!;
@@ -2643,16 +2662,23 @@ function installGoldSkulltulaChoices(plan: EnemyPlan, roms: DecompressedRoms, pa
         rooms.push({ game, source: row.source, target: row.target, scene: source.scene, room: slot.room });
       }
       const choice = dynamicEnemyChoice(game, target, foreign);
-      const at = 8 + i * 12;
-      const flags = +(target.habitat === 'air') | ('groundReward' in source && source.groundReward ? 2 : 0);
-      [source.scene, source.reward, choice.id, choice.params, flags, encounterDynamicOperation(row, choice.operation)]
-        .forEach((v, j) => bufWriteU16BE(data, at + j * 2, v));
+      const at = 8 + i * 16;
+      const { spawnOffset, spawnHabitat } = spawnEncounter(enemyPlanEncounterId(row));
+      if (!spawnOffset) throw Error(`Missing Gold Skulltula spawn offset: ${source.key}`);
+      const slot = source.slots[0];
+      const rom = slot.mq ? patch.newFiles.find(file => file.name === 'custom/mq_rooms')!.data : roms[game].rom;
+      const anchor = spawnOffset.map((delta, axis) => bufReadI16BE(rom, slot.offset + 2 + axis * 2) + delta);
+      if (!spawnHabitat && target.habitat === 'air') anchor[1] += 40;
+      if (anchor.some(v => v < -0x8000 || v > 0x7fff))
+        throw Error(`Gold Skulltula anchor coordinates exceed signed 16-bit range: ${source.key}`);
+      [source.scene, source.reward, choice.id, choice.params, encounterDynamicOperation(row, choice.operation), ...anchor]
+        .forEach((v, j) => bufWriteU16BE(data, at + j * 2, v & 0xffff));
     }
     const vrom = allocatePlacementMetadata(patch, game, data.length, 'Gold Skulltula choice metadata capacity exceeded');
     patch.addNewFile({ name: `enemy/${game}-gold-skulltulas`, vrom, data, compressed: false });
-    const symbols = patch.symbols[game].get(`ENEMY_GOLD_CHOICES_${game.toUpperCase()}_V1`);
+    const symbols = patch.symbols[game].get(`ENEMY_GOLD_CHOICES_${game.toUpperCase()}_V2`);
     if (symbols?.length !== 1) throw Error('Missing Gold Skulltula reward runtime');
-    patch.addSymbolPatch(`ENEMY_GOLD_CHOICES_${game.toUpperCase()}_V1`, toU32Buffer([vrom]));
+    patch.addSymbolPatch(`ENEMY_GOLD_CHOICES_${game.toUpperCase()}_V2`, toU32Buffer([vrom]));
   }
 }
 
@@ -2747,7 +2773,7 @@ function installOotCombatRoomTimers(plan: EnemyPlan, rom: Uint8Array, addresses:
   patch.addPatch(address.name, address.offset, toU32Buffer([0x0c000000 | ((timerClear[0] >>> 2) & 0x03ffffff)]));
 }
 
-export function patchEnemies(plan: EnemyPlan, roms: DecompressedRoms, addresses: GameAddresses, patch: Patchfile, settings: Settings, monitor?: Monitor) {
+export function patchEnemies(plan: EnemyPlan, roms: DecompressedRoms, addresses: GameAddresses, patch: Patchfile, settings: Settings, monitor?: Monitor, mmModelReserve = 0) {
   if (plan.some(row => !row.kind && !row.ootr && !row.placement))
     throw new Error('Enemy plan entry is missing its placement point');
   installOotCombatRoomTimers(plan, roms.oot.rom, addresses, patch);
@@ -3140,14 +3166,16 @@ export function patchEnemies(plan: EnemyPlan, roms: DecompressedRoms, addresses:
   installEnemyRoomModels(patch, plan, foreignTargets, supplementalRooms);
   installMmObjectBufferBudgets(roms, addresses, patch, plan, supplementalRooms);
   monitor?.log('Validating enemy placements and memory limits');
-  const memoryReports = enemySceneMemoryReports(plan, settings);
+  const memoryReports = enemySceneMemoryReports(plan, { ...settings, mmModelReserve });
+  if (memoryReports.length && patch.symbols.mm.get('MM_FIXED_LORES_ZBUFFER_V1')?.length !== 1)
+    throw Error('MM enemy memory planning requires the updated graphics payload');
   for (const report of memoryReports) {
     if (report.objectSavings) {
       const row = patch.meta.enemyObjectBufferBudgets?.verified?.find((r: {
         scene: number;
       }) => r.scene === report.scene);
-      const original = (report.scene === 0x2d ? 1470 : 1380) * 1024;
-      const used = row ? row.baseBytes + row.playerSlots * ENEMY_MEMORY_POLICY.playerObjectBound +
+      const original = (report.scene === 0x2d ? 1470 : 1380) * 1024 + mmModelReserve;
+      const used = row ? row.baseBytes + row.playerSlots * (ENEMY_MEMORY_POLICY.playerObjectBound + mmModelReserve) +
         row.horseSlots * ENEMY_MEMORY_POLICY.horseObjectBound + 0x1000 : original;
       const verifiedSavings = Math.max(0, original - used);
       if (verifiedSavings < report.objectSavings) {
@@ -3167,7 +3195,7 @@ export function patchEnemies(plan: EnemyPlan, roms: DecompressedRoms, addresses:
     }
   }
   const gameplay = (settings.enemyShuffleOot || settings.enemyShuffleOotMinibossOnly) && settings.games !== 'mm' ? verifyOotGameplayMemory(roms.oot.rom, addresses, patch) : undefined;
-  patch.meta.enemyMemoryBudget = { gameplay, version: 2, policy: ENEMY_MEMORY_POLICY, mm: memoryReports, ootPolicy: OOT_GAMEPLAY_POLICY, oot: enemyOotSceneMemoryReports(plan, settings) };
+  patch.meta.enemyMemoryBudget = { gameplay, mmModelReserve, version: 2, policy: ENEMY_MEMORY_POLICY, mm: memoryReports, ootPolicy: OOT_GAMEPLAY_POLICY, oot: enemyOotSceneMemoryReports(plan, settings) };
   installMmEnemyDependencies(roms.mm.rom, plan.flatMap(row => [row, ...(row.splitChildren ?? []).map(target => ({ ...row, target }))]), patch);
   verifyNativeActors();
 }

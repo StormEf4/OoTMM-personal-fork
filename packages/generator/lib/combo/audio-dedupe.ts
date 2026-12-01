@@ -331,6 +331,15 @@ function sampleRecord(records: Map<string, SampleRecord>, key: string, data: Uin
   return record;
 }
 
+// Cosmetics append private sample banks outside each native Audiotable.
+function privateSampleBank(builder: RomBuilder, game: Game, id: number) {
+  const table = builder.fileByNameRequired(game + '/audio_table').data;
+  const off = id * AUDIO_ENTRY_SIZE;
+  if (off + AUDIO_ENTRY_SIZE > table.length) return null;
+  const addr = bufReadU32BE(table, off), size = bufReadU32BE(table, off + 4);
+  return addr >= 0x08000000 && size && findFileAtVrom(builder, addr, size) ? size : null;
+}
+
 function collectLocalSamples(game: Game, builder: RomBuilder, roms: DecompressedRoms): LocalCollection {
   const native = originalNativeTables(game, roms);
   const fonts = allRuntimeFonts(builder, roms);
@@ -348,8 +357,13 @@ function collectLocalSamples(game: Game, builder: RomBuilder, roms: Decompressed
 
     const logicalBank = localBankId(game, font, font.slots[info.selector]);
     if (logicalBank === null) { record.mixedSource = true; return; }
-    if (logicalBank >= native.sampleEntries.length)
+    if (logicalBank >= native.sampleEntries.length) {
+      if (privateSampleBank(builder, game, logicalBank)) {
+        record.mixedSource = true;
+        return;
+      }
       throw new Error(`${font.key}: ${game} sample bank ${logicalBank} out of range`);
+    }
 
     const bank = resolveAudioEntry(native.sampleEntries, logicalBank);
     const absolute = bank.entry.romAddr + info.sampleAddr;
@@ -917,6 +931,18 @@ function snapshotSamples(builder: RomBuilder, roms: DecompressedRoms): SamplePro
       if (!info) throw new Error(`Invalid sample pointer in ${font.key}`);
       if (info.size && info.selector > 1)
         throw new Error(`Unsupported direct-address sample in ${font.key}; retry with OOTMM_DISABLE_AUDIO_DEDUPE=1`);
+      if (info.size && info.selector <= 1) {
+        const rawBank = font.slots[info.selector];
+        const game = rawBank < 8 ? font.homeGame : font.homeGame === 'oot' ? 'mm' : 'oot';
+        const id = rawBank & 7;
+        if (rawBank < 16 && id >= entries[game].length) {
+          const size = privateSampleBank(builder, game, id);
+          if (!size || info.sampleAddr + info.size > size)
+            throw new Error(`Invalid private voice sample in ${font.key}`);
+          unresolved.push({ font, offset, header: font.data.slice(offset, offset + 0x10), rawBank });
+          return;
+        }
+      }
       const sample = resolveSample(font, offset, entries);
       if (!sample) return;
       const { entry } = sample.bank;

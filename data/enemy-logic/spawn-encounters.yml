@@ -1,5 +1,3 @@
-# Enemy spawn registry and shared placement policies.
-# Local restrictions live on encounters; shared policies apply across spawns.
 encounters:
   mm/grotto-19/7/4/0/13:
     game: mm
@@ -381,6 +379,7 @@ encounters:
     sharedController: true
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   mm/named/mm-garo-master-scripted:
     game: mm
     actorId: 386
@@ -392,10 +391,12 @@ encounters:
     sharedController: true
     minibossEncounter: true
     excluded: false
+    deny: chest-blockers
   mm/named/mm-gold-27-000:
     game: mm
     actorId: 57
     sourceKey: mm-gold-27-000
+    spawnOffset: [214, -131, 54]
     locations:
       - mm/normal/39/1/0/17
     sharedController: false
@@ -405,6 +406,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-27-001
+    spawnOffset: [-100, -354, 67]
     locations:
       - mm/normal/39/2/0/15
     sharedController: false
@@ -414,6 +416,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-27-002
+    spawnOffset: [-72, -40, 72]
     locations:
       - mm/normal/39/3/0/13
     sharedController: false
@@ -423,6 +426,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-27-004
+    spawnOffset: [-23, -310, -55]
     locations:
       - mm/normal/39/2/0/16
     sharedController: false
@@ -432,6 +436,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-27-005
+    spawnOffset: [18, 0, -44]
     locations:
       - mm/normal/39/4/0/6
     sharedController: false
@@ -441,6 +446,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-27-006
+    spawnOffset: [-90, 0, -104]
     locations:
       - mm/normal/39/5/0/10
     sharedController: false
@@ -450,6 +456,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-27-007
+    spawnOffset: [-30, 0, 250]
     locations:
       - mm/normal/39/5/0/11
     sharedController: false
@@ -459,6 +466,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-27-008
+    spawnOffset: [46, 20, 111]
     locations:
       - mm/normal/39/1/0/18
     sharedController: false
@@ -468,6 +476,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-27-009
+    spawnOffset: [59, -112, 59]
     locations:
       - mm/normal/39/1/0/19
     sharedController: false
@@ -477,6 +486,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-27-00a
+    spawnOffset: [33, 0, -14]
     locations:
       - mm/normal/39/3/0/11
     sharedController: false
@@ -486,6 +496,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-27-00b
+    spawnOffset: [0, -57, -102]
     locations:
       - mm/normal/39/1/0/21
     sharedController: false
@@ -495,6 +506,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-27-00c
+    spawnOffset: [-59, -109, -59]
     locations:
       - mm/normal/39/1/0/24
     sharedController: false
@@ -504,6 +516,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-27-00d
+    spawnOffset: [51, -214, 51]
     locations:
       - mm/normal/39/3/0/16
     sharedController: false
@@ -513,6 +526,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-27-00e
+    spawnOffset: [-158, 26, -6]
     locations:
       - mm/normal/39/3/0/17
     sharedController: false
@@ -522,6 +536,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-27-00f
+    spawnOffset: [23, -38, -55]
     locations:
       - mm/normal/39/1/0/23
     sharedController: false
@@ -531,6 +546,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-27-010
+    spawnOffset: [-99, -91, 2]
     locations:
       - mm/normal/39/4/0/13
     sharedController: false
@@ -540,6 +556,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-27-011
+    spawnOffset: [-100, -91, -154]
     locations:
       - mm/normal/39/4/0/15
     sharedController: false
@@ -549,6 +566,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-27-012
+    spawnOffset: [238, -252, -46]
     locations:
       - mm/normal/39/2/0/12
     sharedController: false
@@ -558,6 +576,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-27-013
+    spawnOffset: [-23, -30, -55]
     locations:
       - mm/normal/39/1/0/26
     sharedController: false
@@ -567,6 +586,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-27-014
+    spawnOffset: [-93, 136, 62]
     locations:
       - mm/normal/39/4/0/17
     sharedController: false
@@ -576,6 +596,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-27-015
+    spawnOffset: [96, -284, 0]
     locations:
       - mm/normal/39/5/0/12
     sharedController: false
@@ -585,6 +606,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-27-016
+    spawnOffset: [0, -402, 48]
     locations:
       - mm/normal/39/4/0/19
     sharedController: false
@@ -594,6 +616,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-27-017
+    spawnOffset: [0, -592, 6]
     locations:
       - mm/normal/39/4/0/9
     sharedController: false
@@ -603,6 +626,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-27-018
+    spawnOffset: [32, -287, -78]
     locations:
       - mm/normal/39/5/0/14
     sharedController: false
@@ -612,6 +636,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-27-019
+    spawnOffset: [51, -108, 51]
     locations:
       - mm/normal/39/2/0/19
     sharedController: false
@@ -621,6 +646,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-27-01a
+    spawnOffset: [-25, -350, 25]
     locations:
       - mm/normal/39/5/0/8
     sharedController: false
@@ -630,6 +656,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-27-01b
+    spawnOffset: [0, 0, 48]
     locations:
       - mm/normal/39/3/0/12
     sharedController: false
@@ -639,6 +666,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-27-01c
+    spawnOffset: [0, -592, -24]
     locations:
       - mm/normal/39/4/0/10
     sharedController: false
@@ -648,6 +676,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-27-01d
+    spawnOffset: [-57, -287, -85]
     locations:
       - mm/normal/39/5/0/16
     sharedController: false
@@ -657,6 +686,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-27-01e
+    spawnOffset: [-78, 0, -32]
     locations:
       - mm/normal/39/1/0/16
     sharedController: false
@@ -666,6 +696,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-28-001
+    spawnOffset: [115, -112, -6]
     locations:
       - mm/normal/40/5/0/6
     sharedController: false
@@ -675,6 +706,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-28-002
+    spawnOffset: [67, -96, -443]
     locations:
       - mm/normal/40/2/0/14
     sharedController: false
@@ -684,6 +716,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-28-003
+    spawnOffset: [265, -30, 177]
     locations:
       - mm/normal/40/2/0/15
     sharedController: false
@@ -693,6 +726,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-28-004
+    spawnOffset: [-24, -120, -204]
     locations:
       - mm/normal/40/2/0/16
     sharedController: false
@@ -702,6 +736,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-28-005
+    spawnOffset: [-31, 80, -154]
     locations:
       - mm/normal/40/1/0/11
     sharedController: false
@@ -711,6 +746,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-28-006
+    spawnOffset: [90, -240, 60]
     locations:
       - mm/normal/40/1/0/12
     sharedController: false
@@ -720,6 +756,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-28-007
+    spawnOffset: [110, -190, -111]
     locations:
       - mm/normal/40/3/0/10
     sharedController: false
@@ -729,6 +766,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-28-008
+    spawnOffset: [-5, -220, 113]
     locations:
       - mm/normal/40/2/0/17
     sharedController: false
@@ -738,6 +776,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-28-009
+    spawnOffset: [89, -185, -8]
     locations:
       - mm/normal/40/5/0/9
     sharedController: false
@@ -747,6 +786,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-28-00a
+    spawnOffset: [6, -93, -166]
     locations:
       - mm/normal/40/5/0/10
     sharedController: false
@@ -756,6 +796,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-28-00b
+    spawnOffset: [-49, -108, 135]
     locations:
       - mm/normal/40/1/0/7
     sharedController: false
@@ -765,6 +806,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-28-00c
+    spawnOffset: [66, -145, -494]
     locations:
       - mm/normal/40/0/0/8
     sharedController: false
@@ -774,6 +816,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-28-00d
+    spawnOffset: [-19, 90, 343]
     locations:
       - mm/normal/40/0/0/9
     sharedController: false
@@ -783,6 +826,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-28-00e
+    spawnOffset: [3, -22, 353]
     locations:
       - mm/normal/40/1/0/14
     sharedController: false
@@ -792,6 +836,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-28-00f
+    spawnOffset: [14, -390, -6]
     locations:
       - mm/normal/40/0/0/10
     sharedController: false
@@ -801,6 +846,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-28-010
+    spawnOffset: [-111, -220, -67]
     locations:
       - mm/normal/40/3/0/12
     sharedController: false
@@ -810,6 +856,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-28-011
+    spawnOffset: [133, -220, 4]
     locations:
       - mm/normal/40/3/0/14
     sharedController: false
@@ -819,6 +866,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-28-012
+    spawnOffset: [-130, -220, 2]
     locations:
       - mm/normal/40/3/0/16
     sharedController: false
@@ -828,6 +876,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-28-013
+    spawnOffset: [53, -60, 127]
     locations:
       - mm/normal/40/3/0/9
     sharedController: false
@@ -837,6 +886,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-28-014
+    spawnOffset: [43, -110, 153]
     locations:
       - mm/normal/40/2/0/12
     sharedController: false
@@ -846,6 +896,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-28-015
+    spawnOffset: [281, -28, 5]
     locations:
       - mm/normal/40/2/0/18
     sharedController: false
@@ -855,6 +906,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-28-016
+    spawnOffset: [-98, 0, 98]
     locations:
       - mm/normal/40/5/0/5
     sharedController: false
@@ -864,6 +916,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-28-017
+    spawnOffset: [-123, -56, 41]
     locations:
       - mm/normal/40/1/0/19
     sharedController: false
@@ -873,6 +926,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-28-018
+    spawnOffset: [-24, -56, 78]
     locations:
       - mm/normal/40/1/0/21
     sharedController: false
@@ -882,6 +936,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-28-019
+    spawnOffset: [-55, 0, 168]
     locations:
       - mm/normal/40/3/0/20
     sharedController: false
@@ -891,6 +946,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-28-01a
+    spawnOffset: [149, -205, -96]
     locations:
       - mm/normal/40/5/0/3
     sharedController: false
@@ -900,6 +956,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-28-01b
+    spawnOffset: [-81, -70, 1]
     locations:
       - mm/normal/40/1/0/23
     sharedController: false
@@ -909,6 +966,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-28-01c
+    spawnOffset: [186, -38, -4]
     locations:
       - mm/normal/40/2/0/19
     sharedController: false
@@ -918,6 +976,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-28-01d
+    spawnOffset: [249, -54, -3]
     locations:
       - mm/normal/40/1/0/25
     sharedController: false
@@ -927,6 +986,7 @@ encounters:
     game: mm
     actorId: 57
     sourceKey: mm-gold-28-01e
+    spawnOffset: [4, 158, -37]
     locations:
       - mm/normal/40/1/0/26
     sharedController: false
@@ -1148,6 +1208,7 @@ encounters:
       mm/Moon/Moon Trial Link Iron Knuckle Fight - Iron Knuckle:
         allow:
           - all-enemies
+    deny: chest-blockers
   mm/normal/12/1/0/0:
     game: mm
     actorId: 347
@@ -1161,6 +1222,7 @@ encounters:
       mm/overworld/Beneath The Graveyard Night 1 - Bad Bat:
         allow:
           - all-enemies
+    deny: chest-blockers
   mm/normal/12/2/0/1:
     game: mm
     actorId: 132
@@ -1250,6 +1312,7 @@ encounters:
       mm/overworld/Beneath The Graveyard Night 2 After Door - Iron Knuckle:
         allow:
           - all-enemies
+    deny: chest-blockers
   mm/normal/19/0/0/18:
     game: mm
     actorId: 62
@@ -1668,6 +1731,7 @@ encounters:
       mm/ST/Stone Tower Temple Entrance - Dungeon Real Bombchu:
         allow:
           - all-enemies
+    deny: chest-blockers
   mm/normal/22/1/0/10:
     game: mm
     actorId: 71
@@ -1686,6 +1750,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   mm/normal/22/1/0/15:
     game: mm
     actorId: 465
@@ -1814,6 +1879,7 @@ encounters:
       mm/ST/Stone Tower Temple East - Dungeon Real Bombchu:
         allow:
           - all-enemies
+    deny: chest-blockers
   mm/normal/22/4/0/1:
     game: mm
     actorId: 50
@@ -1895,6 +1961,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   mm/normal/22/7/0/3:
     game: mm
     actorId: 356
@@ -2531,6 +2598,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   mm/normal/27/5/0/4:
     game: mm
     actorId: 573
@@ -2540,6 +2608,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   mm/normal/27/5/0/5:
     game: mm
     actorId: 573
@@ -2567,6 +2636,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   mm/normal/27/6/0/2:
     game: mm
     actorId: 442
@@ -2746,6 +2816,7 @@ encounters:
     game: mm
     actorId: 356
     sourceKey: mm-placement-boe
+    spawnOffset: [100, -223, 60]
     locations:
       - mm/normal/28/0/0/2
     sharedController: false
@@ -2755,6 +2826,7 @@ encounters:
     game: mm
     actorId: 356
     sourceKey: mm-placement-boe
+    spawnOffset: [100, -261, 60]
     locations:
       - mm/normal/28/0/0/3
     sharedController: false
@@ -2764,6 +2836,7 @@ encounters:
     game: mm
     actorId: 356
     sourceKey: mm-placement-boe
+    spawnOffset: [65, -260, 100]
     locations:
       - mm/normal/28/0/0/4
     sharedController: false
@@ -2773,6 +2846,7 @@ encounters:
     game: mm
     actorId: 356
     sourceKey: mm-placement-boe
+    spawnOffset: [100, -282, 60]
     locations:
       - mm/normal/28/0/0/5
     sharedController: false
@@ -2782,6 +2856,7 @@ encounters:
     game: mm
     actorId: 356
     sourceKey: mm-placement-boe
+    spawnOffset: [100, -198, 60]
     locations:
       - mm/normal/28/0/0/6
     sharedController: false
@@ -2791,6 +2866,7 @@ encounters:
     game: mm
     actorId: 356
     sourceKey: mm-placement-boe
+    spawnOffset: [65, -198, 100]
     locations:
       - mm/normal/28/0/0/7
     sharedController: false
@@ -2800,6 +2876,7 @@ encounters:
     game: mm
     actorId: 356
     sourceKey: mm-placement-boe
+    spawnOffset: [110, -222, -60]
     locations:
       - mm/normal/28/0/0/8
     sharedController: false
@@ -2809,6 +2886,7 @@ encounters:
     game: mm
     actorId: 356
     sourceKey: mm-placement-boe
+    spawnOffset: [65, -198, 100]
     locations:
       - mm/normal/28/0/1/10
     sharedController: false
@@ -2845,6 +2923,7 @@ encounters:
     game: mm
     actorId: 356
     sourceKey: mm-placement-boe
+    spawnOffset: [100, -223, 60]
     locations:
       - mm/normal/28/0/1/5
     sharedController: false
@@ -2854,6 +2933,7 @@ encounters:
     game: mm
     actorId: 356
     sourceKey: mm-placement-boe
+    spawnOffset: [100, -261, 60]
     locations:
       - mm/normal/28/0/1/6
     sharedController: false
@@ -2863,6 +2943,7 @@ encounters:
     game: mm
     actorId: 356
     sourceKey: mm-placement-boe
+    spawnOffset: [65, -260, 100]
     locations:
       - mm/normal/28/0/1/7
     sharedController: false
@@ -2872,6 +2953,7 @@ encounters:
     game: mm
     actorId: 356
     sourceKey: mm-placement-boe
+    spawnOffset: [100, -282, 60]
     locations:
       - mm/normal/28/0/1/8
     sharedController: false
@@ -2881,6 +2963,7 @@ encounters:
     game: mm
     actorId: 356
     sourceKey: mm-placement-boe
+    spawnOffset: [100, -198, 60]
     locations:
       - mm/normal/28/0/1/9
     sharedController: false
@@ -3236,6 +3319,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   mm/normal/33/2/0/16:
     game: mm
     actorId: 143
@@ -3308,6 +3392,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   mm/normal/33/4/0/23:
     game: mm
     actorId: 60
@@ -3335,6 +3420,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   mm/normal/33/4/0/26:
     game: mm
     actorId: 60
@@ -3481,6 +3567,7 @@ encounters:
       mm/PF/Pirate Fortress Lone Guard Aquarium - Desbreko school (15):
         allow:
           - all-enemies
+    deny: chest-blockers
   mm/normal/35/8/0/0:
     game: mm
     actorId: 100
@@ -3876,6 +3963,7 @@ encounters:
       mm/OSH/Ocean Spider House Back - Invisible Skulltula:
         allow:
           - all-enemies
+    deny: chest-blockers
   mm/normal/40/5/0/1:
     game: mm
     actorId: 36
@@ -6192,6 +6280,7 @@ encounters:
       mm/overworld/Peahat Grotto - Adult Peahat:
         allow:
           - all-enemies
+    deny: chest-blockers
   mm/normal/7/14/0/0:
     game: mm
     actorId: 102
@@ -6232,6 +6321,7 @@ encounters:
       mm/overworld/Lone Peak Shrine - Invisible Skulltula:
         allow:
           - all-enemies
+    deny: chest-blockers
   mm/normal/7/6/0/2:
     game: mm
     actorId: 51
@@ -6524,6 +6614,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   mm/normal/73/1/0/0:
     game: mm
     actorId: 384
@@ -6720,6 +6811,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   mm/normal/73/3/0/5:
     game: mm
     actorId: 301
@@ -6942,6 +7034,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   mm/normal/75/10/0/1:
     game: mm
     actorId: 12
@@ -6951,6 +7044,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   mm/normal/75/10/0/2:
     game: mm
     actorId: 12
@@ -7098,6 +7192,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   mm/normal/75/8/0/1:
     game: mm
     actorId: 36
@@ -7107,6 +7202,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   mm/normal/75/8/0/2:
     game: mm
     actorId: 36
@@ -7116,6 +7212,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   mm/normal/77/0/0/45:
     game: mm
     actorId: 18
@@ -7182,7 +7279,7 @@ encounters:
       - mm/normal/82/0/0/1
     sharedController: false
     minibossEncounter: false
-    excluded: false
+    excluded: true
   mm/normal/82/0/0/2:
     game: mm
     actorId: 59
@@ -7191,7 +7288,7 @@ encounters:
       - mm/normal/82/0/0/2
     sharedController: false
     minibossEncounter: false
-    excluded: false
+    excluded: true
   mm/normal/82/0/0/3:
     game: mm
     actorId: 59
@@ -7200,7 +7297,7 @@ encounters:
       - mm/normal/82/0/0/3
     sharedController: false
     minibossEncounter: false
-    excluded: false
+    excluded: true
   mm/normal/82/0/0/4:
     game: mm
     actorId: 59
@@ -7209,7 +7306,7 @@ encounters:
       - mm/normal/82/0/0/4
     sharedController: false
     minibossEncounter: false
-    excluded: false
+    excluded: true
   mm/normal/82/1/0/0:
     game: mm
     actorId: 59
@@ -7218,7 +7315,7 @@ encounters:
       - mm/normal/82/1/0/0
     sharedController: false
     minibossEncounter: false
-    excluded: false
+    excluded: true
   mm/normal/82/1/0/1:
     game: mm
     actorId: 59
@@ -7227,7 +7324,7 @@ encounters:
       - mm/normal/82/1/0/1
     sharedController: false
     minibossEncounter: false
-    excluded: false
+    excluded: true
   mm/normal/82/1/0/2:
     game: mm
     actorId: 59
@@ -7236,7 +7333,7 @@ encounters:
       - mm/normal/82/1/0/2
     sharedController: false
     minibossEncounter: false
-    excluded: false
+    excluded: true
   mm/normal/82/1/0/3:
     game: mm
     actorId: 59
@@ -7245,7 +7342,7 @@ encounters:
       - mm/normal/82/1/0/3
     sharedController: false
     minibossEncounter: false
-    excluded: false
+    excluded: true
   mm/normal/82/2/0/10:
     game: mm
     actorId: 59
@@ -7254,7 +7351,7 @@ encounters:
       - mm/normal/82/2/0/10
     sharedController: false
     minibossEncounter: false
-    excluded: false
+    excluded: true
   mm/normal/82/2/0/11:
     game: mm
     actorId: 59
@@ -7263,7 +7360,7 @@ encounters:
       - mm/normal/82/2/0/11
     sharedController: false
     minibossEncounter: false
-    excluded: false
+    excluded: true
   mm/normal/82/2/0/8:
     game: mm
     actorId: 59
@@ -7272,7 +7369,7 @@ encounters:
       - mm/normal/82/2/0/8
     sharedController: false
     minibossEncounter: false
-    excluded: false
+    excluded: true
   mm/normal/82/2/0/9:
     game: mm
     actorId: 59
@@ -7281,7 +7378,7 @@ encounters:
       - mm/normal/82/2/0/9
     sharedController: false
     minibossEncounter: false
-    excluded: false
+    excluded: true
   mm/normal/82/3/0/6:
     game: mm
     actorId: 59
@@ -7290,7 +7387,7 @@ encounters:
       - mm/normal/82/3/0/6
     sharedController: false
     minibossEncounter: false
-    excluded: false
+    excluded: true
   mm/normal/82/3/0/7:
     game: mm
     actorId: 59
@@ -7299,7 +7396,7 @@ encounters:
       - mm/normal/82/3/0/7
     sharedController: false
     minibossEncounter: false
-    excluded: false
+    excluded: true
   mm/normal/82/3/0/8:
     game: mm
     actorId: 59
@@ -7308,7 +7405,7 @@ encounters:
       - mm/normal/82/3/0/8
     sharedController: false
     minibossEncounter: false
-    excluded: false
+    excluded: true
   mm/normal/82/4/0/6:
     game: mm
     actorId: 59
@@ -7317,7 +7414,7 @@ encounters:
       - mm/normal/82/4/0/6
     sharedController: false
     minibossEncounter: false
-    excluded: false
+    excluded: true
     policies:
       mm/overworld/Deku Shrine Main - Business Scrub - Room 4 Setup 0:
         allow:
@@ -7330,7 +7427,7 @@ encounters:
       - mm/normal/82/5/0/0
     sharedController: false
     minibossEncounter: false
-    excluded: false
+    excluded: true
   mm/normal/82/5/0/1:
     game: mm
     actorId: 59
@@ -7339,7 +7436,7 @@ encounters:
       - mm/normal/82/5/0/1
     sharedController: false
     minibossEncounter: false
-    excluded: false
+    excluded: true
   mm/normal/82/5/0/2:
     game: mm
     actorId: 59
@@ -7348,7 +7445,7 @@ encounters:
       - mm/normal/82/5/0/2
     sharedController: false
     minibossEncounter: false
-    excluded: false
+    excluded: true
   mm/normal/82/6/0/0:
     game: mm
     actorId: 59
@@ -7357,7 +7454,7 @@ encounters:
       - mm/normal/82/6/0/0
     sharedController: false
     minibossEncounter: false
-    excluded: false
+    excluded: true
   mm/normal/82/6/0/1:
     game: mm
     actorId: 59
@@ -7366,7 +7463,7 @@ encounters:
       - mm/normal/82/6/0/1
     sharedController: false
     minibossEncounter: false
-    excluded: false
+    excluded: true
   mm/normal/82/7/0/0:
     game: mm
     actorId: 59
@@ -7375,7 +7472,7 @@ encounters:
       - mm/normal/82/7/0/0
     sharedController: false
     minibossEncounter: false
-    excluded: false
+    excluded: true
   mm/normal/82/7/0/1:
     game: mm
     actorId: 59
@@ -7384,7 +7481,7 @@ encounters:
       - mm/normal/82/7/0/1
     sharedController: false
     minibossEncounter: false
-    excluded: false
+    excluded: true
   mm/normal/82/8/0/10:
     game: mm
     actorId: 59
@@ -7393,7 +7490,7 @@ encounters:
       - mm/normal/82/8/0/10
     sharedController: false
     minibossEncounter: false
-    excluded: false
+    excluded: true
   mm/normal/82/8/0/11:
     game: mm
     actorId: 59
@@ -7402,7 +7499,7 @@ encounters:
       - mm/normal/82/8/0/11
     sharedController: false
     minibossEncounter: false
-    excluded: false
+    excluded: true
   mm/normal/82/8/0/12:
     game: mm
     actorId: 59
@@ -7411,7 +7508,7 @@ encounters:
       - mm/normal/82/8/0/12
     sharedController: false
     minibossEncounter: false
-    excluded: false
+    excluded: true
   mm/normal/82/8/0/13:
     game: mm
     actorId: 59
@@ -7420,7 +7517,7 @@ encounters:
       - mm/normal/82/8/0/13
     sharedController: false
     minibossEncounter: false
-    excluded: false
+    excluded: true
   mm/normal/82/8/0/14:
     game: mm
     actorId: 59
@@ -7429,7 +7526,7 @@ encounters:
       - mm/normal/82/8/0/14
     sharedController: false
     minibossEncounter: false
-    excluded: false
+    excluded: true
   mm/normal/82/8/0/15:
     game: mm
     actorId: 59
@@ -7438,7 +7535,7 @@ encounters:
       - mm/normal/82/8/0/15
     sharedController: false
     minibossEncounter: false
-    excluded: false
+    excluded: true
   mm/normal/82/8/0/16:
     game: mm
     actorId: 59
@@ -7447,7 +7544,7 @@ encounters:
       - mm/normal/82/8/0/16
     sharedController: false
     minibossEncounter: false
-    excluded: false
+    excluded: true
   mm/normal/83/0/0/10:
     game: mm
     actorId: 62
@@ -8598,6 +8695,7 @@ encounters:
     sharedController: false
     minibossEncounter: true
     excluded: false
+    deny: chest-blockers
   mm/normal/96/2/0/2:
     game: mm
     actorId: 25
@@ -8661,6 +8759,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/mq/0/0/0/23:
     game: oot
     actorId: 43
@@ -8733,6 +8832,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/mq/0/10/0/4:
     game: oot
     actorId: 85
@@ -8778,6 +8878,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/mq/0/2/0/0:
     game: oot
     actorId: 149
@@ -8814,6 +8915,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/mq/0/2/0/2:
     game: oot
     actorId: 55
@@ -8913,6 +9015,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/mq/0/5/0/7:
     game: oot
     actorId: 43
@@ -9318,6 +9421,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/mq/1/15/0/0:
     game: oot
     actorId: 149
@@ -9498,6 +9602,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/mq/1/6/0/2:
     game: oot
     actorId: 43
@@ -9507,6 +9612,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/mq/1/6/0/3:
     game: oot
     actorId: 43
@@ -9669,6 +9775,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/mq/11/10/0/2:
     game: oot
     actorId: 236
@@ -10139,6 +10246,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/mq/13/2/0/1:
     game: oot
     actorId: 289
@@ -10795,6 +10903,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/mq/3/15/0/5:
     game: oot
     actorId: 55
@@ -10966,6 +11075,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/mq/3/7/0/4:
     game: oot
     actorId: 85
@@ -11110,6 +11220,14 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    policies:
+      oot/MQ Fire Temple - Keep the early lower-left chest fight reachable:
+        deny:
+          - game: oot
+            actor: 29 # Peahat
+          - game: mm
+            actor: 20 # Peahat
+    deny: chest-blockers
   oot/mq/4/18/0/0:
     game: oot
     actorId: 275
@@ -11263,6 +11381,7 @@ encounters:
     sharedController: false
     minibossEncounter: true
     excluded: false
+    deny: chest-blockers
   oot/mq/4/4/0/3:
     game: oot
     actorId: 37
@@ -11425,6 +11544,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/mq/5/18/0/1:
     game: oot
     actorId: 37
@@ -11452,6 +11572,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/mq/5/19/0/1:
     game: oot
     actorId: 2
@@ -11461,6 +11582,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/mq/5/19/0/2:
     game: oot
     actorId: 2
@@ -11470,6 +11592,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/mq/5/2/0/1:
     game: oot
     actorId: 236
@@ -11638,6 +11761,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/mq/6/12/0/5:
     game: oot
     actorId: 55
@@ -11656,6 +11780,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/mq/6/12/0/7:
     game: oot
     actorId: 55
@@ -11845,6 +11970,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/mq/6/22/0/0:
     game: oot
     actorId: 275
@@ -11991,6 +12117,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/mq/6/3/0/2:
     game: oot
     actorId: 19
@@ -12000,6 +12127,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/mq/6/3/0/3:
     game: oot
     actorId: 19
@@ -12054,6 +12182,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/mq/6/4/0/3:
     game: oot
     actorId: 47
@@ -12063,6 +12192,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/mq/6/4/0/4:
     game: oot
     actorId: 221
@@ -12081,6 +12211,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/mq/6/5/0/1:
     game: oot
     actorId: 142
@@ -12234,6 +12365,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/mq/7/1/0/2:
     game: oot
     actorId: 144
@@ -12252,6 +12384,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/mq/7/11/0/8:
     game: oot
     actorId: 144
@@ -12315,6 +12448,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/mq/7/13/0/5:
     game: oot
     actorId: 55
@@ -12324,6 +12458,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/mq/7/13/0/6:
     game: oot
     actorId: 55
@@ -12459,6 +12594,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/mq/7/19/0/3:
     game: oot
     actorId: 144
@@ -12617,6 +12753,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/mq/7/7/0/0:
     game: oot
     actorId: 144
@@ -12743,6 +12880,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/mq/8/0/0/4:
     game: oot
     actorId: 144
@@ -13094,6 +13232,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/mq/9/9/0/5:
     game: oot
     actorId: 289
@@ -13229,6 +13368,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-00-000
+    spawnOffset: [0, -134, -36]
     locations:
       - oot/vanilla/0/8/0/1
     sharedController: false
@@ -13238,6 +13378,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-00-001
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/0/3/0/12
     sharedController: false
@@ -13247,6 +13389,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-00-002
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/0/3/0/15
     sharedController: false
@@ -13256,15 +13400,18 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-00-003
+    spawnOffset: [51, -46, -51]
     locations:
       - oot/vanilla/0/10/0/9
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/named/oot-gold-00-0b0:
     game: oot
     actorId: 149
     sourceKey: oot-gold-00-0b0
+    spawnOffset: [110, -134, 73]
     locations:
       - oot/mq/0/8/0/3
     sharedController: false
@@ -13274,15 +13421,19 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-00-0b1
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/mq/0/0/0/19
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/named/oot-gold-00-0b2:
     game: oot
     actorId: 149
     sourceKey: oot-gold-00-0b2
+    spawnOffset: [-34, -480, -83]
     locations:
       - oot/mq/0/7/0/8
     sharedController: false
@@ -13292,6 +13443,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-00-0b3
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/mq/0/2/0/12
     sharedController: false
@@ -13301,6 +13454,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-01-008
+    spawnOffset: [0, -152, 60]
     locations:
       - oot/vanilla/1/2/0/19
     sharedController: false
@@ -13310,6 +13464,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-01-009
+    spawnOffset: [0, -60, 48]
     locations:
       - oot/vanilla/1/1/0/11
     sharedController: false
@@ -13319,6 +13474,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-01-00a
+    spawnOffset: [0, -145, 48]
     locations:
       - oot/vanilla/1/2/0/21
     sharedController: false
@@ -13328,6 +13484,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-01-00b
+    spawnOffset: [68, -52, 68]
     locations:
       - oot/vanilla/1/14/0/1
     sharedController: false
@@ -13337,6 +13494,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-01-00c
+    spawnOffset: [59, -63, -59]
     locations:
       - oot/vanilla/1/11/0/5
     sharedController: false
@@ -13346,6 +13504,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-01-0b8
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/mq/1/8/0/16
     sharedController: false
@@ -13355,6 +13515,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-01-0b9
+    spawnOffset: [51, -340, 51]
     locations:
       - oot/mq/1/13/0/5
     sharedController: false
@@ -13364,6 +13525,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-01-0ba
+    spawnOffset: [0, 0, 0]
     locations:
       - oot/mq/1/3/0/6
     sharedController: false
@@ -13373,6 +13535,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-01-0bb
+    spawnOffset: [-55, 0, -277]
     locations:
       - oot/mq/1/15/0/4
     sharedController: false
@@ -13382,6 +13545,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-01-0bc
+    spawnOffset: [-32, 0, -78]
     locations:
       - oot/mq/1/6/0/0
     sharedController: false
@@ -13391,6 +13555,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-02-010
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/2/3/0/6
     sharedController: false
@@ -13400,6 +13566,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-02-011
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/2/3/0/7
     sharedController: false
@@ -13409,6 +13577,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-02-012
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/2/5/0/7
     sharedController: false
@@ -13418,6 +13588,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-02-013
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/2/14/0/6
     sharedController: false
@@ -13427,6 +13599,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-02-0c0
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/mq/2/14/0/9
     sharedController: false
@@ -13436,6 +13610,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-02-0c1
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/mq/2/5/0/8
     sharedController: false
@@ -13445,6 +13621,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-02-0c2
+    spawnOffset: [-40, -281, -60]
+    spawnHabitat: ground
     locations:
       - oot/mq/2/12/0/11
     sharedController: false
@@ -13454,6 +13632,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-02-0c3
+    spawnOffset: [0, -72, -108]
+    spawnHabitat: ground
     locations:
       - oot/mq/2/13/0/10
     sharedController: false
@@ -13463,6 +13643,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-03-018
+    spawnOffset: [-55, -121, 23]
     locations:
       - oot/vanilla/3/7/0/6
     sharedController: false
@@ -13472,6 +13653,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-03-019
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/3/0/0/2
     sharedController: false
@@ -13481,6 +13664,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-03-01a
+    spawnOffset: [0, -581, 48]
     locations:
       - oot/vanilla/3/8/0/6
     sharedController: false
@@ -13490,6 +13674,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-03-01b
+    spawnOffset: [-48, -288, 0]
     locations:
       - oot/vanilla/3/2/0/4
     sharedController: false
@@ -13499,6 +13684,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-03-01c
+    spawnOffset: [77, -184, 15]
     locations:
       - oot/vanilla/3/17/0/3
     sharedController: false
@@ -13508,6 +13694,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-03-0c8
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/mq/3/7/0/6
     sharedController: false
@@ -13517,6 +13705,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-03-0c9
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/mq/3/1/0/3
     sharedController: false
@@ -13526,6 +13716,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-03-0ca
+    spawnOffset: [0, 0, 0]
     locations:
       - oot/mq/3/8/0/7
     sharedController: false
@@ -13535,6 +13726,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-03-0cb
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/mq/3/9/0/0
     sharedController: false
@@ -13544,6 +13737,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-03-0cc
+    spawnOffset: [-22, 0, -9]
     locations:
       - oot/mq/3/11/0/17
     sharedController: false
@@ -13553,6 +13747,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-04-020
+    spawnOffset: [55, -81, 23]
+    spawnHabitat: ground
     locations:
       - oot/vanilla/4/19/0/9
     sharedController: false
@@ -13562,6 +13758,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-04-021
+    spawnOffset: [0, -66, 60]
+    spawnHabitat: ground
     locations:
       - oot/vanilla/4/18/0/6
     sharedController: false
@@ -13571,6 +13769,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-04-022
+    spawnOffset: [0, -83, 48]
+    spawnHabitat: ground
     locations:
       - oot/vanilla/4/5/0/17
     sharedController: false
@@ -13580,6 +13780,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-04-023
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/4/8/0/1
     sharedController: false
@@ -13589,6 +13791,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-04-024
+    spawnOffset: [-48, -167, 0]
     locations:
       - oot/vanilla/4/7/0/0
     sharedController: false
@@ -13598,6 +13801,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-04-0d0
+    spawnOffset: [-33, -52, -14]
+    spawnHabitat: ground
     locations:
       - oot/mq/4/20/0/2
     sharedController: false
@@ -13607,6 +13812,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-04-0d1
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/mq/4/10/0/41
     sharedController: false
@@ -13616,6 +13823,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-04-0d2
+    spawnOffset: [0, 0, 84]
     locations:
       - oot/mq/4/8/0/6
     sharedController: false
@@ -13625,6 +13833,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-04-0d3
+    spawnOffset: [-147, -44, 29]
+    spawnHabitat: ground
     locations:
       - oot/mq/4/11/0/10
     sharedController: false
@@ -13634,6 +13844,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-04-0d4
+    spawnOffset: [-42, -70, 42]
+    spawnHabitat: ground
     locations:
       - oot/mq/4/25/0/1
     sharedController: false
@@ -13643,6 +13855,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-05-028
+    spawnOffset: [72, -82, 72]
     locations:
       - oot/vanilla/5/3/0/4
     sharedController: false
@@ -13652,6 +13865,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-05-029
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/5/5/0/7
     sharedController: false
@@ -13661,6 +13876,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-05-02a
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/5/1/0/3
     sharedController: false
@@ -13670,6 +13887,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-05-02b
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/5/12/0/11
     sharedController: false
@@ -13679,6 +13898,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-05-02c
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/5/21/0/10
     sharedController: false
@@ -13688,6 +13909,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-05-0d8
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/mq/5/20/0/14
     sharedController: false
@@ -13697,6 +13920,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-05-0d9
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/mq/5/21/0/15
     sharedController: false
@@ -13706,6 +13931,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-05-0da
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/mq/5/10/0/13
     sharedController: false
@@ -13715,6 +13942,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-05-0db
+    spawnOffset: [32, 0, 78]
     locations:
       - oot/mq/5/12/0/21
     sharedController: false
@@ -13724,6 +13952,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-05-0dc
+    spawnOffset: [0, -200, 0]
     locations:
       - oot/mq/5/3/0/17
     sharedController: false
@@ -13733,6 +13962,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-06-030
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/6/9/0/0
     sharedController: false
@@ -13742,6 +13973,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-06-031
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/6/13/0/0
     sharedController: false
@@ -13751,6 +13984,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-06-032
+    spawnOffset: [44, -47, 18]
     locations:
       - oot/vanilla/6/5/0/19
     sharedController: false
@@ -13760,6 +13994,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-06-033
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/6/4/0/6
     sharedController: false
@@ -13769,6 +14005,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-06-034
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/6/2/0/7
     sharedController: false
@@ -13778,6 +14016,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-06-0e0
+    spawnOffset: [-26, -279, -129]
     locations:
       - oot/mq/6/8/0/23
     sharedController: false
@@ -13787,6 +14026,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-06-0e1
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/mq/6/14/0/2
     sharedController: false
@@ -13796,6 +14037,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-06-0e2
+    spawnOffset: [89, -104, 89]
     locations:
       - oot/mq/6/22/0/10
     sharedController: false
@@ -13805,6 +14047,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-06-0e3
+    spawnOffset: [-51, -130, -51]
     locations:
       - oot/mq/6/12/0/9
     sharedController: false
@@ -13814,6 +14057,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-06-0e4
+    spawnOffset: [70, -75, 105]
     locations:
       - oot/mq/6/22/0/11
     sharedController: false
@@ -13823,6 +14067,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-07-038
+    spawnOffset: [47, -41, 87]
     locations:
       - oot/vanilla/7/14/0/4
     sharedController: false
@@ -13832,6 +14077,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-07-039
+    spawnOffset: [-44, -71, -18]
+    spawnHabitat: ground
     locations:
       - oot/vanilla/7/10/0/1
     sharedController: false
@@ -13841,6 +14088,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-07-03a
+    spawnOffset: [48, -175, 0]
     locations:
       - oot/vanilla/7/12/0/0
     sharedController: false
@@ -13850,15 +14098,18 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-07-03b
+    spawnOffset: [-114, -112, 0]
     locations:
       - oot/vanilla/7/16/0/6
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/named/oot-gold-07-03c:
     game: oot
     actorId: 149
     sourceKey: oot-gold-07-03c
+    spawnOffset: [48, -95, 0]
     locations:
       - oot/vanilla/7/21/0/11
     sharedController: false
@@ -13868,6 +14119,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-07-0e8
+    spawnOffset: [-155, -176, 103]
     locations:
       - oot/mq/7/19/0/4
     sharedController: false
@@ -13877,6 +14129,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-07-0e9
+    spawnOffset: [-44, -71, -18]
+    spawnHabitat: ground
     locations:
       - oot/mq/7/10/0/1
     sharedController: false
@@ -13886,6 +14140,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-07-0ea
+    spawnOffset: [7, 38, -35]
+    spawnHabitat: ground
     locations:
       - oot/mq/7/3/0/0
     sharedController: false
@@ -13895,6 +14151,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-07-0eb
+    spawnOffset: [78, 0, 32]
     locations:
       - oot/mq/7/20/0/2
     sharedController: false
@@ -13904,6 +14161,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-07-0ec
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/mq/7/21/0/14
     sharedController: false
@@ -13913,15 +14172,19 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-08-040
+    spawnOffset: [-111, -124, 46]
     locations:
       - oot/vanilla/8/0/0/7
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/named/oot-gold-08-041:
     game: oot
     actorId: 149
     sourceKey: oot-gold-08-041
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/8/5/0/5
     sharedController: false
@@ -13931,6 +14194,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-08-042
+    spawnOffset: [80, -126, 120]
     locations:
       - oot/vanilla/8/6/0/1
     sharedController: false
@@ -13940,6 +14204,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-08-0f0
+    spawnOffset: [-11, 0, -5]
     locations:
       - oot/mq/8/1/0/20
     sharedController: false
@@ -13949,6 +14214,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-08-0f1
+    spawnOffset: [68, 0, 68]
+    spawnHabitat: ground
     locations:
       - oot/mq/8/6/0/6
     sharedController: false
@@ -13958,6 +14225,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-08-0f2
+    spawnOffset: [28, 0, 67]
+    spawnHabitat: ground
     locations:
       - oot/mq/8/2/0/3
     sharedController: false
@@ -13967,6 +14236,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-09-048
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/9/5/0/6
     sharedController: false
@@ -13976,6 +14247,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-09-049
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/9/3/0/1
     sharedController: false
@@ -13985,6 +14258,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-09-04a
+    spawnOffset: [-18, -214, -44]
     locations:
       - oot/vanilla/9/11/0/4
     sharedController: false
@@ -13994,6 +14268,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-09-0f8
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/mq/9/5/0/7
     sharedController: false
@@ -14003,6 +14279,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-09-0f9
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/mq/9/9/0/14
     sharedController: false
@@ -14012,6 +14290,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-09-0fa
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/mq/9/5/0/8
     sharedController: false
@@ -14021,6 +14301,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-38-093
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/56/0/0/4
     sharedController: false
@@ -14030,6 +14312,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-3e-050
+    spawnOffset: [-72, -166, 0]
     locations:
       - oot/vanilla/62/4/0/4
     sharedController: false
@@ -14039,6 +14322,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-3e-051
+    spawnOffset: [-72, -192, 0]
     locations:
       - oot/vanilla/62/13/0/1
     sharedController: false
@@ -14048,6 +14332,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-3e-071
+    spawnOffset: [59, -123, -59]
     locations:
       - oot/vanilla/62/8/0/5
     sharedController: false
@@ -14057,6 +14342,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-4d-073
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/77/0/0/7
     sharedController: false
@@ -14066,6 +14353,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-52-081
+    spawnOffset: [85, -57, -57]
     locations:
       - oot/vanilla/82/0/1/23
     sharedController: false
@@ -14075,6 +14363,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-52-082
+    spawnOffset: [16, -486, -39]
     locations:
       - oot/vanilla/82/0/1/24
     sharedController: false
@@ -14084,6 +14373,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-52-083
+    spawnOffset: [89, -110, 37]
     locations:
       - oot/vanilla/82/0/1/25
     sharedController: false
@@ -14093,6 +14383,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-52-084
+    spawnOffset: [0, -40, 60]
     locations:
       - oot/vanilla/82/0/1/26
     sharedController: false
@@ -14102,6 +14393,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-52-085
+    spawnOffset: [-105, 0, 44]
     locations:
       - oot/vanilla/82/0/1/39
     sharedController: false
@@ -14111,6 +14403,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-52-086
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/82/0/3/18
     sharedController: false
@@ -14120,6 +14414,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-53-080
+    spawnOffset: [0, 0, 84]
     locations:
       - oot/vanilla/83/1/0/12
       - oot/vanilla/83/1/1/47
@@ -14130,6 +14425,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-53-087
+    spawnOffset: [68, -195, -68]
     locations:
       - oot/vanilla/83/1/1/51
     sharedController: false
@@ -14139,6 +14435,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-54-088
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/84/1/0/4
     sharedController: false
@@ -14148,6 +14446,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-54-089
+    spawnOffset: [0, 0, 84]
     locations:
       - oot/vanilla/84/0/0/54
     sharedController: false
@@ -14157,6 +14456,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-54-08b
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/84/1/2/8
     sharedController: false
@@ -14166,6 +14467,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-54-08c
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/84/0/2/14
     sharedController: false
@@ -14175,6 +14478,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-55-060
+    spawnOffset: [0, 0, 84]
     locations:
       - oot/vanilla/85/0/0/31
     sharedController: false
@@ -14184,6 +14488,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-55-061
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/85/0/0/30
     sharedController: false
@@ -14193,6 +14499,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-55-062
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/85/0/2/25
       - oot/vanilla/85/0/3/16
@@ -14203,6 +14511,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-56-06b
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/86/0/2/14
     sharedController: false
@@ -14212,6 +14522,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-57-090
+    spawnOffset: [84, 0, 0]
     locations:
       - oot/vanilla/87/0/0/38
     sharedController: false
@@ -14221,6 +14532,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-57-091
+    spawnOffset: [-42, -44, 42]
     locations:
       - oot/vanilla/87/0/0/40
     sharedController: false
@@ -14230,6 +14542,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-57-092
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/87/0/0/41
     sharedController: false
@@ -14239,6 +14553,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-57-094
+    spawnOffset: [-92, -544, 28]
     locations:
       - oot/vanilla/87/0/2/20
     sharedController: false
@@ -14248,6 +14563,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-58-08e
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/88/1/2/7
     sharedController: false
@@ -14257,6 +14574,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-59-08a
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/89/0/1/15
     sharedController: false
@@ -14266,6 +14585,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-59-08d
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/89/0/2/47
     sharedController: false
@@ -14275,6 +14596,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-59-08f
+    spawnOffset: [-18, 3, 72]
     locations:
       - oot/vanilla/89/0/0/13
       - oot/vanilla/89/0/1/13
@@ -14285,6 +14607,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-5a-098
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/90/0/0/17
     sharedController: false
@@ -14294,6 +14618,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-5a-099
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/90/0/0/16
     sharedController: false
@@ -14303,6 +14629,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-5a-09a
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/90/0/2/46
     sharedController: false
@@ -14312,6 +14640,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-5a-09b
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/90/0/2/47
     sharedController: false
@@ -14321,6 +14651,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-5b-068
+    spawnOffset: [84, 0, 0]
     locations:
       - oot/vanilla/91/5/0/2
     sharedController: false
@@ -14330,6 +14661,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-5b-069
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/91/6/0/4
     sharedController: false
@@ -14339,6 +14672,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-5b-06a
+    spawnOffset: [-21, 0, 21]
     locations:
       - oot/vanilla/91/6/2/1
     sharedController: false
@@ -14348,6 +14682,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-5c-0a8
+    spawnOffset: [59, 0, 59]
     locations:
       - oot/vanilla/92/0/0/17
     sharedController: false
@@ -14357,6 +14692,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-5c-0aa
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/92/0/2/20
     sharedController: false
@@ -14366,6 +14703,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-5c-0ab
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/92/0/2/19
     sharedController: false
@@ -14375,6 +14714,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-5d-0a0
+    spawnOffset: [-6, -293, 48]
     locations:
       - oot/vanilla/93/1/3/14
     sharedController: false
@@ -14384,6 +14724,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-5d-0a1
+    spawnOffset: [-48, -165, 0]
     locations:
       - oot/vanilla/93/0/3/21
     sharedController: false
@@ -14393,6 +14734,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-5e-0a9
+    spawnOffset: [0, -107, 60]
     locations:
       - oot/vanilla/94/0/0/4
     sharedController: false
@@ -14402,6 +14744,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-5f-072
+    spawnOffset: [82, 8, -16]
     locations:
       - oot/vanilla/95/0/0/48
     sharedController: false
@@ -14411,6 +14754,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-60-079
+    spawnOffset: [-32, 0, -78]
+    spawnHabitat: ground
     locations:
       - oot/vanilla/96/0/0/25
     sharedController: false
@@ -14420,6 +14765,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-60-07a
+    spawnOffset: [-54, -133, -6]
     locations:
       - oot/vanilla/96/0/0/24
       - oot/vanilla/96/0/2/32
@@ -14430,6 +14776,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-60-07b
+    spawnOffset: [-100, -46, -20]
     locations:
       - oot/vanilla/96/0/2/33
     sharedController: false
@@ -14439,6 +14786,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-60-07c
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/96/0/2/34
     sharedController: false
@@ -14448,6 +14797,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-61-078
+    spawnOffset: [32, 0, 78]
     locations:
       - oot/vanilla/97/1/0/26
     sharedController: false
@@ -14457,6 +14807,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-61-07f
+    spawnOffset: [0, 0, 24]
     locations:
       - oot/vanilla/97/1/0/38
     sharedController: false
@@ -14466,6 +14817,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-62-07d
+    spawnOffset: [5, -502, -48]
     locations:
       - oot/vanilla/98/3/2/14
     sharedController: false
@@ -14475,15 +14827,18 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-62-07e
+    spawnOffset: [-26, 0, 129]
     locations:
       - oot/vanilla/98/0/0/49
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/named/oot-gold-63-058:
     game: oot
     actorId: 149
     sourceKey: oot-gold-63-058
+    spawnOffset: [67, -180, -28]
     locations:
       - oot/vanilla/99/0/1/25
     sharedController: false
@@ -14493,6 +14848,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-63-059
+    spawnOffset: [0, -48, 204]
     locations:
       - oot/vanilla/99/0/1/26
     sharedController: false
@@ -14502,6 +14858,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-63-05a
+    spawnOffset: [-48, -286, 0]
     locations:
       - oot/vanilla/99/0/1/27
     sharedController: false
@@ -14511,6 +14868,7 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-63-05b
+    spawnOffset: [0, 0, 84]
     locations:
       - oot/vanilla/99/0/0/15
       - oot/vanilla/99/0/1/28
@@ -14521,6 +14879,8 @@ encounters:
     game: oot
     actorId: 149
     sourceKey: oot-gold-64-070
+    spawnOffset: [0, 0, 0]
+    spawnHabitat: air
     locations:
       - oot/vanilla/100/0/0/2
     sharedController: false
@@ -14796,6 +15156,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/vanilla/0/0/0/3:
     game: oot
     actorId: 55
@@ -15219,6 +15580,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/vanilla/1/2/0/0:
     game: oot
     actorId: 149
@@ -15516,6 +15878,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/vanilla/11/10/0/1:
     game: oot
     actorId: 221
@@ -15525,6 +15888,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/vanilla/11/10/0/2:
     game: oot
     actorId: 221
@@ -15534,6 +15898,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/vanilla/11/2/0/4:
     game: oot
     actorId: 17
@@ -15579,6 +15944,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/vanilla/11/3/0/5:
     game: oot
     actorId: 431
@@ -15776,7 +16142,7 @@ encounters:
       - oot/vanilla/13/12/0/3
     sharedController: false
     minibossEncounter: false
-    excluded: false
+    excluded: true
     policies:
       oot/Inside Ganon Castle - Standard spawns - Room 12 Setup 0 Slot 3:
         allow:
@@ -15921,6 +16287,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/vanilla/13/6/0/1:
     game: oot
     actorId: 138
@@ -15957,6 +16324,8 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    position: [[x, set, -1625], [y, set, -240], [z, set, -940]]
+    deny: chest-blockers
   oot/vanilla/13/9/0/7:
     game: oot
     actorId: 19
@@ -15966,6 +16335,8 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    position: [[x, set, -1710], [y, set, -240], [z, set, -770]]
+    deny: chest-blockers
   oot/vanilla/13/9/0/8:
     game: oot
     actorId: 19
@@ -15975,6 +16346,8 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    position: [[x, set, -1530], [y, set, -240], [z, set, -775]]
+    deny: chest-blockers
   oot/vanilla/13/9/0/9:
     game: oot
     actorId: 55
@@ -15984,6 +16357,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/vanilla/15/0/0/4:
     game: oot
     actorId: 144
@@ -16563,6 +16937,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/vanilla/3/11/0/0:
     game: oot
     actorId: 105
@@ -16626,6 +17001,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/vanilla/3/18/0/0:
     game: oot
     actorId: 142
@@ -17456,6 +17832,7 @@ encounters:
     sharedController: false
     minibossEncounter: true
     excluded: false
+    deny: chest-blockers
   oot/vanilla/4/4/0/0:
     game: oot
     actorId: 56
@@ -17699,6 +18076,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/vanilla/5/18/0/1:
     game: oot
     actorId: 197
@@ -17708,6 +18086,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/vanilla/5/18/0/2:
     game: oot
     actorId: 197
@@ -17717,6 +18096,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/vanilla/5/19/0/0:
     game: oot
     actorId: 236
@@ -17735,6 +18115,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/vanilla/5/19/0/2:
     game: oot
     actorId: 236
@@ -18198,7 +18579,6 @@ encounters:
   oot/vanilla/6/18/0/0:
     game: oot
     actorId: 84
-    sourceKey: oot-armos
     locations:
       - oot/vanilla/6/18/0/0
     sharedController: false
@@ -18207,7 +18587,6 @@ encounters:
   oot/vanilla/6/18/0/1:
     game: oot
     actorId: 84
-    sourceKey: oot-armos
     locations:
       - oot/vanilla/6/18/0/1
     sharedController: false
@@ -18216,7 +18595,6 @@ encounters:
   oot/vanilla/6/18/0/2:
     game: oot
     actorId: 84
-    sourceKey: oot-armos
     locations:
       - oot/vanilla/6/18/0/2
     sharedController: false
@@ -18225,7 +18603,6 @@ encounters:
   oot/vanilla/6/18/0/3:
     game: oot
     actorId: 84
-    sourceKey: oot-armos
     locations:
       - oot/vanilla/6/18/0/3
     sharedController: false
@@ -18527,6 +18904,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/vanilla/6/4/0/0:
     game: oot
     actorId: 149
@@ -18750,6 +19128,7 @@ encounters:
           - oot-standard
           - other-roster-forms
           - oot-relaxed-native-pool
+    deny: chest-blockers
   oot/vanilla/65/0/0/0:
     game: oot
     actorId: 19
@@ -18849,6 +19228,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/vanilla/7/11/0/0:
     game: oot
     actorId: 144
@@ -18876,6 +19256,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/vanilla/7/13/0/1:
     game: oot
     actorId: 144
@@ -18885,6 +19266,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/vanilla/7/14/0/0:
     game: oot
     actorId: 19
@@ -18984,6 +19366,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/vanilla/7/18/0/0:
     game: oot
     actorId: 55
@@ -20456,6 +20839,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/vanilla/9/11/0/1:
     game: oot
     actorId: 19
@@ -20465,6 +20849,7 @@ encounters:
     sharedController: false
     minibossEncounter: false
     excluded: false
+    deny: chest-blockers
   oot/vanilla/9/11/0/2:
     game: oot
     actorId: 19
@@ -21268,6 +21653,29 @@ encounters:
     minibossEncounter: false
     excluded: false
 sharedPolicies:
+  Confined rooms - exclude large enemies:
+    rooms:
+      - { game: mm, scene: 33, room: 0 } # Snowhead Temple entrance block
+      - { game: mm, scene: 82 } # Deku Butler race
+      - { game: mm, scene: 41, room: 0 } # Bombers' Hideout
+      - { game: oot, scene: 3, room: 1 } # Forest Temple entrance hallway
+      - { game: oot, scene: 3, room: 4, mq: false } # Forest Temple hallway before the block puzzle
+      - { game: oot, scene: 3, room: 5, mq: true } # MQ hallway before the block puzzle
+      - { game: oot, scene: 6, room: 26 } # Spirit Temple upper mirrors
+      - { game: oot, scene: 7, room: 0 } # Shadow Temple entrance maze
+      - { game: oot, scene: 7, room: 8 } # Shadow Temple guillotine hallway
+      - { game: oot, scene: 7, room: 18 } # Shadow Temple wind tunnel
+      - { game: oot, scene: 9, room: 6 } # Ice Cavern final hallway
+    deny: large-enemies
+  oot/Temple Spirit - Adult Beamos and Anubis room requires flying enemies:
+    rooms:
+      - { game: oot, scene: 6, room: 17, mq: false }
+    allow: flying
+  mm/Deku Palace JP Line and Climb grottos - exclude Club Moblin:
+    rooms:
+      - { game: mm, scene: 7, room: 6 } # Line
+      - { game: mm, scene: 7, room: 8 } # Climb
+    deny: club-moblin
   mm/Grottos - exclude traversal-blocking Eyegore:
     rooms:
       - game: mm
@@ -21291,6 +21699,19 @@ sharedPolicies:
       - game: oot
         scene: 6
         room: 4
+        mq: false
+    preserve: true
+  oot/Temple Spirit - Blue switch Armos:
+    rooms:
+      - game: oot
+        scene: 6
+        room: 18
+        setup: 0
+        slots:
+          - 0
+          - 1
+          - 2
+          - 3
         mq: false
     preserve: true
   oot/Ganon Tower - Standard spawns:
@@ -24501,16 +24922,6 @@ sharedPolicies:
         mq: false
       - game: oot
         scene: 6
-        room: 18
-        setup: 0
-        slots:
-          - 0
-          - 1
-          - 2
-          - 3
-        mq: false
-      - game: oot
-        scene: 6
         room: 20
         setup: 0
         slots:
@@ -27218,7 +27629,16 @@ sharedPolicies:
           - 15
           - 16
     allow:
-      - all-enemies
+      # Small replacements that leave the flower or can be cleared by Deku Link.
+      - mm-native/MadScrub
+      - { game: mm, actor: 18, params: [0xffff, 0xfffe] } # Mobile red and blue Tektites.
+      - mm-native/Nejiron # Rolls toward Link and explodes on contact.
+      - mm-native/RealBombchu # Chases Link and detonates.
+      - mm-native/Boe
+      - mm-native/Shabom
+      - mm-native/Keese
+      - { game: oot, actor: 19 } # Keese
+      - { game: oot, actor: 45 } # Shabom
   mm/overworld/Woodfall - Masked Hiploop:
     rooms:
       - game: mm
@@ -31353,9 +31773,13 @@ sharedPolicies:
       - game: mm
         actor: 386
 policyOrder:
+  - Confined rooms - exclude large enemies
+  - oot/Temple Spirit - Adult Beamos and Anubis room requires flying enemies
+  - mm/Deku Palace JP Line and Climb grottos - exclude Club Moblin
   - mm/Grottos - exclude traversal-blocking Eyegore
   - mm/Woodfall - exclude club Moblin from traversal room
   - oot/Temple Spirit - preserve Child Climb pending crash investigation
+  - oot/Temple Spirit - Blue switch Armos
   - oot/Ganon Tower - Standard spawns
   - oot/Inside Ganon Castle Collapsing - Standard spawns
   - oot/Lair Twinrova - Standard spawns

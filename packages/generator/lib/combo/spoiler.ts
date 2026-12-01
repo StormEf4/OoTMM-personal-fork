@@ -712,8 +712,9 @@ function enemySpoilerParams(game: string, actorId: number, params: number | unde
     forms({ 0: 'Beamos (Large)', 1: 'Beamos (Small)' }, lo, 'size');
     fields.push(`upper-byte configuration: ${enemySpoilerHex(hi)}`);
   } else if (game === 'oot' && actorId === 0x25) {
-    if (p === 0xfffe || p === 0xff80) forms({ 0xfffe: 'Dinolfos', 0xff80: 'Dinolfos' }, p);
-    else if (p === 0xffff) forms({ 0xffff: 'Lizalfos' }, p);
+    forms({ 0xfffe: 'Dinolfos (OoT)', 0xff80: 'Lizalfos', 0xffff: 'Lizalfos' }, p);
+  } else if (game === 'mm' && actorId === 0x19) {
+    name = 'Dinolfos (MM)';
   } else if (game === 'mm' && actorId === 0x14a) {
     forms({ 0: 'Blue ChuChu', 1: 'Green ChuChu', 2: 'Yellow ChuChu', 3: 'Red ChuChu' }, lo, 'color');
     fields.push(`upper-byte configuration: ${enemySpoilerHex(hi)}`);

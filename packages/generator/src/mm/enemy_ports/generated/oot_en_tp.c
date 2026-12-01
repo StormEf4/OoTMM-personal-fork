@@ -194,6 +194,7 @@ void EnTp_SetupAction(EnTp* this, void (*actionFunc)(EnTp*, PlayState*)) {
 }
 
 void EnTp_Init(Actor* thisx, PlayState* play2) {
+    comboRegisterEnemyHint(NAVI_ENEMY_TAILPASARAN, 0x939b5c, 52);
     EnTp* newChild;
     EnTp* prevChild;
     s32 i;
@@ -211,7 +212,7 @@ void EnTp_Init(Actor* thisx, PlayState* play2) {
     Collider_InitJntSph(play, &this->collider);
     Collider_SetJntSph(play, &this->collider, &this->actor, &sJntSphInit, this->colliderElements);
     if (this->actor.params < 0) {
-        this->actor.hintId = 0xff;
+        this->actor.hintId = NAVI_ENEMY_TAILPASARAN;
         this->timer = 0;
         this->collider.base.acFlags |= AC_HARD;
         this->collider.elements[0].dim.worldSphere.radius = 8;

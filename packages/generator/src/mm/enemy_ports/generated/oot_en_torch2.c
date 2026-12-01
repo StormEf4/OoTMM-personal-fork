@@ -142,6 +142,8 @@ void comboEnemyRandomDrop(PlayState*, Actor*, Vec3f*, s16);
 void enemySetOotDropFlag(Actor*, ColliderElement*, s32);
 
 static void DarkLink_Init(Actor* actor, PlayState* play) {
+    comboRegisterEnemyHint(NAVI_ENEMY_DARK_LINK, 0x93a628, 32);
+    actor->hintId = NAVI_ENEMY_DARK_LINK;
     MmDarkLink* enemy = (MmDarkLink*)actor;
     Player* fighter = &enemy->player;
     fighter->transformation = MM_PLAYER_FORM_HUMAN;

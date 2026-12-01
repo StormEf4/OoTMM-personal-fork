@@ -259,7 +259,7 @@ static Actor* fieldStalchildSpawn(ActorContext* ctx, Actor* parent, PlayState* p
         ActorEntry entry = { choice.id, { x, y, z }, { rx, ry, rz }, choice.params };
         u8 lackSoul = g.roomEnemyLackSoul;
         u32 segment = gSegments[6];
-        int soul = comboIsForeignEnemyActor(choice.id) ? comboEnemyForeignSoulCheck(choice.id) :
+        int soul = comboIsForeignEnemyActor(choice.id) ? comboEnemyForeignSoulCheck(choice.id, choice.params) :
             comboEnemyNativeSoulCheck(play, choice.id, choice.params);
         sFieldFamilies[i].flags = preserved ? 0 : ENEMY_FAMILY_FIELD_STALCHILD;
         sFieldFamilies[i].complete = preserved ? fieldPreservedComplete : fieldComplete;
@@ -357,7 +357,7 @@ static Actor* desertLeeverSpawn(ActorContext* ctx, Actor* parent, PlayState* pla
             ActorEntry entry = { .id = choice->id, .params = choice->params, .pos = { x, y, z }, .rot = { rx, ry, rz } };
             u8 lackSoul = g.roomEnemyLackSoul;
             u32 segment = gSegments[6];
-            int missingSoul = (comboIsForeignEnemyActor(choice->id) ? comboEnemyForeignSoulCheck(choice->id) :
+            int missingSoul = (comboIsForeignEnemyActor(choice->id) ? comboEnemyForeignSoulCheck(choice->id, choice->params) :
                 comboEnemyNativeSoulCheck(play, choice->id, choice->params)) <= 0;
             sDesertChildren[i].family.flags = preserved ? 0 : ENEMY_FAMILY_DESERT_LEEVER;
             sDesertChildren[i].family.complete = preserved ? desertPreservedComplete : desertComplete;
@@ -599,7 +599,8 @@ static void lilySourceUpdate(Actor* actor, PlayState* play)
         return;
     }
     target->room = actor->room;
-    Actor_ChangeCategory(play, &play->actorCtx, target, ACTORCAT_NPC);
+    if (target->category == ACTORCAT_ENEMY)
+        Actor_ChangeCategory(play, &play->actorCtx, target, ACTORCAT_BOSS);
 
 }
 

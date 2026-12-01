@@ -4,8 +4,18 @@
 #include <combo/global.h>
 #include <combo/actors.h>
 
+int comboEnemyActiveInRoom(const Actor* actor, s32 room)
+{
+    return (actor->init || actor->update) && ((s8)actor->room < 0 || actor->room == room);
+}
+
 void SetRoomClearHook(PlayState* play, u32 flag)
 {
+    if (flag >= 32)
+        return;
+    for (Actor* enemy = play->actorCtx.actors[ACTORCAT_ENEMY].first; enemy; enemy = enemy->next)
+        if (comboEnemyActiveInRoom(enemy, flag))
+            return;
     if (!g.roomEnemyLackSoul && !comboEnemyEncounterPending(flag))
         Flags_SetClear(play, flag);
 }

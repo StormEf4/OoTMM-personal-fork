@@ -26,6 +26,7 @@ export type BuildPatchfileIn = {
   logic: LogicResult;
   settings: Settings;
   prankSkies?: Uint8Array[]; /* Fork: Host Pranks sky images (lib/combo/pranks.ts) */
+  mmModelReserve?: number;
 };
 
 function asmPatchGroups(world: LogicResultWorld, settings: Settings) {
@@ -207,10 +208,15 @@ export async function buildPatchfiles(args: BuildPatchfileIn): Promise<Patchfile
           if (previous) throw new Error('Duplicate actor overlay slot: ' + previous + ' and ' + ov);
           actorSlots.set(actorId, ov);
           const gomessBat = ov.endsWith('_ovl_Enemy_GomessBat.zovlx');
+          const composerPoe = ov.endsWith('_ovl_Enemy_Poe_Composer.zovlx');
           const profileOffset = vramInit - vramStart;
           if (gomessBat && (profileOffset < 0 || profileOffset + 32 > data.length ||
             bufReadU16BE(data, profileOffset) !== actorId))
             throw new Error('Invalid Gomess bat actor profile: ' + ov);
+          if (composerPoe && (game !== 'oot' || actorId !== 6 || profileOffset < 0 ||
+            profileOffset + 32 > data.length || bufReadU16BE(data, profileOffset) !== actorId ||
+            data[profileOffset + 2] !== 5 || bufReadU16BE(data, profileOffset + 8) !== 0x6e))
+            throw new Error('Invalid composer Poe actor profile: ' + ov);
 
           const patch = new Uint8Array(4 * 6);
           bufWriteU32BE(patch, 0x00, vromStart);
@@ -223,7 +229,7 @@ export async function buildPatchfiles(args: BuildPatchfileIn): Promise<Patchfile
           /* Delete the old overlay if possible */
           const oldHeader = rom.subarray(gc.actorsOvlAddr + actorId * 0x20, gc.actorsOvlAddr + actorId * 0x20 + 0x20);
           const oldVramStart = bufReadU32BE(oldHeader, 0x08);
-          if ((gomessBat || ov.endsWith('_ovl_Enemy_Poe_Encounter.zovlx') || ov.startsWith('ovl/mm/mm_ovl_Standalone_')) && (oldVramStart || bufReadU32BE(oldHeader, 0x14)))
+          if ((gomessBat || composerPoe || ov.endsWith('_ovl_Enemy_Poe_Encounter.zovlx') || ov.startsWith('ovl/mm/mm_ovl_Standalone_')) && (oldVramStart || bufReadU32BE(oldHeader, 0x14)))
             throw new Error('Standalone enemy overlay requires an unused actor slot: ' + ov);
           if (oldVramStart !== 0) {
             const oldFile = args.addresses[game].fileFromRAM(oldVramStart);
@@ -308,11 +314,34 @@ export async function buildPatchfiles(args: BuildPatchfileIn): Promise<Patchfile
         addrs.push(addr);
         p.symbols[game].set(name, addrs);
       }
+      const drawHook = p.symbols[game].get('ENEMY_DEBRIS_DRAW_ACTOR_V2');
+      if (!drawHook || drawHook.length !== 1) {
+        throw new Error(`Missing/ambiguous debris draw hook (${game}); rebuild the payload`);
+      }
+      const [draw, start, end] = game === 'oot'
+        ? [0x80024280, 0x80024784, 0x80024cc4]
+        : [0x800b9a04, 0x800b9ef4, 0x800ba660];
+      const oldJal = (0x0c000000 | ((draw >>> 2) & 0x03ffffff)) >>> 0;
+      const newJal = (0x0c000000 | ((drawHook[0] >>> 2) & 0x03ffffff)) >>> 0;
+      const sites = [];
+      for (let addr = start; addr < end; addr += 4) {
+        const file = args.addresses[game].fileFromRAM(addr);
+        if ((bufReadU32BE(rom, file.addr) >>> 0) === oldJal) sites.push(file);
+      }
+      if (sites.length !== 2) {
+        throw new Error(`Expected 2 native Actor_Draw calls in ${game}, got ${sites.length}`);
+      }
+      for (const site of sites) {
+        const instr = new Uint8Array(4);
+        bufWriteU32BE(instr, 0, newJal);
+        p.addPatch(site.name, site.offset, instr);
+        patchedFiles.add(site.name);
+      }
     }
 
     patchPrankSkies(p, args.settings, args.prankSkies ?? []);
     patchRandomizer(world, args.logic, args.settings, p);
-    patchEnemies(args.logic.worlds[world].enemyPlan, args.roms, args.addresses, p, args.settings, args.monitor);
+    patchEnemies(args.logic.worlds[world].enemyPlan, args.roms, args.addresses, p, args.settings, args.monitor, args.mmModelReserve);
     patches.push(p);
   }
 

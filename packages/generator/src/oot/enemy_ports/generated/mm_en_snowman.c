@@ -16,7 +16,6 @@
 #define gEenoSnowballFragment3DL (*((Gfx (*)[1])0x06006620))
 
 #include "types/en_snowman.h"
-#define TATL_HINT_ID_EENO 0xff
 #undef ACTOR_EN_CLEAR_TAG
 #define ACTOR_EN_CLEAR_TAG 0xa2
 #undef ACTOR_EN_SNOWMAN
@@ -343,6 +342,7 @@ static InitChainEntry sInitChain[] = {
 };
 
 void EnSnowman_Init(Actor* thisx, PlayState* play) {
+    comboRegisterEnemyHint(TATL_HINT_ID_EENO, 0xb14c9c, 80);
     EnSnowman* this = (EnSnowman*)thisx;
     s32 attackRange;
 

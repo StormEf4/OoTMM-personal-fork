@@ -132,7 +132,7 @@ static s32 shuffledRoomTimerCleared(PlayState* play, s32 room)
     {
         u8 category = categories[i];
         for (Actor* actor = play->actorCtx.actors[category].first; actor; actor = actor->next)
-            if (actor->update && (actor->room < 0 || actor->room == room))
+            if (comboEnemyActiveInRoom(actor, room))
                 return 0;
     }
     return 1;

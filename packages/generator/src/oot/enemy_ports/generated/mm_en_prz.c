@@ -5,7 +5,6 @@
 
 #include "types/en_pr.h"
 #include "types/en_prz.h"
-#define TATL_HINT_ID_SKULLFISH 0xff
 #undef ACTOR_EN_PRZ
 #define ACTOR_EN_PRZ 0x181
 #undef OBJECT_PR
@@ -141,6 +140,7 @@ ActorProfile En_Prz_Profile = {
 };
 
 void EnPrz_Init(Actor* thisx, PlayState* play) {
+    comboRegisterEnemyHint(TATL_HINT_ID_SKULLFISH, 0xb166ac, 88);
     EnPrz* this = (EnPrz*)thisx;
 
     this->unk_20C = 0.01f;

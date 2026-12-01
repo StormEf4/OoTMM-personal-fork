@@ -29,6 +29,12 @@ void Actor_SpawnFloorDustRing(PlayState*, Actor*, Vec3f*, f32, s32, f32, s16, s1
 static void Mount_Init(Actor* actor, PlayState* play)
 {
     EnemySnapperMount* mount = (EnemySnapperMount*)actor;
+#if defined(GAME_OOT)
+    comboRegisterEnemyHint(TATL_HINT_ID_SNAPPER, 0xb143b4, 104);
+    actor->hintId = FOREIGN_ENEMY_HINT_BASE + TATL_HINT_ID_SNAPPER;
+#else
+    actor->hintId = TATL_HINT_ID_SNAPPER;
+#endif
     static ColliderCylinderInit body = {
         { COL_MATERIAL_HARD, AT_ON | AT_TYPE_ENEMY, AC_ON | AC_HARD | AC_TYPE_PLAYER, OC1_ON | OC1_TYPE_ALL, OC2_TYPE_1,
           COLSHAPE_CYLINDER },

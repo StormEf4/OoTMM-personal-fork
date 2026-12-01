@@ -7,7 +7,6 @@
 
 #include "types/en_prz.h"
 #include "types/en_pr.h"
-#define TATL_HINT_ID_DESBREKO 0xff
 #undef ACTOR_EN_CLEAR_TAG
 #define ACTOR_EN_CLEAR_TAG 0xa2
 #undef ACTOR_EN_PR
@@ -185,6 +184,7 @@ static u8 sAnimationModes[ENPR_ANIM_MAX] = {
 };
 
 void EnPr_Init(Actor* thisx, PlayState* play2) {
+    comboRegisterEnemyHint(TATL_HINT_ID_DESBREKO, 0xb16704, 104);
     PlayState* play = play2;
     EnPr* this = (EnPr*)thisx;
     EnPrz* prz;

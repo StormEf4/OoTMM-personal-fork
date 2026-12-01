@@ -9,7 +9,8 @@
 #include <combo/collision.h>
 #include <combo/age.h>
 #include <combo/oot/fierce_deity.h>
-#include <combo/dma_range.h>
+#include <combo/dma.h>
+#include <combo/custom.h>
 
 /*
  * Fierce Deity's Mask (OoT)
@@ -52,8 +53,10 @@
 #define SWORD_LENGTH_COUNT      3
 static f32* const kSwordLengths[SWORD_LENGTH_COUNT] = { (f32*)0x800f7bb4, (f32*)0x800f7bb8, (f32*)0x800f7bbc };
 
-/* MM gameplay_keep sword beam: two textures, vertices and gSwordBeamDL */
-#define MM_KEEP_OBJECT_ID       (0x0001 | MASK_FOREIGN_OBJECT)
+/*
+ * MM gameplay_keep sword beam: two textures, vertices and gSwordBeamDL. The generator copies this range of the vanilla
+ * file into a file of its own (CUSTOM_FD_BEAM_DATA_ADDR, forkExtractedFiles in lib/combo/custom/index.ts).
+ */
 #define BEAM_DATA_START         0x269e0
 #define BEAM_DATA_END           0x281dc
 #define BEAM_DL                 0x04027ca0
@@ -534,23 +537,22 @@ static s32 FierceDeityOot_ShowsSword(Player* player)
 
 static void FierceDeityOot_LoadBeamData(void)
 {
-    const ObjectData* keep;
+    u32 size;
 
     if (sBeamData)
         return;
-    sBeamData = malloc(BEAM_DATA_END - BEAM_DATA_START);
+    /*
+     * The file is compressed in the ROM and the DMA manager loads compressed files whole, so the buffer has the size of
+     * the whole file. It used to be read out of MM's gameplay_keep, but that file can be replaced by the cosmetics
+     * (equipment files), which left the beams invisible.
+     */
+    size = comboDmaLoadFile(NULL, CUSTOM_FD_BEAM_DATA_ADDR);
+    if (size < BEAM_DATA_END - BEAM_DATA_START)
+        return;
+    sBeamData = malloc(size);
     if (!sBeamData)
         return;
-    /*
-     * MM's gameplay_keep is compressed in the ROM, and the DMA manager only loads compressed files whole: a plain
-     * LoadFile() of this range decompressed the whole 0x925E0-byte file into this small buffer and crashed the game.
-     */
-    keep = comboGetObjectData(MM_KEEP_OBJECT_ID);
-    if (!comboDmaLoadFileRange(sBeamData, keep->vromStart, BEAM_DATA_START, BEAM_DATA_END - BEAM_DATA_START))
-    {
-        free(sBeamData);
-        sBeamData = NULL;
-    }
+    comboDmaLoadFile(sBeamData, CUSTOM_FD_BEAM_DATA_ADDR);
 }
 
 static void FierceDeityOot_SpawnBeam(PlayState* play, Player* player)

@@ -202,11 +202,12 @@ static DamageTable sDamageTable = { {
     DMG_ENTRY(4, EN_BILI_DMG_REACT_NONE),        DMG_ENTRY(0, EN_BILI_DMG_REACT_NONE),
 } };
 static InitChainEntry sInitChain[] = {
-    ICHAIN_S8(naviEnemyId, 0xff, ICHAIN_CONTINUE),
+    ICHAIN_S8(naviEnemyId, NAVI_ENEMY_BIRI, ICHAIN_CONTINUE),
     ICHAIN_F32(lockOnArrowOffset, 2000, ICHAIN_STOP),
 };
 
 void EnBili_Init(Actor* thisx, PlayState* play) {
+    comboRegisterEnemyHint(NAVI_ENEMY_BIRI, 0x93a14c, 56);
     EnBili* this = (EnBili*)thisx;
 
     Actor_ProcessInitChain(&this->actor, sInitChain);

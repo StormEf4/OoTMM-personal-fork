@@ -44,11 +44,10 @@ static const s16 kFieldPots[POT_GOD_FIELD_POTS][2] = {
 
 static void PotGod_SpawnFieldPots(PlayState* play)
 {
-    Xflag xf;
+    XflagQuery xf;
 
     for (int i = 0; i < POT_GOD_FIELD_POTS; ++i)
     {
-        Xflag_Clear(&xf);
         xf.sceneId = SCE_OOT_HYRULE_FIELD;
         xf.setupId = 0;
         xf.roomId = 0;

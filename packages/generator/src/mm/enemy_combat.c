@@ -78,7 +78,7 @@ u32 comboEnemyMeleeFlags(Player* player, u32 flags, int strong, int spin)
         return 0;
     if (flags == (1u << 8))
         return 1u << (strong ? 30 : 6);
-    if (flags != (1u << 9))
+    if (!(flags & (DMG_SWORD | DMG_SPIN_ATTACK)))
         return 0;
     switch (player->heldItemAction)
     {
@@ -91,8 +91,7 @@ u32 comboEnemyMeleeFlags(Player* player, u32 flags, int strong, int spin)
             tier = 2;
         break;
     }
-    return 1u << (spin ? spins[tier] : strong ? jump[tier]
-                                              : slash[tier]);
+    return 1u << ((spin || (flags & DMG_SPIN_ATTACK)) ? spins[tier] : strong ? jump[tier] : slash[tier]);
 }
 
 static u8 enemyForwardHammer(PlayState* play, Collider* collider)

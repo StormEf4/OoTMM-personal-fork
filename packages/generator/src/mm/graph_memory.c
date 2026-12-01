@@ -6,6 +6,10 @@
 #define MM_LORES_BUFFER_SIZE             (MM_SCREEN_WIDTH * MM_SCREEN_HEIGHT * sizeof(u16))
 #define MM_GFX_OUTPUT_BUFFER_SIZE        0x18000
 
+#define MM_LO_FRAMEBUFFER_ADDR           0x80000500u
+#define MM_SKYBOX_END                    (MM_LO_FRAMEBUFFER_ADDR + MM_LORES_BUFFER_SIZE + 2 * 0xc000 + 0x200)
+#define MM_ZBUFFER_ADDR                  0x80050000u
+#define MM_LO_BUFFER_END                 0x80080000u
 #define MM_HI_SCRATCH_ADDR               0x80784600u
 #define MM_HI_FRAMEBUFFER_ADDR           0x807DA800u
 #define MM_WORK_BUFFER_ADDR              (MM_HI_SCRATCH_ADDR + MM_LORES_BUFFER_SIZE)
@@ -32,6 +36,8 @@
 #define MM_FAULT_SET_FRAMEBUFFER         ((void (*)(void*, u16, u16))0x80083B70u)
 
 _Static_assert(MM_LORES_BUFFER_SIZE == 0x25800, "unexpected MM low-res buffer size");
+_Static_assert((MM_ZBUFFER_ADDR & 63) == 0 && MM_ZBUFFER_ADDR >= MM_SKYBOX_END &&
+    MM_ZBUFFER_ADDR + MM_LORES_BUFFER_SIZE <= MM_LO_BUFFER_END, "invalid low-res depth buffer layout");
 _Static_assert(
     MM_WORK_BUFFER_ADDR + MM_LORES_BUFFER_SIZE <= MM_HI_FRAMEBUFFER_ADDR,
     "relocated MM work buffer overlaps fixed framebuffer");
@@ -43,12 +49,10 @@ static void Graph_ThreadEntryMemoryReclaim(void* arg)
     GameStateOverlay* ovl;
     GameState* gameState;
     size_t size;
-    uintptr_t zBufferAlloc;
 
     (void)arg;
 
-    zBufferAlloc = (uintptr_t)MM_SYSTEM_MALLOC(MM_LORES_BUFFER_SIZE + 64 - 1);
-    MM_G_ZBUFFER_LORES = (void*)((zBufferAlloc + 63) & ~(uintptr_t)63);
+    MM_G_ZBUFFER_LORES = (void*)MM_ZBUFFER_ADDR;
     MM_G_WORKBUFFER_LORES = (void*)MM_WORK_BUFFER_ADDR;
     MM_G_GFX_OUTPUT_LORES = MM_SYSTEM_MALLOC(MM_GFX_OUTPUT_BUFFER_SIZE);
     MM_G_GFX_OUTPUT_HIRES = MM_G_GFX_OUTPUT_LORES;
@@ -84,3 +88,5 @@ static void Graph_ThreadEntryMemoryReclaim(void* arg)
 }
 
 PATCH_FUNC(0x801748A0, Graph_ThreadEntryMemoryReclaim);
+
+EXPORT_SYMBOL(MM_FIXED_LORES_ZBUFFER_V1, Graph_ThreadEntryMemoryReclaim);
