@@ -23,8 +23,9 @@ void Interface_LoadItemIconCustom(u32 vrom, s32 id, void* dst, size_t size)
         switch(id)
         {
             case ITEM_MM_MASK_ADULT:
+            case ITEM_MM_GUN: /* Fork: the Gun */
             {
-                void* src = comboCacheGetFile(CUSTOM_ADULT_MASK_ICON_ADDR);
+                void* src = comboCacheGetFile(id == ITEM_MM_GUN ? CUSTOM_GUN_ICON_ADDR : CUSTOM_ADULT_MASK_ICON_ADDR);
 
                 if (src)
                     memcpy(dst, src, size); /* or adultMaskIconSize if size is wrong */
@@ -150,6 +151,7 @@ s8 Interface_GetItemRestriction(u8 playerForm, PlayState* play, s16* restoreHudV
         case ITEM_MM_SWORD_MASTER:
         case ITEM_MM_SWORD_GIANTS_KNIFE:
         case ITEM_MM_SWORD_BIGGORON:
+        case ITEM_MM_GUN:
             return
                 playerForm == MM_PLAYER_FORM_HUMAN
                     ? 1
@@ -232,6 +234,10 @@ void Interface_CustomDrawAmmoCount(PlayState* play, s16 button, s16 alpha)
     case ITEM_MM_SLINGSHOT:
         ammo = gMmExtraAmmo.slingshotSeeds;
         maxAmmo = kMaxSeeds[gMmSave.info.inventory.upgrades.bulletBag];
+        break;
+    case ITEM_MM_GUN:
+        ammo = gMmExtraAmmo.gunBullets;
+        maxAmmo = 20; /* GUN_BULLETS_MAX */
         break;
     default:
         return;

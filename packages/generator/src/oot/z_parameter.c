@@ -170,6 +170,10 @@ void Interface_CustomDrawAmmoCount(PlayState* play, s16 button, s16 alpha) {
         ammo = gOotExtraAmmo.kegAmmo;
         maxAmmo = 1;
         break;
+    case ITEM_OOT_GUN: /* Fork: the Gun */
+        ammo = gOotExtraAmmo.gunBullets;
+        maxAmmo = 20; /* GUN_BULLETS_MAX */
+        break;
     case ITEM_OOT_BOMBCHU_10:
         ammo = gSave.info.inventory.ammo[ITS_OOT_BOMBCHU];
         maxAmmo = gMaxBombchuOot;
@@ -217,6 +221,7 @@ void Interface_DrawAmmoCountWrapper(PlayState* play, s16 button, s16 alpha)
     {
     case ITEM_OOT_POWDER_KEG:
     case ITEM_OOT_BOMBCHU_10:
+    case ITEM_OOT_GUN:
         Interface_CustomDrawAmmoCount(play, button, alpha);
         break;
     default:

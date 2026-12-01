@@ -136,7 +136,8 @@
 #define IA_MM_GIBDOSPOOKY       0x7d
 #define IA_MM_FIERCE_DEITY_ADULT 0x7e
 #define IA_SAVE_FLAG            0x7f
-#define IA_MAX                  0x80
+#define IA_GUN                  0x80 /* Fork */
+#define IA_MAX                  0x81
 #define IA_NONE                 0xff
 
 #define ITT_NONE        0x00

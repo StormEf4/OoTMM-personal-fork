@@ -172,7 +172,8 @@
 #define ITEM_OOT_MASK_DEKU              0xac
 #define ITEM_OOT_MASK_GORON_MM_TRANSFORM   0xad
 #define ITEM_OOT_MASK_ZORA_MM_TRANSFORM    0xae
-#define ITEM_OOT_CUSTOM_MAX             0xaf
+#define ITEM_OOT_GUN                    0xaf /* Fork: the Gun (docs/custom/gun.md) */
+#define ITEM_OOT_CUSTOM_MAX             0xb0
 
 #if defined(GAME_OOT)
 # define ITEM_STICK                     ITEM_OOT_STICK
@@ -505,7 +506,8 @@
 #define ITEM_MM_SWORD_BIGGORON              0xc3
 #define ITEM_MM_SHIELD_HYLIAN               0xc4
 #define ITEM_MM_SHIELD_DEKU                 0xc5
-#define ITEM_MM_CUSTOM_MAX                  0xc6
+#define ITEM_MM_GUN                         0xc6 /* Fork: the Gun (docs/custom/gun.md) */
+#define ITEM_MM_CUSTOM_MAX                  0xc7
 
 /* Setting values above ITEM_MM_CUSTOM_MAX without updating this will cause magic arrow issues */
 

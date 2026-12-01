@@ -518,6 +518,7 @@
 - { id: OOT_MASK_ZORA_MM_TRANSFORM, type: MASK, add: [OOT_TRADE_CHILD, XITEM_OOT_CHILD_MASK_ZORA_MM_TRANSFORM], flags: 0x80, draw: MM_MASK_ZORA, object: [mm, 0x011a], name: "the <C1>MM Zora Transformation Mask" }
 - { id: OOT_HOOKSHOT_MAGIC, type: MAJOR, add: [SAVE_FLAG, SAVE_FLAG_HOOKSHOT_MAGIC_OOT], flags: 0x80, draw: MM_HOOKSHOT, object: [mm, 0x00b4], name: "the <C1>Magic Hookshot" }
 - { id: OOT_MAGIC_INFINITE, type: MAJOR, add: [SAVE_FLAG, SAVE_FLAG_MAGIC_INFINITE_OOT], flags: 0x80, draw: MAGIC_UPGRADE2, object: [oot, 0x00cd], name: "<C1>Infinite Magic" }
+- { id: OOT_GUN, type: MAJOR, add: [GUN, 0], flags: 0x80, draw: GUN, object: GI_GUN, name: "the <C1>Gun" }
 - { id: MM_RUPEE_GREEN, item: MM_RUPEE_GREEN, type: RUPEE, add: [MM_RUPEE, 1], flags: 0x00, draw: [RUPEE, 1], object: [mm, 0x013f], name: "a <C0>Green Rupee" }
 - { id: MM_RUPEE_BLUE, item: MM_RUPEE_BLUE, type: RUPEE, add: [MM_RUPEE, 5], flags: 0x01, draw: [RUPEE, 2], object: [mm, 0x013f], name: "a <C0>Blue Rupee" }
 - { id: MM_RUPEE_RED_10, item: MM_RUPEE_RED10, type: RUPEE, add: [MM_RUPEE, 10], flags: 0x02, draw: [RUPEE, 3], object: [mm, 0x013f], name: "a <C0>Red Rupee" }
@@ -953,6 +954,7 @@
 - { id: MM_SHOVEL, type: MAJOR, add: [SAVE_FLAG, SAVE_FLAG_SHOVEL_MM], flags: 0xa0, draw: SHOVEL, object: GI_SHOVEL, name: "the <C1>Shovel" }
 - { id: MM_HOOKSHOT_MAGIC, type: MAJOR, add: [SAVE_FLAG, SAVE_FLAG_HOOKSHOT_MAGIC_MM], flags: 0xa0, draw: OOT_LONGSHOT, object: [oot, 0x00dd], name: "the <C1>Magic Hookshot" }
 - { id: MM_MAGIC_INFINITE, type: MAJOR, add: [SAVE_FLAG, SAVE_FLAG_MAGIC_INFINITE_MM], flags: 0xa0, draw: MAGIC_UPGRADE2, object: [mm, 0x00a4], name: "<C1>Infinite Magic" }
+- { id: MM_GUN, type: MAJOR, add: [GUN, 1], flags: 0xa0, draw: GUN, object: GI_GUN, name: "the <C1>Gun" }
 - { id: MM_MASK_MAJORA, type: MAJOR, add: [ENDGAME, 1], flags: 0xa0, draw: MASK_MAJORA, object: GI_MASK_MAJORA, name: "<C3>Majora's Mask" }
 - { id: MM_SOLD_OUT, flags: 0xa0, draw: OOT_SOLD_OUT, object: [mm, 0x0113] }
 - { id: NOTHING,  flags: 0xa0, name: "<C0>Nothing" }

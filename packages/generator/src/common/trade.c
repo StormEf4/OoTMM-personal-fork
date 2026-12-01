@@ -1,6 +1,7 @@
 #include <combo.h>
 #include <combo/item.h>
 #include <combo/inventory.h>
+#include <combo/gun.h>
 
 const u8 kOotTradeAdult[] = {
     ITEM_OOT_POCKET_EGG,
@@ -108,6 +109,13 @@ const u8 kOotHammerGFS[] = {
 const u8 kMmBowSlingshot[] = {
     ITEM_MM_BOW,
     ITEM_MM_SLINGSHOT,
+    ITEM_MM_GUN, /* Fork: the Gun */
+};
+
+/* Fork: the Gun shares the slingshot slot in OoT */
+const u8 kOotSlingshotGun[] = {
+    ITEM_OOT_SLINGSHOT,
+    ITEM_OOT_GUN,
 };
 
 const u8 kMmStoneGerudoSkull[] = {
@@ -177,7 +185,7 @@ s32 comboGetSlotExtras(u32 slot, u8** outItemPtr, u32* outFlags, const u8** outT
         result = 6;
         break;
     case ITS_MM_BOW:
-        *outFlags = gMmExtraItems.bowSlingshot;
+        *outFlags = gMmExtraItems.bowSlingshot | (Gun_IsOwned() ? 4 : 0);
         *outTable = kMmBowSlingshot;
         *outTableSize = ARRAY_COUNT(kMmBowSlingshot);
         result = 7;
@@ -236,6 +244,12 @@ s32 comboGetSlotExtras(u32 slot, u8** outItemPtr, u32* outFlags, const u8** outT
         *outTable = kOotHammerGFS;
         *outTableSize = ARRAY_COUNT(kOotHammerGFS);
         result = 5;
+        break;
+    case ITS_OOT_SLINGSHOT: /* Fork: the Gun */
+        *outFlags = (gOotSave.info.inventory.upgrades.bulletBag ? 1 : 0) | (Gun_IsOwned() ? 2 : 0);
+        *outTable = kOotSlingshotGun;
+        *outTableSize = ARRAY_COUNT(kOotSlingshotGun);
+        result = 6;
         break;
 #endif
     default:

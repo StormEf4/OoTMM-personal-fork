@@ -7,6 +7,7 @@ import { arrayToIndexMap } from '../util';
 import { ObjectEditor } from './object-editor';
 import { concatUint8Arrays } from 'uint8array-extras';
 import { mat4 } from 'gl-matrix';
+import { buildPartsObject, flintlockParts, gunGiTransform, gunHandTransforms } from './gun-model';
 
 const FILES_TO_INDEX = {
   oot: arrayToIndexMap(FILES.oot),
@@ -655,11 +656,24 @@ export class CustomObjectsBuilder {
     return { name: 'EQ_DEKU_BUBBLE', ...editor.build() };
   }
 
+  /* Fork: the Gun (Hylian Flintlock) in Link's right fist. 0: child and MM human hand, 1: adult hand */
+  private makeEqGun(): CustomObject {
+    const t = gunHandTransforms();
+    return { name: 'EQ_GUN', ...buildPartsObject(0x0a, flintlockParts(), [t.child, t.adult]) };
+  }
+
+  /* Fork: the Gun as a get-item model */
+  private makeGiGun(): CustomObject {
+    return { name: 'GI_GUN', ...buildPartsObject(0x06, flintlockParts(), [gunGiTransform()]) };
+  }
+
   /* Fork: objects added after all of upstream's, so upstream's object ids don't move */
   async buildFork(): Promise<CustomObject[]> {
     return [
       await this.makeEqZoraFins(),
       await this.makeEqDekuBubble(),
+      this.makeEqGun(),
+      this.makeGiGun(),
     ];
   }
 

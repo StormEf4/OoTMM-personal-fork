@@ -1,4 +1,5 @@
 #include <combo.h>
+#include <combo/custom.h>
 #include <combo/dma.h>
 #include <combo/player.h>
 #include <combo/mask.h>
@@ -114,6 +115,15 @@ void comboItemIcon(void* dst, int itemId)
     case ITEM_OOT_POWDER_KEG:
         LoadMmItemIcon(dst, ITEM_MM_POWDER_KEG);
         break;
+    case ITEM_OOT_GUN: /* Fork: the Gun */
+    {
+        void* src = comboCacheGetFile(CUSTOM_GUN_ICON_ADDR);
+        if (src)
+            memcpy(dst, src, 0x1000);
+        else
+            bzero(dst, 0x1000);
+        break;
+    }
     default:
         LoadFile(dst, 0x7bd000 + itemId * 0x1000, 0x1000);
         break;

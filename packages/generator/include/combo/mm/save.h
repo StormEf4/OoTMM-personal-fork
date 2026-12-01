@@ -473,7 +473,7 @@ MmExtraItems;
 typedef struct
 {
     s8 slingshotSeeds;
-    s8 unused1;
+    s8 gunBullets; /* Fork: the Gun */
     s8 unused2;
     s8 unused3;
 }

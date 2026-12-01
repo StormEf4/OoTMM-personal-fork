@@ -1,4 +1,5 @@
 #include <combo.h>
+#include <combo/gun.h>
 #include <combo/dungeon.h>
 #include <combo/custom.h>
 #include <combo/player.h>
@@ -573,6 +574,7 @@ void EnSsh_TalkedTo(Actor*, PlayState*);
 void EnDs_TalkedTo(Actor*, PlayState*, s16);
 void EnJs_TalkedTo(Actor*, PlayState*, s16);
 void EnTa_TalkedTo(Actor*, PlayState*, s16);
+void EnHy_TalkedTo(Actor*, PlayState*, s16);
 
 void DemoEffect_TextRutoSapphire(PlayState*);
 
@@ -608,6 +610,9 @@ void Player_TalkDisplayTextBox(PlayState* play, s16 textId, Actor* actor)
             break;
         case ACTOR_EN_TA:
             EnTa_TalkedTo(actor, play, textId);
+            break;
+        case ACTOR_EN_HY:
+            EnHy_TalkedTo(actor, play, textId);
             break;
         }
     }
@@ -1044,7 +1049,9 @@ static void Player_OverrideAdult(PlayState* play, Player* this, int limb, Gfx** 
 
         if (this->rightHandType == PLAYER_MODELTYPE_RH_BOW_SLINGSHOT || this->rightHandType == PLAYER_MODELTYPE_RH_BOW_SLINGSHOT_2)
         {
-            if (this->heldItemAction == 15)
+            if (this->heldItemId == ITEM_OOT_GUN)
+                *dlist = Player_CustomHandEq(DLIST_ADULT_RHAND_CLOSED, comboGetObject(CUSTOM_OBJECT_ID_EQ_GUN), CUSTOM_OBJECT_EQ_GUN_1);
+            else if (this->heldItemAction == 15)
                 *dlist = Player_CustomHandEq(DLIST_ADULT_RHAND_CLOSED, comboGetObject(CUSTOM_OBJECT_ID_EQ_SLINGSHOT), CUSTOM_OBJECT_EQ_SLINGSHOT_2);
         }
     }
@@ -1096,7 +1103,9 @@ static void Player_OverrideChild(PlayState* play, Player* this, int limb, Gfx** 
 
         if (this->rightHandType == PLAYER_MODELTYPE_RH_BOW_SLINGSHOT || this->rightHandType == PLAYER_MODELTYPE_RH_BOW_SLINGSHOT_2)
         {
-            if (this->heldItemAction != 15)
+            if (this->heldItemId == ITEM_OOT_GUN)
+                *dlist = Player_CustomHandEq(DLIST_CHILD_RHAND_CLOSED, comboGetObject(CUSTOM_OBJECT_ID_EQ_GUN), CUSTOM_OBJECT_EQ_GUN_0);
+            else if (this->heldItemAction != 15)
                 *dlist = Player_CustomHandEq(DLIST_CHILD_RHAND_CLOSED, comboGetObject(CUSTOM_OBJECT_ID_EQ_BOW), CUSTOM_OBJECT_EQ_BOW_2);
         }
     }
@@ -1166,6 +1175,16 @@ int Player_OverrideLimbDrawGameplayFirstPersonWrapper(PlayState* play, s32 limbI
         /* Forward */
         if (Player_OverrideLimbDrawGameplayFirstPerson(play, limbIndex, dList, pos, rot, player))
             return 0;
+    }
+
+    /* Fork: the Gun */
+    if (limbIndex == PLAYER_LIMB_R_HAND && player->heldItemId == ITEM_OOT_GUN && (player->rightHandType == PLAYER_MODELTYPE_RH_BOW_SLINGSHOT || player->rightHandType == PLAYER_MODELTYPE_RH_BOW_SLINGSHOT_2))
+    {
+        if (gSave.age == AGE_ADULT)
+            *dList = Player_CustomHandEq(DLIST_ADULT_RHAND_CLOSED, comboGetObject(CUSTOM_OBJECT_ID_EQ_GUN), CUSTOM_OBJECT_EQ_GUN_1);
+        else
+            *dList = Player_CustomHandEq(DLIST_CHILD_RHAND_CLOSED, comboGetObject(CUSTOM_OBJECT_ID_EQ_GUN), CUSTOM_OBJECT_EQ_GUN_0);
+        return 0;
     }
 
     /* Handle adult slingshot */
@@ -1300,6 +1319,13 @@ PATCH_CALL(0x8007a2b4, Player_IsStrengthGoronBracelet);
 
 static int Player_ItemAndArrowType(PlayState* play, Player* this, int* outItem, int* outArrow)
 {
+    if (this->heldItemId == ITEM_OOT_GUN && this->heldItemAction == 15 && play->shootingGalleryStatus == 0)
+    {
+        /* Fork: the Gun fires a seed, with its own bullets */
+        *outItem = ITEM_OOT_GUN;
+        *outArrow = 9;
+        return gOotExtraAmmo.gunBullets;
+    }
     if (this->heldItemAction == 15 || (gSave.age == AGE_CHILD && play->sceneId == SCE_OOT_SHOOTING_GALLERY))
     {
         /* Slingshot */
@@ -1325,6 +1351,21 @@ static int Player_ItemAndArrowType(PlayState* play, Player* this, int* outItem, 
 
 PATCH_FUNC(0x808323dc, Player_ItemAndArrowType);
 
+/* Fork: shots take the Gun's bullets (Player_ItemAndArrowType gives ITEM_OOT_GUN) and go off with a bang */
+static void Player_ConsumeShotAmmo(s16 item, s16 change)
+{
+    if (item == ITEM_OOT_GUN)
+    {
+        Gun_AddBullets(change);
+        PlaySound(NA_SE_SY_START_SHOT);
+        Gun_MarkBullet(GET_PLAYER(gPlay)->heldActor);
+        return;
+    }
+    Inventory_ChangeAmmo(item, change);
+}
+
+PATCH_CALL(0x808331b4, Player_ConsumeShotAmmo);
+
 typedef struct
 {
     u32 dlist;
@@ -1348,6 +1389,8 @@ const BowSlingshotString* Player_GetBowSlingshotStringData(void)
         bss.z = 0.f;
         bss.dlist = (u32)kDListEmpty;
 
+        if (link->heldItemId == ITEM_OOT_GUN)
+            return &bss; /* Fork: no string on the Gun */
         if (gSave.age == AGE_CHILD)
         {
             bss.dlist = DLIST_CHILD_STRING;
@@ -1450,6 +1493,10 @@ static s32 sCustomItemActions[] =
     0,                                  /* ITEM_OOT_SHIELD_HERO */
     0,                                  /* ITEM_OOT_MASK_GIANT */
     0,                                  /* ITEM_OOT_MASK_FIERCE_DEITY */
+    0,                                  /* ITEM_OOT_MASK_DEKU */
+    0,                                  /* ITEM_OOT_MASK_GORON_MM_TRANSFORM */
+    0,                                  /* ITEM_OOT_MASK_ZORA_MM_TRANSFORM */
+    15,                                 /* ITEM_OOT_GUN: fires like the slingshot (PLAYER_IA_SLINGSHOT) */
 };
 
 s32 Player_CustomItemToItemAction(s32 item, s32 itemAction)

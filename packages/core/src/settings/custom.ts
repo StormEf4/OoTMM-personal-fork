@@ -81,6 +81,13 @@ export const CUSTOM_SECTIONS: ReadonlyArray<CustomSection> = [
     description: 'A hidden host menu that plays harmless pranks on the other player. Nothing about the pranks is written to the spoiler log.',
   },
   { key: 'custom.versus.pranks.comedy', parent: 'custom.versus.pranks', name: 'Comedy' },
+  {
+    key: 'custom.general.gun',
+    parent: 'custom.general',
+    name: 'Gun',
+    toggle: 'gun',
+    description: 'A flintlock pistol for Link in both games.',
+  },
 ];
 
 /* Settings with `spoiler: false` are left out of the spoiler log, its settings string included */
@@ -391,6 +398,14 @@ export const CUSTOM_SETTINGS = [
     default: true,
     cond: (s: any) => s.pranks,
     spoiler: false,
+  },
+  {
+    key: 'gun',
+    name: 'Gun',
+    category: 'custom.general.gun',
+    type: 'boolean',
+    description: 'Adds the Gun, a Hylian flintlock pistol, to the item pool of each game. It shares the Slingshot\'s place in Ocarina of Time and the Bow\'s place in Majora\'s Mask (press A on it in the pause menu to switch). Aim and fire it like the Slingshot, as child or adult Link in Ocarina of Time and human Link in Majora\'s Mask. It hits everything an arrow or a slingshot seed can, and kills any enemy in one shot, except bosses; Iron Knuckles ignore it. Each game has its own pouch of up to 20 bullets, and the Gun comes empty. Bullets are only sold, always 10 for 80 Rupees: by the kneeling beggar in the Castle Town Market (Ocarina of Time) and by the Clock Town bank man, as a choice next to Deposit and Withdraw (Majora\'s Mask). Majora\'s Mask bullets are lost on the 3-day reset. The logic never needs the Gun.',
+    default: false,
   },
   // @custom-settings-end
 ] as const;

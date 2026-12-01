@@ -596,9 +596,9 @@ void KaleidoScope_LoadNamedItemCustom(void* segment, u32 texIndex)
         }
     }
 
-    if (texIndex == ITEM_MM_MASK_ADULT)
+    if (texIndex == ITEM_MM_MASK_ADULT || texIndex == ITEM_MM_GUN)
     {
-        void* src = comboCacheGetFile(CUSTOM_ADULT_MASK_TEXT_ADDR);
+        void* src = comboCacheGetFile(texIndex == ITEM_MM_GUN ? CUSTOM_GUN_TEXT_ADDR : CUSTOM_ADULT_MASK_TEXT_ADDR);
         if (src)
             memcpy(segment, src, 0x400);
         else
@@ -894,6 +894,7 @@ static u32 sCustomIcons[] = {
     ITEM_MM_SWORD_BIGGORON,
     ITEM_MM_SHIELD_HYLIAN,
     ITEM_MM_SHIELD_DEKU,
+    ITEM_MM_GUN,
 };
 
 #define PLAYER_STATE1_MOUNTED 0x00800000
@@ -1090,9 +1091,9 @@ void KaleidoScope_LoadIcons(u32 vrom, void* dst, size_t* size)
         u32 textureOffset;
         u32 customDestination;
         customDestination = gCustomIconAddr + ((icon - ITEM_MM_CUSTOM_MIN) * customIconSize);
-        if (icon == ITEM_MM_MASK_ADULT)
+        if (icon == ITEM_MM_MASK_ADULT || icon == ITEM_MM_GUN)
         {
-            void* src = comboCacheGetFile(CUSTOM_ADULT_MASK_ICON_ADDR);
+            void* src = comboCacheGetFile(icon == ITEM_MM_GUN ? CUSTOM_GUN_ICON_ADDR : CUSTOM_ADULT_MASK_ICON_ADDR);
 
             if (src)
                 memcpy((void*)customDestination, src, customIconSize);
@@ -1714,6 +1715,12 @@ void KaleidoScope_CustomDrawAmmoCount(PauseContext* pauseCtx, GraphicsContext* g
         ammo = gMmExtraAmmo.slingshotSeeds;
         maxAmmo = kMaxSeeds[gMmSave.info.inventory.upgrades.bulletBag];
         canEquip = gPlayerFormCustomItemRestrictions[gSaveContext.save.playerForm][item - ITEM_MM_CUSTOM_MIN] && comboCheckItemAgeReqMm(item);
+        break;
+
+    case ITEM_MM_GUN: /* Fork: the Gun */
+        ammo = gMmExtraAmmo.gunBullets;
+        maxAmmo = 20; /* GUN_BULLETS_MAX */
+        canEquip = gSaveContext.save.playerForm == MM_PLAYER_FORM_HUMAN;
         break;
     default:
         return;
