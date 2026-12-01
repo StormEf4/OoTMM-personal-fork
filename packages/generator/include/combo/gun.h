@@ -26,6 +26,8 @@ struct Actor;
 struct Collider;
 void    Gun_MarkBullet(struct Actor* arrow);
 void    Gun_ApplyHit(struct Collider* col);
+struct Player;
+int     Gun_InHand(struct Player* link);
 
 /* The game this code runs in */
 #define Gun_IsOwned()       Gun_IsOwnedGame(GUN_GAME)

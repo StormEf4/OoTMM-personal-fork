@@ -1049,7 +1049,7 @@ static void Player_OverrideAdult(PlayState* play, Player* this, int limb, Gfx** 
 
         if (this->rightHandType == PLAYER_MODELTYPE_RH_BOW_SLINGSHOT || this->rightHandType == PLAYER_MODELTYPE_RH_BOW_SLINGSHOT_2)
         {
-            if (this->heldItemId == ITEM_OOT_GUN)
+            if (Gun_InHand(this))
                 *dlist = Player_CustomHandEq(DLIST_ADULT_RHAND_CLOSED, comboGetObject(CUSTOM_OBJECT_ID_EQ_GUN), CUSTOM_OBJECT_EQ_GUN_1);
             else if (this->heldItemAction == 15)
                 *dlist = Player_CustomHandEq(DLIST_ADULT_RHAND_CLOSED, comboGetObject(CUSTOM_OBJECT_ID_EQ_SLINGSHOT), CUSTOM_OBJECT_EQ_SLINGSHOT_2);
@@ -1103,7 +1103,7 @@ static void Player_OverrideChild(PlayState* play, Player* this, int limb, Gfx** 
 
         if (this->rightHandType == PLAYER_MODELTYPE_RH_BOW_SLINGSHOT || this->rightHandType == PLAYER_MODELTYPE_RH_BOW_SLINGSHOT_2)
         {
-            if (this->heldItemId == ITEM_OOT_GUN)
+            if (Gun_InHand(this))
                 *dlist = Player_CustomHandEq(DLIST_CHILD_RHAND_CLOSED, comboGetObject(CUSTOM_OBJECT_ID_EQ_GUN), CUSTOM_OBJECT_EQ_GUN_0);
             else if (this->heldItemAction != 15)
                 *dlist = Player_CustomHandEq(DLIST_CHILD_RHAND_CLOSED, comboGetObject(CUSTOM_OBJECT_ID_EQ_BOW), CUSTOM_OBJECT_EQ_BOW_2);
@@ -1178,7 +1178,7 @@ int Player_OverrideLimbDrawGameplayFirstPersonWrapper(PlayState* play, s32 limbI
     }
 
     /* Fork: the Gun */
-    if (limbIndex == PLAYER_LIMB_R_HAND && player->heldItemId == ITEM_OOT_GUN && (player->rightHandType == PLAYER_MODELTYPE_RH_BOW_SLINGSHOT || player->rightHandType == PLAYER_MODELTYPE_RH_BOW_SLINGSHOT_2))
+    if (limbIndex == PLAYER_LIMB_R_HAND && Gun_InHand(player) && (player->rightHandType == PLAYER_MODELTYPE_RH_BOW_SLINGSHOT || player->rightHandType == PLAYER_MODELTYPE_RH_BOW_SLINGSHOT_2))
     {
         if (gSave.age == AGE_ADULT)
             *dList = Player_CustomHandEq(DLIST_ADULT_RHAND_CLOSED, comboGetObject(CUSTOM_OBJECT_ID_EQ_GUN), CUSTOM_OBJECT_EQ_GUN_1);
@@ -1389,7 +1389,7 @@ const BowSlingshotString* Player_GetBowSlingshotStringData(void)
         bss.z = 0.f;
         bss.dlist = (u32)kDListEmpty;
 
-        if (link->heldItemId == ITEM_OOT_GUN)
+        if (Gun_InHand(link))
             return &bss; /* Fork: no string on the Gun */
         if (gSave.age == AGE_CHILD)
         {

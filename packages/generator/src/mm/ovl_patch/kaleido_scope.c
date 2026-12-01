@@ -721,6 +721,16 @@ void KaleidoScope_ShowItemMessage(PlayState* play, u16 messageId, u8 yPosition)
         comboTextAppendClearColor(&b);
         comboTextAppendStr(&b, " to unleash a deku seed" TEXT_NL "at your target!" TEXT_END);
         break;
+    case ITEM_MM_GUN:
+        b = play->msgCtx.font.textBuffer.schar;
+        b[2] = 0xFE; /* Use No Icon */
+        b += 11;
+        comboTextAppendStr(&b, TEXT_COLOR_RED "Gun" TEXT_NL);
+        comboTextAppendClearColor(&b);
+        comboTextAppendStr(&b, "Press " TEXT_COLOR_YELLOW "\xB2");
+        comboTextAppendClearColor(&b);
+        comboTextAppendStr(&b, " to fire a bullet. Most" TEXT_NL "enemies fall in one shot!" TEXT_END);
+        break;
     case ITEM_MM_BLUE_FIRE:
         b = play->msgCtx.font.textBuffer.schar;
         b[2] = 0xFE; /* Use No Icon */

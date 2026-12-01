@@ -11,7 +11,7 @@ part), then NPCs that beg while aimed at and NPC kill checks, then Song of Heali
 - Item ids: `ITEM_OOT_GUN` (0xaf) and `ITEM_MM_GUN` (0xc6) in `include/combo/data/items.h`.
 - Owning it: `SAVE_FLAG_GUN_OOT` / `SAVE_FLAG_GUN_MM`. Add handler `IA_GUN` (`addItemGun` in
   `src/common/item/item_add.c`), param 0 = OoT, 1 = MM. It only fills an empty slot, it never replaces what is there.
-- Slots: in OoT it shares the slingshot slot (cycle with A in the pause menu, `kOotSlingshotGun` in
+- Slots: in OoT it shares the slingshot slot (cycle with L or C-Up in the pause menu, `kOotSlingshotGun` in
   `src/common/trade.c`, pause vertex index 6). The slingshot slot is child-only in vanilla, so
   `OotUpdateSlingshotSlotAgeReq` in `src/oot/ovl_patch/kaleido_scope.c` makes it ageless while it shows the Gun; toggling
   back to the slingshot takes it off adult Link's C buttons (current and stored) unless Ageless Slingshot is on. Because
@@ -49,12 +49,24 @@ part), then NPCs that beg while aimed at and NPC kill checks, then Song of Heali
   OoT fires a vanilla En_Arrow (`DMG_SLINGSHOT | DMG_ARROW_NORMAL`); MM fires the fork's own seed,
   `Custom_SlingshotProjectile` (`1 << 0x10 | DMG_NORMAL_ARROW`). So it hits everything
   either can (eye switches, targets), and the pair of flags is how a gunshot is recognized (`Gun_MarkBullet`).
-- `Gun_ApplyHit`, called from the fork's collision damage pass (`src/common/collision_capacity.c`), sets the damage
-  of any enemy (actor category `ENEMY`) hit by a gunshot to 255 with a plain damage effect: one shot kills. Bosses have
-  their own category and are not touched (normal arrow damage). Iron Knuckles (`ACTOR_EN_IK`) ignore gunshots
-  entirely.
+- Collider offsets are for the retail games, not the debug decomp: OoT 1.0 En_Arrow's collider is at 0x180 (Actor is
+  0x13c; checked in `EnArrow_Init`), MM's custom seed's at 0x144 (Actor is 0x144).
+- `Gun_ApplyHit`, called from the fork's collision damage pass (`src/common/collision_capacity.c`), gives any enemy
+  (actor category `ENEMY`) hit by a gunshot damage equal to its remaining health (not 255, which wraps around for enemies
+  that subtract it themselves) and the reaction its damage table has for a sword hit (a reaction of 0 means "no effect"
+  for some enemies, like Like Likes). Bosses have their own category and take normal arrow damage. Majora's Remains
+  move to the enemy category mid-fight and are skipped by id. Iron Knuckles (`ACTOR_EN_IK`) ignore gunshots entirely.
+- Limits: enemies that ignore the collision damage and count hits their own way (OoT Gohma larvae, for one) still take
+  their normal number of hits.
+
+## Held item
+
+- The Gun and the slingshot share an item action, so the game would not notice a switch between them in the pause
+  menu while one is in hand: `comboToggleSlot` (`src/common/trade.c`) switches `heldItemId` too.
+- Which model is in the hand comes from `Gun_InHand` (`src/common/gun.c`), not `heldItemId` alone, because
+  `heldItemId` already names the next item during the put-away animation.
 
 ## Code space
 
-MM payload: +1,456 bytes measured with the cloud's gcc 12 build (the app's compiler may differ a little). The app had
-about 2.1 KB free, so roughly 700 bytes are left. OoT: +2,208 bytes.
+MM payload: +1,696 bytes measured with the cloud's gcc 12 build (the app's compiler may differ a little). The app had
+about 2.1 KB free, so roughly 450 bytes are left. OoT: +2,208 bytes.

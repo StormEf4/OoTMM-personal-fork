@@ -2,6 +2,13 @@
 #include <combo/item.h>
 #include <combo/inventory.h>
 #include <combo/gun.h>
+#include <combo/player.h>
+
+#if defined(GAME_MM)
+# define ITEM_SLINGSHOT_GUN_PAIR ITEM_MM_SLINGSHOT
+#else
+# define ITEM_SLINGSHOT_GUN_PAIR ITEM_OOT_SLINGSHOT
+#endif
 
 const u8 kOotTradeAdult[] = {
     ITEM_OOT_POCKET_EGG,
@@ -319,6 +326,17 @@ void comboToggleSlot(u32 slot)
     comboGetSlotExtras(slot, &itemPtr, &flags, &table, &tableSize);
     oldItem = *itemPtr;
     comboToggleTrade(itemPtr, flags, table, tableSize);
+
+    /*
+     * Fork: the Gun and the slingshot share an item action, so the game doesn't notice when the slot switches
+     * between them while one is in Link's hand. Switch the held item too.
+     */
+    if (gPlay && (oldItem == ITEM_GUN || *itemPtr == ITEM_GUN) && (oldItem == ITEM_SLINGSHOT_GUN_PAIR || *itemPtr == ITEM_SLINGSHOT_GUN_PAIR))
+    {
+        Player* link = GET_PLAYER(gPlay);
+        if (link->heldItemId == oldItem)
+            link->heldItemId = *itemPtr;
+    }
 
     /*
      * Magic Hookshot: the slot cycles Hookshot, Longshot, then the same items

@@ -1,4 +1,5 @@
 #include <combo.h>
+#include <combo/gun.h>
 #include <combo/enemy.h>
 #include <combo/mm/dark_link.h>
 #include <assets/mm/objects/gameplay_keep.h>
@@ -1861,7 +1862,7 @@ void Player_PostLimbDrawGameplayWrapper(PlayState* play, s32 limbIndex, Gfx** dL
         }
     }
 
-    if (player->transformation == MM_PLAYER_FORM_HUMAN && player->itemAction == PLAYER_CUSTOM_IA_SLINGSHOT && limbIndex == PLAYER_LIMB_RIGHT_HAND && player->heldItemId != ITEM_MM_GUN)
+    if (player->transformation == MM_PLAYER_FORM_HUMAN && player->itemAction == PLAYER_CUSTOM_IA_SLINGSHOT && limbIndex == PLAYER_LIMB_RIGHT_HAND && !Gun_InHand(player))
     {
         DrawSlingshotString(play, player);
     }
@@ -1882,7 +1883,7 @@ static void* Player_CustomSlingshotFirstPerson(s32 limbIndex)
     Gfx* dlist;
     Gfx* d;
     /* Fork: the Gun fires like the slingshot and takes its place in the hand */
-    int isGun = GET_PLAYER(gPlay)->heldItemId == ITEM_MM_GUN;
+    int isGun = Gun_InHand(GET_PLAYER(gPlay));
     u16 eqObjectId = isGun ? CUSTOM_OBJECT_ID_EQ_GUN : CUSTOM_OBJECT_ID_EQ_SLINGSHOT;
     u32 eqDlist = isGun ? (comboIsLinkAdult() ? CUSTOM_OBJECT_EQ_GUN_1 : CUSTOM_OBJECT_EQ_GUN_0) : CUSTOM_OBJECT_EQ_SLINGSHOT_0;
 
@@ -2186,7 +2187,7 @@ int Player_OverrideLimbWrapper(PlayState* play, s32 limbIndex, Gfx** dList, Vec3
                 *dList = Player_CustomEquipment(DLIST_RHAND_OPEN, comboGetObject(CUSTOM_OBJECT_ID_EQ_OCARINA_FAIRY), CUSTOM_OBJECT_EQ_OCARINA_FAIRY_0);
                 return FALSE;
             }
-            else if (player->itemAction == PLAYER_CUSTOM_IA_SLINGSHOT && player->heldItemId == ITEM_MM_GUN)
+            else if (player->itemAction == PLAYER_CUSTOM_IA_SLINGSHOT && Gun_InHand(player))
             {
                 *dList = Player_CustomEquipment(DLIST_RHAND_CLOSED, comboGetObject(CUSTOM_OBJECT_ID_EQ_GUN), comboIsLinkAdult() ? CUSTOM_OBJECT_EQ_GUN_1 : CUSTOM_OBJECT_EQ_GUN_0);
                 return FALSE;
