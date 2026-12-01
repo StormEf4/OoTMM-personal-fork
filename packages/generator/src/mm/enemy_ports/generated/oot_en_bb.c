@@ -340,6 +340,10 @@ void EnBb_KillFlameTrail(EnBb* this) {
 }
 
 void EnBb_Init(Actor* thisx, PlayState* play) {
+    comboRegisterEnemyHint(NAVI_ENEMY_BLUE_BUBBLE, 0x93a2f4, 72);
+    comboRegisterEnemyHint(NAVI_ENEMY_GREEN_BUBBLE, 0x93a36c, 64);
+    comboRegisterEnemyHint(NAVI_ENEMY_RED_BUBBLE, 0x93a570, 68);
+    comboRegisterEnemyHint(NAVI_ENEMY_WHITE_BUBBLE, 0x93a33c, 48);
     EffectBlureInit1 blureInit;
     s32 pad;
     EnBb* this = (EnBb*)thisx;
@@ -374,7 +378,7 @@ void EnBb_Init(Actor* thisx, PlayState* play) {
         Actor_SetScale(thisx, 0.01f);
         switch (thisx->params) {
             case ENBB_BLUE:
-                thisx->naviEnemyId = TATL_HINT_ID_BLUE_BUBBLE;
+                thisx->naviEnemyId = NAVI_ENEMY_BLUE_BUBBLE;
                 thisx->colChkInfo.damageTable = &sDamageTableBlueGreen;
                 this->flamePrimBlue = this->flameEnvColor.b = 255;
                 thisx->world.pos.y += 50.0f;
@@ -382,14 +386,14 @@ void EnBb_Init(Actor* thisx, PlayState* play) {
                 thisx->flags |= ACTOR_FLAG_CAN_ATTACH_TO_ARROW;
                 break;
             case ENBB_RED:
-                thisx->naviEnemyId = TATL_HINT_ID_BLUE_BUBBLE;
+                thisx->naviEnemyId = NAVI_ENEMY_RED_BUBBLE;
                 thisx->colChkInfo.damageTable = &sDamageTableRed;
                 this->flameEnvColor.r = 255;
                 this->collider.elements[0].base.atDmgInfo.effect = HIT_SPECIAL_EFFECT_FIRE;
                 EnBb_SetupRed(play, this);
                 break;
             case ENBB_WHITE:
-                thisx->naviEnemyId = TATL_HINT_ID_BLUE_BUBBLE;
+                thisx->naviEnemyId = NAVI_ENEMY_WHITE_BUBBLE;
                 thisx->colChkInfo.damageTable = &sDamageTableWhite;
                 this->path = this->actionState;
                 blureInit.p1StartColor[0] = blureInit.p1StartColor[1] = blureInit.p1StartColor[2] =
@@ -416,7 +420,7 @@ void EnBb_Init(Actor* thisx, PlayState* play) {
                 Actor_SetScale(thisx, 0.03f);
                 FALLTHROUGH;
             case ENBB_GREEN:
-                thisx->naviEnemyId = TATL_HINT_ID_BLUE_BUBBLE;
+                thisx->naviEnemyId = NAVI_ENEMY_GREEN_BUBBLE;
                 this->bobSize = (this->actionState & 0xF) * 20.0f;
                 thisx->colChkInfo.damageTable = &sDamageTableBlueGreen;
                 this->flameEnvColor.g = 255;

@@ -203,7 +203,7 @@ static DamageTable sDamageTable = { {
 } };
 
 static InitChainEntry sInitChain[] = {
-    ICHAIN_S8(hintId, 0xff, ICHAIN_CONTINUE),         ICHAIN_F32(targetArrowOffset, 500, ICHAIN_CONTINUE),
+    ICHAIN_S8(hintId, NAVI_ENEMY_STALFOS, ICHAIN_CONTINUE),         ICHAIN_F32(targetArrowOffset, 500, ICHAIN_CONTINUE),
     ICHAIN_VEC3F_DIV1000(scale, 15, ICHAIN_CONTINUE), ICHAIN_F32(scale.y, 0, ICHAIN_CONTINUE),
     ICHAIN_F32_DIV1000(gravity, -1500, ICHAIN_STOP),
 };
@@ -213,6 +213,7 @@ void StalfosPort_EnTest_SetupAction(EnTest* this, EnTestActionFunc actionFunc) {
 }
 
 void StalfosPort_EnTest_Init(Actor* thisx, PlayState* play) {
+    comboRegisterEnemyHint(NAVI_ENEMY_STALFOS, 0x93a288, 108);
     EffectBlureInit1 slashBlure;
     EnTest* this = (EnTest*)thisx;
 

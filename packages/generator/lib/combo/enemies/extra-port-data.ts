@@ -2,6 +2,48 @@
 export const EXTRA_COMBAT_PORTS = {
   'actors': [
     {
+      'sourceGame': 'oot', 'sourceActorId': 13, 'sourceObjectId': 1, 'actor': 'En_Poh',
+      'program': 'oot-en-poh.json', 'soul': 'OOT_SOUL_ENEMY_POE',
+      'sourceSounds': [
+        'NA_SE_EN_EXTINCT', 'NA_SE_EN_PO_APPEAR', 'NA_SE_EN_PO_AWAY', 'NA_SE_EN_PO_DAMAGE',
+        'NA_SE_EV_METAL_BOX_BOUND', 'NA_SE_EN_PO_DEAD', 'NA_SE_EN_PO_DEAD2', 'NA_SE_EN_PO_DISAPPEAR', 'NA_SE_EN_PO_FLY',
+        'NA_SE_EN_PO_KANTERA', 'NA_SE_EN_PO_LAUGH',
+      ],
+      'nativePort': {
+        'version': 1, 'prefix': 'FOREIGN_ENEMY_PORT_OOT_EN_POH', 'overlay': 'Native_Enemy_oot_en_poh',
+        'modelObject': 110, 'objectVrom': 26329088, 'objectSize': 28576, 'objectCrc32': 1318269722,
+      },
+    },
+    {
+      'sourceGame': 'mm',
+      'sourceActorId': 25,
+      'sourceObjectId': 23,
+      'actor': 'En_Dinofos',
+      'program': 'mm-en-dinofos.json',
+      'soul': 'MM_SOUL_ENEMY_DINOLFOS',
+      'sourceSounds': [
+        'NA_SE_EN_BOMCHU_WALK', 'NA_SE_EN_COMMON_FREEZE', 'NA_SE_EN_DODO_J_FIRE', 'NA_SE_EN_GERUDOFT_DOWN',
+        'NA_SE_EN_RIZA_ATTACK', 'NA_SE_EN_RIZA_CRY', 'NA_SE_EN_RIZA_DAMAGE', 'NA_SE_EN_RIZA_DEAD',
+        'NA_SE_EN_RIZA_JUMP', 'NA_SE_EN_RIZA_WALK', 'NA_SE_EN_RIZA_WARAU', 'NA_SE_EV_ICE_FREEZE',
+      ],
+      'nativePort': {
+        'version': 1,
+        'prefix': 'FOREIGN_ENEMY_PORT_MM_EN_DINOFOS',
+        'overlay': 'Native_Enemy_mm_en_dinofos',
+        'objectVrom': 19058688,
+        'objectSize': 54848,
+        'objectCrc32': 783660787,
+        'requiredObjects': [0x0a],
+        'requiredRuntimeExports': [
+          'FOREIGN_ENEMY_API_COLLISION_AC', 'FOREIGN_ENEMY_API_COLLISION_AT', 'FOREIGN_ENEMY_API_COLLISION_OC',
+          'FOREIGN_ENEMY_API_DAMAGE_EFFECTS', 'FOREIGN_ENEMY_API_DODONGO_FIRE', 'FOREIGN_ENEMY_API_ICE_SHATTER',
+          'FOREIGN_ENEMY_API_RENDER_XLU', 'FOREIGN_ENEMY_API_SFX_ACTOR', 'FOREIGN_ENEMY_API_SFX_FLAGGED',
+          'FOREIGN_ENEMY_API_SPAWN',
+        ],
+        'damageEffects': true,
+      },
+    },
+    {
       'sourceGame': 'oot',
       'sourceActorId': 407,
       'sourceObjectId': 361,
@@ -510,6 +552,30 @@ export const EXTRA_COMBAT_PORTS = {
         'profileOffset': 19584,
         'sourceCrc32': 3251889401
       }
+    },
+    'oot-en-poh.json': {
+      'version': 1, 'sourceGame': 'oot', 'sourceActorId': 13, 'sourceObjectId': 1,
+      'actorIds': [[13, 3085]], 'runtimeImports': [],
+      'manifest': {
+        'sourceVrom': 12614496, 'fileSize': 16784, 'vramStart': 2156307088, 'memorySize': 16784,
+        'profileOffset': 15396, 'sourceCrc32': 150566340,
+      },
+    },
+    'mm-en-dinofos.json': {
+      'version': 1,
+      'sourceGame': 'mm',
+      'sourceActorId': 25,
+      'sourceObjectId': 23,
+      'actorIds': [[25, 3097]],
+      'runtimeImports': [],
+      'manifest': {
+        'sourceVrom': 13715712,
+        'fileSize': 16896,
+        'vramStart': 2156504800,
+        'memorySize': 16896,
+        'profileOffset': 14960,
+        'sourceCrc32': 3352299047,
+      },
     },
     'mm-en-kaizoku.json': {
       'version': 1,

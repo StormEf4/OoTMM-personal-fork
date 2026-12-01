@@ -64,11 +64,10 @@ static int FighterCanAttack(Actor* actor, f32 range)
 
 #define ACTOR_EN_KAIZOKU 0x21d
 #define ACTOR_FLAG_FREEZE_EXCEPTION (1u << 20)
-#define TATL_HINT_ID_PIRATE 0xff
 #define SWITCH_FLAG_NONE -1
 #define ACTORCAT_EXPLOSIVES ACTORCAT_EXPLOSIVE
 #define PLAYER_MELEE_WEAPON_STATE_0 0
-#define ARROW_TYPE_DEKU_NUT 9
+#define OOT_ARROW_CUTSCENE_NUT (-10)
 #define EFFECT_HITMARK_METAL 1
 #define ActorShadow_DrawFeet ((void*)0x8001f280)
 #define Actor_SetFeetPos ((void (*)(Actor*,s32,s32,Vec3f*,s32,Vec3f*))0x8001f74c)
@@ -509,6 +508,7 @@ static u8 sAnimationModes[KAIZOKU_ANIM_MAX] = {
 };
 
 void EnKaizoku_Init(Actor* thisx, PlayState* play) {
+    comboRegisterEnemyHint(TATL_HINT_ID_PIRATE, 0xb16378, 112);
 
     EnKaizoku* this = (EnKaizoku*)thisx;
     EffectBlureInit1 blureInit;
@@ -1555,7 +1555,7 @@ void EnKaizoku_SetupDefeatKnockdown(EnKaizoku* this, PlayState* play) {
     }
     this->picto.actor.speed = 0.0f;
     this->animationsDisabled = false;
-    this->combatTimer = 60;
+    this->swordState = 0;
 
     Enemy_StartFinishingBlow(play, &this->picto.actor);
     Actor_PlaySfx(&this->picto.actor, NA_SE_EN_PIRATE_DEAD);
@@ -1569,8 +1569,23 @@ void EnKaizoku_SetupDefeatKnockdown(EnKaizoku* this, PlayState* play) {
 }
 
 void EnKaizoku_DefeatKnockdown(EnKaizoku* this, PlayState* play) {
-    if (!this->combatTimer)
-        Actor_Kill(&this->picto.actor);
+    Actor* actor = &this->picto.actor;
+    if (this->animIndex == KAIZOKU_ANIM_DEFEAT && this->skelAnime.curFrame >= this->animEndFrame) {
+        EnKaizoku_ChangeAnim(this, KAIZOKU_ANIM_THROW_FLASH);
+    } else if (this->animIndex == KAIZOKU_ANIM_THROW_FLASH) {
+        Math_ApproachZeroF(&this->swordScaleRight.x, 0.3f, 0.3f);
+        this->swordScaleRight.y = this->swordScaleRight.z = this->swordScaleRight.x;
+        this->swordScaleLeft = this->swordScaleRight;
+        if (Animation_OnFrame(&this->skelAnime, 18.f)) {
+            Actor_PlaySfx(actor, NA_SE_EN_PIRATE_SHOUT);
+            /* This is the host game's nut. Aim down so it flashes at her feet. */
+            _Actor_Spawn(&play->actorCtx, play, ACTOR_EN_ARROW, actor->world.pos.x,
+                          actor->world.pos.y + 10.f, actor->world.pos.z, 0x4000, actor->shape.rot.y, 0,
+                          OOT_ARROW_CUTSCENE_NUT);
+        }
+        if (this->skelAnime.curFrame >= this->animEndFrame)
+            Actor_Kill(actor);
+    }
 }
 
 void EnKaizoku_UpdateDamage(EnKaizoku* this, PlayState* play) {

@@ -8,7 +8,6 @@
 #define gDexihandSkel (*(FlexSkeletonHeader*)0x06001e20)
 
 #include "types/en_wdhand.h"
-#define TATL_HINT_ID_DEXIHAND 0xff
 #undef ACTOR_EN_WDHAND
 #define ACTOR_EN_WDHAND 0x1d1
 #undef OBJECT_WDHAND
@@ -249,6 +248,7 @@ static DamageTable sDamageTable = { {
 } };
 
 void EnWdhand_Init(Actor* thisx, PlayState* play) {
+    comboRegisterEnemyHint(TATL_HINT_ID_DEXIHAND, 0xb1480c, 116);
     EnWdhand* this = (EnWdhand*)thisx;
     s32 i;
     Vec3f initVel;

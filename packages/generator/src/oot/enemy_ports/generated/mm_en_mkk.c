@@ -12,8 +12,6 @@ static Gfx sEmptyDisplayList[] = { gsSPEndDisplayList() };
 #define gWhiteBoeEyesDL (*((Gfx (*)[1])0x06000310))
 
 #include "types/en_mkk.h"
-#define TATL_HINT_ID_BLACK_BOE 0xff
-#define TATL_HINT_ID_WHITE_BOE 0xff
 #undef ACTOR_EN_MKK
 #define ACTOR_EN_MKK 0x164
 #undef OBJECT_MKK
@@ -199,6 +197,8 @@ static Color_RGBA8 D_80A4F7C4[] = {
 };
 
 void EnMkk_Init(Actor* thisx, PlayState* play) {
+    comboRegisterEnemyHint(TATL_HINT_ID_BLACK_BOE, 0xb156ac, 112);
+    comboRegisterEnemyHint(TATL_HINT_ID_WHITE_BOE, 0xb15c8c, 120);
     EnMkk* this = (EnMkk*)thisx;
     s32 paramsFF00;
     s32 params2;

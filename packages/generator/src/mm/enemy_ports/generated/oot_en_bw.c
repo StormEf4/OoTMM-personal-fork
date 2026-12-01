@@ -217,10 +217,11 @@ void EnBw_SetupAction(EnBw* this, EnBwActionFunc actionFunc) {
 }
 
 void EnBw_Init(Actor* thisx, PlayState* play) {
+    comboRegisterEnemyHint(NAVI_ENEMY_TORCH_SLUG, 0x93a500, 112);
     EnBw* this = (EnBw*)thisx;
 
     Actor_SetScale(&this->actor, 0.012999999f);
-    this->actor.hintId = 0xff;
+    this->actor.hintId = NAVI_ENEMY_TORCH_SLUG;
     this->actor.gravity = -2.0f;
     SkelAnime_Init(play, &this->skelAnime, &gTorchSlugSkel, &gTorchSlugEyestalkWaveAnim, this->jointTable,
                    this->morphTable, TORCH_SLUG_LIMB_MAX);

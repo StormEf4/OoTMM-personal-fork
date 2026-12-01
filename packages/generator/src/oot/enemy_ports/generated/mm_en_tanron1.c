@@ -156,7 +156,7 @@ static void enemyMothAllocationFailed(Actor* actor, PlayState* play) {
 
 static ColliderCylinderInit sEnemyMothCollider = {
     { COL_MATERIAL_NONE, AT_NONE, AC_ON | AC_TYPE_PLAYER, OC1_NONE, OC2_TYPE_1, COLSHAPE_CYLINDER },
-    { ELEM_MATERIAL_UNK0, { 0, 0, 0 }, { 0xf7cfffff, 0, 0 }, ATELEM_NONE, ACELEM_ON, OCELEM_NONE },
+    { ELEM_MATERIAL_UNK0, { 0, 0, 0 }, { 1u << 3, 0, 0 }, ATELEM_NONE, ACELEM_ON, OCELEM_NONE }, /* Explosive damage in both games */
     { 55, 80, -40, { 0, 0, 0 } }
 };
 void func_80BB4E50(EnTanron1Struct*, Vec3f*, s16, s16);
@@ -748,7 +748,7 @@ void func_80BB5318(EnTanron1* this, PlayState* play) {
     s16 i;
     f32 temp_f30 = this->unk_15C;
 
-    if (EnemyMothMelee(player) != 0) {
+    if (!this->standalone && EnemyMothMelee(player) != 0) {
         phi_s2 = &player->meleeWeaponInfo[0].tip;
         if (player->meleeWeaponAnimation >= PLAYER_MWA_SPIN_ATTACK_1H) {
             phi_f28 = 2500.0f;

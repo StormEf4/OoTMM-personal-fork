@@ -138,12 +138,13 @@ int comboEnemyEncounterRegisterMember(Actor* actor, const EnemyPlacement* placem
 void comboEnemyEncounterBlock(const EnemyPlacement* placement);
 void comboEnemyEncounterRelease(Actor* actor);
 int comboEnemyEncounterPending(s32 room);
+int comboEnemyActiveInRoom(const Actor* actor, s32 room);
 void comboEnemyEncounterComplete(Actor* actor, PlayState* play);
 void comboEnemyEncounterReconcile(PlayState* play);
 void comboEnemyEncounterPostFrame(PlayState* play);
 int comboEnemyEncounterRetryAllocation(const EnemyPlacement* placement);
 int comboIsForeignEnemyActor(s16 id);
-int comboEnemyForeignSoulCheck(s16 actorId);
+int comboEnemyForeignSoulCheck(s16 actorId, u16 params);
 int comboEnemyFamilySpawning(void);
 void comboEnemyFamilySpawned(Actor* actor);
 Actor* comboSpawnForeignEnemy(struct ActorContext* actorCtx, PlayState* play, s16 actorId,

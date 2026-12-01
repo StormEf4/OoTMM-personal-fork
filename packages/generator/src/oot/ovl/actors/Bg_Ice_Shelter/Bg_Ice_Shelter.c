@@ -154,10 +154,10 @@ static InitChainEntry sInitChain[] = {
 void BgIceShelter_Init(Actor_BgIceShelter* this, PlayState* play) {
     s16 type = BGICESHELTER_GET_TYPE(&this->dyna.actor);
 
-    this->xflag = BGICESHELTER_ENEMY(&this->dyna.actor) ? XFLAGID_NONE : Xflag_InitEx(&this->dyna.actor, play);
+    this->xflag = BGICESHELTER_ENEMY(&this->dyna.actor) ? XFLAGID_NONE : Xflag_Init(&this->dyna.actor, play);
     if (BGICESHELTER_ENEMY(&this->dyna.actor))
         this->dyna.actor.flags |= ACTOR_FLAG_UPDATE_CULLING_DISABLED;
-    if (!Xflag_IsShuffledEx(this->xflag))
+    if (!Xflag_IsShuffled(this->xflag))
         this->xflag = XFLAGID_NONE;
 
     Actor_ProcessInitChain(&this->dyna.actor, sInitChain);

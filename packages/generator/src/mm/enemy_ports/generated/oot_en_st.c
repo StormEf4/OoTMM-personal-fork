@@ -891,6 +891,8 @@ void EnSt_Sway(EnSt* this) {
 }
 
 void EnSt_Init(Actor* thisx, PlayState* play) {
+    comboRegisterEnemyHint(NAVI_ENEMY_BIG_SKULLTULA, 0x939b20, 60);
+    comboRegisterEnemyHint(NAVI_ENEMY_SKULLTULA, 0x939ae8, 56);
     EnSt* this = (EnSt*)thisx;
     s32 pad;
 
@@ -903,9 +905,9 @@ void EnSt_Init(Actor* thisx, PlayState* play) {
         this->actor.flags |= ACTOR_FLAG_REACT_TO_LENS;
     }
     if (this->actor.params == 1) {
-        this->actor.naviEnemyId = TATL_HINT_ID_SKULLTULA;
+        this->actor.naviEnemyId = NAVI_ENEMY_BIG_SKULLTULA;
     } else {
-        this->actor.naviEnemyId = TATL_HINT_ID_SKULLTULA;
+        this->actor.naviEnemyId = NAVI_ENEMY_SKULLTULA;
     }
     EnSt_CheckCeilingPos(this, play);
     this->actor.flags |= ACTOR_FLAG_CAN_ATTACH_TO_ARROW;

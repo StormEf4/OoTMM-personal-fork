@@ -14,6 +14,7 @@
 #include <combo/multi.h>
 #include <combo/actors.h>
 #include <combo/boss_kit.h>
+#include <combo/enemy_debris.h>
 
 void comboEnemyGohmaHatchedWrap(Actor*, PlayState*);
 
@@ -67,9 +68,13 @@ int comboEnemyNativeSoulCheck(PlayState* play, s16 actorId, u16 variable)
         }
     case ACTOR_EN_PO_SISTERS:
     case ACTOR_EN_PO_FIELD:
+    case ACTOR_ENEMY_POE_COMPOSER:
         return comboHasSoulOot(GI_OOT_SOUL_ENEMY_POE);
-    case ACTOR_EN_DNS:
     case ACTOR_EN_SHOPNUTS:
+        if (variable == OOT_SHOPNUTS_COMBAT_PARAMS)
+            return comboHasSoulOot(GI_OOT_SOUL_ENEMY_DEKU_SCRUB);
+        __attribute__((fallthrough));
+    case ACTOR_EN_DNS:
         return opt(comboHasSoulOot(GI_OOT_SOUL_MISC_BUSINESS_SCRUB));
     case ACTOR_EN_TEST:
         return comboHasSoulOot(GI_OOT_SOUL_ENEMY_STALFOS);
@@ -364,6 +369,9 @@ Actor* Actor_SpawnWrapper(ActorContext* actorCtx, PlayState* play, short actorId
 
     if (comboIsForeignEnemyActor(actorId))
         return comboSpawnForeignEnemy(actorCtx, play, actorId, x, y, z, rx, ry, rz, variable, 0x7f, 0x3ff, NULL);
+
+    if (!comboEnemyDebrisActorAllowed(actorCtx, actorId, variable))
+        return NULL;
 
     if (actorId < 0 || !canSpawnActor(play, actorId, variable))
         return NULL;

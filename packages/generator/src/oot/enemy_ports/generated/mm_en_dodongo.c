@@ -8,7 +8,6 @@
 #define OBJECT_DODONGO_LIMB_1E 30
 #define OBJECT_DODONGO_LIMB_MAX 31
 #include "types/en_dodongo.h"
-#define TATL_HINT_ID_DODONGO 0x0d
 #define EFFECT_BLURE_ELEMENT_FLAG_8 8
 #define EFFECT_HITMARK_WHITE 0
 #define EFFECT_HITMARK_METAL 3
@@ -1297,6 +1296,7 @@ static const u32 kNativePortOrigin[] = { 0x4e505431, 1, 0xb, 0xa, 0x4dfdaf2a };
 EXPORT_SYMBOL(FOREIGN_ENEMY_PORT_MM_EN_DODONGO_ORIGIN, kNativePortOrigin);
 
 static void dodongoPortInit(Actor* actor, PlayState* play) {
+    comboRegisterEnemyHint(TATL_HINT_ID_DODONGO, 0xb14948, 124);
     EnemyNativeSegments scope = { 0 };
     if (!comboEnemyNativeEnter(play, &scope, ENEMY_NATIVE_KEEP_MAIN))
         return;

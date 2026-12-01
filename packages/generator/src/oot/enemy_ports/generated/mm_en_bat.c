@@ -14,7 +14,6 @@
 #define gBadBatWingsFrame8DL (*((Gfx (*)[1])0x06000930))
 
 #include "types/en_bat.h"
-#define TATL_HINT_ID_BAD_BAT 0xff
 #undef ACTOR_EN_CLEAR_TAG
 #define ACTOR_EN_CLEAR_TAG 0xa2
 #undef ACTOR_EN_BAT
@@ -215,6 +214,7 @@ s32 sNumberAttacking;
 s32 sAlreadySpawned;
 
 void EnBat_Init(Actor* thisx, PlayState* play) {
+    comboRegisterEnemyHint(TATL_HINT_ID_BAD_BAT, 0xb1689c, 124);
     EnBat* this = (EnBat*)thisx;
 
     Actor_ProcessInitChain(thisx, sInitChain);

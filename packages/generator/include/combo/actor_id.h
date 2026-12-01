@@ -8,7 +8,7 @@
 #define ACTOR_ENEMY_POE_ENCOUNTER   0x003
 #define ACTOR_EN_GIRLA              0x004
 #define ACTOR_CUSTOM_WARP           0x005
-#define ACTOR_CUSTOM_POT_GOD_WATCHER 0x006 /* Fork: Pot God */
+#define ACTOR_ENEMY_POE_COMPOSER    0x006
 #define ACTOR_EN_PART               0x007
 #define ACTOR_EN_LIGHT              0x008
 #define ACTOR_EN_DOOR               0x009
@@ -327,6 +327,7 @@
 #define ACTOR_EN_GANON_ORGAN        0x15e
 #define ACTOR_EN_SIOFUKI            0x15f
 #define ACTOR_EN_STREAM             0x160
+#define ACTOR_CUSTOM_POT_GOD_WATCHER 0x161 /* Fork: was 0x006, which upstream enemy shuffle now uses (it also uses 0x1aa) */
 #define ACTOR_EN_MM                 0x162
 #define ACTOR_EN_KO                 0x163
 #define ACTOR_EN_KZ                 0x164

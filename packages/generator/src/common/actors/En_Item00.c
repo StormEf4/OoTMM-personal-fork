@@ -160,8 +160,8 @@ void EnItem00_InitWrapper(Actor_EnItem00* this, PlayState* play)
     this->isGoldReward = 0;
 
     /* Init the xflag */
-    this->xflag = Xflag_InitEx(&this->actor, play);
-    if (Xflag_IsShuffledEx(this->xflag))
+    this->xflag = Xflag_Init(&this->actor, play);
+    if (Xflag_IsShuffled(this->xflag))
     {
         Xflag_ItemOverride(&o, this->xflag, 0);
         this->isExtended = 1;
@@ -335,22 +335,6 @@ Actor_EnItem00* EnItem00_DropCustomPlayerEx(PlayState* play, XflagID id)
     pos = player->actor.world.pos;
     pos.y += 20.0f;
     return EnItem00_DropCustomEx(play, &pos, id, XFDROP_NO_INERTIA);
-}
-
-Actor_EnItem00* EnItem00_DropCustom(PlayState* play, const Vec3f* pos, const Xflag* xflag)
-{
-    XflagID id;
-
-    id = Xflag_Lookup(xflag);
-    return EnItem00_DropCustomEx(play, pos, id, XFDROP_NONE);
-}
-
-Actor_EnItem00* EnItem00_DropCustomNoInertia(PlayState* play, const Vec3f* pos, const Xflag* xflag)
-{
-    XflagID id;
-
-    id = Xflag_Lookup(xflag);
-    return EnItem00_DropCustomEx(play, pos, id, XFDROP_NO_INERTIA);
 }
 
 Actor_EnItem00* EnItem00_DropGoldReward(PlayState* play, const Vec3f* pos, u8 scene, u8 reward)

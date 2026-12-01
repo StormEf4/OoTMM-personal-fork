@@ -273,12 +273,14 @@ static Vec3f sDeadEffectVel = { 0.0f, 0.0f, 0.0f };
 
 static InitChainEntry sInitChain[] = {
     ICHAIN_U8(attentionRangeType, ATTENTION_RANGE_3, ICHAIN_CONTINUE),
-    ICHAIN_S8(naviEnemyId, 0xff, ICHAIN_CONTINUE),
+    ICHAIN_S8(naviEnemyId, NAVI_ENEMY_GOHMA_LARVA, ICHAIN_CONTINUE),
     ICHAIN_F32_DIV1000(gravity, 0, ICHAIN_CONTINUE),
     ICHAIN_F32(lockOnArrowOffset, 20, ICHAIN_STOP),
 };
 
 void EnGoma_Init(Actor* thisx, PlayState* play) {
+    comboRegisterEnemyHint(NAVI_ENEMY_GOHMA_EGG, 0x939a68, 68);
+    comboRegisterEnemyHint(NAVI_ENEMY_GOHMA_LARVA, 0x939aac, 60);
     EnGoma* this = (EnGoma*)thisx;
     s16 params;
     int hatched = this->actor.params == 0x4006;
@@ -961,7 +963,7 @@ void EnGoma_Draw(Actor* thisx, PlayState* play) {
 
     switch (this->gomaType) {
         case ENGOMA_NORMAL:
-            this->actor.hintId = 0xff;
+            this->actor.hintId = NAVI_ENEMY_GOHMA_LARVA;
             Matrix_Translate(this->actor.world.pos.x,
                              this->actor.world.pos.y +
                                  ((this->actor.shape.yOffset * this->actor.scale.y) + play->mainCamera.quakeOffset.y),
@@ -977,7 +979,7 @@ void EnGoma_Draw(Actor* thisx, PlayState* play) {
             break;
 
         case ENGOMA_EGG:
-            this->actor.hintId = 0xff;
+            this->actor.hintId = NAVI_ENEMY_GOHMA_EGG;
             y = (s16)(sinf((this->eggTimer * 5.0f * 3.1415f) / 180.0f) * 31.9f);
             y = (s16)(y + 31);
             gSPSegment(POLY_OPA_DISP++, 0x08, func_80094E78(play->state.gfxCtx, 0, y));

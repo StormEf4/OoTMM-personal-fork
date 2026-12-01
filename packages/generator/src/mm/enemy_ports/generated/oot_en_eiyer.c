@@ -207,12 +207,13 @@ static DamageTable sDamageTable = { {
 } };
 
 static InitChainEntry sInitChain[] = {
-    ICHAIN_S8(naviEnemyId, 0xff, ICHAIN_CONTINUE),
+    ICHAIN_S8(naviEnemyId, NAVI_ENEMY_STINGER, ICHAIN_CONTINUE),
     ICHAIN_VEC3F_DIV1000(scale, 5, ICHAIN_CONTINUE),
     ICHAIN_F32(lockOnArrowOffset, 2500, ICHAIN_STOP),
 };
 
 void EnEiyer_Init(Actor* thisx, PlayState* play) {
+    comboRegisterEnemyHint(NAVI_ENEMY_STINGER, 0x93a1bc, 52);
     EnEiyer* this = (EnEiyer*)thisx;
 
     Actor_ProcessInitChain(&this->actor, sInitChain);

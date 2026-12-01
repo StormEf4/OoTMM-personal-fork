@@ -226,6 +226,7 @@ static InitChainEntry sInitChain[] = {
 };
 
 void EnSkb_Init(Actor* thisx, PlayState* play) {
+    comboRegisterEnemyHint(NAVI_ENEMY_STALCHILD, 0x93b450, 80);
     EnSkb* this = (EnSkb*)thisx;
 
     Actor_ProcessInitChain(&this->actor, sInitChain);
@@ -237,7 +238,7 @@ void EnSkb_Init(Actor* thisx, PlayState* play) {
     this->actor.shape.yOffset = -8000.0f;
     SkelAnime_Init(play, &this->skelAnime, &gStalchildSkel, &gStalchildUncurlingAnim, this->jointTable,
                    this->morphTable, 20);
-    this->actor.naviEnemyId = TATL_HINT_ID_STALCHILD;
+    this->actor.naviEnemyId = NAVI_ENEMY_STALCHILD;
 
     Collider_InitJntSph(play, &this->collider);
     Collider_SetJntSph(play, &this->collider, &this->actor, &sJntSphInit, this->colliderElements);

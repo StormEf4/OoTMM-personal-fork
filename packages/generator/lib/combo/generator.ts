@@ -1,9 +1,10 @@
 import type { Options, OptionsInput, Settings, MonitorCallbacks } from '@ootmm/core';
 
-import { Monitor, Random, applyRandomSettings, options, resolveMmAgeRequirements } from '@ootmm/core';
+import { mmModelEnemyReserve, Monitor, Random, applyRandomSettings, options, resolveMmAgeRequirements } from '@ootmm/core';
 import { logic } from '@ootmm/logic';
 import { codegen } from '#generator-platform';
 import { custom } from './custom';
+import { measureMmModelGrowth } from './cosmetics';
 import { decompressGames } from './decompress';
 import { pack } from './pack';
 import { buildPatchfiles } from './patch-build';
@@ -129,7 +130,11 @@ export class Generator {
       await custom(this.monitor, roms, patchfile);
 
       /* Run logic */
-      const logicResult = await logic(this.monitor, this.opts);
+      const mmModelReserve = mmModelEnemyReserve(this.opts.cosmetics) && this.opts.settings.games !== 'oot'
+        && (this.opts.settings.enemyShuffleMm || this.opts.settings.enemyShuffleMmMinibossOnly || this.opts.settings.enemyShuffleGoldSkulltulas)
+        ? await measureMmModelGrowth(this.monitor, this.opts, roms, patchfile) : 0;
+      if (mmModelReserve) this.monitor.log(`Reserving ${mmModelReserve} bytes for MM player cosmetics during enemy placement`);
+      const logicResult = await logic(this.monitor, { ...this.opts, mmModelReserve });
       patchfile.setHash(logicResult.hash);
       patchfiles = await buildPatchfiles({
         patch: patchfile,
@@ -139,6 +144,7 @@ export class Generator {
         logic: logicResult,
         settings: this.opts.settings,
         prankSkies: await loadPrankSkies(this.opts), /* Fork: Host Pranks */
+        mmModelReserve,
       });
 
       const hash = patchfiles[0].hash;

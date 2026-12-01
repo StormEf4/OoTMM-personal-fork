@@ -1,9 +1,3 @@
-# Reusable enemy groups and placement conditions. A name references another macro.
-# Lists mean any member; all/any/not combine groups. Enemy selectors use game,
-# actor, optional params/name/habitat. Decimal IDs match the enemy logic YAML.
-# The oot-native/mm-native aliases identify native roster forms; classification
-# groups also supply the placement solver's compatibility data during the build.
-
 "all-enemies": true
 
 "flying":
@@ -42,10 +36,83 @@
         - 1
         - 2
 
+"chest-blockers":
+  - stationary
+  - large-enemies
+  - { game: mm, actor: [50, 71, 143] }
+  - { game: oot, actor: [84, 199, 289, 402, 405] }
+  - { game: mm, actor: 10, params: [0x7f81, 0x7e81] }
+  - { game: oot, actor: 17, params: [0x7f80, 0x7e80] }
+  - { game: mm, actor: 76, params: [0x7f04, 0x7e04] }
+  - { game: oot, actor: 144, params: [0x7f04, 0x7e04] }
+
 "club-moblin":
   game: oot
   actor: 75
   params: 2
+
+"large-enemies":
+  - game: mm
+    actor:
+      - 300 # Wart
+      - 655 # Captain Keeta
+      - 101 # Great Bay Gekko
+      - 67 # Gomess
+      - 392 # Eyegore
+  - game: oot
+    actor: 29 # Ground and Flying Peahat
+    params: [0, 65535]
+  - game: mm
+    actor: 20 # Peahat
+    params: 0
+  - club-moblin
+  - all:
+      - game: oot
+        actor: 105 # Big Green Bubble
+      - field: target.params
+        mask: 255
+        equals: 251
+  - game: oot
+    actor: 373 # Big Poe
+    params: 1
+  - game: mm
+    actor: 520 # Big Poe
+  - game: mm
+    actor: 11 # Large Dodongo
+    params: 1
+  - game: oot
+    actor: 448 # Mega Guay
+    params: 1
+  - game: mm
+    actor: 241 # Mega Guay
+    params: 1
+  - game: oot
+    actor: 28 # Large Leever
+    params: 1
+  - game: oot
+    actor: 432 # Large Stalchild
+    params: [5, 10]
+  - game: mm
+    actor: 534 # Large Leever
+    params: 32768
+  - game: oot
+    actor: 85 # Large Deku Baba
+    params: 1
+  - game: mm
+    actor: 51 # Large Deku Baba
+    params: 1
+  - game: oot
+    actor: 55 # Big Skulltula
+    params: 1
+  - game: mm
+    actor: 108 # Large Like Like
+    params: 3
+  - all:
+      - game: mm
+        actor: 486 # Large Eeno
+      - field: target.params
+        mask: 1
+        equals: 1
 
 "bio-baba-without-leaf":
   game: mm

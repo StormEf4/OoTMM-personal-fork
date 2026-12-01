@@ -33,7 +33,9 @@
 #define UPDBGCHECKINFO_FLAG_4 UPDBGCHECKINFO_FLAG_MM_10
 #define COLLECTIBLE_DROP_RANDOM_PARAMS(table,flag) ((table)<<4)
 #define COLLECTIBLE_DROP_TABLE_4 4
+#define COLLECTIBLE_DROP_TABLE_14 14
 
+#define gDinolfosSkel (*(SkeletonHeader*)0x06006690)
 #define gZfWalkAnim (*(AnimationHeader*)0x06008138)
 #define gZfLandOnFeetAnim (*(AnimationHeader*)0x06008c6c)
 #define gZfJumpAnim (*(AnimationHeader*)0x06009530)
@@ -54,6 +56,7 @@ typedef enum EnZfAction {
     ENZF_ACTION_SIDESTEP,
     ENZF_ACTION_ATTACK_BOUNCED,
     ENZF_ACTION_ATTACK,
+    ENZF_ACTION_JUMP_BACKWARDS,
     ENZF_ACTION_CIRCLE_PLAYER,
     ENZF_ACTION_JUMP_FORWARDS,
     ENZF_ACTION_STUNNED,
@@ -115,17 +118,38 @@ typedef enum EnZfDamageReaction {
 } EnZfDamageReaction;
 
 static DamageTable sDamageTable = { {
-    DMG_ENTRY(0, ENZF_DMG_REACT_STUN), DMG_ENTRY(2, ENZF_DMG_REACT_NONE), DMG_ENTRY(0, ENZF_DMG_REACT_6),
-    DMG_ENTRY(2, ENZF_DMG_REACT_NONE), DMG_ENTRY(0, ENZF_DMG_REACT_STUN), DMG_ENTRY(2, ENZF_DMG_REACT_NONE),
-    DMG_ENTRY(0, ENZF_DMG_REACT_6),    DMG_ENTRY(0, ENZF_DMG_REACT_STUN), DMG_ENTRY(2, ENZF_DMG_REACT_NONE),
-    DMG_ENTRY(2, ENZF_DMG_REACT_NONE), DMG_ENTRY(2, ENZF_DMG_REACT_NONE), DMG_ENTRY(2, ENZF_DMG_REACT_FLEE),
-    DMG_ENTRY(4, ENZF_DMG_REACT_ICE),  DMG_ENTRY(2, ENZF_DMG_REACT_FLEE), DMG_ENTRY(2, ENZF_DMG_REACT_NONE),
-    DMG_ENTRY(0, ENZF_DMG_REACT_STUN), DMG_ENTRY(1, ENZF_DMG_REACT_FLEE), DMG_ENTRY(2, ENZF_DMG_REACT_NONE),
-    DMG_ENTRY(0, ENZF_DMG_REACT_6),    DMG_ENTRY(0, ENZF_DMG_REACT_STUN), DMG_ENTRY(0, ENZF_DMG_REACT_6),
-    DMG_ENTRY(0, ENZF_DMG_REACT_6),    DMG_ENTRY(1, ENZF_DMG_REACT_NONE), DMG_ENTRY(2, ENZF_DMG_REACT_NONE),
-    DMG_ENTRY(2, ENZF_DMG_REACT_NONE), DMG_ENTRY(2, ENZF_DMG_REACT_NONE), DMG_ENTRY(0, ENZF_DMG_REACT_6),
-    DMG_ENTRY(0, ENZF_DMG_REACT_6),    DMG_ENTRY(0, ENZF_DMG_REACT_6),    DMG_ENTRY(0, ENZF_DMG_REACT_6),
-    DMG_ENTRY(0, ENZF_DMG_REACT_6),    DMG_ENTRY(2, ENZF_DMG_REACT_NONE),
+    /* Deku nut      */ DMG_ENTRY(0, ENZF_DMG_REACT_STUN),
+    /* Deku stick    */ DMG_ENTRY(2, ENZF_DMG_REACT_NONE),
+    /* Slingshot     */ DMG_ENTRY(1, ENZF_DMG_REACT_FLEE),
+    /* Explosive     */ DMG_ENTRY(2, ENZF_DMG_REACT_NONE),
+    /* Boomerang     */ DMG_ENTRY(0, ENZF_DMG_REACT_STUN),
+    /* Normal arrow  */ DMG_ENTRY(2, ENZF_DMG_REACT_NONE),
+    /* Hammer swing  */ DMG_ENTRY(2, ENZF_DMG_REACT_NONE),
+    /* Hookshot      */ DMG_ENTRY(0, ENZF_DMG_REACT_STUN),
+    /* Kokiri sword  */ DMG_ENTRY(1, ENZF_DMG_REACT_NONE),
+    /* Master sword  */ DMG_ENTRY(2, ENZF_DMG_REACT_NONE),
+    /* Giant's Knife */ DMG_ENTRY(4, ENZF_DMG_REACT_NONE),
+    /* Fire arrow    */ DMG_ENTRY(2, ENZF_DMG_REACT_FLEE),
+    /* Ice arrow     */ DMG_ENTRY(4, ENZF_DMG_REACT_ICE),
+    /* Light arrow   */ DMG_ENTRY(2, ENZF_DMG_REACT_FLEE),
+    /* Unk arrow 1   */ DMG_ENTRY(2, ENZF_DMG_REACT_FLEE),
+    /* Unk arrow 2   */ DMG_ENTRY(2, ENZF_DMG_REACT_FLEE),
+    /* Unk arrow 3   */ DMG_ENTRY(2, ENZF_DMG_REACT_FLEE),
+    /* Fire magic    */ DMG_ENTRY(0, ENZF_DMG_REACT_6),
+    /* Ice magic     */ DMG_ENTRY(3, ENZF_DMG_REACT_ICE),
+    /* Light magic   */ DMG_ENTRY(0, ENZF_DMG_REACT_6),
+    /* Shield        */ DMG_ENTRY(0, ENZF_DMG_REACT_NONE),
+    /* Mirror Ray    */ DMG_ENTRY(0, ENZF_DMG_REACT_NONE),
+    /* Kokiri spin   */ DMG_ENTRY(1, ENZF_DMG_REACT_NONE),
+    /* Giant spin    */ DMG_ENTRY(4, ENZF_DMG_REACT_NONE),
+    /* Master spin   */ DMG_ENTRY(2, ENZF_DMG_REACT_NONE),
+    /* Kokiri jump   */ DMG_ENTRY(2, ENZF_DMG_REACT_NONE),
+    /* Giant jump    */ DMG_ENTRY(8, ENZF_DMG_REACT_NONE),
+    /* Master jump   */ DMG_ENTRY(4, ENZF_DMG_REACT_NONE),
+    /* Unknown 1     */ DMG_ENTRY(0, ENZF_DMG_REACT_NONE),
+    /* Unblockable   */ DMG_ENTRY(0, ENZF_DMG_REACT_NONE),
+    /* Hammer jump   */ DMG_ENTRY(4, ENZF_DMG_REACT_NONE),
+    /* Unknown 2     */ DMG_ENTRY(0, ENZF_DMG_REACT_NONE),
 } };
 
 static Vec3f D_80B4A298 = { 300.0f, 0.0f, 0.0f };
@@ -225,9 +249,12 @@ static void EnZf_WaitAppear(EnZf* this, PlayState* play) {
 }
 
 static void EnZf_Init(Actor* thisx, PlayState* play) {
+    comboRegisterEnemyHint(NAVI_ENEMY_DINOLFOS, 0x939eb4, 84);
+    comboRegisterEnemyHint(NAVI_ENEMY_LIZALFOS, 0x939e60, 84);
     EnZf* this = (EnZf*)thisx;
+    int dinolfos = thisx->params == ENZF_TYPE_DINOLFOS;
     EffectBlureInit1 swordBlure = { 0 };
-    if ((u16)thisx->params != 0xff80) {
+    if ((u16)thisx->params != 0xff80 && !dinolfos) {
         g.roomEnemyLackSoul = 1;
         Actor_Kill(thisx);
         return;
@@ -262,12 +289,16 @@ static void EnZf_Init(Actor* thisx, PlayState* play) {
     Collider_InitQuad(play, &this->swordCollider);
     Collider_SetQuad(play, &this->swordCollider, &this->actor, &sSwordColliderQuadInit);
 
-    thisx->colChkInfo.health = 6;
-    thisx->hintId = 0xff;
-    SkelAnime_Init(play, &this->skelAnime, &gLizalfosSkel, &gZfIdleAnim, this->jointTable, this->morphTable,
+    thisx->colChkInfo.health = dinolfos ? 12 : 6;
+    thisx->hintId = dinolfos ? NAVI_ENEMY_DINOLFOS : NAVI_ENEMY_LIZALFOS;
+    SkelAnime_Init(play, &this->skelAnime, dinolfos ? &gDinolfosSkel : &gLizalfosSkel, &gZfIdleAnim, this->jointTable, this->morphTable,
                    ZF_LIMB_MAX);
     this->homePlatform = this->curPlatform = -1;
     this->actionState = 1;
+    if (dinolfos) {
+        EnZf_SetupIdle(this);
+        return;
+    }
     Vec3f bottom = thisx->world.pos;
     Vec3f top = bottom;
     Vec3f hit;
@@ -298,7 +329,7 @@ static void EnZf_Init(Actor* thisx, PlayState* play) {
 
 static void EnZf_Destroy(Actor* actor, PlayState* play) {
     EnZf* this = (EnZf*)actor;
-    if ((u16)actor->params != 0xff80)
+    if ((u16)actor->params != 0xff80 && actor->params != ENZF_TYPE_DINOLFOS)
         return;
     Effect_Delete(play, this->swordBlureEffectIndex);
     Collider_DestroyCylinder(play, &this->bodyCollider);
@@ -306,7 +337,14 @@ static void EnZf_Destroy(Actor* actor, PlayState* play) {
 }
 
 static s32 EnZf_CanAttack(PlayState* play, EnZf* this) {
-    return !Actor_OtherIsLockedOn(play, &this->actor);
+    if (!Actor_OtherIsLockedOn(play, &this->actor))
+        return 1;
+    if (this->actor.params != ENZF_TYPE_DINOLFOS)
+        return 0;
+
+    Actor* target = GET_PLAYER(play)->lockOnActor;
+    return target && (target->category != ACTORCAT_ENEMY ||
+                      (target->id == this->actor.id && target->colorFilterTimer != 0));
 }
 
 static void EnZf_SetupAction(EnZf* this, EnZfActionFunc actionFunc) {
@@ -340,6 +378,79 @@ static s16 EnZf_TestNoFloorAheadShape(EnZf* this, PlayState* play, f32 distance)
         return true;
     }
     return !EnZf_TestFloorHeading(this, play, distance, this->actor.shape.rot.y);
+}
+
+static void EnZf_JumpBackwards(EnZf* this, PlayState* play) {
+    Actor* actor = &this->actor;
+    if (this->timer != 0 && actor->world.pos.y <= actor->floorHeight) {
+        actor->world.pos.y = actor->floorHeight;
+        this->actionState = 0;
+        actor->velocity.y = 0.0f;
+        actor->speed = 0.0f;
+    }
+    if (SkelAnime_Update(&this->skelAnime)) {
+        if (this->timer == 0) {
+            Animation_Change(&this->skelAnime, &gZfLandOnFeetAnim, 3.0f, 0.0f, 17.0f, ANIMMODE_ONCE, -3.0f);
+            this->timer = 10;
+            Actor_PlaySfx(actor, NA_SE_EN_RIZA_JUMP);
+        } else if (play->gameplayFrames & 1) {
+            EnZf_SetupCirclePlayerIfFloor(this, play);
+        } else {
+            EnZf_SetupIdle(this);
+        }
+    }
+    if ((play->state.frameCount & 0x5f) == 0)
+        Actor_PlaySfx(actor, NA_SE_EN_RIZA_CRY);
+}
+
+static void EnZf_SetupJumpBackwards(EnZf* this) {
+    Animation_Change(&this->skelAnime, &gZfJumpAnim, -1.0f, 3.0f, 0.0f, ANIMMODE_ONCE, -3.0f);
+    this->timer = 0;
+    this->actionState = 1;
+    this->action = ENZF_ACTION_JUMP_BACKWARDS;
+    this->actor.velocity.y = 15.0f;
+    this->actor.speed = -15.0f;
+    Actor_PlaySfx(&this->actor, NA_SE_EN_RIZA_JUMP);
+    EnZf_SetupAction(this, EnZf_JumpBackwards);
+}
+
+static s32 EnZf_DinolfosPickAction(PlayState* play, EnZf* this) {
+    Actor* actor = &this->actor;
+    Player* player = GET_PLAYER(play);
+    s16 wallYaw = actor->wallYaw - actor->shape.rot.y;
+    s16 playerFacing = actor->yawTowardsPlayer + 0x8000 - player->actor.shape.rot.y;
+    s16 facing = actor->yawTowardsPlayer - actor->shape.rot.y;
+    int againstWall = (actor->bgCheckFlags & BGCHECKFLAG_WALL) && ABS(wallYaw) < 0x2ee0;
+
+    if (actor->xzDistToPlayer <= 100.0f && player->meleeWeaponState &&
+        ABS(playerFacing) <= 0x2aa8 && ABS(facing) <= 0x5dc0) {
+        actor->shape.rot.y = actor->world.rot.y = actor->yawTowardsPlayer;
+        if ((againstWall && actor->xzDistToPlayer < 80.0f) ||
+            (actor->xzDistToPlayer < 90.0f && (play->gameplayFrames & 1)))
+            EnZf_SetupJumpAttack(this);
+        else
+            EnZf_SetupJumpBackwards(this);
+        return 1;
+    }
+
+    for (Actor* explosive = play->actorCtx.actors[ACTORCAT_EXPLOSIVE].first; explosive; explosive = explosive->next) {
+        f32 x = actor->world.pos.x - explosive->world.pos.x;
+        f32 y = actor->world.pos.y - explosive->world.pos.y;
+        f32 z = actor->world.pos.z - explosive->world.pos.z;
+        f32 distanceSquared = x * x + y * y + z * z;
+        if (distanceSquared > 80.0f * 80.0f)
+            continue;
+        actor->shape.rot.y = actor->world.rot.y = actor->yawTowardsPlayer;
+        if (explosive->id == ACTOR_EN_BOM_CHU && distanceSquared < 80.0f * 80.0f &&
+            (s16)(actor->shape.rot.y - explosive->world.rot.y + 0x8000) < 0x3e80)
+            EnZf_SetupJumpAttack(this);
+        else if (againstWall || explosive->id == ACTOR_EN_BOM_CHU)
+            EnZf_SetupCirclePlayer(this, 4.0f);
+        else
+            EnZf_SetupJumpBackwards(this);
+        return 1;
+    }
+    return 0;
 }
 
 static void EnZf_PickAction(EnZf* this, PlayState* play) {
@@ -377,7 +488,14 @@ static void EnZf_Idle(EnZf* this, PlayState* play) {
     absYawTowardsPlayerRelToHead = ABS(absYawTowardsPlayerRelToHead);
     SkelAnime_Update(&this->skelAnime);
     if (!EnZf_ReactToProjectile(play, this)) {
-
+        if (this->actor.params == ENZF_TYPE_DINOLFOS && this->timer2 != 0) {
+            this->timer2--;
+            if (absYawTowardsPlayerRelToHead >= 0x1FFE)
+                return;
+            this->timer2 = 0;
+        } else if (this->actor.params == ENZF_TYPE_DINOLFOS && EnZf_DinolfosPickAction(play, this)) {
+            return;
+        }
         absYawDiffWithPlayer = player->actor.shape.rot.y - this->actor.shape.rot.y;
         absYawDiffWithPlayer = ABS(absYawDiffWithPlayer);
         if ((this->actor.xzDistToPlayer < 100.0f) && (player->meleeWeaponState != 0) &&
@@ -392,7 +510,10 @@ static void EnZf_Idle(EnZf* this, PlayState* play) {
             if (Actor_IsFacingPlayer(&this->actor, 0x1555)) {
                 if ((this->actor.xzDistToPlayer < 200.0f) && (this->actor.xzDistToPlayer > 100.0f) &&
                     (Rand_ZeroOne() < 0.3f)) {
-                    {
+                    if (this->actor.params == ENZF_TYPE_DINOLFOS) {
+                        this->actor.world.rot.y = this->actor.shape.rot.y = this->actor.yawTowardsPlayer;
+                        EnZf_SetupJumpForwards(this);
+                    } else {
                         EnZf_SetupCirclePlayerIfFloor(this, play);
                     }
                 } else if (Rand_ZeroOne() > 0.3f) {
@@ -475,6 +596,22 @@ static void EnZf_MainWalk(EnZf* this, PlayState* play) {
             }
         }
 
+        if (this->actor.params == ENZF_TYPE_DINOLFOS) {
+            if (EnZf_DinolfosPickAction(play, this))
+                return;
+            if (this->actor.xzDistToPlayer > 160.0f && this->actor.xzDistToPlayer < 180.0f &&
+                Actor_IsFacingPlayer(&this->actor, 0x71c)) {
+                if (!this->actor.isTargeted) {
+                    EnZf_SetupCirclePlayerIfFloor(this, play);
+                    return;
+                }
+                if (Rand_ZeroOne() < 0.1f) {
+                    this->actor.world.rot.y = this->actor.shape.rot.y = this->actor.yawTowardsPlayer;
+                    EnZf_SetupJumpForwards(this);
+                    return;
+                }
+            }
+        }
         if ((play->gameplayFrames & 0x5F) == 0) {
             Actor_PlaySfx(&this->actor, NA_SE_EN_RIZA_CRY);
         }
@@ -520,6 +657,13 @@ static void EnZf_JumpForwards(EnZf* this, PlayState* play) {
     if ((play->gameplayFrames & 0x5F) == 0) {
         Actor_PlaySfx(&this->actor, NA_SE_EN_RIZA_CRY);
     }
+    if (this->actor.params == ENZF_TYPE_DINOLFOS &&
+        (this->actor.bgCheckFlags & (BGCHECKFLAG_GROUND | BGCHECKFLAG_GROUND_TOUCH))) {
+        if (EnZf_CanAttack(play, this))
+            EnZf_SetupAttack(this);
+        else
+            EnZf_SetupCirclePlayerIfFloor(this, play);
+    }
 }
 
 static void EnZf_SetupTurnTowardsPlayer(EnZf* this) {
@@ -534,7 +678,8 @@ static void EnZf_TurnTowardsPlayer(EnZf* this, PlayState* play) {
     s16 yawSpeed;
     f32 animPlaySpeed;
 
-    if (!EnZf_ReactToProjectile(play, this) && !((0) && 0)) {
+    if (!EnZf_ReactToProjectile(play, this) &&
+        !(this->actor.params == ENZF_TYPE_DINOLFOS && EnZf_DinolfosPickAction(play, this))) {
         relYawTowardsPlayer = this->actor.yawTowardsPlayer - this->actor.shape.rot.y;
         if (relYawTowardsPlayer > 0) {
             yawSpeed = (relYawTowardsPlayer * 0.25f) + 2000.0f;
@@ -594,7 +739,8 @@ static void EnZf_Sidestep(EnZf* this, PlayState* play) {
     s16 var_v0_3_real;
 
     Math_SmoothStepToS(&this->actor.shape.rot.y, this->actor.yawTowardsPlayer, 1, 0xFA0, 1);
-    if (!EnZf_ReactToProjectile(play, this) && !((0) && 0)) {
+    if (!EnZf_ReactToProjectile(play, this) &&
+        !(this->actor.params == ENZF_TYPE_DINOLFOS && EnZf_DinolfosPickAction(play, this))) {
         this->actor.world.rot.y = this->actor.shape.rot.y + 0x3A98;
         playerYawOpposite = player->actor.shape.rot.y + 0x8000;
         if (Math_SinS(playerYawOpposite - this->actor.shape.rot.y) >= 0.0f) {
@@ -680,7 +826,8 @@ static void EnZf_Sidestep(EnZf* this, PlayState* play) {
 }
 
 static void EnZf_SetupAttack(EnZf* this) {
-    Animation_Change(&this->skelAnime, &gZfSlashAnim, 1.25f, 0.0f, Animation_GetLastFrame(&gZfSlashAnim), ANIMMODE_ONCE,
+    f32 speed = this->actor.params == ENZF_TYPE_DINOLFOS ? 1.75f : 1.25f;
+    Animation_Change(&this->skelAnime, &gZfSlashAnim, speed, 0.0f, Animation_GetLastFrame(&gZfSlashAnim), ANIMMODE_ONCE,
                      -4.0f);
 
     this->swordCollider.base.atFlags &= ~AT_BOUNCED;
@@ -701,7 +848,11 @@ static void EnZf_Attack(EnZf* this, PlayState* play) {
     }
     if (SkelAnime_Update(&this->skelAnime)) {
         enemyLizBlurSpace(Effect_GetByIndex(this->swordBlureEffectIndex));
-        if ((Rand_ZeroOne() > 0.7f) || (this->actor.xzDistToPlayer >= 120.0f)) {
+        if (this->actor.params == ENZF_TYPE_DINOLFOS && !Actor_IsFacingPlayer(&this->actor, 0x1554)) {
+            EnZf_SetupIdle(this);
+            this->timer = (Rand_ZeroOne() * 5.0f) + 5.0f;
+            this->timer2 = (Rand_ZeroOne() * 20.0f) + 100.0f;
+        } else if ((Rand_ZeroOne() > 0.7f) || (this->actor.xzDistToPlayer >= 120.0f)) {
             EnZf_SetupIdle(this);
             this->timer = (Rand_ZeroOne() * 5.0f) + 5.0f;
         } else {
@@ -788,15 +939,19 @@ static void EnZf_Stunned(EnZf* this, PlayState* play) {
     if ((this->actor.colorFilterTimer == 0) && (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND)) {
         if (this->actor.colChkInfo.health == 0) {
             EnZf_SetupDie(this);
-        } else {
-            {
-                absRelWallYaw = this->actor.wallYaw - this->actor.shape.rot.y;
-                absRelWallYaw = ABS(absRelWallYaw);
-                if (!EnZf_ReactToProjectile(play, this)) {
-                    {
-                        EnZf_PickAction(this, play);
-                    }
-                }
+        } else if (!(this->actor.params == ENZF_TYPE_DINOLFOS && EnZf_DinolfosPickAction(play, this))) {
+            absRelWallYaw = this->actor.wallYaw - this->actor.shape.rot.y;
+            int dinolfos = this->actor.params == ENZF_TYPE_DINOLFOS;
+            if (dinolfos && (this->actor.bgCheckFlags & BGCHECKFLAG_WALL) &&
+                ABS(absRelWallYaw) < 0x2ee0 && this->actor.xzDistToPlayer < 90.0f) {
+                this->actor.world.rot.y = this->actor.shape.rot.y;
+                EnZf_SetupJumpAttack(this);
+            } else if (!EnZf_ReactToProjectile(play, this)) {
+                if (dinolfos && this->actor.xzDistToPlayer <= 100.0f &&
+                    (play->gameplayFrames % 4) != 0 && EnZf_CanAttack(play, this))
+                    EnZf_SetupAttack(this);
+                else
+                    EnZf_PickAction(this, play);
             }
         }
     }
@@ -813,7 +968,9 @@ static void EnZf_SetupDamaged(EnZf* this) {
         this->actionState = 1;
     }
 
-    { this->actor.world.rot.y = this->actor.yawTowardsPlayer; }
+    if (this->actor.params == ENZF_TYPE_DINOLFOS)
+        this->skelAnime.playSpeed = 4.5f;
+    this->actor.world.rot.y = this->actor.yawTowardsPlayer;
     Actor_PlaySfx(&this->actor, NA_SE_EN_RIZA_DAMAGE);
     this->action = ENZF_ACTION_DAMAGED;
     EnZf_SetupAction(this, EnZf_Damaged);
@@ -832,21 +989,23 @@ static void EnZf_Damaged(EnZf* this, PlayState* play) {
         this->actionState = 0;
     }
     Math_SmoothStepToS(&this->actor.shape.rot.y, this->actor.yawTowardsPlayer, 1, 0x1194, 0);
-    if (!((0) && 0) && SkelAnime_Update(&this->skelAnime) && (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND)) {
-        {
-            absRelWallYaw = this->actor.wallYaw - this->actor.shape.rot.y;
-            absRelWallYaw = ABS(absRelWallYaw);
-            if (!EnZf_ReactToProjectile(play, this)) {
-                {
-                    this->actor.world.rot.y = this->actor.shape.rot.y;
-                    if (!EnZf_TestNoFloorAhead(this, play, 135.0f) && (this->actor.xzDistToPlayer < 90.0f)) {
-                        EnZf_SetupJumpAttack(this);
-                    } else if ((this->actor.xzDistToPlayer <= 100.0f) && ((play->gameplayFrames % 4) == 0)) {
-                        EnZf_SetupAttack(this);
-                    } else {
-                        EnZf_PickAction(this, play);
-                    }
-                }
+    if (!(this->actor.params == ENZF_TYPE_DINOLFOS && EnZf_DinolfosPickAction(play, this)) &&
+        SkelAnime_Update(&this->skelAnime) && (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND)) {
+        absRelWallYaw = this->actor.wallYaw - this->actor.shape.rot.y;
+        int dinolfos = this->actor.params == ENZF_TYPE_DINOLFOS;
+        if (dinolfos && (this->actor.bgCheckFlags & BGCHECKFLAG_WALL) &&
+            ABS(absRelWallYaw) < 0x2ee0 && this->actor.xzDistToPlayer < 90.0f) {
+            EnZf_SetupJumpAttack(this);
+        } else if (!EnZf_ReactToProjectile(play, this)) {
+            if (!dinolfos)
+                this->actor.world.rot.y = this->actor.shape.rot.y;
+            if (!dinolfos && !EnZf_TestNoFloorAhead(this, play, 135.0f) && this->actor.xzDistToPlayer < 90.0f) {
+                EnZf_SetupJumpAttack(this);
+            } else if (this->actor.xzDistToPlayer <= 100.0f && (play->gameplayFrames % 4) == 0 &&
+                       (!dinolfos || EnZf_CanAttack(play, this))) {
+                EnZf_SetupAttack(this);
+            } else {
+                EnZf_PickAction(this, play);
             }
         }
     }
@@ -982,6 +1141,8 @@ static void EnZf_CirclePlayer(EnZf* this, PlayState* play) {
     beforeCurFrame = (s32)(this->skelAnime.curFrame - ABS(this->skelAnime.playSpeed));
     absPlaySpeed = ((void)0, ABS(this->skelAnime.playSpeed));
 
+    if (this->actor.params == ENZF_TYPE_DINOLFOS && EnZf_DinolfosPickAction(play, this))
+        return;
     if (this->timer == 0) {
         yaw = player->actor.shape.rot.y - this->actor.shape.rot.y;
         if (yaw < 0) {
@@ -1071,6 +1232,10 @@ static void EnZf_Die(EnZf* this, PlayState* play) {
 static void EnZf_UpdateHeadRot(EnZf* this, PlayState* play) {
     s16 yawTowardsPlayerRelToHead;
 
+    if (this->actor.params == ENZF_TYPE_DINOLFOS && this->action == ENZF_ACTION_IDLE && this->timer2 != 0) {
+        this->headRot = Math_SinS(this->timer2 * 0x578) * 10920.0f;
+        return;
+    }
     {
         yawTowardsPlayerRelToHead = this->actor.yawTowardsPlayer;
         yawTowardsPlayerRelToHead -= (s16)(this->headRot + this->actor.shape.rot.y);
@@ -1100,7 +1265,9 @@ static void EnZf_CheckCollide(EnZf* this, PlayState* play) {
                 Actor_PlaySfx(&this->actor, NA_SE_EN_RIZA_CRY);
                 Actor_SetColorFilter(&this->actor, COLORFILTER_COLORFLAG_RED, 255, COLORFILTER_BUFFLAG_OPA, 8);
                 if (Actor_ApplyDamage(&this->actor) == 0) {
-                    dropParams = COLLECTIBLE_DROP_RANDOM_PARAMS(COLLECTIBLE_DROP_TABLE_4, false);
+                    dropParams = COLLECTIBLE_DROP_RANDOM_PARAMS(
+                        this->actor.params == ENZF_TYPE_DINOLFOS ? COLLECTIBLE_DROP_TABLE_14 : COLLECTIBLE_DROP_TABLE_4,
+                        false);
                     EnZf_SetupDie(this);
 
                     Item_DropCollectibleRandom(play, &this->actor, &this->actor.world.pos, dropParams);
@@ -1212,7 +1379,12 @@ static void EnZf_PostLimbDraw(PlayState* play, s32 limbIndex, Gfx** dList, Vec3s
 static void EnZf_SetupCirclePlayer(EnZf* this, f32 speed) {
     Animation_MorphToLoop(&this->skelAnime, &gZfWalkSidewaysAnim, -1.0f);
     this->timer = (Rand_ZeroOne() * 10.0f) + 8.0f;
-    { this->actor.speed = speed; }
+    if (this->actor.params == ENZF_TYPE_DINOLFOS) {
+        this->actor.speed = 2.0f * speed;
+        this->timer /= 2;
+    } else {
+        this->actor.speed = speed;
+    }
     this->actionState = 0;
     this->actor.world.rot.y = this->actor.shape.rot.y + 0x3FFF;
     this->action = ENZF_ACTION_CIRCLE_PLAYER;

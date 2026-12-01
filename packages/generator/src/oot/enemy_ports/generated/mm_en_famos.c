@@ -7,7 +7,6 @@
 #define gFamosFlippedGlowingEmblemTexAnim (*((u8 (*)[1])0x06003e38))
 
 #include "types/en_famos.h"
-#define TATL_HINT_ID_DEATH_ARMOS 0xff
 #undef ACTOR_EN_BOM
 #define ACTOR_EN_BOM 0x9
 #undef ACTOR_EN_FAMOS
@@ -278,6 +277,7 @@ static InitChainEntry sInitChain[] = {
 static s32 sAnimatedMaterialsDesgmented = false;
 
 void EnFamos_Init(Actor* thisx, PlayState* play) {
+    comboRegisterEnemyHint(TATL_HINT_ID_DEATH_ARMOS, 0xb14a20, 128);
     if (thisx->params != 0xff) {
         Actor_Kill(thisx);
         return;

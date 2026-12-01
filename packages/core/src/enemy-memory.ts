@@ -34,6 +34,7 @@ const facts = ENEMY_MEMORY_FACTS as {
   foreign: Record<string, {
     code: number;
     instance: number;
+    objects?: readonly number[];
     children?: Record<string, number>;
   }>;
   objects: Record<Game, Record<string, number>>;
@@ -48,7 +49,7 @@ const facts = ENEMY_MEMORY_FACTS as {
 };
 
 export const ENEMY_MEMORY_POLICY = {
-  mmRecovered: 0x39000 + 0x25800,
+  mmRecovered: 0x39000 + 2 * 0x25800, // Audio heap, low-res work buffer and depth buffer.
   engineAllowance: 0x20000,
   gameplayReserve: 0x18000,
   fragmentationReserve: 0x10000,
@@ -58,6 +59,14 @@ export const ENEMY_MEMORY_POLICY = {
   playerObjectBound: 123472,
   horseObjectBound: 58608,
 } as const;
+
+export const MM_MODEL_ENEMY_RESERVE = ENEMY_MEMORY_POLICY.mmRecovered - ENEMY_MEMORY_POLICY.engineAllowance
+  - ENEMY_MEMORY_POLICY.gameplayReserve - ENEMY_MEMORY_POLICY.fragmentationReserve - 0x10000;
+
+export function mmModelEnemyReserve(cosmetics: import('./cosmetics').Cosmetics): number {
+  return cosmetics.modelMmChildLink || cosmetics.modelMmAdultLink || cosmetics.equipmentMm.length
+    ? MM_MODEL_ENEMY_RESERVE : 0;
+}
 
 const align = (n: number) => Math.ceil(n / 16) * 16;
 
@@ -87,11 +96,6 @@ export function enemyNativeActorDependencies(game: Game, id: number): Set<number
 }
 
 export function enemyNativeDynamicCollisionCount(game: Game, actorId: number, params?: number): number {
-  /* Dm_Char01's actor-wide spawn graph merges the four Woodfall scenery
-   * variants and both flower-spawning code paths. Each placed variant is
-   * narrower: water has one mesh, the cue controller has none, and the
-   * temple/ramp each own one mesh and can spawn at most one Deku Flower.
-   * Keep the broad fallback for unknown parameters/dependency traversal. */
   if (game === 'mm' && actorId === 0x193 && params !== undefined && [0, 1, 2, 3].includes(params))
     return [1, 0, 2, 2][params];
   const visit = (id: number, seen: readonly number[]): number => {
@@ -118,6 +122,7 @@ export function enemyScriptedControllerCost(): EnemyMemoryCost {
 }
 
 export type EnemyMemoryOptions = {
+  mmModelReserve?: number;
   gerudoFortress?: Settings['gerudoFortress'];
   soulsEnemyLens?: 'none' | 'always' | 'lens';
   enemyShuffleGoldSkulltulas?: boolean;
@@ -180,6 +185,8 @@ export function enemyMemoryCost(host: Game, game: Game, actorId: number, params:
     shared[`code/${key}`] = Math.max(row.code, port?.code ?? 0);
     if (row.object > 3)
       shared[`model/${game}/${row.object}`] = align(enemyObjectBytes(game, row.object)) + 16;
+    for (const object of port?.objects ?? [])
+      shared[`model/${game}/${object}`] = align(enemyObjectBytes(game, object)) + 16;
     instances += count * (Math.max(row.instance, align(port?.instance ?? 0) + 16) + (foreign ? 128 : 0));
     actors += count;
     if (ENEMY_DYNAMIC_COLLISION.actors[game].includes(id)) dynamicCollisions += count;
@@ -242,6 +249,15 @@ export function enemyMemoryCost(host: Game, game: Game, actorId: number, params:
   if (game === 'mm' && actorId === 0x115)
     count += params === 0x807f ? 8 : 2;
   add(actorId, count, []);
+  if (host === 'oot' && game === 'mm' && actorId === 0x21d) {
+    /* The pirate throws one native Deku nut, which spawns a flash on impact. */
+    for (const id of [0x16, 0x56]) {
+      const effect = facts.actors[`oot/${id}`];
+      shared[`code/oot/${id}`] = effect.code;
+      instances += effect.instance;
+      actors++;
+    }
+  }
   if (game === 'oot' && actorId === 0x0d) {
     const type = params & 0xffff;
     const object = type === 2 || type === 3 ? 0x6e : 0x09;
@@ -939,6 +955,8 @@ export function solveAdaptiveMemory<T>(pools: readonly (readonly AdaptiveMemoryC
           .map(candidate => ({ candidate, family: familyIds.get(candidate.family)! }));
       });
       const values = unassigned();
+      // Once the parent fits, only rooms touching the newly assigned group can change.
+      const checks = groups.map(group => layout?.prepareFitsScopes?.(new Set(group.slots)));
       let nodes = 0;
       const search = (depth: number): boolean => {
         if (depth === order.length)
@@ -960,7 +978,8 @@ export function solveAdaptiveMemory<T>(pools: readonly (readonly AdaptiveMemoryC
               canComplete = false;
               break;
             }
-          if (canComplete && fitsAffected(values) && search(depth + 1)) {
+          const check = depth > 0 ? checks[index] ?? fitsAffected : fitsAffected;
+          if (canComplete && check(values) && search(depth + 1)) {
             group.selected = candidate;
             return true;
           }

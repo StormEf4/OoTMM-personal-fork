@@ -234,17 +234,16 @@ void EnIshi_SpawnDustLarge(EnIshi* this, PlayState* play) {
 
 void EnIshi_DropCollectible(EnIshi* this, PlayState* play) {
     s16 dropParams;
-    int small = PARAMS_GET_U(this->actor.params, 0, 1) == ROCK_SMALL;
-    Vec3f pos = small ? this->actor.world.pos : GET_PLAYER(play)->actor.world.pos;
+    s32 isBoulder = PARAMS_GET_U(this->actor.params, 0, 1) == ROCK_LARGE;
+    s32 outOfBounds = this->actor.world.pos.y < this->actor.home.pos.y - 1000.0f;
+    Vec3f pos = isBoulder ? GET_PLAYER(play)->actor.world.pos :
+        (outOfBounds ? this->actor.home.pos : this->actor.world.pos);
 
-    if (!small)
+    if (isBoulder)
         pos.y += 20.0f;
     if (this->xflag != XFLAGID_NONE)
     {
-        if (small)
-            EnItem00_DropCustomEx(play, &pos, this->xflag, XFDROP_NONE);
-        else
-            EnItem00_DropCustomEx(play, &pos, this->xflag, XFDROP_NO_INERTIA);
+        EnItem00_DropCustomEx(play, &pos, this->xflag, (isBoulder || outOfBounds) ? XFDROP_NO_INERTIA : XFDROP_NONE);
         return;
     }
 
@@ -309,8 +308,8 @@ void EnIshi_Init(Actor* thisx, PlayState* play) {
     EnIshi* this = (EnIshi*)thisx;
     s16 type = PARAMS_GET_U(this->actor.params, 0, 1);
 
-    this->xflag = Xflag_InitEx(&this->actor, play);
-    if (!Xflag_IsShuffledEx(this->xflag))
+    this->xflag = Xflag_Init(&this->actor, play);
+    if (!Xflag_IsShuffled(this->xflag))
         this->xflag = XFLAGID_NONE;
 
     Actor_ProcessInitChain(&this->actor, sInitChains[type]);

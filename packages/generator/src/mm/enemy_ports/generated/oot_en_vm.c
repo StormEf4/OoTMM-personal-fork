@@ -254,6 +254,7 @@ void EnVm_SetupAction(EnVm* this, EnVmActionFunc actionFunc) {
 }
 
 void EnVm_Init(Actor* thisx, PlayState* play) {
+    comboRegisterEnemyHint(NAVI_ENEMY_BEAMOS, 0x93ac28, 100);
     EnVm* this = (EnVm*)thisx;
 
     SkelAnime_Init(play, &this->skelAnime, &gBeamosSkel, &gBeamosAnim, this->jointTable, this->morphTable, 11);
@@ -266,7 +267,7 @@ void EnVm_Init(Actor* thisx, PlayState* play) {
     Collider_SetQuad(play, &this->colliderQuad2, thisx, &sQuadInit2);
     this->beamSightRange = PARAMS_GET_NOMASK(thisx->params, 8) * 40.0f;
     thisx->params &= 0xFF;
-    thisx->naviEnemyId = TATL_HINT_ID_BEAMOS;
+    thisx->naviEnemyId = NAVI_ENEMY_BEAMOS;
 
     if (thisx->params == BEAMOS_LARGE) {
         thisx->colChkInfo.health = 2;

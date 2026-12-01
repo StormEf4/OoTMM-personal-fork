@@ -84,7 +84,9 @@ function extractFiles(game: Game, roms: DecompressedRoms, romBuilder: RomBuilder
     }
     const data = rom.subarray(uncompressedEntry.virtStart, uncompressedEntry.virtEnd);
     const type = compressedEntry.physEnd === 0 ? 'uncompressed' : 'compressed';
-    romBuilder.addFile({ type, data, name, game, index: i, vaddr: uncompressedEntry.virtStart });
+    const legacyPaddr = ['Audiobank', 'Audioseq', 'Audiotable'].includes(FILES[game][i])
+      ? NATIVE_AUDIO_PHYSICAL_BASE[game] + uncompressedEntry.virtStart : undefined;
+    romBuilder.addFile({ type, data, name, game, index: i, vaddr: uncompressedEntry.virtStart, legacyPaddr });
   }
 }
 
@@ -197,9 +199,19 @@ export async function pack(args: PackArgs): Promise<PackOutput> {
     }
   }
 
+  romBuilder.setHeadroomEstimator(async () => {
+    const planning = romBuilder.cloneForPlanning();
+    if (!process.env.OOTMM_DISABLE_AUDIO_DEDUPE)
+      applyAudioOnlyDedupe(roms, planning);
+    applyWholeFileDedupe(planning);
+    return (await planning.measurePackedSize()).headroom;
+  });
+
   /* Apply cosmetics */
   monitor.log("Pack: Cosmetics");
-  const cosmeticLog = await cosmetics(monitor, args.opts, romBuilder, patchfile.symbols);
+  const memory = patchfile.meta.enemyMemoryBudget;
+  const modelReserve = memory?.mm?.length ? memory.mmModelReserve ?? 0 : undefined;
+  const cosmeticLog = await cosmetics(monitor, args.opts, romBuilder, patchfile.symbols, modelReserve, patchfile.meta.directEquipmentRoots);
 
   const removed = new Set(patchfile.removedFiles);
   for (const game of GAMES) {

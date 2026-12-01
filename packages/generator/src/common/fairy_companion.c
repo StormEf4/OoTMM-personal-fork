@@ -4,6 +4,7 @@
 #include <combo/math.h>
 #include <combo/misc.h>
 #include <combo/player.h>
+#include <combo/custom.h>
 
 /*
  * Fairy Companion cosmetic (fork): restyles Navi (OoT) and Tatl (MM).
@@ -21,13 +22,15 @@ typedef void (*FairyDrawFunc)(Actor*, PlayState*);
 
 static FairyDrawFunc sFairyVanillaDraw;
 
-ALIGNED(8) static const u16 kFurbyTex[32 * 32] = {
-#include "fairy_furby_tex.rgba16.inc"
-};
-
-ALIGNED(8) static const u8 kGlowTex[32 * 32] = {
-#include "fairy_glow_tex.i8.inc"
-};
+/*
+ * The two 32x32 textures are in the custom keep (lib/combo/custom/index.ts, forkAssetsKeep), not in
+ * the game code: together they are 3 KB, and MM's code area is nearly full. FairyCompanion_DrawFurby
+ * points segment 8 at the custom keep before these lists run. The vanilla fairy draw this replaces
+ * also uses segment 8, for its own little list, so nothing else can be counting on it here.
+ */
+#define FAIRY_TEX_SEGMENT   0x08
+#define kFurbyTex           ((FAIRY_TEX_SEGMENT << 24) | CUSTOM_KEEP_FAIRY_FURBY_TEXTURE)
+#define kGlowTex            ((FAIRY_TEX_SEGMENT << 24) | CUSTOM_KEEP_FAIRY_GLOW_TEXTURE)
 
 static const Vtx kFairyQuadVtx[] = {
     VTX(-100, -100, 0,    0, 1024, 255, 255, 255, 255),
@@ -137,6 +140,7 @@ static void FairyCompanion_DrawFurby(Actor_EnElf* this, PlayState* play)
     Matrix_Push();
 
     Gfx_SetupDL25_Xlu(gfxCtx);
+    gSPSegment(POLY_XLU_DISP++, FAIRY_TEX_SEGMENT, g.customKeep);
 
     /* Glow, facing the camera */
     Matrix_Translate(this->base.world.pos.x, this->base.world.pos.y, this->base.world.pos.z, MTXMODE_NEW);

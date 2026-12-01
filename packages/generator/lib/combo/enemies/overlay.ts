@@ -245,7 +245,9 @@ export type NativeEnemyPort = {
   objectVrom: number;
   objectSize: number;
   objectCrc32: number;
+  modelObject?: number;
   damageEffects?: boolean;
+  requiredObjects?: readonly number[];
   requiredRuntimeExports?: readonly string[];
   randomDropRows?: readonly number[];
   randomDrops?: readonly EnemyRandomDropSite[];
@@ -282,7 +284,8 @@ export function verifyNativeEnemyPortSource(program: ForeignEnemyProgram, port: 
   if (!['oot', 'mm'].includes(program.sourceGame) || port.version !== 1) throw new Error('Unsupported native combat-port donor');
   const original = program.manifest;
   const actorEntry = CONFIG[program.sourceGame].actorsOvlAddr + program.sourceActorId * 32;
-  const objectEntry = CONFIG[program.sourceGame].objectTableAddr + program.sourceObjectId * 8;
+  const modelObject = port.modelObject ?? program.sourceObjectId;
+  const objectEntry = CONFIG[program.sourceGame].objectTableAddr + modelObject * 8;
   if (actorEntry + 32 > sourceRom.length || objectEntry + 8 > sourceRom.length ||
     bufReadU32BE(sourceRom, actorEntry) !== original.sourceVrom ||
     bufReadU32BE(sourceRom, actorEntry + 4) !== original.sourceVrom + original.fileSize ||
@@ -338,7 +341,7 @@ function instantiateNativeEnemyOverlay(patch: Patchfile, target: Game,
     return offset;
   };
   const profile = symbol('PROFILE', 32, 'data');
-  const actorId = 0xc00 + program.sourceActorId, objectId = port.nativeObject ?? (0x1000 | program.sourceObjectId);
+  const actorId = 0xc00 + program.sourceActorId, objectId = port.nativeObject ?? (0x1000 | (port.modelObject ?? program.sourceObjectId));
   const size = bufReadU32BE(file.data, profile + 12);
   if (bufReadU16BE(file.data, profile) !== actorId || bufReadU16BE(file.data, profile + 8) !== objectId ||
     file.data[profile + 2] >= 12 || size < (target === 'oot' ? 0x13c : 0x144) || size > 0xffff || size % 4)
@@ -595,7 +598,7 @@ function bundledForeignEnemies(): ForeignEnemyArtifacts {
   addPort('LIZALFOS', GI.OOT_SOUL_ENEMY_LIZALFOS.index, [
     'NA_SE_EN_GOMA_JR_FREEZE', 'NA_SE_EN_RIZA_ATTACK', 'NA_SE_EN_RIZA_CRY', 'NA_SE_EN_RIZA_DAMAGE',
     'NA_SE_EN_RIZA_DEAD', 'NA_SE_EN_RIZA_DOWN', 'NA_SE_EN_RIZA_JUMP', 'NA_SE_EN_RIZA_ONGND', 'NA_SE_EN_RIZA_WALK',
-  ], { randomDropRows: [0x40] });
+  ], { randomDropRows: [0x40, 0xe0] });
   addPort('SKULL_KID', GI.OOT_SOUL_ENEMY_SKULL_KID.index, []);
   addPort('MOBLIN', GI.OOT_SOUL_ENEMY_MOBLIN.index, [
     'NA_SE_EN_GOMA_JR_FREEZE', 'NA_SE_EN_MONBLIN_HAM_DOWN', 'NA_SE_EN_MONBLIN_HAM_LAND', 'NA_SE_EN_MONBLIN_HAM_UP',
@@ -653,7 +656,7 @@ function bundledForeignEnemies(): ForeignEnemyArtifacts {
                 'NA_SE_EN_BOSU_HEAD_SHORT', 'NA_SE_EN_BOSU_CYNICAL',
                 'NA_SE_EN_MIBOSS_JUMP1', 'NA_SE_EN_MIBOSS_JUMP2', 'NA_SE_EN_BOSU_LAUGH_DEMO']
               : program.sourceGame === 'mm' && program.sourceActorId === 0x28f
-                ? [...row.sourceSounds, 'NA_SE_EN_KTIA_PAUSE_K', 'NA_SE_EN_KITA_LAUGH_K', 'NA_SE_EN_TEKU_JUMP',
+                ? [...row.sourceSounds, 'NA_SE_EN_KTIA_WALK', 'NA_SE_EN_KTIA_PAUSE_K', 'NA_SE_EN_KITA_LAUGH_K', 'NA_SE_EN_TEKU_JUMP', 'NA_SE_EN_STAL_DAMAGE',
                   'NA_SE_EN_EYEGOLE_ATTACK', 'NA_SE_IT_SHIELD_BOUND', 'NA_SE_EN_COMMON_FREEZE']
                 : program.sourceGame === 'mm' && (program.sourceActorId === 0x7 || program.sourceActorId === 0x65)
                   ? [...row.sourceSounds, 'NA_SE_EN_FROG_JUMP', 'NA_SE_EN_FROG_KICK', 'NA_SE_EN_FROG_PUNCH2',
@@ -1143,17 +1146,18 @@ function validateForeignAnimationObject(data: Uint8Array, object: AnimationObjec
   }
 }
 
-function validateForeignEnemyAnimations(rom: Uint8Array, game: Game, actorId: number, checkedObjects: Set<number>) {
+function validateForeignEnemyAnimations(rom: Uint8Array, game: Game, actorId: number, checkedObjects: Set<number>, modelObject?: number) {
   const actor = animationFacts.actors.find(a => a.game === game && a.actorId === actorId);
   if (!actor) throw new Error(`Missing foreign animation audit actor: ${game}/${actorId}`);
-  if (!actor.objectId || checkedObjects.has(actor.objectId)) return;
-  const object = animationFacts.objects.find(o => o.game === game && o.objectId === actor.objectId);
+  const id = modelObject ?? actor.objectId;
+  if (!id || checkedObjects.has(id)) return;
+  const object = animationFacts.objects.find(o => o.game === game && o.objectId === id);
   if (!object || object.vrom + object.size > rom.length) throw new Error('Foreign animation object outside original ROM');
-  const table = CONFIG[game].objectTableAddr + actor.objectId * 8;
+  const table = CONFIG[game].objectTableAddr + id * 8;
   if (table + 8 > rom.length || bufReadU32BE(rom, table) !== object.vrom || bufReadU32BE(rom, table + 4) !== object.vrom + object.size)
     throw new Error('Foreign animation source object table mismatch');
   validateForeignAnimationObject(rom.subarray(object.vrom, object.vrom + object.size), object);
-  checkedObjects.add(actor.objectId);
+  checkedObjects.add(id);
 }
 
 const MAX_FOREIGN_ENEMY_DATA_SIZE = 0x8000;
@@ -1539,10 +1543,11 @@ function foreignEnemyObjects(game: Game, root: number, rom: Uint8Array,
     for (const child of port?.nativeChildren ?? []) nativeChildren.add(child);
     const nativeObject = port?.nativeObject;
     if (nativeObject && (game !== 'mm' || id !== 7 || actor.objectId !== 1)) throw new Error('Unreviewed native support object');
-    if (!nativeObject) add(actor.objectId);
-    for (const object of actor.requiredObjects) {
+    if (!nativeObject) add(port?.modelObject ?? actor.objectId);
+    for (const object of port?.modelObject === undefined ? actor.requiredObjects : []) {
       if (!nativeObject || object !== actor.objectId) add(object);
     }
+    for (const object of port?.requiredObjects ?? []) add(object);
     if (registration.mainKeep) add(1);
     if (registration.subKeep) add(registration.subKeep === 'field' ? 2 : 3);
     for (const name of enemyPortSpawnActors(source, id)) {
@@ -1661,9 +1666,10 @@ export function prepareForeignEnemies(plan: EnemyPlan, roms: DecompressedRoms, a
       if (!start || end <= start || end > rom.length || profile < vram || profile - vram + 0x20 > end - start)
         throw new Error(`Invalid source profile for foreign enemy: ${foreign}/${id.toString(16)}`);
       const objectId = bufReadU16BE(rom, start + profile - vram + 8);
+      const modelObject = actorFacts.nativePort.modelObject ?? objectId;
       const root = roots[game].get(id);
       const catalog = enemyCatalogActor(foreign, id);
-      if (catalog?.objectId !== objectId || (root && root.objectId !== objectId))
+      if (catalog?.objectId !== objectId || (root && root.objectId !== modelObject))
         throw new Error(`Foreign enemy profile/object mismatch: ${foreign}/${id.toString(16)}`);
       const objectEntry = config.objectTableAddr + objectId * 8;
       if (objectId >= config.objectCount || objectEntry + 8 > rom.length) throw new Error('Invalid source enemy object table');
@@ -1671,7 +1677,7 @@ export function prepareForeignEnemies(plan: EnemyPlan, roms: DecompressedRoms, a
       if (!objectStart || objectEnd <= objectStart || objectEnd > rom.length) throw new Error('Missing source enemy object');
       if (!actorFacts.nativePort) throw new Error(`Missing native enemy port: ${foreign}/${id.toString(16)}`);
       const compiled = instantiateNativeEnemyPort(staged, game, actorFacts.program, actorFacts.nativePort, rom, roms[game].rom);
-      if (objectId > 3) bindPristineEnemyObject(staged, game, rom, objectId, actorFacts.nativePort, addresses);
+      if (modelObject > 3) bindPristineEnemyObject(staged, game, rom, modelObject, actorFacts.nativePort, addresses);
       if ((foreign === 'oot' && (id === OOT_TILE.actor || id === MUSCLE_BLOCK.actor)) || (foreign === 'mm' && id === 0x1e6)) {
         const model = rom.subarray(objectStart, objectEnd);
         if (foreign === 'mm') verifySnowFragmentObject(model);
@@ -1680,7 +1686,7 @@ export function prepareForeignEnemies(plan: EnemyPlan, roms: DecompressedRoms, a
       }
       if (actorFacts.program.sourceGame !== foreign || actorFacts.program.sourceActorId !== id || actorFacts.program.sourceObjectId !== objectId)
         throw new Error('Native enemy metadata identity mismatch');
-      validateForeignEnemyAnimations(rom, foreign, id, checkedAnimationObjects);
+      validateForeignEnemyAnimations(rom, foreign, id, checkedAnimationObjects, actorFacts.nativePort.modelObject);
       verifyDeathFlameProgram(foreign, actorFacts.program.runtimeImports, actorFacts.program.romData ?? [], rom);
       if (!actorFacts.sourceDamage && actorFacts.program.runtimeImports.some(ref => ref.symbol.startsWith('FOREIGN_ENEMY_API_COLLISION_')))
         throw new Error('Native enemy collider adapter requires the source damage policy');
@@ -1698,7 +1704,7 @@ export function prepareForeignEnemies(plan: EnemyPlan, roms: DecompressedRoms, a
         checkedParticles = true;
       }
       for (const child of actorFacts.program.foreignChildren ?? []) verifyForeignEnemyChildSource(foreign, rom, child);
-      if (compiled.actorId !== 0xc00 + id || compiled.objectId !== (actorFacts.nativePort.nativeObject ?? (0x1000 | objectId)))
+      if (compiled.actorId !== 0xc00 + id || compiled.objectId !== (actorFacts.nativePort.nativeObject ?? (0x1000 | modelObject)))
         throw new Error('Native enemy profile revision mismatch');
       if (root) {
         const image = staged.newFiles.find(file => file.vrom === compiled.manifest.sourceVrom)?.data;
@@ -1711,7 +1717,7 @@ export function prepareForeignEnemies(plan: EnemyPlan, roms: DecompressedRoms, a
         nativePort: true,
         sourceOverlayCrc32: actorFacts.program.manifest.sourceCrc32,
         nativeDefeat: compiled.nativeDefeat,
-        groundBound: (root?.habitat === 'ground' || foreign === 'oot' && id === 0xe0),
+        groundBound: (root?.habitat === 'ground' && !(foreign === 'oot' && id === 0x6b)) || (foreign === 'oot' && id === 0xe0),
         airBound: root?.habitat === 'air' && !(foreign === 'oot' ? id === 0x37 : id === 0x24),
         sourceDamage: actorFacts.sourceDamage, sourceAudio: actorFacts.sourceAudio, mainKeep: actorFacts.mainKeep || damageEffects,
         subKeep: actorFacts.subKeep, manifest
@@ -1749,7 +1755,9 @@ export function prepareForeignEnemies(plan: EnemyPlan, roms: DecompressedRoms, a
         closures.set(id, objects);
       }
       const objectSize = objects.pinned.get(objectId);
-      if (!objectSize || gameActors.get(id)?.program.sourceObjectId !== target.objectId) throw new Error('Missing foreign root object');
+      const actor = gameActors.get(id);
+      if (!objectSize || (actor?.nativePort.modelObject ?? actor?.program.sourceObjectId) !== target.objectId)
+        throw new Error('Missing foreign root object');
       targets.set(target.key, {
         sourceGame: foreign, targetGame: game, sourceActorId: id, sourceObjectId: target.objectId,
         actorId: 0xc00 + id, objectId, objectSize, objects
@@ -1828,17 +1836,19 @@ function buildEnemySpawnRules(target: Game, imported: readonly number[]): readon
     const actor = enemyCatalogActor(source, sourceActorId);
     if (!actor || actor.role === 'dungeon-boss' || actor.role === 'noncombat') throw new Error(`Spawn import is outside the enemy dependency scope: ${source}/${sourceActorId.toString(16)} (${actor?.role ?? 'unlisted'})`);
     const mixed = (actor.role === 'enemy' || actor.role === 'miniboss') && nativeEnemyCounterparts(source, sourceActorId, target).length > 0;
-    const forms = mixed ? foreignEnemyForms(source, sourceActorId, target).filter(params => foreignEnemyRuntimeReady(source, sourceActorId, params)) : [];
-    if (mixed) {
-      if (!forms.length) throw new Error('No exclusive imported enemy forms');
-      const unique = [...new Set(forms)];
+    // The Dinolfos ports accept only the standalone forms certified for the shuffle.
+    if (mixed || (source === 'oot' ? sourceActorId === 0x25 : sourceActorId === 0x19)) {
+      const supported = foreignEnemyForms(source, sourceActorId, target)
+        .filter(params => foreignEnemyRuntimeReady(source, sourceActorId, params));
+      if (!supported.length) throw new Error('No exclusive imported enemy forms');
+      const unique = [...new Set(supported)];
       unique.forEach(params => assertForeignEnemyExclusive(source, sourceActorId, target, params));
 
       if (target === 'mm' && sourceActorId === 0x1d) unique.push(1);
       return unique.map(params => rule({ sourceActorId, targetActorId: 0xc00 + sourceActorId, matchParams: [0xffff, params] }));
     }
     if (actor.role === 'enemy' || actor.role === 'miniboss') assertForeignEnemyExclusive(source, sourceActorId, target);
-    const matchParams = mixed && forms.length === 1 ? [0xffff, forms[0]] as const : target === 'mm' && sourceActorId === GROUND_STINGER.actor
+    const matchParams = target === 'mm' && sourceActorId === GROUND_STINGER.actor
       ? [0xffff, GROUND_STINGER.params] as const : undefined;
     return rule({ sourceActorId, targetActorId: 0xc00 + sourceActorId, matchParams });
   });
@@ -2214,8 +2224,8 @@ const ENEMY_DAMAGE_EQUIVALENTS = {
 function defaultEnemyDamagePolicy(source: Game, target: Game): DamagePolicy {
   if (source === target) return {};
   if (source === 'oot' && target === 'mm') return {
-    sword: { hit: ['kokiriSlash', 'masterSlash', 'giantSlash', 'kokiriJump', 'masterJump', 'giantJump', 'kokiriSpin', 'masterSpin', 'giantSpin'] },
-    swordSpin: { hit: ['kokiriSpin', 'masterSpin', 'giantSpin'] },
+    sword: { hit: ['kokiriSlash', 'masterSlash', 'giantSlash', 'kokiriJump', 'masterJump', 'giantJump', 'kokiriSpin', 'masterSpin', 'giantSpin'], fallback: 'kokiriSlash' },
+    swordSpin: { hit: ['kokiriSpin', 'masterSpin', 'giantSpin'], fallback: 'kokiriSpin' },
     goronPunch: { hit: ['hammer', 'hammerJump'] },
     fireArrow: { hit: ['fireArrow', 'fireMagic'], fallback: 'fireArrow' },
     horse: 'giantSlash', thrownObject: 'stick',
@@ -2315,6 +2325,11 @@ type ClearTagCall = { paramsAt: number; call: number; fields: readonly number[];
 type ClearTagCaller = { actorId: number; crc32: number; sites: readonly ClearTagCall[] };
 
 const CLEAR_TAG_CALLERS: readonly ClearTagCaller[] = [
+  {
+    actorId: 0x19, crc32: 0xc7d00627, sites: [
+      { paramsAt: 0x320c, call: 0x324c, fields: [0x3204, 0x3208, 0x322c] },
+    ]
+  },
   {
     actorId: 0x21d, crc32: 3994638374, sites: [
       { paramsAt: 0x494c, call: 0x4968, fields: [0x492c, 0x493c, 0x4944] },

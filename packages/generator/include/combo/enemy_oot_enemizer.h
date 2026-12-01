@@ -3,6 +3,8 @@
 
 #include <combo.h>
 
+#define OOT_SHOPNUTS_COMBAT_PARAMS 0x4000
+
 int comboOotEnemizerCanSpawn(PlayState*, const ActorEntry*);
 int comboEnemyActorPlacementKey(Actor*, PlayState*, u32*);
 void comboOotEnemizerResetLizalfos(void);
