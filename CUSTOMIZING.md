@@ -65,6 +65,7 @@ More reference notes live in `docs/custom/`:
 - [pranks.md](docs/custom/pranks.md): Host Pranks for 1v1 (Custom > Versus): the host code and host menu, the Comedy pranks (Hey! Listen! voice, Custom Sky pictures, Navi Message), the module that keeps them out of the nearly full MM code area, how they stay out of the spoiler log, and how to add a prank.
 - [elegy-hints.md](docs/custom/elegy-hints.md): Elegy Statue Hints (Custom > General): the item list an Elegy statue offers, the ROM table the generator writes, the tiny payload spawn hook, and the overlay actor that runs the talk.
 - [code-space.md](docs/custom/code-space.md): the payload (each game's resident code) and its limit, measuring it (`scripts/payload-usage.py`), the item names moved to the ROM, and where new features should go instead.
+- [payload-emu.md](docs/custom/payload-emu.md): checking game text without playing: `scripts/payload-emu/` runs the payload's compiled code out of a ROM in a CPU emulator, and `item_names.py` writes every text that names an item, for every item, so two builds can be diffed.
 - [cloud-toolchain.md](docs/custom/cloud-toolchain.md): building with the app's exact compiler in a cloud session (`scripts/cloud-toolchain.sh`), and generating seeds there.
 - [enemy-shuffle-preview.md](docs/custom/enemy-shuffle-preview.md): the test branch with upstream's enemy randomizer preview: what the fork had to change (Pot God actor id, OoT memory layout, MM code size), how to re-merge upstream's newer preview commits, and what to test.
 

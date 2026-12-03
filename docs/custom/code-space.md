@@ -41,6 +41,10 @@ How it is wired:
 - `lib/combo/patch-build/index.ts` adds that file to the ROM, uncompressed, at `COMBO_VROM_ITEM_NAMES`
   (`include/combo/defs.h`: OoT `0xf1400000`, MM `0xf1500000`).
 
+Checked on 2026-12-03 without playing (`payload-emu.md`): the text code of the builds before and after, run out of the
+same seeds' ROMs, wrote every item-naming text the same for every item in both games, and the ROM tables are the old
+names byte for byte. Printing a name now uses about 544 bytes of the game thread's stack (was 88).
+
 ## What is left, and what was ruled out
 
 - The rest of the strings are small (MM about 10 KB in all, the biggest being the pause menu's, drawn every frame).

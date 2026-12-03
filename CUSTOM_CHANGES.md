@@ -4,6 +4,14 @@ Every change made in this fork, newest first. Each entry says where the change s
 
 <!-- new entries go below this line -->
 
+## 2026-12-03: Item names in text boxes checked for every item, and a tool to check game text without playing
+
+- Where in the app: nowhere (a developer tool and a check; nothing in the game changes)
+- What it does: `scripts/payload-emu/` runs the game's own compiled text code, straight out of a generated ROM, in a CPU emulator, and `item_names.py` uses it to write every text that names an item, for every item in both games: the name with every text flag, hint importance and config, other worlds, cloaked items and sender names, the item get box, shop boxes, OoT fishing, the Elegy statue list and every gossip hint of the seed. Run on the same seeds built before and after the item names moved to the ROM (2026-12-01): every one of about 125,000 texts per game per seed came out byte for byte the same, on a single-player seed and on both players of a 2-player seed with enemy shuffle. The ROM name tables are the old names exactly. The only difference is item ids outside the table (0 and 1,010), where the old code crashed and the new one prints nothing
+- Not checked by this (needs the game): the game's own DMA thread and caches, and how the box is drawn. The ROM reading path is the one the Elegy list, enemy data and music names already use in game
+- For later additions: to check a change to text without playing, build and generate the same seed before and after, `dump` both and `diff` them. How: `docs/custom/payload-emu.md`
+- Files: `scripts/payload-emu/emu.py` (new), `scripts/payload-emu/rom.py` (new), `scripts/payload-emu/item_names.py` (new), `docs/custom/payload-emu.md` (new), `docs/custom/code-space.md`, `CUSTOMIZING.md`
+
 ## 2026-12-01: More game code space: item names moved to the ROM
 
 - Where in the app: nowhere (no setting; every seed gets it, and the game plays and reads the same)
