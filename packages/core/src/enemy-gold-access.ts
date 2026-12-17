@@ -255,7 +255,7 @@ export const ENEMY_GOLD_ACCESS: Readonly<Record<string, readonly { expectedRule:
     { 'expectedRule': 'gs && (can_use_sword || has_ranged_weapon || has_explosives || can_use_sticks || can_use_din)', 'access': 'gs' },
   ],
   'oot/Fire Temple GS Scarecrow Top': [
-    { 'expectedRule': 'gs && (can_hookshot || (climb_anywhere && (has_ranged_weapon || has_explosives || can_use_din)))', 'access': '(gs) && (can_hookshot || climb_anywhere)' },
+    { 'expectedRule': 'gs && (can_collect_distance || has_ranged_weapon || has_explosives || can_use_din)', 'access': 'gs' },
   ],
   'oot/Forest Temple GS Entrance': [
     { 'expectedRule': 'gs && (has_ranged_weapon || has_explosives || can_use_din)', 'access': 'gs' },
@@ -295,7 +295,7 @@ export const ENEMY_GOLD_ACCESS: Readonly<Record<string, readonly { expectedRule:
     { 'expectedRule': 'gs && (can_collect_distance || climb_anywhere)', 'access': '(gs) && (can_collect_distance || climb_anywhere)' },
   ],
   'oot/Jabu-Jabu GS Water Switch': [
-    { 'expectedRule': 'gs', 'access': 'gs' },
+    { 'expectedRule': 'gs && (can_collect_distance || can_swim || has_hover_boots || climb_anywhere || air_movement)', 'access': '$RULE' },
   ],
   'oot/Jabu-Jabu GS Near Boss': [
     { 'expectedRule': 'gs', 'access': 'gs' },
@@ -356,7 +356,7 @@ export const ENEMY_GOLD_ACCESS: Readonly<Record<string, readonly { expectedRule:
     },
   ],
   'oot/Water Temple GS River': [
-    { 'expectedRule': 'gs && has_iron_boots', 'access': 'gs && has_iron_boots' },
+    { 'expectedRule': 'gs && has_iron_boots && can_hookshot', 'access': '$RULE' },
   ],
   'oot/Water Temple GS Cage': [
     { 'expectedRule': 'gs && can_use_sword_or_sticks', 'access': 'gs && can_use_sword_or_sticks' },
@@ -478,8 +478,8 @@ export const ENEMY_GOLD_ACCESS: Readonly<Record<string, readonly { expectedRule:
   ],
   'oot/MQ Shadow Temple GS Pre-Boss': [
     {
-      'expectedRule': 'gs && has_lens && (hookshot_anywhere || glitch_megaflip || ((climb_anywhere || has_hover_boots) && (has_ranged_weapon || has_explosives || can_use_din)))',
-      'access': 'gs && has_lens && (hookshot_anywhere || glitch_megaflip || climb_anywhere || has_hover_boots)',
+      'expectedRule': 'gs && has_lens && (hookshot_anywhere || glitch_megaflip || ((climb_anywhere || air_movement || has_hover_boots) && (has_ranged_weapon || has_explosives || can_use_din)))',
+      'access': 'gs && has_lens && (hookshot_anywhere || glitch_megaflip || climb_anywhere || air_movement || has_hover_boots)',
     },
   ],
   'oot/MQ Spirit Temple GS Sun Block Room': [
@@ -504,10 +504,7 @@ export const ENEMY_GOLD_ACCESS: Readonly<Record<string, readonly { expectedRule:
     { 'expectedRule': 'gs && can_collect_distance', 'access': 'gs && can_collect_distance' },
   ],
   'oot/MQ Water Temple GS Three Torch': [
-    {
-      'expectedRule': 'gs && event(WATER_MQ_THREE_TORCH_ROOM_GATE) && (scarecrow_hookshot || has_hover_boots || hookshot_anywhere || climb_anywhere)',
-      'access': 'gs && event(WATER_MQ_THREE_TORCH_ROOM_GATE) && (scarecrow_hookshot || has_hover_boots || hookshot_anywhere || climb_anywhere)',
-    },
+    { 'expectedRule': 'gs', 'access': '$RULE' },
   ],
   'oot/MQ Water Temple GS Side Loop': [
     { 'expectedRule': 'gs && can_damage_skull', 'access': 'gs' },

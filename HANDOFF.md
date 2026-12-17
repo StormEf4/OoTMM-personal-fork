@@ -101,7 +101,7 @@ Nothing above has been tested in game by Claude (no ROMs). Elijah tests on his m
 4. **Pot God extras:** no recorded "OH GOD!" voice (text box + vanilla screams), no kneeling animation. Only one arena exists (`BOSS_KIT_ARENA_HELLFIRE`); the kit is ready for more bosses.
 5. **Transformation masks (OoT)**, from `docs/custom/transform-masks.md`: phases 3-5 not done (Zora fins / Deku bubble, Goron roll / pound, Zora swim / barrier, Deku hops, instruments); punches hit on Link's left; OoT sounds; leg IK uses OoT adult values; logic uses no form abilities.
 6. **Fierce Deity (OoT)** unverified items and ideas: `docs/custom/fierce-deity.md` (segment 04 references, transformation flash, keeping the form across scenes).
-7. Upstream was last synced on 2026-11-25 (upstream `b127286`). How to sync: `docs/custom/upstream-sync.md`.
+7. Upstream `master` was last synced on 2026-12-17 (upstream `d1f831d`; before that 2026-11-30, `e0048f5`, with the enemy preview re-merge). How to sync: `docs/custom/upstream-sync.md`.
 
 ## 8. What the new account needs besides the GitHub repo
 

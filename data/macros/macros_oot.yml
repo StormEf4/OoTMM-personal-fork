@@ -438,6 +438,7 @@
 "soul_npc(x)": "(!setting(soulsNpcOot)) || has(x)"
 "soul_misc(x)": "(!setting(soulsMiscOot)) || has(x)"
 "soul_animal(x)": "(!setting(soulsAnimalOot)) || has(x)"
+"air_movement": "setting(mmStyleAirMovementOot)"
 "climb_anywhere": "setting(climbMostSurfacesOot, logical)"
 "hookshot_anywhere": "can_hookshot && (setting(hookshotAnywhereOot, logical) || magic_hookshot)"
 "longshot_anywhere": "can_longshot && (setting(hookshotAnywhereOot, logical) || magic_hookshot)"
