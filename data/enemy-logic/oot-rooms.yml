@@ -503,7 +503,7 @@
   rules:
     - section: locations
       key: "Water Temple Map"
-      expectedRule: "soul_enemy(SOUL_ENEMY_SPIKE)"
+      expectedRule: "can_kill_spike_enemies"
       enemyRule: "can_clear_room(WATER_TEMPLE_MAP_CHEST)"
       template: "$ENEMY"
       selectors:
