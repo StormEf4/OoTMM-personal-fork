@@ -1,7 +1,8 @@
 # Game code space
 
-Each game has a fixed block of RAM for the randomizer's own code and data, the payload: 0x90000 bytes for OoT and
-0x80000 for MM (`PAYLOAD_SIZE` in `include/combo/defs.h`). Everything resident counts, zero-filled variables (`.bss`)
+Each game has a fixed block of RAM for the randomizer's own code and data, the payload: 753,568 bytes for OoT (since
+the 2026-12-17 re-merge of upstream's enemy preview, which takes room from OoT's audio heap) and 0x80000 for MM
+(`PAYLOAD_SIZE` in `include/combo/defs.h`). MM's ends where its frame buffer starts, so it can't grow. Everything resident counts, zero-filled variables (`.bss`)
 included. Over the limit, the app build stops ("mm payload exceeds its reserved 512 KiB"). The app build log and
 every Release build print `Payload oot:` and `Payload mm:` with the room left. History of the numbers:
 `upstream-sync.md` (Code space).
@@ -19,7 +20,25 @@ python3 scripts/payload-usage.py mm --symbols   # biggest functions and variable
 It relinks the game with a linker map and adds up what lands in the payload. Strings the linker merges
 (`.rodata.str*`) all show under one file; `readelf -S` on the object files splits them.
 
-## Item names (2026-12-01)
+## The Versus module (2026-12-17)
+
+Upstream's enemy preview `1bff33a` put MM 4,120 bytes over the limit. The Rupee Sabotage Shop (2.8 KB) and the Fairy
+Companion's drawing (2.4 KB) moved out of the payload into the module the Host Pranks already used
+(`src/common/ovl/actors/Custom_Pranks/`, loaded by `src/common/pranks.c`, see `pranks.md`). The payload keeps only what
+the generator patches (`SABOTAGE_CONFIG`, `FAIRY_STYLE`, `PRANKS_INFO`), the Versus page order and a 5-entry call
+table. MM went from 528,408 (over) to 523,224 (1,064 free); the module is about 14 KB in each game, loaded into the
+fork's heap only when pranks, the shop or a Fairy Companion style is on. Every seed has it, because the Fairy Companion
+is a cosmetic picked after the seed is made.
+
+What was looked at and left: MM's Giant's Mask (5.8 KB of C plus 1.6 KB of hooks) is the biggest fork block, but
+about 60 asm entry points call into it from the player code, so a module would need a call table for each. The rest of
+the fork's MM code is a few hundred bytes per feature.
+
+## Item names (2026-12-01; upstream's own version since 2026-12-17)
+
+Since the 2026-12-17 re-merge, upstream keeps the names in the ROM too (`ItemNameBank`: an offset table and each
+name once, at `COMBO_VROM_ITEM_NAMES` `0xf00c0000` / `0xf0180000`), and its version replaced the fork's described
+below. `scripts/payload-emu/item_names.py` reads both formats.
 
 The names of all 1,009 items ("the Hookshot", ...) were resident in both games, about 22 KB each, though they are
 only read when a text box names an item. They now live in a ROM file per game, 64 bytes per item
@@ -55,6 +74,6 @@ names byte for byte. Printing a name now uses about 544 bytes of the game thread
   conflict on every re-merge of its preview.
 - Compiler flags: the payload is already `-Os` with `--gc-sections`. `-fno-jump-tables` saved only 668 bytes on
   `text.c`; `-mno-check-zero-division` would change what a division by zero does, so it is not used.
-- New fork features should stay out of the payload when they can: a module loaded on demand (Host Pranks,
-  `pranks.md`), an overlay actor (Elegy Statue Hints), textures in the custom keep (`fairy-cosmetics.md`), or a ROM
+- New fork features should stay out of the payload when they can: the Versus module, loaded on demand (Host Pranks,
+  Sabotage Shop, Fairy Companion: `pranks.md`; a new feature there checks its own setting), an overlay actor (Elegy Statue Hints), textures in the custom keep (`fairy-cosmetics.md`), or a ROM
   file read by offset (the item names above, the Elegy hint table).
