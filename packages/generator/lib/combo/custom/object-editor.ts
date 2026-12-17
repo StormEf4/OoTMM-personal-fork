@@ -21,8 +21,8 @@ export class ObjectEditor {
   private bbMax = [-Infinity, -Infinity, -Infinity];
 
   constructor(
-      private readonly segOut: number,
-      private readonly outBase: number = 0,
+    private readonly segOut: number,
+    private readonly outBase: number = 0,
   ) {
   }
 
@@ -249,7 +249,7 @@ export class ObjectEditor {
     if (!data)
       return addr;
     const newData = new Uint8Array(data);
-    const newLimbs = this.processSkeletonLimbsAddr(bufReadU32BE(data, 0), bufReadU8(data, 0x08));
+    const newLimbs = this.processSkeletonLimbsAddr(bufReadU32BE(data, 0), bufReadU8(data, 0x04));
     bufWriteU32BE(newData, 0, newLimbs);
     return this.emitData(newData);
   }
@@ -442,10 +442,6 @@ export class ObjectEditor {
     if (seenAddr !== undefined) {
       return seenAddr;
     }
-    /* copy() must use the same append base as processList()/emitData().
-     * Equipment cosmetics append imported texture/palette/matrix data to an
-     * existing Link object; without outBase here, those commands point near
-     * the beginning of the object instead of at the appended bytes. */
     const newAddr = (this.outBase + this.outSize) | (this.segOut << 24);
     this.outSize += sub.length;
     this.out.push(sub);

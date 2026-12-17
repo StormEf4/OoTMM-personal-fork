@@ -1,6 +1,7 @@
 #include <combo.h>
 #include <combo/enemy_native.h>
 #include <combo/enemy_ground.h>
+#include <combo/enemy_placement.h>
 #if defined(GAME_MM)
 #include <combo/enemy_flight.h>
 #endif
@@ -15,7 +16,8 @@ static Actor* sFighterSelected;
 #define FIGHTER_READY 0x80b41b58
 #define FIGHTER_RESTORE 0x800c6894
 #define NativeFighterSpawnEntry ((Actor* (*)(ActorContext*, ActorEntry*, PlayState*))0x800255c4)
-typedef struct {
+typedef struct
+{
     Actor actor;
     Vec3s parts[10];
     SkelAnime skeleton;
@@ -33,6 +35,30 @@ typedef struct {
 } NativeFighter;
 _Static_assert(__builtin_offsetof(NativeFighter, spin) == 0x302, "fighter spin");
 _Static_assert(__builtin_offsetof(NativeFighter, color) == 0x306, "fighter color");
+
+HideoutGuardState EnDaiku_GuardState(PlayState* play, Actor* carpenter)
+{
+    HideoutGuardState state = comboEnemyHideoutGuardState(play, carpenter);
+    if (state != HIDEOUT_GUARD_VANILLA)
+        return state;
+    NativeFighter* guard = (NativeFighter*)ActorFind(&play->actorCtx, ACTOR_EN_GELDB, ACTORCAT_ENEMY);
+    if (!guard)
+        return HIDEOUT_GUARD_DEFEATED;
+    return guard->invisible ? HIDEOUT_GUARD_WAITING : HIDEOUT_GUARD_FIGHTING;
+}
+
+static void hideoutGuardDefeated(NativeFighter* guard)
+{
+    if (gPlay->sceneId == SCE_OOT_THIEVES_HIDEOUT && guard->keyFlag && guard->actor.room == gPlay->roomCtx.curRoom.num)
+        Flags_SetClearPermanent(gPlay, guard->actor.room);
+    ((void (*)(NativeFighter*))actorAddr(FIGHTER_ID, 0x80b44eb4))(guard);
+}
+
+PATCH_CALL(0x80b43e58, hideoutGuardDefeated);
+PATCH_VROM_U32(0xec19ec, 0);
+PATCH_CALL(0x80b452a8, hideoutGuardDefeated);
+PATCH_VROM_U32(0xec1ac8, 0);
+EXPORT_SYMBOL(ENEMY_NATIVE_FIGHTER_HIDEOUT_DEFEAT_V1, hideoutGuardDefeated);
 
 static const Color_RGBA8 kFighterColors[] = {
     { 140, 0, 0, 255 },
@@ -83,7 +109,8 @@ static void fighterDraw(Actor* actor, PlayState* play)
 #define FIGHTER_READY 0x80b872a4
 #define FIGHTER_RESTORE 0x801a2ed8
 #define NativeFighterSpawnEntry ((Actor* (*)(ActorContext*, ActorEntry*, PlayState*))0x800bb2d0)
-typedef struct {
+typedef struct
+{
     Actor actor;
     void* validate;
     SkelAnime skeleton;
@@ -196,7 +223,7 @@ static void fighterUpdate(Actor* actor, PlayState* play)
     sFighterSelected = actor;
 #if defined(GAME_MM)
     NativeFighter* fighter = (NativeFighter*)actor;
-    if (fighter->action == 1 && (actor->xzDistToPlayer > 600.f || fabsf(actor->yDistanceFromLink) >= 50.f))
+    if (fighter->action == 1 && !comboEnemyCanEngage(actor->xzDistToPlayer <= 600.f && fabsf(actor->yDistanceFromLink) < 50.f))
         fighter->lookTimer = 2;
 #endif
     update(actor, play);

@@ -6,13 +6,14 @@ import type { DecompressedRoms } from '../decompress';
 import type { PatchGroup } from './group';
 
 import { GAMES } from '@ootmm/data';
-import { Monitor, enemyMemoryBuildBounds } from '@ootmm/core';
+import { Monitor, enemyMemoryBuildBounds, OOT_FORM_BANKS, OOT_FORM_ACTORS, ootFormMemory } from '@ootmm/core';
 import { isEntranceShuffle } from '@ootmm/logic';
-import { CONFIG } from '../config';
+import { CONFIG, PAYLOAD_LAYOUT } from '../config';
 import { Patcher } from './patcher';
 import { Patchfile } from './patchfile';
 import { patchRandomizer } from '../randomizer';
 import { patchEnemies } from '../randomizer/enemies';
+import { toU16Buffer } from '../util';
 import { bufReadU16BE, bufReadU32BE, bufWriteU32BE } from '../util/buffer';
 import { FileResolver } from '../file-resolver';
 import { archiveEnemyPort } from '../enemies/overlay';
@@ -64,11 +65,14 @@ function asmPatchGroups(world: LogicResultWorld, settings: Settings) {
     OOT_AGELESS_CHILD_TRADE: settings.agelessChildTrade,
     OOT_BLUE_FIRE_ARROWS: settings.blueFireArrows,
     OOT_SUNLIGHT_ARROWS: settings.sunlightArrows,
+    ER_DOORS: settings.erDoors !== 'none',
+    ER_DOORS_MIX_ROOMS: settings.erDoors === 'ownDungeon' && settings.erDoorsMixRooms,
+    OOT_PERSISTENT_SPIRIT_MIRRORS: settings.erDoors !== 'none' || world.roomPresets?.has('PRESET_SPIRIT_MIRRORS') === true,
     ER: isEntranceShuffle(settings),
     OOT_SILVER_RUPEE_SHUFFLE: settings.silverRupeeShuffle !== 'vanilla',
     OOT_FREE_SCARECROW: settings.freeScarecrowOot,
     MM_FREE_SCARECROW: settings.freeScarecrowMm,
-    MM_LENIENT_SPIKES: settings.lenientSpikes,
+    LENIENT_SPIKES: settings.lenientSpikes,
     OOT_CHEST_GAME_SHUFFLE: settings.smallKeyShuffleChestGame !== 'vanilla',
     MM_CLIMB_MOST_SURFACES: settings.climbMostSurfacesMm,
     NO_BROKEN_ACTORS: !settings.restoreBrokenActors,
@@ -98,6 +102,8 @@ function asmPatchGroups(world: LogicResultWorld, settings: Settings) {
     MM_CS_GOMESS: settings.cutsceneIntroGomess,
     MM_CS_TWINMOLD: settings.cutsceneIntroTwinmold,
     MM_CS_MAJORA: settings.cutsceneIntroMajora,
+    OOT_ENEMY_SHUFFLE: settings.games !== 'mm' && (settings.enemyShuffleOot || settings.enemyShuffleOotMinibossOnly),
+    MM_ENEMY_SHUFFLE: settings.games !== 'oot' && (settings.enemyShuffleMm || settings.enemyShuffleMmMinibossOnly),
     CUSTOM_PRANKS: settings.pranks, /* Fork: Host Pranks */
   };
   const keys = Object.keys(groups) as PatchGroup[];
@@ -137,21 +143,27 @@ export async function buildPatchfiles(args: BuildPatchfileIn): Promise<Patchfile
         patchedFiles.add(f);
       }
       /* Pack the payload */
+      const layout = PAYLOAD_LAYOUT[game];
       const payload = await fileResolver.fetch(`${game}_payload.bin`);
-      if (payload.length > (game === 'oot' ? 0x90000 : 0x80000)) { /* Fork: OoT payload is 0x90000 (include/combo/defs.h) */
+      if (payload.length > layout.maxSize) {
         throw new Error(`Payload too large ${game}`);
       }
-      const payloadVrom = game === 'oot' ? 0xf0000000 : 0xf0100000;
-      const payloadVram = game === 'oot' ? 0x80400000 : 0x80700000; /* TODO: Codegen this */
+      const payloadVrom = layout.vrom;
+      const payloadVram = layout.vram;
       const payloadVramEnd = payloadVram + payload.length;
       p.addNewFile({ name: `${game}/payload`, vrom: payloadVrom, vram: { [game]: [payloadVram, payloadVramEnd] }, data: payload, compressed: false });
-      /* Fork: the item names, read one at a time by the game (COMBO_VROM_ITEM_NAMES, docs/custom/code-space.md) */
+
       const itemNames = await fileResolver.fetch(`${game}_item_names.bin`);
-      p.addNewFile({ name: `${game}/item_names`, vrom: game === 'oot' ? 0xf1400000 : 0xf1500000, data: itemNames, compressed: false });
+      if (itemNames.length > layout.itemNamesMaxSize || payloadVrom + payload.length > layout.itemNamesVrom)
+        throw new Error(`Payload/item-name VROM overlap ${game}`);
+      p.addNewFile({ name: `${game}/item_names`, vrom: layout.itemNamesVrom, data: itemNames, compressed: false });
 
       /* Handle extra overlays */
       const allOverlays = await fileResolver.glob(/ovl\/(oot|mm)\/.+\.zovlx$/);
       const overlays = allOverlays.filter((f) => f.startsWith(`ovl/${game}`));
+      const formMemory = ootFormMemory(args.settings, 2);
+      const formBanks = new Uint8Array(4 * 32);
+      const foundFormBanks = new Set<number>();
       const actorSlots = new Map<number, string>();
       for (const ov of overlays) {
         /* Resolve and inject the new overlay */
@@ -169,8 +181,27 @@ export async function buildPatchfiles(args: BuildPatchfileIn): Promise<Patchfile
             profile < 0 || profile % 4 || profile + 32 > data.length || bufReadU32BE(data, profile + 12) > bound.instance)
             throw Error(`Enemy memory facts need refreshing after overlay growth: ${ov}`);
         }
-        /* Fork: the Host Pranks module is only in seeds with pranks */
-        if (type === OVL_TYPE_PRANKS && !args.settings.pranks) continue;
+        const formBank = game === 'oot' ? OOT_FORM_BANKS.findIndex(bank =>
+          ov === `ovl/oot/oot_ovl_Form_Strike_${bank.name}.zovlx`) : -1;
+        const formActor = game === 'oot' ? OOT_FORM_ACTORS.find(actor => formBank >= 0
+          ? actor.id === 0x7e : ov === `ovl/oot/oot_ovl_${actor.name}.zovlx`) : undefined;
+        if (formActor) {
+          const profile = bufReadU32BE(header, 8) - vramStart;
+          const limit = formBank >= 0 ? OOT_FORM_BANKS[formBank].bytes : formActor.overlay;
+          if (type !== 1 || bufReadU32BE(header, 4) !== formActor.id ||
+            profile < 0 || profile % 4 || profile + 32 > data.length || bufReadU16BE(data, profile) !== formActor.id ||
+            bufReadU32BE(data, profile + 12) > formActor.instance || vramEnd <= vramStart ||
+            vramEnd - vramStart > limit || data.length > limit)
+            throw Error('Refresh OoT form memory bounds for ' + ov);
+          if (formBank >= 0) {
+            foundFormBanks.add(formBank);
+            if (!formMemory.enabled[formBank])
+              continue;
+            if (OOT_FORM_BANKS[formBank].name === 'Goron' && groups.includes('LENIENT_SPIKES')) {
+              p.addSymbolPatch('GORON_SPIKE_PARAMS', toU16Buffer([0x1000, 0, 0]));
+            }
+          }
+        }
         let vromStart: number;
         if (type === 0x04 || type === 0x05) {
           vromStart = archiveEnemyPort(p, game, bufReadU32BE(header, 0x04), data);
@@ -183,13 +214,15 @@ export async function buildPatchfiles(args: BuildPatchfileIn): Promise<Patchfile
           ovlAddr += data.length;
         }
         const vromEnd = vromStart + data.length;
+        /* Fork: the Versus module (Host Pranks, Rupee Sabotage Shop, Fairy Companion) is in every seed: the Fairy Companion is a cosmetic */
         if (type === OVL_TYPE_PRANKS) {
           patchPranksModule(p, game, args.settings, [vromStart, vromEnd, vramStart, vramEnd, bufReadU32BE(header, 0x08)], args.prankSkies?.length ?? 0);
         }
         if (type === 0x05) {
           const profile = bufReadU32BE(header, 8) - vramStart;
           if (!ov.endsWith('_ovl_Enemy_Soul_Preview.zovlx') || profile < 0 || profile + 32 > data.length ||
-            bufReadU16BE(data, profile) !== 0x3ff) throw Error('Invalid soul preview module');
+            bufReadU16BE(data, profile) !== 0x3ff)
+            throw Error('Invalid soul preview module');
           p.meta.enemySoulPreviewModules ??= {};
           p.meta.enemySoulPreviewModules[game] = [vromStart, data.length, vramStart, vramEnd - vramStart, profile, 0, CRC32.buf(data) >>> 0];
         }
@@ -207,11 +240,19 @@ export async function buildPatchfiles(args: BuildPatchfileIn): Promise<Patchfile
           /* Actor */
           const actorId = bufReadU32BE(header, 0x04);
           const vramInit = bufReadU32BE(header, 0x08);
+          if (formBank >= 0) {
+            const at = formBank * 32;
+            [vromStart, vromEnd, vramStart, vramEnd, 0, vramInit].forEach((word, i) =>
+              bufWriteU32BE(formBanks, at + i * 4, word));
+            continue;
+          }
           const previous = actorSlots.get(actorId);
-          if (previous) throw new Error('Duplicate actor overlay slot: ' + previous + ' and ' + ov);
+          if (previous)
+            throw new Error('Duplicate actor overlay slot: ' + previous + ' and ' + ov);
           actorSlots.set(actorId, ov);
           const gomessBat = ov.endsWith('_ovl_Enemy_GomessBat.zovlx');
           const composerPoe = ov.endsWith('_ovl_Enemy_Poe_Composer.zovlx');
+          const bossSpawn = /_ovl_Enemy_(BossRemains|OdolwaBug|BigOcto)\.zovlx$/.test(ov);
           const profileOffset = vramInit - vramStart;
           if (gomessBat && (profileOffset < 0 || profileOffset + 32 > data.length ||
             bufReadU16BE(data, profileOffset) !== actorId))
@@ -232,7 +273,7 @@ export async function buildPatchfiles(args: BuildPatchfileIn): Promise<Patchfile
           /* Delete the old overlay if possible */
           const oldHeader = rom.subarray(gc.actorsOvlAddr + actorId * 0x20, gc.actorsOvlAddr + actorId * 0x20 + 0x20);
           const oldVramStart = bufReadU32BE(oldHeader, 0x08);
-          if ((gomessBat || composerPoe || ov.endsWith('_ovl_Enemy_Poe_Encounter.zovlx') || ov.startsWith('ovl/mm/mm_ovl_Standalone_')) && (oldVramStart || bufReadU32BE(oldHeader, 0x14)))
+          if ((bossSpawn || gomessBat || composerPoe || ov.endsWith('_ovl_Enemy_Poe_Encounter.zovlx') || ov.startsWith('ovl/mm/mm_ovl_Standalone_')) && (oldVramStart || bufReadU32BE(oldHeader, 0x14)))
             throw new Error('Standalone enemy overlay requires an unused actor slot: ' + ov);
           if (oldVramStart !== 0) {
             const oldFile = args.addresses[game].fileFromRAM(oldVramStart);
@@ -299,6 +340,45 @@ export async function buildPatchfiles(args: BuildPatchfileIn): Promise<Patchfile
         }
       }
 
+      if (game === 'oot') {
+        if (foundFormBanks.size !== OOT_FORM_BANKS.length || actorSlots.has(0x7e) ||
+          bufReadU32BE(rom, gc.actorsOvlAddr + 0x7e * 32 + 20))
+          throw Error('Missing form combat bank or occupied OoT combat slot');
+        for (const actor of formMemory.actors) {
+          if (!actor.count || actor.id === 0x7e)
+            continue;
+          if (actor.id === 0x56) {
+            const entry = gc.actorsOvlAddr + actor.id * 32;
+            const lo = bufReadU32BE(rom, entry + 8);
+            const offset = bufReadU32BE(rom, entry + 20) - lo;
+            const address = bufReadU32BE(rom, entry) + offset;
+            if (actorSlots.has(actor.id) || bufReadU32BE(rom, entry + 12) - lo !== actor.overlay ||
+              bufReadU16BE(rom, address) !== actor.id || bufReadU32BE(rom, address + 12) !== actor.instance)
+              throw Error('Refresh the OoT dropped nut impact budget');
+          } else if (!actorSlots.get(actor.id)?.endsWith('_ovl_' + actor.name + '.zovlx')) {
+            throw Error('Missing OoT form actor ' + actor.name);
+          }
+        }
+        const limits = new Uint8Array(formMemory.actors.length * 8);
+        const view = new DataView(limits.buffer);
+        formMemory.actors.forEach((actor, i) => {
+          [actor.id, actor.count, actor.overlayCharge, actor.instanceCharge].forEach((word, j) =>
+            view.setUint16(i * 8 + j * 2, word));
+        });
+        const capacity = new Uint8Array(4);
+        bufWriteU32BE(capacity, 0, formMemory.bankBytes);
+        if (formMemory.bankBytes) {
+          const pointer = new Uint8Array(4);
+          bufWriteU32BE(pointer, 0, ovlAddr);
+          p.addNewFile({ name: 'oot/form_combat_banks', vrom: ovlAddr, data: formBanks, compressed: false });
+          ovlAddr += formBanks.length;
+          p.addSymbolPatch('OOT_FORM_BANK_TABLE', pointer);
+        }
+        p.addSymbolPatch('OOT_FORM_BANK_BYTES', capacity);
+        p.addSymbolPatch('OOT_FORM_ATTACK_SLOTS', Uint8Array.of(0, formMemory.attackSlots));
+        p.addSymbolPatch('OOT_FORM_ACTOR_RESERVES', limits);
+      }
+
       /* Remove some useless files */
       for (const f of REMOVED_FILES) {
         p.removedFiles.push(f);
@@ -329,7 +409,8 @@ export async function buildPatchfiles(args: BuildPatchfileIn): Promise<Patchfile
       const sites = [];
       for (let addr = start; addr < end; addr += 4) {
         const file = args.addresses[game].fileFromRAM(addr);
-        if ((bufReadU32BE(rom, file.addr) >>> 0) === oldJal) sites.push(file);
+        if ((bufReadU32BE(rom, file.addr) >>> 0) === oldJal)
+          sites.push(file);
       }
       if (sites.length !== 2) {
         throw new Error(`Expected 2 native Actor_Draw calls in ${game}, got ${sites.length}`);
@@ -340,6 +421,15 @@ export async function buildPatchfiles(args: BuildPatchfileIn): Promise<Patchfile
         p.addPatch(site.name, site.offset, instr);
         patchedFiles.add(site.name);
       }
+    }
+
+    if (GAMES.some(game => p.symbols[game].has('DEBUG_WARP_TABLE'))) {
+      const vrom = 0xd9008000;
+      const data = await fileResolver.fetch('debug_warps.bin');
+      p.addNewFile({ name: 'debug/warps', vrom, data, compressed: false });
+      const pointer = new Uint8Array(4);
+      bufWriteU32BE(pointer, 0, vrom);
+      p.addSymbolPatch('DEBUG_WARP_TABLE', pointer);
     }
 
     patchPrankSkies(p, args.settings, args.prankSkies ?? []);

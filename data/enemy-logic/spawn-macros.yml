@@ -1,745 +1,410 @@
+# Each quoted name defines a group or a condition you can reuse in spawn-encounters.yml.
+# To add an enemy to a group, copy a line with its game and change the actor name.
+# For example, this group would match Keese from either game.
+# "all-keese":
+#   - { game: oot, actor: Keese }
+#   - { game: mm, actor: Keese }
+#
+# Use enemy names from defs/enemy-actors.yml and scene names from defs/scenes.yml.
+# A list matches any entry. "all" requires every entry, and "not" excludes a match.
+# A game and actor together match all forms of that enemy. Add params to select a specific form.
+# An actor ID comparison uses the number for that name, even if the game is different.
+# A source.key or target.key comparison uses the specific form listed in defs/enemy-actors.yml.
+# The source is the original enemy. The target is its proposed replacement.
+
+# Habitats and enemy groups
 "all-enemies": true
 
-"flying":
-  habitat: air
+"flying": { habitat: air }
 
-"water":
-  habitat: underwater
+"water": { habitat: underwater }
 
-"water-surface":
-  habitat: water-surface
+"water-surface": { habitat: water-surface }
 
 "aquatic":
-  any:
-    - water
-    - water-surface
+  - water
+  - water-surface
 
 "stationary":
-  any:
-    - game: oot
-      actor:
-        - 14
-        - 85
-        - 96
-        - 138
-    - game: mm
-      actor:
-        - 8
-        - 51
-        - 59
-        - 102
-        - 465
-    - game: mm
-      actor: 301
-      params:
-        - 0
-        - 1
-        - 2
+  - { game: oot, actor: [Octorok, Deku Baba, Deku Scrub, Beamos] }
+  - { game: mm, actor: [Octorok, Deku Baba, Mad Scrub, Mini Baba, Dexihand] }
+  - { game: mm, actor: Bio Baba, params: [0, 1, 2] }
 
 "chest-blockers":
   - stationary
   - large-enemies
-  - { game: mm, actor: [50, 71, 143] }
-  - { game: oot, actor: [84, 199, 289, 402, 405] }
-  - { game: mm, actor: 10, params: [0x7f81, 0x7e81] }
-  - { game: oot, actor: 17, params: [0x7f80, 0x7e80] }
-  - { game: mm, actor: 76, params: [0x7f04, 0x7e04] }
-  - { game: oot, actor: 144, params: [0x7f04, 0x7e04] }
+  - { game: mm, actor: [Armos, Beamos, Freezard] }
+  - { game: oot, actor: [Armos, Withered Baba, Freezard, Hint Scrub, Business Scrub] }
+  # Only the frozen and red-ice forms of Wallmaster and ReDead block chests here.
+  - { game: mm, actor: Wallmaster, params: [0x7f81, 0x7e81] }
+  - { game: oot, actor: Wallmaster, params: [0x7f80, 0x7e80] }
+  - { game: mm, actor: ReDead, params: [0x7f04, 0x7e04] }
+  - { game: oot, actor: ReDead, params: [0x7f04, 0x7e04] }
 
-"club-moblin":
-  game: oot
-  actor: 75
-  params: 2
+"club-moblin": { game: oot, actor: Moblin, params: 2 }
+
+"red-bubbles":
+  - { game: mm, actor: Red Bubble }
+  - all:
+      - { game: oot, actor: Bubble }
+      - { field: target.params, mask: 0x00ff, equals: 0x00fe }
+
+"large-green-bubble":
+  all:
+    - { game: oot, actor: Bubble }
+    - { field: target.params, mask: 0x00ff, equals: 0x00fb }
 
 "large-enemies":
-  - game: mm
-    actor:
-      - 300 # Wart
-      - 655 # Captain Keeta
-      - 101 # Great Bay Gekko
-      - 67 # Gomess
-      - 392 # Eyegore
-  - game: oot
-    actor: 29 # Ground and Flying Peahat
-    params: [0, 65535]
-  - game: mm
-    actor: 20 # Peahat
-    params: 0
+  - { actor: oot/Big Octo (ported) }
+  - { game: mm, actor: [Wart, Captain Keeta, Great Bay Gekko, Gomess, Eyegore] }
+  - { game: oot, actor: Peahat, params: [0, 0xffff] }
+  - { game: mm, actor: Peahat, params: 0 }
   - club-moblin
+  - large-green-bubble
+  - { game: oot, actor: Field Poe, params: 1 }
+  - { game: mm, actor: Big Poe }
+  - { game: mm, actor: Dodongo, params: 1 }
+  - { game: oot, actor: Guay, params: 1 }
+  - { game: mm, actor: Guay, params: 1 }
+  - { game: oot, actor: Leever, params: 1 }
+  - { game: oot, actor: Stalchild, params: [5, 10] }
+  - { game: mm, actor: Leever, params: 0x8000 }
+  - { game: oot, actor: Deku Baba, params: 1 }
+  - { game: mm, actor: Deku Baba, params: 1 }
+  - { game: oot, actor: Skulltula, params: 1 }
+  - { game: mm, actor: Like Like, params: 3 }
   - all:
-      - game: oot
-        actor: 105 # Big Green Bubble
-      - field: target.params
-        mask: 255
-        equals: 251
-  - game: oot
-    actor: 373 # Big Poe
-    params: 1
-  - game: mm
-    actor: 520 # Big Poe
-  - game: mm
-    actor: 11 # Large Dodongo
-    params: 1
-  - game: oot
-    actor: 448 # Mega Guay
-    params: 1
-  - game: mm
-    actor: 241 # Mega Guay
-    params: 1
-  - game: oot
-    actor: 28 # Large Leever
-    params: 1
-  - game: oot
-    actor: 432 # Large Stalchild
-    params: [5, 10]
-  - game: mm
-    actor: 534 # Large Leever
-    params: 32768
-  - game: oot
-    actor: 85 # Large Deku Baba
-    params: 1
-  - game: mm
-    actor: 51 # Large Deku Baba
-    params: 1
-  - game: oot
-    actor: 55 # Big Skulltula
-    params: 1
-  - game: mm
-    actor: 108 # Large Like Like
-    params: 3
-  - all:
-      - game: mm
-        actor: 486 # Large Eeno
-      - field: target.params
-        mask: 1
-        equals: 1
+      - { game: mm, actor: Eeno }
+      - { field: target.params, mask: 0x0001, equals: 1 }
 
-"bio-baba-without-leaf":
-  game: mm
-  actor: 301
-  params:
-    - 1
-    - 4
+"bio-baba-without-leaf": { game: mm, actor: Bio Baba, params: [1, 4] }
 
 "wall-required":
-  any:
-    - game: oot
-      actor: 149
-    - game: mm
-      actor: 80
+  - { game: oot, actor: Skullwalltula }
+  - { game: mm, actor: Skullwalltula }
 
 "ceiling-source":
-  any:
-    - game: oot
-      actor:
-        - 17
-        - 55
-    - game: mm
-      actor:
-        - 10
-        - 36
+  - { game: oot, actor: [Wallmaster, Skulltula] }
+  - { game: mm, actor: [Wallmaster, Skulltula] }
 
 "elevated-source":
-  any:
-    - ceiling-source
-    - wall-required
-    - game: oot
-      actor: 407
-    - game: mm
-      actor:
-        - 356
-        - 541
+  - ceiling-source
+  - wall-required
+  - { game: oot, actor: Gerudo Fighter }
+  - { game: mm, actor: [Boe, Pirate Fighter] }
 
 "preserves-native-height":
-  any:
-    - elevated-source
-    - game: oot
-      actor: 222
+  - elevated-source
+  - { game: oot, actor: Tentacle }
 
-"mandatory-ground":
-  game: mm
-  actor: 330
+"spawn-with-gravity": { game: mm, actor: ChuChu }
 
+# Movement and respawning
 "perched":
-  any:
-    - all:
-        - any:
-            - game: oot
-              actor: 19
-            - game: mm
-              actor: 12
-        - field: target.params
-          mask: 32767
-          oneOf:
-            - 1
-            - 3
-    - all:
-        - game: mm
-          actor: 347
-        - not:
-            field: target.params
-            mask: 128
-            equals: 0
+  - all:
+      - any:
+          - { game: oot, actor: Keese }
+          - { game: mm, actor: Keese }
+      - { field: target.params, mask: 0x7fff, oneOf: [1, 3] }
+  - all:
+      - { game: mm, actor: Bad Bat }
+      - { not: { field: target.params, mask: 0x0080, equals: 0 } }
 
 "respawning":
-  any:
-    - all:
-        - game: oot
-          actor: 199
-        - not:
-            params: 1
-    - all:
-        - game: mm
-          actor: 102
-        - not:
-            params:
-              - 1
-              - 2
-    - all:
-        - game: mm
-          actor: 367
-        - not:
-            field: target.params
-            mask: 32768
-            equals: 0
-    - all:
-        - game: mm
-          actor: 356
-        - not:
-            field: target.params
-            mask: 4
-            equals: 0
+  - all:
+      - { game: oot, actor: Withered Baba }
+      - { not: { params: 1 } }
+  - all:
+      - { game: mm, actor: Mini Baba }
+      - { not: { params: [1, 2] } }
+  - all:
+      - { game: mm, actor: Real Bombchu }
+      - { not: { field: target.params, mask: 0x8000, equals: 0 } }
+  - all:
+      - { game: mm, actor: Boe }
+      - { not: { field: target.params, mask: 0x0004, equals: 0 } }
 
 "never-shuffled":
-  any:
-    - game: oot
-      actor:
-        - 198
-        - 222
-    - game: mm
-      actor:
-        - 424
-        - 518
+  - { game: oot, actor: [Big Octo, Tentacle] }
+  - { game: mm, actor: [Big Octo, Deep Python] }
 
-"carnivorous-lily":
-  game: mm
-  actor: 314
+"carnivorous-lily": { game: mm, actor: Carnivorous Lily Pad }
+
+"mm-lily-source":
+  all:
+    - { field: source.game, equals: mm }
+    - { field: source.actorId, equals: mm/Carnivorous Lily Pad }
 
 "rooted-bio-baba":
   all:
-    - game: mm
-      actor: 301
-    - field: target.params
-      mask: 255
-      oneOf:
-        - 0
-        - 1
-        - 2
+    - { game: mm, actor: Bio Baba }
+    - { field: target.params, mask: 0x00ff, oneOf: [0, 1, 2] }
 
 "mm-aquatic":
-  any:
-    - game: mm
-      actor:
-        - 384
-        - 575
-        - 518
-    - rooted-bio-baba
+  - { game: mm, actor: [Skullfish, Garahna, Deep Python] }
+  - rooted-bio-baba
 
+# Which original enemies can be shuffled
 "mm-source-form":
   all:
     - any:
-        - not:
-            field: source.actorId
-            equals: 80
-        - field: source.params
-          equals: 65532
+        - { not: { field: source.actorId, equals: mm/Skullwalltula } }
+        - { field: source.params, equals: 0xfffc }
     - any:
-        - not:
-            field: source.actorId
-            equals: 301
-        - not:
-            field: source.params
-            equals: 2
+        - { not: { field: source.actorId, equals: mm/Bio Baba } }
+        - { not: { field: source.params, equals: 2 } }
     - any:
-        - not:
-            field: source.actorId
-            equals: 657
-        - field: source.params
-          equals: 0
+        - { not: { field: source.actorId, equals: mm/Takkuri } }
+        - { field: source.params, equals: 0 }
     - any:
-        - not:
-            field: source.actorId
-            equals: 314
-        - field: source.params
-          mask: 61440
-          equals: 0
+        - { not: { field: source.actorId, equals: mm/Carnivorous Lily Pad } }
+        - { field: source.params, mask: 0xf000, equals: 0 }
 
 "source-settings-allowed":
   all:
-    - not: never-shuffled
+    - { not: never-shuffled }
+    - { not: { game: mm, actor: Big Poe } }
     - any:
-        - field: settings.erWallmasters
-          equals: none
-        - not:
-            any:
-              - game: oot
-                actor: 17
-              - game: mm
-                actor: 10
+        - { field: settings.erWallmasters, equals: none }
+        - not: { any: [{ game: oot, actor: Wallmaster }, { game: mm, actor: Wallmaster }] }
     - any:
-        - not:
-            field: settings.enemyShufflePreserveMinibosses
-            equals: true
-        - not:
-            field: facts.miniboss
-            equals: true
+        - { not: { field: settings.enemyShufflePreserveMinibosses, equals: true } }
+        - { not: { field: facts.miniboss, equals: true } }
     - any:
-        - not:
-            game: oot
-            actor: 285
-        - field: settings.shufflePotsOot
-          equals: none
+        - { not: { game: oot, actor: Flying Pot } }
+        - { field: settings.shufflePotsOot, equals: none }
     - any:
-        - not:
-            game: mm
-            actor: 141
-        - field: settings.shufflePotsMm
-          equals: none
+        - { not: { game: mm, actor: Flying Pot } }
+        - { field: settings.shufflePotsMm, equals: none }
 
 "native-resource-source":
-  any:
-    - game: oot
-      actor: 85
-      params:
-        - 0
-        - 1
-    - game: oot
-      actor: 199
-      params:
-        - 0
-        - 1
-        - 65535
-    - game: oot
-      actor: 407
-      params:
-        - 2560
-        - 3072
-        - 3584
-        - 3840
-    - game: mm
-      actor: 51
-      params: 0
-    - game: mm
-      actor: 102
-      params:
-        - 1
-        - 2
-    - game: mm
-      actor: 59
-      params:
-        - 65280
-        - 65282
-    - game: mm
-      actor: 520
-      params: 65280
-    - game: mm
-      actor: 541
-      params:
-        - 587
-        - 715
-        - 523
+  - { game: oot, actor: Deku Baba, params: [0, 1] }
+  - { game: oot, actor: Withered Baba, params: [0, 1, 0xffff] }
+  - { game: oot, actor: Gerudo Fighter, params: [0x0a00, 0x0c00, 0x0e00, 0x0f00] }
+  - { game: mm, actor: Deku Baba, params: 0 }
+  - { game: mm, actor: Mini Baba, params: [1, 2] }
+  - { game: mm, actor: Mad Scrub, params: [0xff00, 0xff02] }
+  - { game: mm, actor: Big Poe, params: 0xff00 }
+  - { game: mm, actor: Pirate Fighter, params: [0x024b, 0x02cb, 0x020b] }
 
 "native-fight-room-allowed":
-  any:
-    - not:
-        field: source.key
-        equals: oot-gerudo-fighter-restored
-    - all:
-        - not:
-            field: settings.gerudoFortress
-            equals: open
-        - any:
-            - not:
-                field: settings.gerudoFortress
-                equals: single
-            - field: location.room
-              equals: 2
+  - { not: { field: source.key, equals: oot-gerudo-fighter-restored } }
+  - all:
+      - { not: { field: settings.gerudoFortress, equals: open } }
+      - any:
+          - { not: { field: settings.gerudoFortress, equals: single } }
+          - { field: location.room, equals: 2 }
 
-"standalone-source-extra":
-  game: oot
-  actor:
-    - 107
-    - 199
-    - 402
+"standalone-source-extra": { game: oot, actor: [Flying Floor Tile, Withered Baba, Hint Scrub] }
 
 "dynamic-habitat-allowed":
-  any:
-    - false
-    - not:
-        any:
-          - wall-required
-          - aquatic
-          - rooted-bio-baba
-          - carnivorous-lily
-          - mm-aquatic
+  - false
+  - not: { any: [wall-required, aquatic, rooted-bio-baba, carnivorous-lily, mm-aquatic] }
 
+# Ocarina of Time placement rules
 "oot-standalone-port-slot":
   all:
-    - not:
-        field: source.skipRaycast
-        equals: true
-    - field: source.restrictions
-      nonempty: false
+    - { not: { field: source.skipRaycast, equals: true } }
+    - { field: source.restrictions, nonempty: false }
 
 "oot-native-extension-source":
   all:
-    - not:
-        field: source.broken
-        equals: true
+    - { not: { field: source.broken, equals: true } }
     - any:
-        - field: source.restrictions
-          nonempty: false
+        - { field: source.restrictions, nonempty: false }
         - all:
             - false
-            - not:
-                field: source.skipRaycast
-                equals: true
+            - { not: { field: source.skipRaycast, equals: true } }
 
 "oot-arwing-source":
   all:
-    - not:
-        field: source.broken
-        equals: true
-    - field: source.restrictions
-      subsetOf:
-        - FLOATING
-        - ABOVE_GROUND
-        - ABOVE_WATER
+    - { not: { field: source.broken, equals: true } }
+    - { field: source.restrictions, subsetOf: [FLOATING, ABOVE_GROUND, ABOVE_WATER] }
 
 "oot-native-wall-source":
-  any:
-    - not:
-        actor: 149
-    - field: source.actorId
-      equals: 149
+  - { not: { actor: oot/Skullwalltula } }
+  - { field: source.actorId, equals: oot/Skullwalltula }
 
 "oot-relaxed-native-source":
   all:
     - false
-    - not:
-        field: source.broken
-        equals: true
-    - not:
-        field: source.skipRaycast
-        equals: true
-    - field: source.explicit
-      nonempty: false
+    - { not: { field: source.broken, equals: true } }
+    - { not: { field: source.skipRaycast, equals: true } }
+    - { field: source.explicit, nonempty: false }
     - oot-native-wall-source
-    - not:
-        field: source.disallowed
-        containsField: target.name
-    - field: target.requires
-      subsetOfField: source.meets
-      except:
-        - ABOVE_WATER
+    - { not: { field: source.disallowed, containsField: target.name } }
+    - { field: target.requires, subsetOfField: source.meets, except: [ABOVE_WATER] }
 
 "oot-native-business-scrub":
-  any:
-    - not:
-        actor: 405
-    - field: facts.allowedActors
-      contains: 96
+  - { not: { actor: oot/Business Scrub } }
+  - { field: facts.allowedActors, contains: oot/Deku Scrub }
 
 "native-scene-keep":
-  any:
-    - not:
-        any:
-          - game: oot
-            actor: 285
-          - game: mm
-            actor: 141
-    - field: facts.sceneKeep
-      equals: 3
+  - not: { any: [{ game: oot, actor: Flying Pot }, { game: mm, actor: Flying Pot }] }
+  - { field: facts.sceneKeep, equals: 3 }
 
 "oot-foreign-standalone-required":
   game: mm
-  actor:
-    - 67
-    - 349
-    - 386
-    - 300
-    - 7
-    - 101
-    - 277
-    - 655
+  actor: [Gomess, Wizzrobe, Garo Master, Wart, Woodfall Gekko, Great Bay Gekko, Igos du Ikana, Captain Keeta]
 
 "oot-foreign-standalone-allowed":
-  any:
-    - not: oot-foreign-standalone-required
-    - oot-standalone-port-slot
+  - { not: oot-foreign-standalone-required }
+  - oot-standalone-port-slot
 
-"oot-cross-floating":
-  actor:
-    - 265
-    - 347
+"oot-cross-floating": { actor: [mm/Dragonfly, mm/Bad Bat] }
 
-"oot-cross-above-ground":
-  actor: 275
+"oot-cross-above-ground": { actor: mm/Garo }
 
+# In the Royal Family Tomb entrance, neither game's Skulltula can replace a Keese.
 "oot-native-target-source":
-  any:
-    - not:
-        field: location.scene
-        equals: 65
-    - not:
-        field: location.room
-        equals: 0
-    - not:
-        field: source.actorId
-        equals: 19
-    - not:
-        any:
-          - game: oot
-            actor: 55
-          - game: mm
-            actor: 36
+  - { not: { field: location.scene, equals: OOT_TOMB_ROYAL } }
+  - { not: { field: location.room, equals: 0 } }
+  - { not: { field: source.actorId, equals: oot/Keese } }
+  - not: { any: [{ game: oot, actor: Skulltula }, { game: mm, actor: Skulltula }] }
 
+# Majora's Mask placement rules
 "mm-skipped-scene":
   field: location.scene
-  oneOf:
-    - 8
-    - 32
-    - 36
-    - 105
+  oneOf: [MM_CUTSCENE_MAP, MM_SHOOTING_GALLERY, MM_SHOOTING_GALLERY_SWAMP, MM_GIANT_CHAMBER]
 
+# Placement types are 0 ground, 1 aquatic, 2 flying, 3 hanging and 4 flexible.
 "mm-placement-type":
-  any:
-    - all:
-        - game: mm
-          actor: 86
-        - field: source.type
-          oneOf:
-            - 0
-            - 2
-            - 3
-            - 4
-    - all:
-        - not:
-            game: mm
-            actor: 86
-        - any:
-            - carnivorous-lily
-            - field: source.type
-              equalsField: target.type
-            - all:
-                - any:
-                    - field: source.type
-                      oneOf:
-                        - 3
-                        - 4
-                    - all:
-                        - field: source.game
-                          equals: mm
-                        - field: source.actorId
-                          equals: 657
-                - field: target.type
-                  equals: 0
+  - all:
+      - { game: mm, actor: Arwing }
+      - { field: source.type, oneOf: [0, 2, 3, 4] }
+  - all:
+      - { not: { game: mm, actor: Arwing } }
+      - any:
+          - carnivorous-lily
+          - { actor: oot/Big Octo (ported), params: 0 }
+          - { field: source.type, equalsField: target.type }
+          - all:
+              - mm-lily-source
+              - { field: target.type, oneOf: [1, 2, 4] }
+          - all:
+              - any:
+                  - { field: source.type, oneOf: [3, 4] }
+                  - all:
+                      - { field: source.game, equals: mm }
+                      - { field: source.actorId, equals: mm/Takkuri }
+              - { field: target.type, equals: 0 }
 
 "mm-target-form":
-  any:
-    - not:
-        actor: 301
-    - not:
-        params: 2
+  - { not: { actor: mm/Bio Baba } }
+  - { not: { params: 2 } }
 
 "swinging-stalchild":
   all:
-    - game: mm
-      actor: 237
-    - field: target.params
-      mask: 240
-      equals: 64
+    - { game: mm, actor: Stalchild }
+    - { field: target.params, mask: 0x00f0, equals: 64 }
 
 "mm-native-roster-form":
   all:
-    - not: swinging-stalchild
+    - { not: swinging-stalchild }
     - any:
-        - not:
-            actor: 236
-        - field: target.params
-          mask: 128
-          equals: 0
+        - { not: { actor: mm/Wolfos } }
+        - { field: target.params, mask: 0x0080, equals: 0 }
 
 "mm-mounted-bio-baba-native":
   all:
-    - game: mm
-      actor: 301
-    - field: source.actorId
-      equals: 301
-    - field: source.params
-      mask: 255
-      equals: 0
-    - field: target.params
-      equalsField: source.params
+    - { game: mm, actor: Bio Baba, params: [0, 1] }
+    - { field: source.actorId, equals: mm/Bio Baba }
+    - { field: source.params, oneOf: [0, 1] }
 
 "mm-aquatic-source":
-  any:
-    - not: mm-aquatic
-    - mm-mounted-bio-baba-native
-    - field: facts.aquaticSlot
-      equals: true
+  - { not: mm-aquatic }
+  - mm-mounted-bio-baba-native
+  - all:
+      - { not: rooted-bio-baba }
+      - { field: facts.aquaticSlot, equals: true }
 
 "mm-native-counterpart-slot":
-  any:
-    - not:
-        actor:
-          - 25
-          - 80
-    - all:
-        - field: facts.rawLength
-          equals: 16
-        - field: facts.cutscene
-          equals: 127
-        - any:
-            - actor: 25
-            - all:
-                - field: source.actorId
-                  equals: 80
-                - field: source.params
-                  equals: 65532
-                - field: facts.rawActorId
-                  equalsField: source.actorId
-                - field: facts.rawParams
-                  equalsField: source.params
+  - { not: { actor: [mm/Dinolfos, mm/Skullwalltula] } }
+  - all:
+      - { field: facts.rawLength, equals: 16 }
+      - { field: facts.cutscene, equals: 0x007f }
+      - any:
+          - { actor: mm/Dinolfos }
+          - all:
+              - { field: source.actorId, equals: mm/Skullwalltula }
+              - { field: source.params, equals: 0xfffc }
+              - { field: facts.rawActorId, equalsField: source.actorId }
+              - { field: facts.rawParams, equalsField: source.params }
 
 "mm-scripted-scene-target":
-  any:
-    - not:
-        game: mm
-        actor: 25
-    - not:
-        field: facts.scriptedDinolfos
-        equals: true
+  - { not: { game: mm, actor: Dinolfos } }
+  - { not: { field: facts.scriptedDinolfos, equals: true } }
 
 "mm-graveyard-target":
-  any:
-    - not:
-        field: location.scene
-        equals: 12
-    - field: facts.extraActors
-      max: 0
+  - { not: { field: location.scene, equals: MM_BENEATH_THE_GRAVEYARD } }
+  - { field: facts.extraActors, max: 0 }
 
 "mm-chaotic-source":
   all:
-    - not:
-        field: source.actorId
-        equals: 314
-    - not:
-        all:
-          - field: source.actorId
-            equals: 301
-          - field: source.params
-            equals: 0
-    - not:
-        field: location.scene
-        equals: 45
+    - { not: { field: source.actorId, equals: mm/Carnivorous Lily Pad } }
+    - not: { all: [{ field: source.actorId, equals: mm/Bio Baba }, { field: source.params, equals: 0 }] }
+    - { not: { field: location.scene, equals: MM_TERMINA_FIELD } }
 
 "mm-chaotic-target":
   all:
-    - game: mm
-    - field: target.actorId
-      max: 3071
-    - not:
-        actor: 424
+    - { game: mm }
+    - { field: target.actorId, max: 3071 }
+    - { not: { actor: mm/Big Octo } }
     - any:
-        - not:
-            actor: 36
-        - field: source.actorId
-          equals: 36
+        - { not: { actor: mm/Skulltula } }
+        - { field: source.actorId, equals: mm/Skulltula }
 
-"mm-source-object-model":
-  actor: 465
+"mm-source-object-model": { actor: mm/Dexihand }
 
-"split-death-bari":
-  game: oot
-  actor: 99
+# Special forms and generator rules
+"split-death-bari": { game: oot, actor: Bari }
 
 "split-death-eeno":
   all:
-    - game: mm
-      actor: 486
-    - field: target.params
-      mask: 255
-      equals: 1
+    - { game: mm, actor: Eeno }
+    - { field: target.params, mask: 0x00ff, equals: 1 }
 
-"oot-foreign-extra-forms":
-  game: oot
-  actor:
-    - 105
-    - 29
-    - 55
-    - 138
-    - 432
+"oot-foreign-extra-forms": { game: oot, actor: [Bubble, Peahat, Skulltula, Beamos, Stalchild] }
 
-"mm-foreign-extra-form":
-  game: mm
-  actor: 11
-  params: 1
+"mm-foreign-extra-form": { game: mm, actor: Dodongo, params: 1 }
 
 "generator-mm-wall-slot-allowed":
-  any:
-    - not:
-        game: mm
-        actor: 80
-    - all:
-        - params: 65280
-        - field: source.csId
-          equals: 127
-        - field: source.actorId
-          equals: 80
-        - field: source.params
-          equals: 65532
+  - { not: { game: mm, actor: Skullwalltula } }
+  - all:
+      - { params: 0xff00 }
+      - { field: source.csId, equals: 0x007f }
+      - { field: source.actorId, equals: mm/Skullwalltula }
+      - { field: source.params, equals: 0xfffc }
 
 "oot-flare-ring-offset":
   all:
-    - field: location.game
-      equals: oot
-    - field: location.scene
-      equals: 4
-    - field: location.room
-      oneOf:
-        - 3
-        - 24
-    - field: source.actorId
-      equals: 153
-    - not:
-        actor: 153
+    - { field: location.game, equals: oot }
+    - { field: location.scene, equals: OOT_TEMPLE_FIRE }
+    - { field: location.room, oneOf: [3, 24] }
+    - { field: source.actorId, equals: oot/Flare Dancer }
+    - { not: { actor: oot/Flare Dancer } }
 
 "generator-excluded-scene":
-  any:
-    - all:
-        - field: location.game
-          equals: mm
-        - field: location.scene
-          oneOf:
-            - 8
-            - 32
-            - 36
-            - 67
-            - 105
-    - all:
-        - field: location.game
-          equals: oot
-        - field: location.scene
-          min: 17
-        - field: location.scene
-          max: 26
+  - all:
+      - { field: location.game, equals: mm }
+      - field: location.scene
+        oneOf:
+          - MM_CUTSCENE_MAP
+          - MM_SHOOTING_GALLERY
+          - MM_SHOOTING_GALLERY_SWAMP
+          - MM_IKANA_GRAVEYARD
+          - MM_GIANT_CHAMBER
+  - all:
+      - { field: location.game, equals: oot }
+      - { field: location.scene, min: OOT_LAIR_GOHMA }
+      - { field: location.scene, max: OOT_TOWER_COLLAPSE_EXTERIOR }
 
+# Water, height and wall restrictions
 "oot-restriction/UNDERWATER": water
 
 "oot-restriction/ABOVE_WATER":
   all:
-    - not: water
+    - { not: water }
     - any:
         - water-surface
         - rooted-bio-baba
@@ -747,882 +412,333 @@
 
 "oot-restriction/ABOVE_GROUND":
   all:
-    - not:
-        any:
-          - water
-          - water-surface
-          - rooted-bio-baba
+    - not: { any: [water, water-surface, rooted-bio-baba] }
     - any:
         - oot-cross-floating
         - oot-cross-above-ground
 
 "oot-restriction/FLOATING":
   all:
-    - not:
-        any:
-          - water
-          - water-surface
-          - rooted-bio-baba
+    - not: { any: [water, water-surface, rooted-bio-baba] }
     - oot-cross-floating
 
 "oot-foreign-habitat":
-  any:
-    - all:
-        - false
-        - not:
-            field: source.skipRaycast
-            equals: true
-        - field: source.explicit
-          nonempty: false
-        - not:
-            field: source.disallowed
-            containsField: target.name
-    - all:
-        - field: source.restrictions
-          subsetOfField: facts.capabilities
-        - any:
-            - not: water
-            - field: source.restrictions
-              contains: UNDERWATER
-        - any:
-            - not: rooted-bio-baba
-            - field: source.restrictions
-              contains: ABOVE_WATER
-            - field: source.meets
-              contains: ABOVE_WATER
+  - all:
+      - false
+      - { not: { field: source.skipRaycast, equals: true } }
+      - { field: source.explicit, nonempty: false }
+      - { not: { field: source.disallowed, containsField: target.name } }
+  - all:
+      - { field: source.restrictions, subsetOfField: facts.capabilities }
+      - any:
+          - { not: water }
+          - { field: source.restrictions, contains: UNDERWATER }
+      - any:
+          - { not: rooted-bio-baba }
+          - { field: source.restrictions, contains: ABOVE_WATER }
+          - { field: source.meets, contains: ABOVE_WATER }
 
 "oot-foreign-water-surface":
-  any:
-    - false
-    - not: carnivorous-lily
-    - field: facts.allWaterSurfaceSlots
-      equals: true
+  - false
+  - { not: carnivorous-lily }
+  - { field: facts.allWaterSurfaceSlots, equals: true }
 
-"mm-native-wall-target":
-  game: mm
-  actor: 80
+"mm-native-wall-target": { game: mm, actor: Skullwalltula }
 
-"mm-native-dinolfos-target":
-  game: mm
-  actor: 25
+"mm-native-dinolfos-target": { game: mm, actor: Dinolfos }
 
 "mm-scripted-dinolfos-source":
   all:
-    - field: source.actorId
-      equals: 25
-    - not:
-        field: facts.cutscene
-        equals: 127
+    - { field: source.actorId, equals: mm/Dinolfos }
+    - { not: { field: facts.cutscene, equals: 0x007f } }
 
 "mm-water-surface-source":
-  any:
-    - false
-    - not: carnivorous-lily
-    - field: facts.allWaterSurfaceSlots
-      equals: true
+  - false
+  - { not: carnivorous-lily }
+  - { field: facts.allWaterSurfaceSlots, equals: true }
 
 "mm-scripted-source":
   all:
-    - not:
-        field: source.actorId
-        equals: 655
+    - { not: { field: source.actorId, equals: mm/Captain Keeta } }
     - any:
-        - not:
-            field: source.actorId
-            equals: 349
-        - field: settings.enemyShuffleMinibosses
-          equals: true
-        - field: settings.enemyShuffleMmMinibossOnly
-          equals: true
+        - { not: { field: source.actorId, equals: mm/Wizzrobe } }
+        - { field: settings.enemyShuffleMinibosses, equals: true }
+        - { field: settings.enemyShuffleMmMinibossOnly, equals: true }
 
-"mm-native-base-target":
-  not:
-    actor: 80
+"mm-native-base-target": { not: { actor: mm/Skullwalltula } }
 
+# Special fights and alternate forms
+# Lizalfos and Dinolfos share an actor. The locations below identify the Dinolfos fights.
 "oot-dinolfos-source":
   all:
-    - field: source.actorId
-      equals: 37
+    - { field: source.actorId, equals: oot/Lizalfos }
     - any:
         - all:
-            - field: location.mq
-              equals: false
+            - { field: location.mq, equals: false }
             - any:
                 - all:
-                    - field: location.scene
-                      equals: 10
-                    - field: location.room
-                      equals: 0
-                    - field: location.setup
-                      equals: 0
-                    - field: location.slot
-                      oneOf:
-                        - 1
-                        - 2
+                    - { field: location.scene, equals: OOT_GANON_TOWER }
+                    - { field: location.room, equals: 0 }
+                    - { field: location.setup, equals: 0 }
+                    - { field: location.slot, oneOf: [1, 2] }
                 - all:
-                    - field: location.scene
-                      equals: 11
-                    - field: location.room
-                      equals: 7
-                    - field: location.setup
-                      equals: 0
-                    - field: location.slot
-                      oneOf:
-                        - 0
-                        - 1
+                    - { field: location.scene, equals: OOT_GERUDO_TRAINING_GROUND }
+                    - { field: location.room, equals: 7 }
+                    - { field: location.setup, equals: 0 }
+                    - { field: location.slot, oneOf: [0, 1] }
         - all:
-            - field: location.mq
-              equals: true
+            - { field: location.mq, equals: true }
             - any:
                 - all:
-                    - field: location.scene
-                      equals: 6
-                    - field: location.setup
-                      equals: 0
+                    - { field: location.scene, equals: OOT_TEMPLE_SPIRIT }
+                    - { field: location.setup, equals: 0 }
                     - any:
                         - all:
-                            - field: location.room
-                              equals: 18
-                            - field: location.slot
-                              oneOf:
-                                - 0
-                                - 1
+                            - { field: location.room, equals: 18 }
+                            - { field: location.slot, oneOf: [0, 1] }
                         - all:
-                            - field: location.room
-                              equals: 26
-                            - field: location.slot
-                              equals: 1
+                            - { field: location.room, equals: 26 }
+                            - { field: location.slot, equals: 1 }
                 - all:
-                    - field: location.scene
-                      equals: 11
-                    - field: location.room
-                      equals: 7
-                    - field: location.setup
-                      equals: 0
-                    - field: location.slot
-                      oneOf:
-                        - 0
-                        - 1
+                    - { field: location.scene, equals: OOT_GERUDO_TRAINING_GROUND }
+                    - { field: location.room, equals: 7 }
+                    - { field: location.setup, equals: 0 }
+                    - { field: location.slot, oneOf: [0, 1] }
                 - all:
-                    - field: location.scene
-                      equals: 13
-                    - field: location.room
-                      equals: 9
-                    - field: location.setup
-                      equals: 0
-                    - field: location.slot
-                      equals: 8
+                    - { field: location.scene, equals: OOT_INSIDE_GANON_CASTLE }
+                    - { field: location.room, equals: 9 }
+                    - { field: location.setup, equals: 0 }
+                    - { field: location.slot, equals: 8 }
 
 "oot-foreign-roster-extras":
-  any:
-    - game: mm
-      actor: 541
-      params: 8128
-    - game: mm
-      actor: 275
-      params: 0
-    - game: mm
-      actor: 573
-      params: 32512
+  - { game: mm, actor: Pirate Fighter, params: 0x1fc0 }
+  - { game: mm, actor: Garo, params: 0 }
+  - { game: mm, actor: Moths, params: 0x7f00 }
 
 "mm-gold-form":
-  any:
-    - not:
-        actor: 301
-    - not:
-        params: 2
+  - { not: { actor: mm/Bio Baba } }
+  - { not: { params: 2 } }
 
 "miniboss":
-  any:
-    - all:
-        - any:
-            - game: oot
-              actor: 145
-            - game: mm
-              actor: 488
-        - field: target.params
-          mask: 768
-          equals: 0
-    - all:
-        - not:
-            any:
-              - game: oot
-                actor: 145
-              - game: mm
-                actor: 488
-        - any:
-            - all:
-                - field: facts.catalogMiniboss
-                  equals: true
-                - not:
-                    any:
-                      - game: mm
-                        actor: 388
-                      - game: mm
-                        actor: 277
-                        params: [33151, 33407, 33919]
-            - game: oot
-              actor: 153
+  - { actor: oot/Big Octo (ported), params: 1 }
+  - all:
+      - any:
+          - { game: oot, actor: Poe Sister }
+          - { game: mm, actor: Poe Sister }
+      - { field: target.params, mask: 0x0300, equals: 0 }
+  - all:
+      - not: { any: [{ game: oot, actor: Poe Sister }, { game: mm, actor: Poe Sister }] }
+      - any:
+          - all:
+              - { field: facts.catalogMiniboss, equals: true }
+              - not:
+                  any:
+                    - { game: mm, actor: Eyegore }
+                    - { game: mm, actor: Igos du Ikana, params: [0x817f, 0x827f, 0x847f] }
+          - { game: oot, actor: Flare Dancer }
 
 "active-combat-form":
   all:
-    - not: swinging-stalchild
-    - not:
-        field: target.key
-        equals: mm-placement-biobaba-inert
+    - { not: swinging-stalchild }
+    - { not: { field: target.key, equals: mm/Bio Baba (inert) } }
     - any:
-        - not:
-            actor: 301
-        - not:
-            params: 2
+        - { not: { actor: mm/Bio Baba } }
+        - { not: { params: 2 } }
 
 "split-death-source":
-  any:
-    - all:
-        - field: settings.enemyShuffleBari
-          equals: true
-        - split-death-bari
-    - all:
-        - field: settings.enemyShuffleEeno
-          equals: true
-        - split-death-eeno
-
-"combat-definition":
-  not:
-    field: target.key
-    equals: mm-placement-biobaba-inert
-
-"oot-native/Stalfos":
-  name: Stalfos
-  game: oot
-  actor: 2
-  params: 3
-  habitat: ground
-
-"oot-native/Octorok":
-  name: Octorok
-  game: oot
-  actor: 14
-  params: 0
-  habitat: water-surface
-
-"oot-native/Wallmaster":
-  name: Wallmaster
-  game: oot
-  actor: 17
-  params: 0
-  habitat: ground
-
-"oot-native/Dodongo":
-  name: Dodongo
-  game: oot
-  actor: 18
-  params: 0
-  habitat: ground
-
-"oot-native/Keese":
-  name: Keese
-  game: oot
-  actor: 19
-  params: 2
-  habitat: air
-
-"oot-native/Fire Keese":
-  name: Fire Keese
-  game: oot
-  actor: 19
-  params: 0
-  habitat: air
-
-"oot-native/Ice Keese":
-  name: Ice Keese
-  game: oot
-  actor: 19
-  params: 4
-  habitat: air
-
-"oot-native/Tektite":
-  name: Tektite
-  game: oot
-  actor: 27
-  params: 0
-  habitat: ground
-
-"oot-native/Tektite (Blue)":
-  name: Tektite (Blue)
-  game: oot
-  actor: 27
-  params: 65534
-  habitat: ground
-
-"oot-native/Peahat":
-  name: Peahat
-  game: oot
-  actor: 29
-  params: 65535
-  habitat: ground
-
-"oot-native/Flying Peahat":
-  name: Flying Peahat
-  game: oot
-  actor: 29
-  params: 0
-  habitat: ground
-
-"oot-native/Lizalfos":
-  name: Lizalfos
-  game: oot
-  actor: 37
-  params: 65408
-  habitat: ground
-
-"oot-native/Dinolfos":
-  name: Dinolfos
-  game: oot
-  actor: 37
-  params: 65534
-  habitat: ground
-
-"oot-native/Gohma Larva":
-  name: Gohma Larva
-  game: oot
-  actor: 43
-  params: 6
-  habitat: ground
-
-"oot-native/Shabom":
-  name: Shabom
-  game: oot
-  actor: 45
-  params: 0
-  habitat: air
-
-"oot-native/Baby Dodongo":
-  name: Baby Dodongo
-  game: oot
-  actor: 47
-  params: 0
-  habitat: ground
-
-"oot-native/Biri":
-  name: Biri
-  game: oot
-  actor: 52
-  params: 0
-  habitat: air
-
-"oot-native/Bari":
-  name: Bari
-  game: oot
-  actor: 99
-  params: 0
-  habitat: air
-
-"oot-native/Tailpasaran":
-  name: Tailpasaran
-  game: oot
-  actor: 53
-  params: 65535
-  habitat: ground
-
-"oot-native/Skulltula":
-  name: Skulltula
-  game: oot
-  actor: 55
-  params: 0
-  habitat: ground
-
-"oot-native/Torch Slug":
-  name: Torch Slug
-  game: oot
-  actor: 56
-  params: 0
-  habitat: ground
-
-"oot-native/Moblin":
-  name: Moblin
-  game: oot
-  actor: 75
-  params: 2
-  habitat: ground
-
-"oot-native/Moblin (Spear)":
-  name: Moblin (Spear)
-  game: oot
-  actor: 75
-  params: 65535
-  habitat: ground
-
-"oot-native/Armos":
-  name: Armos
-  game: oot
-  actor: 84
-  params: 65535
-  habitat: ground
-
-"oot-native/Deku Baba":
-  name: Deku Baba
-  game: oot
-  actor: 85
-  params: 0
-  habitat: ground
-
-"oot-native/Deku Baba (Large)":
-  name: Deku Baba (Large)
-  game: oot
-  actor: 85
-  params: 1
-  habitat: ground
-
-"oot-native/Deku Scrub":
-  name: Deku Scrub
-  game: oot
-  actor: 96
-  params: 0
-  habitat: ground
-
-"oot-native/Bubble":
-  name: Bubble
-  game: oot
-  actor: 105
-  params: 65535
-  habitat: air
-
-"oot-native/Beamos (Large)":
-  name: Beamos (Large)
-  game: oot
-  actor: 138
-  params: 1280
-  habitat: ground
-
-"oot-native/Beamos (Small)":
-  name: Beamos (Small)
-  game: oot
-  actor: 138
-  params: 1281
-  habitat: ground
-
-"oot-native/Floormaster":
-  name: Floormaster
-  game: oot
-  actor: 142
-  params: 0
-  habitat: ground
-
-"oot-native/Redead":
-  name: Redead
-  game: oot
-  actor: 144
-  params: 32514
-  habitat: ground
-
-"oot-native/Gibdo":
-  name: Gibdo
-  game: oot
-  actor: 144
-  params: 32766
-  habitat: ground
-
-"oot-native/Skullwalltula":
-  name: Skullwalltula
-  game: oot
-  actor: 149
-  params: 0
-  habitat: air
-
-"oot-native/Flare Dancer":
-  name: Flare Dancer
-  game: oot
-  actor: 153
-  params: 0
-  habitat: ground
-
-"oot-native/Shell Blade":
-  name: Shell Blade
-  game: oot
-  actor: 197
-  params: 0
-  habitat: underwater
-
-"oot-native/Like Like":
-  name: Like Like
-  game: oot
-  actor: 221
-  params: 0
-  habitat: ground
-
-"oot-native/Spike Enemy":
-  name: Spike Enemy
-  game: oot
-  actor: 236
-  params: 0
-  habitat: underwater
-
-"oot-native/Anubis Spawner":
-  name: Anubis Spawner
-  game: oot
-  actor: 246
-  params: 3
-  habitat: ground
-
-"oot-native/Iron Knuckle (Black)":
-  name: Iron Knuckle (Black)
-  game: oot
-  actor: 275
-  params:
-    - 65410
-    - 65282
-  habitat: ground
-
-"oot-native/Iron Knuckle (White)":
-  name: Iron Knuckle (White)
-  game: oot
-  actor: 275
-  params:
-    - 65411
-    - 65283
-  habitat: ground
-
-"oot-native/Skull Kid":
-  name: Skull Kid
-  game: oot
-  actor: 277
-  params: 65535
-  habitat: ground
-
-"oot-native/Freezard":
-  name: Freezard
-  game: oot
-  actor: 289
-  params: 0
-  habitat: ground
-
-"oot-native/Stinger":
-  name: Stinger
-  game: oot
-  actor: 396
-  params: 0
-  habitat: underwater
-
-"oot-native/Stingray":
-  name: Stingray
-  game: oot
-  actor: 58
-  params: 10
-  habitat: ground
-
-"oot-native/Wolfos":
-  name: Wolfos
-  game: oot
-  actor: 431
-  params: 65280
-  habitat: ground
-
-"oot-native/Wolfos (White)":
-  name: Wolfos (White)
-  game: oot
-  actor: 431
-  params: 65281
-  habitat: ground
-
-"oot-native/Guay":
-  name: Guay
-  game: oot
-  actor: 448
-  params: 0
-  habitat: air
-
-"mm-native/Octorok":
-  game: mm
-  actor: 8
-
-"mm-native/Wallmaster":
-  game: mm
-  actor: 10
-
-"mm-native/Dodongo":
-  game: mm
-  actor: 11
-
-"mm-native/Keese":
-  game: mm
-  actor: 12
-
-"mm-native/Tektite":
-  game: mm
-  actor: 18
-
-"mm-native/Peahat":
-  game: mm
-  actor: 20
-
-"mm-native/Dinolfos":
-  game: mm
-  actor: 25
-
-"mm-native/Shabom":
-  game: mm
-  actor: 29
-
-"mm-native/Skulltula":
-  game: mm
-  actor: 36
-
-"mm-native/Armos":
-  game: mm
-  actor: 50
-
-"mm-native/DekuBaba":
-  game: mm
-  actor: 51
-
-"mm-native/MadScrub":
-  game: mm
-  actor: 59
-
-"mm-native/RedBubble":
-  game: mm
-  actor: 60
-
-"mm-native/BlueBubble":
-  game: mm
-  actor: 62
-
-"mm-native/Beamos":
-  game: mm
-  actor: 71
-
-"mm-native/Floormaster":
-  game: mm
-  actor: 74
-
-"mm-native/Redead":
-  game: mm
-  actor: 76
-
-"mm-native/Shellblade":
-  game: mm
-  actor: 100
-
-"mm-native/MiniBaba":
-  game: mm
-  actor: 102
-
-"mm-native/IronKnuckle":
-  game: mm
-  actor: 132
-
-"mm-native/Freezard":
-  game: mm
-  actor: 143
-
-"mm-native/Wolfos":
-  game: mm
-  actor: 236
-
-"mm-native/Stalchild":
-  game: mm
-  actor: 237
-
-"mm-native/Guay":
-  game: mm
-  actor: 241
-
-"mm-native/Dragonfly":
-  game: mm
-  actor: 265
-
-"mm-native/BioBaba":
-  game: mm
-  actor: 301
-
-"mm-native/Chuchu":
-  game: mm
-  actor: 330
-
-"mm-native/Desbreko":
-  game: mm
-  actor: 331
-
-"mm-native/Nejiron":
-  game: mm
-  actor: 341
-
-"mm-native/BadBat":
-  game: mm
-  actor: 347
-
-"mm-native/Boe":
-  game: mm
-  actor: 356
-
-"mm-native/RealBombchu":
-  game: mm
-  actor: 367
-
-"mm-native/Snapper":
-  game: mm
-  actor: 442
-
-"mm-native/Eeno":
-  game: mm
-  actor: 486
-
-"mm-native/Hiploop":
-  game: mm
-  actor: 489
-
-"mm-native/Poe":
-  game: mm
-  actor: 499
-
-"mm-native/Hornet":
-  game: mm
-  actor: 516
-
+  - all:
+      - { field: settings.enemyShuffleBari, equals: true }
+      - split-death-bari
+  - all:
+      - { field: settings.enemyShuffleEeno, equals: true }
+      - split-death-eeno
+
+"combat-definition": { not: { field: target.key, equals: mm/Bio Baba (inert) } }
+
+# Ocarina of Time forms. Each name identifies one form of the actor.
+"oot-native/Stalfos":                 { actor: Stalfos, params: 3, habitat: ground }
+"oot-native/Octorok":                 { actor: Octorok, params: 0, habitat: water-surface }
+"oot-native/Wallmaster":              { actor: Wallmaster, params: 0, habitat: ground }
+"oot-native/Dodongo":                 { actor: Dodongo, params: 0, habitat: ground }
+"oot-native/Keese":                   { actor: Keese, params: 2, habitat: air }
+"oot-native/Fire Keese":              { actor: Keese, params: 0, habitat: air }
+"oot-native/Ice Keese":               { actor: Keese, params: 4, habitat: air }
+"oot-native/Tektite":                 { actor: Tektite, params: 0, habitat: ground }
+"oot-native/Tektite (Blue)":          { actor: Tektite, params: 0xfffe, habitat: ground }
+"oot-native/Peahat":                  { actor: Peahat, params: 0xffff, habitat: ground }
+"oot-native/Flying Peahat":           { actor: Peahat, params: 0, habitat: ground }
+"oot-native/Lizalfos":                { actor: Lizalfos, params: 0xff80, habitat: ground }
+"oot-native/Dinolfos":                { actor: Dinolfos, params: 0xfffe, habitat: ground }
+"oot-native/Gohma Larva":             { actor: Gohma Larva, params: 6, habitat: ground }
+"oot-native/Shabom":                  { actor: Shabom, params: 0, habitat: air }
+"oot-native/Baby Dodongo":            { actor: Baby Dodongo, params: 0, habitat: ground }
+"oot-native/Biri":                    { actor: Biri, params: 0, habitat: air }
+"oot-native/Bari":                    { actor: Bari, params: 0, habitat: air }
+"oot-native/Tailpasaran":             { actor: Tailpasaran, params: 0xffff, habitat: ground }
+"oot-native/Skulltula":               { actor: Skulltula, params: 0, habitat: ground }
+"oot-native/Torch Slug":              { actor: Torch Slug, params: 0, habitat: ground }
+"oot-native/Moblin":                  { actor: Moblin, params: 2, habitat: ground }
+"oot-native/Moblin (Spear)":          { actor: Moblin, params: 0xffff, habitat: ground }
+"oot-native/Armos":                   { actor: Armos, params: 0xffff, habitat: ground }
+"oot-native/Deku Baba":               { actor: Deku Baba, params: 0, habitat: ground }
+"oot-native/Deku Baba (Large)":       { actor: Deku Baba, params: 1, habitat: ground }
+"oot-native/Deku Scrub":              { actor: Deku Scrub, params: 0, habitat: ground }
+"oot-native/Bubble":                  { actor: Bubble, params: 0xffff, habitat: air }
+"oot-native/Beamos (Large)":          { actor: Beamos, params: 0x0500, habitat: ground }
+"oot-native/Beamos (Small)":          { actor: Beamos, params: 0x0501, habitat: ground }
+"oot-native/Floormaster":             { actor: Floormaster, params: 0, habitat: ground }
+"oot-native/Redead":                  { actor: ReDead, params: 0x7f02, habitat: ground }
+"oot-native/Gibdo":                   { actor: ReDead, params: 0x7ffe, habitat: ground }
+"oot-native/Skullwalltula":           { actor: Skullwalltula, params: 0, habitat: air }
+"oot-native/Flare Dancer":            { actor: Flare Dancer, params: 0, habitat: ground }
+"oot-native/Shell Blade":             { actor: Shell Blade, params: 0, habitat: underwater }
+"oot-native/Like Like":               { actor: Like Like, params: 0, habitat: ground }
+"oot-native/Spike Enemy":             { actor: Spike, params: 0, habitat: underwater }
+"oot-native/Anubis Spawner":          { actor: Anubis, params: 3, habitat: ground }
+"oot-native/Iron Knuckle (Black)":    { actor: Iron Knuckle, params: [0xff82, 0xff02], habitat: ground }
+"oot-native/Iron Knuckle (White)":    { actor: Iron Knuckle, params: [0xff83, 0xff03], habitat: ground }
+"oot-native/Skull Kid":               { actor: Skull Kid, params: 0xffff, habitat: ground }
+"oot-native/Freezard":                { actor: Freezard, params: 0, habitat: ground }
+"oot-native/Stinger":                 { actor: Water Stinger, params: 0, habitat: underwater }
+"oot-native/Stingray":                { actor: Ground Stinger, params: 10, habitat: ground }
+"oot-native/Wolfos":                  { actor: Wolfos, params: 0xff00, habitat: ground }
+"oot-native/Wolfos (White)":          { actor: Wolfos, params: 0xff01, habitat: ground }
+"oot-native/Guay":                    { actor: Guay, params: 0, habitat: air }
+
+# Majora's Mask actors used by the native shuffle
+"mm-native/Octorok":                  { actor: Octorok }
+"mm-native/Wallmaster":               { actor: Wallmaster }
+"mm-native/Dodongo":                  { actor: Dodongo }
+"mm-native/Keese":                    { actor: Keese }
+"mm-native/Tektite":                  { actor: Tektite }
+"mm-native/Peahat":                   { actor: Peahat }
+"mm-native/Dinolfos":                 { actor: Dinolfos }
+"mm-native/Shabom":                   { actor: Shabom }
+"mm-native/Skulltula":                { actor: Skulltula }
+"mm-native/Armos":                    { actor: Armos }
+"mm-native/DekuBaba":                 { actor: Deku Baba }
+"mm-native/MadScrub":                 { actor: Mad Scrub }
+"mm-native/RedBubble":                { actor: Red Bubble }
+"mm-native/BlueBubble":               { actor: Blue Bubble }
+"mm-native/Beamos":                   { actor: Beamos }
+"mm-native/Floormaster":              { actor: Floormaster }
+"mm-native/Redead":                   { actor: ReDead }
+"mm-native/Shellblade":               { actor: Shell Blade }
+"mm-native/MiniBaba":                 { actor: Mini Baba }
+"mm-native/IronKnuckle":              { actor: Iron Knuckle }
+"mm-native/Freezard":                 { actor: Freezard }
+"mm-native/Wolfos":                   { actor: Wolfos }
+"mm-native/Stalchild":                { actor: Stalchild }
+"mm-native/Guay":                     { actor: Guay }
+"mm-native/Dragonfly":                { actor: Dragonfly }
+"mm-native/BioBaba":                  { actor: Bio Baba }
+"mm-native/Chuchu":                   { actor: ChuChu }
+"mm-native/Desbreko":                 { actor: Desbreko }
+"mm-native/Nejiron":                  { actor: Nejiron }
+"mm-native/BadBat":                   { actor: Bad Bat }
+"mm-native/Boe":                      { actor: Boe }
+"mm-native/RealBombchu":              { actor: Real Bombchu }
+"mm-native/Snapper":                  { actor: Snapper }
+"mm-native/Eeno":                     { actor: Eeno }
+"mm-native/Hiploop":                  { actor: Hiploop }
+"mm-native/Poe":                      { actor: Poe }
+"mm-native/Hornet":                   { actor: Hornet }
+
+# Placement types by game
 "placement-type/ground":
-  any:
-    - game: oot
-      actor:
-        - 2
-        - 18
-        - 29
-        - 37
-        - 43
-        - 47
-        - 51
-        - 53
-        - 56
-        - 58
-        - 75
-        - 107
-        - 138
-        - 153
-        - 164
-        - 221
-        - 246
-        - 277
-        - 407
-        - 432
-    - game: mm
-      actor:
-        - 7
-        - 10
-        - 11
-        - 18
-        - 20
-        - 25
-        - 45
-        - 50
-        - 51
-        - 59
-        - 60
-        - 67
-        - 71
-        - 74
-        - 76
-        - 80
-        - 101
-        - 108
-        - 132
-        - 141
-        - 143
-        - 236
-        - 237
-        - 275
-        - 277
-        - 300
-        - 314
-        - 341
-        - 349
-        - 386
-        - 388
-        - 442
-        - 465
-        - 489
-        - 534
-        - 541
-        - 655
+  - game: oot
+    actor:
+      - Stalfos
+      - Dodongo
+      - Peahat
+      - Lizalfos
+      - Gohma Larva
+      - Baby Dodongo
+      - Dark Link
+      - Tailpasaran
+      - Torch Slug
+      - Ground Stinger
+      - Moblin
+      - Flying Floor Tile
+      - Beamos
+      - Flare Dancer
+      - Dead Hand
+      - Like Like
+      - Anubis
+      - Skull Kid
+      - Gerudo Fighter
+      - Stalchild
+  - game: mm
+    actor:
+      - Woodfall Gekko
+      - Wallmaster
+      - Dodongo
+      - Tektite
+      - Peahat
+      - Dinolfos
+      - Death Armos
+      - Armos
+      - Deku Baba
+      - Mad Scrub
+      - Red Bubble
+      - Gomess
+      - Beamos
+      - Floormaster
+      - ReDead
+      - Skullwalltula
+      - Great Bay Gekko
+      - Like Like
+      - Iron Knuckle
+      - Flying Pot
+      - Freezard
+      - Wolfos
+      - Stalchild
+      - Garo
+      - Igos du Ikana
+      - Wart
+      - Carnivorous Lily Pad
+      - Nejiron
+      - Wizzrobe
+      - Garo Master
+      - Eyegore
+      - Snapper
+      - Dexihand
+      - Hiploop
+      - Leever
+      - Pirate Fighter
+      - Captain Keeta
 
 "placement-type/aquatic":
-  any:
-    - game: oot
-      actor:
-        - 236
-        - 396
-    - game: mm
-      actor:
-        - 8
-        - 100
-        - 301
-        - 331
-        - 384
-        - 575
+  - { game: oot, actor: [Spike, Water Stinger] }
+  - { game: mm, actor: [Octorok, Shell Blade, Bio Baba, Desbreko, Skullfish, Garahna] }
 
 "placement-type/flying":
-  any:
-    - game: oot
-      actor:
-        - 52
-        - 55
-        - 99
-        - 105
-    - game: mm
-      actor:
-        - 12
-        - 29
-        - 86
-        - 265
-        - 347
-        - 488
-        - 499
-        - 516
-        - 520
-        - 573
-        - 657
+  - { game: oot, actor: [Biri, Skulltula, Bari, Bubble] }
+  - { game: mm, actor: [Keese, Shabom, Arwing, Dragonfly, Bad Bat, Poe Sister, Poe, Hornet, Big Poe, Moths, Takkuri] }
 
 "placement-type/hanging":
-  any:
-    - game: mm
-      actor:
-        - 36
+  - { game: mm, actor: [Skulltula] }
 
 "placement-type/flexible":
-  any:
-    - game: mm
-      actor:
-        - 62
-        - 102
-        - 241
-        - 330
-        - 356
-        - 367
-        - 486
+  - { game: mm, actor: [Blue Bubble, Mini Baba, Guay, ChuChu, Boe, Real Bombchu, Eeno] }
 
 "placement-stationary":
-  any:
-    - game: oot
-      actor:
-        - 55
-        - 99
-        - 138
-        - 236
-        - 246
-        - 277
-    - game: mm
-      actor:
-        - 8
-        - 36
-        - 50
-        - 51
-        - 59
-        - 71
-        - 76
-        - 102
-        - 132
-        - 143
-        - 301
+  - { game: oot, actor: [Skulltula, Bari, Beamos, Spike, Anubis, Skull Kid] }
+  - game: mm
+    actor:
+      - Octorok
+      - Skulltula
+      - Armos
+      - Deku Baba
+      - Mad Scrub
+      - Beamos
+      - ReDead
+      - Mini Baba
+      - Iron Knuckle
+      - Freezard
+      - Bio Baba
 
+# Where each native form can appear
 "native-supports/UNDERWATER":
   - oot-native/Keese
   - oot-native/Fire Keese
@@ -1701,6 +817,8 @@
 "native-requires/OUTSIDE":
   - oot-native/Flying Peahat
 
+# Ocarina of Time replacement pools
+# Reuse the exact form names defined above. List order affects seeded choices.
 "oot-native-roster":
   - oot-native/Stalfos
   - oot-native/Octorok
@@ -1751,8 +869,7 @@
   - oot-native/Wolfos (White)
   - oot-native/Guay
 
-"other-roster-forms":
-  not: oot-native-roster
+"other-roster-forms": { not: oot-native-roster }
 
 "oot-relaxed-native-pool":
   all:
@@ -2114,54 +1231,55 @@
   - oot-native/Anubis Spawner
   - oot-native/Guay
 
+# Majora's Mask regular spawns
 "mm-ordinary-source":
   field: source.key
   oneOf:
-    - mm-placement-octorok
-    - mm-placement-wallmaster
-    - mm-placement-dodongo
-    - mm-placement-keese
-    - mm-placement-tektite
-    - mm-placement-peahat
-    - mm-placement-dinolfos
-    - mm-placement-shabom
-    - mm-placement-skulltula
-    - mm-placement-deatharmos
-    - mm-placement-armos
-    - mm-placement-dekubaba
-    - mm-placement-madscrub
-    - mm-placement-redbubble
-    - mm-placement-bluebubble
-    - mm-placement-beamos
-    - mm-placement-floormaster
-    - mm-placement-redead
-    - mm-skullwalltula-native-target
-    - mm-placement-shellblade
-    - mm-placement-minibaba
-    - mm-like-like
-    - mm-placement-ironknuckle
-    - mm-placement-flyingpot
-    - mm-placement-freezard
-    - mm-placement-wolfos
-    - mm-placement-stalchild
-    - mm-placement-guay
-    - mm-placement-dragonfly
-    - mm-placement-biobaba
-    - mm-placement-biobaba-inert
-    - mm-placement-carnivorouslily
-    - mm-placement-chuchu
-    - mm-placement-desbreko
-    - mm-placement-nejiron
-    - mm-placement-badbat
-    - mm-placement-boe
-    - mm-placement-realbombchu
-    - mm-placement-skullfish
-    - mm-placement-snapper
-    - mm-placement-dexihand
-    - mm-placement-eeno
-    - mm-placement-hiploop
-    - mm-placement-poe
-    - mm-placement-hornet
-    - mm-leever-native-target
-    - mm-placement-moths
-    - mm-placement-takkuri
+    - mm/Octorok
+    - mm/Wallmaster
+    - mm/Dodongo
+    - mm/Keese
+    - mm/Tektite
+    - mm/Peahat
+    - mm/Dinolfos
+    - mm/Shabom
+    - mm/Skulltula
+    - mm/Death Armos
+    - mm/Armos
+    - mm/Deku Baba
+    - mm/Mad Scrub
+    - mm/Red Bubble
+    - mm/Blue Bubble
+    - mm/Beamos
+    - mm/Floormaster
+    - mm/ReDead
+    - mm/Skullwalltula
+    - mm/Shell Blade
+    - mm/Mini Baba
+    - mm/Like Like
+    - mm/Iron Knuckle
+    - mm/Flying Pot
+    - mm/Freezard
+    - mm/Wolfos
+    - mm/Stalchild
+    - mm/Guay
+    - mm/Dragonfly
+    - mm/Bio Baba
+    - mm/Bio Baba (inert)
+    - mm/Carnivorous Lily Pad
+    - mm/ChuChu
+    - mm/Desbreko
+    - mm/Nejiron
+    - mm/Bad Bat
+    - mm/Boe
+    - mm/Real Bombchu
+    - mm/Skullfish
+    - mm/Snapper
+    - mm/Dexihand
+    - mm/Eeno
+    - mm/Hiploop
+    - mm/Poe
+    - mm/Hornet
+    - mm/Leever
+    - mm/Moths
+    - mm/Takkuri

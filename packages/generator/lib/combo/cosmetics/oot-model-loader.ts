@@ -1,8 +1,25 @@
-import { bufReadU16BE, bufReadU32BE, bufWriteU16BE, bufWriteU32BE } from '../util/buffer';
-import { OOT_LINK_ADULT_OFFSETS, OOT_LINK_CHILD_OFFSETS } from './player-model';
-import { PlayerModelGraphCompactor } from './player-model';
-import { crossGamePieceDefaultLimb, isCrossGamePlayerPiece } from './player-model';
-import { readPlayerSkeletonMatrixSlotLimbs, retargetPlayerModelBindPose, type RetargetExtraList } from './player-model';
+import { align16 } from '../util';
+import { classifyProcessedPlayerModel } from '@ootmm/core';
+import { MM_LINK_OFFSETS } from './mm-model-loader';
+import { bufInsert, bufReadU16BE, bufReadU32BE, bufWriteU16BE, bufWriteU32BE } from '../util/buffer';
+import {
+  ootPartMaterial,
+  firstPersonArmParts,
+  preparePlayerBottleHand,
+  OOT_LINK_ADULT_OFFSETS,
+  OOT_LINK_CHILD_OFFSETS,
+  patchBadPlayerRenderModes,
+  PlayerModelGraphCompactor,
+  PLAYER_MODEL_LUT_END as LUT_END,
+  collectPlayerModelSkeleton,
+  writeCompactedPlayerModel,
+  crossGamePieceDefaultLimb,
+  isCrossGamePlayerPiece,
+  readPlayerSkeletonMatrixSlotLimbs,
+  normalizePlayerMatrixSlots,
+  retargetPlayerModelBindPose,
+  type RetargetExtraList,
+} from './player-model';
 
 export type OotModelAge = 'adult' | 'child';
 
@@ -28,13 +45,12 @@ export type ModelCompactionInfo = {
 export type PreparedOotModel = {
   data: Uint8Array;
   dfAddr: number;
-  hasFirstPersonRightHand?: boolean;
+  hasCombinedFirstPersonArm?: boolean;
   compaction?: ModelCompactionInfo;
 };
 
 const BASE_OFFSET = 0x06000000;
 const LUT_START = 0x00005000;
-const LUT_END = 0x00005800;
 const PRE_CONSTANT_START = 0x0000500c;
 
 export const OOT_ADULT_MODEL_SIZE = 0x00037800;
@@ -64,7 +80,6 @@ const ADULT_PRE_CONSTANTS = decodeBase64('BgBTgAABAAAAAAAAAAAAAQAAAAAAAAAAAAEAAP
 const ADULT_POST_CONSTANTS = decodeBase64('2jgAAAYAUBDeAAAABgBRONg4AAIAAABA3gEAAAYAUTDaOAAABgBQUN4BAAAGAFFg2jgAAAYAUFDeAQAABgBRaN4AAAAGAFI43gEAAAYAUljeAAAABgBSON4BAAAGAFJo3gAAAAYAUTDeAQAABgBSWN4AAAAGAFEw3gEAAAYAUmjeAAAABgBRON4AAAAGAFFA3gEAAAYAURDeAAAABgBRSN4AAAAGAFFQ3gEAAAYAURDeAAAABgBRSN4AAAAGAFFY3gEAAAYAURDeAAAABgBRcN4BAAAGAFEQ3gAAAAYAUWDeAQAABgBRKN4AAAAGAFFo3gEAAAYAUSjeAAAABgBRgN4BAAAGAFEo3gAAAAYAUZDeAQAABgBRKN4AAAAGAFGI3gEAAAYAUSDeAAAABgBRgN4BAAAGAFIA3gAAAAYAUgjeAQAABgBSAA==');
 const CHILD_PRE_CONSTANTS = decodeBase64('BgBTqAABAAAAAAAAAAAAAQAAAAAAAAAAAAEAAP5I/y0AAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//wAAAAAAAAAA//8AAAAAAAAAAAABAAACIQAAAFAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//AAAAAQAAAAAAAAAA//8AAAAAAAAAAP+mAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==');
 
-/* The PlayAs header stores the sheath-limb transforms for held-space geometry. */
 export function ootEquipmentBackMatrix(age: 'child' | 'adult', shield: boolean) {
   const constants = age === 'adult' ? ADULT_PRE_CONSTANTS : CHILD_PRE_CONSTANTS;
   const offset = (shield ? 0x5050 : 0x5010) - PRE_CONSTANT_START;
@@ -91,7 +106,7 @@ const ADULT_PIECES: ModelPieces = {
   'Gauntlet.Forearm.R': [OOT_LINK_ADULT_OFFSETS.LUT_DL_UPGRADE_RFOREARM, 0x25598],
   'Gauntlet.Hand.L': [OOT_LINK_ADULT_OFFSETS.LUT_DL_UPGRADE_LHAND, 0x252d8],
   'Gauntlet.Hand.R': [OOT_LINK_ADULT_OFFSETS.LUT_DL_UPGRADE_RHAND, 0x25658],
-  'Bottle.Hand.L': [OOT_LINK_ADULT_OFFSETS.LUT_DL_LHAND_BOTTLE, 0x29600],
+  'Bottle.Hand.L': [OOT_LINK_ADULT_OFFSETS.LUT_DL_LHAND_BOTTLE, 0x24b58],
   'FPS.Hand.L': [OOT_LINK_ADULT_OFFSETS.LUT_DL_FPS_LHAND, 0x24b58],
   'FPS.Hand.R': [OOT_LINK_ADULT_OFFSETS.LUT_DL_FPS_RHAND, 0x29c20],
   'Bow.String': [OOT_LINK_ADULT_OFFSETS.LUT_DL_BOW_STRING, 0x2b108],
@@ -181,7 +196,7 @@ const CHILD_PIECES: ModelPieces = {
   'Ocarina.1': [OOT_LINK_CHILD_OFFSETS.LUT_DL_OCARINA_FAIRY, 0x15ba8],
   'Bottle': [OOT_LINK_CHILD_OFFSETS.LUT_DL_BOTTLE, 0x18478],
   'Ocarina.2': [OOT_LINK_CHILD_OFFSETS.LUT_DL_OCARINA_TIME, 0x15ab8],
-  'Bottle.Hand.L': [OOT_LINK_CHILD_OFFSETS.LUT_DL_LHAND_BOTTLE, 0x18478],
+  'Bottle.Hand.L': [OOT_LINK_CHILD_OFFSETS.LUT_DL_LHAND_BOTTLE, 0x15fd0],
   'GoronBracelet': [OOT_LINK_CHILD_OFFSETS.LUT_DL_GORON_BRACELET, 0x16118],
   'Mask.Bunny': [OOT_LINK_CHILD_OFFSETS.LUT_DL_MASK_BUNNY, 0x2ca38],
   'Mask.Skull': [OOT_LINK_CHILD_OFFSETS.LUT_DL_MASK_SKULL, 0x2ad40],
@@ -276,56 +291,6 @@ function asciiEquals(data: Uint8Array, offset: number, value: string) {
   }
 
   return true;
-}
-
-/*
- * Some custom player-model exporters emit this render mode:
- *
- *   E200001C 0C187878
- *
- * The second-cycle render mode uses coverage/translucent-style behavior
- * which makes triangle boundaries visibly appear like a wireframe on OoT/MM.
- *
- * Replace only that exact G_SETOTHERMODE_L command with:
- *
- *   E200001C 0C192078
- *
- * This keeps the model's original first-cycle PASS behavior while changing
- * the second cycle to the normal opaque Z-buffered surface mode.
- *
- * The replacement was verified against affected Linkle models.
- */
-const BAD_PLAYER_RENDER_MODE = 0x0c187878;
-const FIXED_PLAYER_RENDER_MODE = 0x0c192078;
-const SET_RENDER_MODE_COMMAND = 0xe200001c;
-
-function patchBadPlayerRenderModes(data: Uint8Array) {
-  let patched = 0;
-
-  /*
-   * F3DEX2/RDP commands are 8 bytes wide and display lists are aligned
-   * accordingly. Restricting the search to command boundaries prevents
-   * accidentally modifying the same byte sequence inside texture data.
-   */
-  for (let offset = 0; offset + 8 <= data.length; offset += 8) {
-    if (bufReadU32BE(data, offset) !== SET_RENDER_MODE_COMMAND) {
-      continue;
-    }
-
-    if (bufReadU32BE(data, offset + 4) !== BAD_PLAYER_RENDER_MODE) {
-      continue;
-    }
-
-    bufWriteU32BE(
-      data,
-      offset + 4,
-      FIXED_PLAYER_RENDER_MODE,
-    );
-
-    patched++;
-  }
-
-  return patched;
 }
 
 function scan(data: Uint8Array, value: Uint8Array | string, start = 0) {
@@ -680,14 +645,6 @@ function getPieces(age: OotModelAge, newPipeline: boolean) {
   return pieces;
 }
 
-function insertData(data: Uint8Array, offset: number, insert: Uint8Array) {
-  const out = new Uint8Array(data.length + insert.length);
-  out.set(data.subarray(0, offset), 0);
-  out.set(insert, offset);
-  out.set(data.subarray(offset), offset + insert.length);
-  return out;
-}
-
 function findEmptyListOffset(data: Uint8Array) {
   const emptyList = new Uint8Array([0xdf, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]);
   const offset = scan(data, emptyList);
@@ -697,76 +654,16 @@ function findEmptyListOffset(data: Uint8Array) {
   return offset - emptyList.length;
 }
 
-
 function ootVanillaEquipmentPieces(age: OotModelAge): string[] {
   const pieces = age === 'adult' ? ADULT_PIECES : CHILD_PIECES;
   return Object.keys(pieces).filter((name) => !isCrossGamePlayerPiece(name));
 }
 
-function align16(value: number) {
-  return (value + 0x0f) & ~0x0f;
-}
-
-type CompactedPlayerSkeleton = {
-  limbs: Uint8Array[];
-  count: number;
-};
-function collectPlayerSkeletonForCompaction(
-  graph: PlayerModelGraphCompactor,
-  data: Uint8Array,
-  hierarchy: number,
-  age: OotModelAge,
-): CompactedPlayerSkeleton {
-  const hierarchyOffset = hierarchy - BASE_OFFSET;
-  if (hierarchyOffset < 0 || hierarchyOffset + 0x0c > data.length) {
-    throw new Error(`Invalid ${age} player hierarchy while compacting`);
-  }
-
-  const tableAddress = bufReadU32BE(data, hierarchyOffset);
-  const count = data[hierarchyOffset + 4];
-  if ((tableAddress >>> 24) !== 0x06 || count === 0 || count > 0x40) {
-    throw new Error(`Invalid ${age} player limb table while compacting`);
-  }
-
-  const tableOffset = tableAddress & 0x00ffffff;
-  if (tableOffset + count * 4 > data.length) {
-    throw new Error(`Out-of-range ${age} player limb table while compacting`);
-  }
-
-  const limbs: Uint8Array[] = [];
-  for (let i = 0; i < count; ++i) {
-    const limbAddress = bufReadU32BE(data, tableOffset + i * 4);
-    if ((limbAddress >>> 24) !== 0x06) {
-      throw new Error(`Invalid ${age} player limb ${i} while compacting`);
-    }
-
-    const limbOffset = limbAddress & 0x00ffffff;
-    if (limbOffset + 0x10 > data.length) {
-      throw new Error(`Out-of-range ${age} player limb ${i} while compacting`);
-    }
-
-    const limb = new Uint8Array(data.subarray(limbOffset, limbOffset + 0x10));
-
-    for (const pointerOffset of [0x08, 0x0c]) {
-      const address = bufReadU32BE(limb, pointerOffset);
-
-      if (address !== 0 && (address >>> 24) === 0x06) {
-        /*
-         * Never apply lossy texture pressure to custom OoT body limbs.
-         * Large player models are allowed to relocate instead of shrinking
-         * individual body textures and producing visible UV/stretch artifacts.
-         */
-        graph.addDisplayListRoot(address, {
-          preserveCi8: true,
-          preserveTextureDimensions: true,
-        });
-      }
-    }
-
-    limbs.push(limb);
-  }
-
-  return { limbs, count };
+function collectPlayerSkeletonForCompaction(graph: PlayerModelGraphCompactor, data: Uint8Array, hierarchy: number, age: OotModelAge) {
+  return collectPlayerModelSkeleton(graph, data, hierarchy - BASE_OFFSET, `${age} player`, () => ({
+    preserveCi8: true,
+    preserveTextureDimensions: true,
+  }));
 }
 
 type OotCompactionAttempt = {
@@ -805,8 +702,6 @@ function buildOotCompactionAttempt(
     downsampleTextureLevels,
     downsampleMinBytes,
     geometryPositionStep: 0,
-    /* Imported equipment is marked protected below; never override that
-     * protection just because a pressure pass is active. */
     allowProtectedCi4UpToBytes: 0,
 
     deduplicate: true,
@@ -846,7 +741,8 @@ function buildOotCompactionAttempt(
   const combinedStart = age === 'adult' ? OOT_LINK_ADULT_OFFSETS.LUT_DL_SWORD_SHEATHED : OOT_LINK_CHILD_OFFSETS.DL_SWORD_SHEATHED;
   const pieceEntries = new Set(Object.values(pieces).map(([address]) => unwrap(source, address - BASE_OFFSET)));
   for (let entry = combinedStart - BASE_OFFSET; entry < hierarchy - BASE_OFFSET; entry += 8) {
-    if (source[entry] !== 0xde || pieceEntries.has(entry)) continue;
+    if (source[entry] !== 0xde || pieceEntries.has(entry))
+      continue;
     const target = bufReadU32BE(source, entry + 4);
     if ((target >>> 24) === 0x06 && (target & 0xffffff) >= LUT_END) {
       graph.addDisplayListRoot(BASE_OFFSET + entry);
@@ -866,27 +762,7 @@ function buildOotCompactionAttempt(
   const outputSize = usedSize <= maxSize ? maxSize : usedSize;
   const output = new Uint8Array(outputSize);
 
-  output.set(source.subarray(0, LUT_END), 0);
-  output.set(packed.data, LUT_END);
-  for (const patch of packed.fixedDataPatches) {
-    output.set(patch.data, patch.offset);
-  }
-  for (const patch of packed.fixedPointerPatches) {
-    bufWriteU32BE(output, patch.offset, patch.value);
-  }
-
-  for (let i = 0; i < skeleton.count; ++i) {
-    const limbOffset = skeletonStart + i * 0x10;
-    const limb = new Uint8Array(skeleton.limbs[i]);
-    for (const pointerOffset of [0x08, 0x0c]) {
-      const address = bufReadU32BE(limb, pointerOffset);
-      if (address !== 0 && (address >>> 24) === 0x06) {
-        bufWriteU32BE(limb, pointerOffset, packed.mapAddress(address));
-      }
-    }
-    output.set(limb, limbOffset);
-    bufWriteU32BE(output, tableStart + i * 4, BASE_OFFSET | limbOffset);
-  }
+  writeCompactedPlayerModel(output, source, packed, skeleton.limbs, skeletonStart, tableStart);
 
   output.set(vanillaCopied.data, afterSkeleton);
 
@@ -921,6 +797,7 @@ function buildOotCompactionAttempt(
   const dfAddr = findEmptyListOffset(output);
   return {
     model: {
+      ...prepared,
       data: output,
       dfAddr,
       compaction: {
@@ -950,7 +827,12 @@ export function compactOotPlayerModel(
   preserveEquipmentPieces: Iterable<string> = [],
 ): PreparedOotModel {
   const preserve = new Set(preserveEquipmentPieces);
-  if (prepared.hasFirstPersonRightHand) preserve.add('FPS.Hand.R');
+  if (prepared.hasCombinedFirstPersonArm)
+    preserve.add('FPS.Forearm.R');
+  if (age === 'adult') {
+    for (const part of ['FPS.Hand.R', 'FPS.Hand.L', 'FPS.Forearm.R', 'FPS.Forearm.L'])
+      preserve.add(part);
+  }
   const vanillaEquipment = ootVanillaEquipmentPieces(age)
     .filter((name) => !preserve.has(name));
 
@@ -967,7 +849,6 @@ export function compactOotPlayerModel(
     false,
   ).model;
 }
-
 
 const MM_PROCESSED_BODY_LUTS: Record<string, number> = {
   'Limb 1': 0x06005110,
@@ -989,6 +870,7 @@ const MM_PROCESSED_BODY_LUTS: Record<string, number> = {
   'Limb 20': 0x06005180,
   'Fist.L': 0x06005190,
   'Fist.R': 0x060051a8,
+  'Bottle.Hand.L': MM_LINK_OFFSETS.LUT_DL_LHAND_BOTTLE,
 };
 
 function readProcessedDirectLutTarget(data: Uint8Array, address: number, description: string) {
@@ -1008,16 +890,15 @@ function readProcessedDirectLutTarget(data: Uint8Array, address: number, descrip
 }
 
 function convertProcessedMmToOot(
-  input: Uint8Array,
+  data: Uint8Array,
   vanilla: Uint8Array,
   age: OotModelAge,
-  skeleton: number[][],
+  firstPersonRoots: number[],
   hierarchy: number,
   preConstants: Uint8Array,
   postConstants: Uint8Array,
   postConstantStart: number,
 ): Uint8Array {
-  let data = new Uint8Array(input);
   const sourceType = data[LUT_START + 0x0b];
   const expectedSourceType = age === 'adult' ? 0x68 : 0x04;
 
@@ -1043,6 +924,10 @@ function convertProcessedMmToOot(
 
   const pieces = age === 'adult' ? ADULT_PIECES : CHILD_PIECES;
   const bodyTargets = new Map<string, number>();
+  const graph = new PlayerModelGraphCompactor(data, 0);
+  collectPlayerSkeletonForCompaction(graph, data, BASE_OFFSET + sourceHierarchyOffset, age);
+  for (const root of firstPersonRoots)
+    graph.addDisplayListRoot(root);
 
   for (const name of Object.keys(pieces)) {
     if (!isCrossGamePlayerPiece(name)) {
@@ -1060,9 +945,10 @@ function convertProcessedMmToOot(
       `Processed MM ${age} ${name}`,
     );
     bodyTargets.set(name, target);
-
+    graph.addDisplayListRoot(target);
   }
 
+  data = graph.preserveImagesAcrossPoolWrite(LUT_START, LUT_END);
   data.set(vanilla.subarray(LUT_START, LUT_END), LUT_START);
   data.set(encoder.encode('HEYLOOKHERE'), LUT_START);
   data[LUT_START + 0x0b] = age === 'adult' ? 0x00 : 0x01;
@@ -1106,9 +992,14 @@ export function prepareOotModel(model: Uint8Array, vanilla: Uint8Array, age: Oot
   const postConstants = age === 'adult' ? ADULT_POST_CONSTANTS : CHILD_POST_CONSTANTS;
   const skips = age === 'adult' ? ADULT_SKIPS : CHILD_SKIPS;
   const skeleton = age === 'adult' ? ADULT_SKELETON : CHILD_SKELETON;
-  const useModelHand = age === 'adult' && !crossGame;
-  let data: Uint8Array = new Uint8Array(model);
+  let data: Uint8Array = new Uint8Array(normalizePlayerMatrixSlots(model));
   const processed = asciiEquals(data, LUT_START, 'MODLOADER64');
+  const manifest = processed ? 0 : scan(data, '!PlayAsManifest0');
+  const fps = firstPersonArmParts(data, crossGame ? 'mm' : 'oot', age, processed,
+    name => manifest > 0 ? scan(data, name, manifest) : undefined);
+  const sourceOffsets = crossGame ? MM_LINK_OFFSETS : age === 'adult' ? OOT_LINK_ADULT_OFFSETS : OOT_LINK_CHILD_OFFSETS;
+  const bottleHand = preparePlayerBottleHand(data, sourceOffsets,
+    processed ? undefined : name => manifest > 0 ? scan(data, name, manifest) : undefined);
 
   if (vanilla.length < size) {
     throw new Error(`Vanilla model for ${age} Link is too small`);
@@ -1123,7 +1014,7 @@ export function prepareOotModel(model: Uint8Array, vanilla: Uint8Array, age: Oot
       data,
       vanilla,
       age,
-      skeleton,
+      Object.values(fps),
       hierarchy,
       preConstants,
       postConstants,
@@ -1149,14 +1040,13 @@ export function prepareOotModel(model: Uint8Array, vanilla: Uint8Array, age: Oot
     const retargetExtraLists: RetargetExtraList[] = [];
 
     for (const item of Object.keys(pieces)) {
-
-      if (!isCrossGamePlayerPiece(item) && !(useModelHand && item === 'FPS.Hand.R')) {
+      if (!isCrossGamePlayerPiece(item)) {
         missing.push(item);
         continue;
       }
 
-      const offset = scan(data, item, footerStart);
-      if (offset === -1) {
+      const offset = item === 'Bottle.Hand.L' ? bottleHand - BASE_OFFSET : scan(data, item, footerStart);
+      if (offset < 0) {
         missing.push(item);
       } else {
         offsets.set(item, offset);
@@ -1175,8 +1065,7 @@ export function prepareOotModel(model: Uint8Array, vanilla: Uint8Array, age: Oot
 
     if (missing.length > 0) {
       const copied = loadVanilla(vanilla, missing, startAddr, pieces, skips);
-      data = insertData(data, startAddr, copied.data);
-
+      data = bufInsert(data, startAddr, copied.data);
 
       for (const [item, offset] of copied.offsets) {
         offsets.set(item, offset + startAddr);
@@ -1219,12 +1108,13 @@ export function prepareOotModel(model: Uint8Array, vanilla: Uint8Array, age: Oot
       throw new Error(`Processed model for ${age} Link is too small`);
     }
 
-    const type = data[LUT_START + 0x0b];
     const expectedType = age === 'adult' ? 0x00 : 0x01;
+    const kind = classifyProcessedPlayerModel(data);
 
-    if (type !== expectedType) {
-      throw new Error(`Processed model is for ${type === 0x00 ? 'adult' : type === 0x01 ? 'child' : 'unknown'} Link, not ${age} Link`);
+    if (kind?.game !== 'oot' || kind.age !== age) {
+      throw new Error(`Expected a processed OoT ${age} model, got ${kind?.game ?? 'unknown game'} ${kind?.age ?? 'unknown age'}`);
     }
+    data[LUT_START + 0x0b] = expectedType;
 
     const headerHierarchy = bufReadU32BE(data, PRE_CONSTANT_START);
 
@@ -1241,11 +1131,36 @@ export function prepareOotModel(model: Uint8Array, vanilla: Uint8Array, age: Oot
 
   patchBadPlayerRenderModes(data);
 
-  const handSlot = OOT_LINK_ADULT_OFFSETS.LUT_DL_FPS_RHAND - BASE_OFFSET;
-  const handTarget = bufReadU32BE(data, handSlot + 4);
-  const handOffset = handTarget - BASE_OFFSET;
-  const hasFirstPersonRightHand = useModelHand && data[handSlot] === 0xde &&
-    handOffset >= LUT_END && handOffset + 8 <= data.length && data[handOffset] !== 0xdf;
+  function independentPart(address: number) {
+    const setup = ootPartMaterial(data, address);
+    if (!setup.length)
+      return address;
+    const words = [...setup, 0xde010000, address];
+    const start = align16(data.length);
+    const expanded = new Uint8Array(start + words.length * 4);
+    expanded.set(data);
+    words.forEach((word, i) => bufWriteU32BE(expanded, start + i * 4, word));
+    data = expanded;
+    return BASE_OFFSET + start;
+  }
+  const hasCombinedFirstPersonArm = !!fps.combined;
+  if (age === 'child' && hasCombinedFirstPersonArm) {
+    const address = independentPart(fps.combined);
+    bufWriteU32BE(data, (OOT_LINK_CHILD_OFFSETS.LUT_DL_FPS_RIGHT_ARM & 0xffffff) + 4, address);
+  } else if (age === 'adult') {
+    const d = OOT_LINK_ADULT_OFFSETS;
+    const body = (lut: number) => bufReadU32BE(data, unwrap(data, lut & 0xffffff) + 4);
+    for (const [lut, target] of [
+      [d.LUT_DL_FPS_RFOREARM, fps.forearm || body(d.LUT_DL_RFOREARM)],
+      [d.LUT_DL_FPS_RHAND, fps.combined || fps.hand || body(d.LUT_DL_RFIST)],
+      [d.LUT_DL_FPS_LFOREARM, fps.leftForearm || body(d.LUT_DL_LFOREARM)],
+      [d.LUT_DL_FPS_LHAND, fps.leftHand || body(d.LUT_DL_LHAND)],
+    ]) {
+      bufWriteU32BE(data, lut & 0xffffff, 0xde010000);
+      const address = independentPart(target);
+      bufWriteU32BE(data, (lut & 0xffffff) + 4, address);
+    }
+  }
 
   const dfAddr = findEmptyListOffset(data);
 
@@ -1253,7 +1168,7 @@ export function prepareOotModel(model: Uint8Array, vanilla: Uint8Array, age: Oot
     return {
       data,
       dfAddr,
-      hasFirstPersonRightHand,
+      hasCombinedFirstPersonArm,
     };
   }
 
@@ -1264,6 +1179,6 @@ export function prepareOotModel(model: Uint8Array, vanilla: Uint8Array, age: Oot
   return {
     data: output,
     dfAddr,
-    hasFirstPersonRightHand,
+    hasCombinedFirstPersonArm,
   };
 }

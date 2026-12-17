@@ -387,8 +387,6 @@ void comboEnemyDeathFlamePreset(PlayState* play, Vec3f* position, Vec3f* velocit
 EXPORT_LINKABLE_SYMBOL(FOREIGN_ENEMY_API_DEATH_FLAME_PRESET, comboEnemyDeathFlamePreset);
 #endif
 
-/* Cosmetic fragments use no text ID. Keep a wrapping gameplay-frame
- * deadline there so culled debris cannot hold the budget indefinitely. */
 #define ENEMY_DEBRIS_MAX_AGE 120u
 
 static int enemyDebrisScan(ActorContext* ctx, unsigned used, PlayState* reap)
@@ -415,7 +413,6 @@ static int enemyDebrisScan(ActorContext* ctx, unsigned used, PlayState* reap)
                 else if ((u16)(now - actor->messageId) < 0x8000u)
                 {
                     Actor_Kill(actor);
-                    /* Finish imported encounter members before deletion. */
                     comboEnemyEncounterComplete(actor, reap);
                 }
             }

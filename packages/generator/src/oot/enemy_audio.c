@@ -4,20 +4,23 @@
 #include <combo/sfx.h>
 #include <combo/sfx_source.h>
 
-typedef struct EnemyAudioScript {
+typedef struct EnemyAudioScript
+{
     u8* pc;
     u8* stack[4];
     u8 remLoopIters[4];
     u8 depth;
     s8 value;
 } EnemyAudioScript;
-typedef struct EnemyAudioAdsr {
+typedef struct EnemyAudioAdsr
+{
     u8 decayIndex;
     u8 sustain;
     u16 padding;
     void* envelope;
 } EnemyAudioAdsr;
-typedef struct EnemyAudioPortamento {
+typedef struct EnemyAudioPortamento
+{
     u8 mode;
     u8 padding;
     u16 cur;
@@ -25,7 +28,8 @@ typedef struct EnemyAudioPortamento {
     u16 padding2;
     float extent;
 } EnemyAudioPortamento;
-typedef struct EnemyAudioPlayer {
+typedef struct EnemyAudioPlayer
+{
     u8 flags;
     u8 state;
     u8 noteAllocPolicy;
@@ -41,7 +45,8 @@ typedef struct EnemyAudioPlayer {
     u8* shortNoteGateTimeTable;
 } EnemyAudioPlayer;
 typedef struct EnemyAudioChannel EnemyAudioChannel;
-typedef struct EnemyAudioLayer {
+typedef struct EnemyAudioLayer
+{
     u8 flags;
     u8 stereo;
     u8 instOrWave;
@@ -73,7 +78,8 @@ typedef struct EnemyAudioLayer {
     EnemyAudioScript script;
     u8 listItem[0x10];
 } EnemyAudioLayer;
-struct EnemyAudioChannel {
+struct EnemyAudioChannel
+{
     u8 padding0[0x26];
     s16 transposition;
     u8 padding28[0x24];
@@ -96,6 +102,7 @@ _Static_assert(__builtin_offsetof(EnemyAudioPlayer, shortNoteVelocityTable) == 0
 #define NativeFlowArgument ((s32 (*)(EnemyAudioScript*, s32))0x800be900)
 #define NativeFlow ((s32 (*)(EnemyAudioPlayer*, EnemyAudioScript*, s32, s32))0x800be968)
 #define NativeDisable ((void (*)(EnemyAudioLayer*))0x800bedbc)
+#define NativeDecayRelease ((void (*)(EnemyAudioLayer*, s32))0x800bce48)
 #define NativeDecay ((void (*)(EnemyAudioLayer*))0x800bd120)
 #define NativeInstrument ((u8 (*)(EnemyAudioChannel*, u8, void**, EnemyAudioAdsr*))0x800c04e4)
 #define NativeVibratoInit ((void (*)(u8*))0x800be4c0)
@@ -254,6 +261,20 @@ static void EnemyAudio_VibratoInit(u8* note)
 }
 PATCH_CALL(0x800bc768, EnemyAudio_VibratoInit);
 PATCH_CALL(0x800bf640, EnemyAudio_VibratoInit);
+
+static void EnemyAudio_DecayRelease(EnemyAudioLayer* layer, s32 target)
+{
+    if (layer != (void*)-1 && layer->note && layer->channel && layer->channel->player &&
+        layer->channel->player->seqId == NA_BGM_GENERAL_SFX)
+    {
+        u8* note = layer->note;
+        if (*(EnemyAudioLayer**)(note + 0x44) == layer)
+            *(EnemyAudioChannel**)(note + 0x9c) = (void*)-1;
+    }
+    NativeDecayRelease(layer, target);
+}
+PATCH_CALL(0x800bd128, EnemyAudio_DecayRelease);
+PATCH_CALL(0x800bd148, EnemyAudio_DecayRelease);
 
 static void EnemyAudio_SampleState(u8* note, void* sample, u8* attributes)
 {

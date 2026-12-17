@@ -3,7 +3,9 @@
 #include <combo/item.h>
 #include <combo/time.h>
 #include <combo/magic.h>
+#include <combo/multi.h>
 #include <combo/config.h>
+#include <combo/context.h>
 #include <combo/global.h>
 #include <combo/save_flags.h>
 
@@ -63,6 +65,11 @@ void Save_LoadOptions(void)
 
 void Save_OnLoad(void)
 {
+    Player_ClampHealth();
+
+    if (!gComboCtx.valid)
+        gSharedCustomSave.interiorEntrance.playerParams = 0;
+
     /* Reset triggers */
     Triggers_Reset();
 
@@ -75,6 +82,8 @@ void Save_OnLoad(void)
 
 #if defined(GAME_MM)
     gracePeriod();
+    if (Config_Flag(CFG_ER_DOORS))
+        memcpy(gSaveContext.masksGivenOnMoon, gSharedCustomSave.masksGivenOnMoon, sizeof(gSaveContext.masksGivenOnMoon));
 #endif
 }
 
@@ -154,6 +163,56 @@ void Save_ReadOwn(void)
 #endif
 }
 
+static void restoreFierceDeitySpellSlot(void)
+{
+    const u16 oldBit = 1u << 15;
+    u8* items = gOotSave.info.inventory.items;
+    u8* love = &items[ITS_OOT_SPELL_LOVE];
+    u8* child = &items[ITS_OOT_TRADE_CHILD];
+    if (!(gOotExtraTradeSave.child & oldBit) && *child != ITEM_OOT_FORM_FIERCE_DEITY)
+        return;
+
+    gOotExtraTradeSave.child &= ~oldBit;
+    gOotExtraTrade.child &= ~oldBit;
+    u8* flags = &gOotExtraAmmo.spellMaskSlots[XITEM_OOT_NAYRU_FIERCE >> 2];
+    if (*love == ITEM_OOT_SPELL_LOVE)
+        *flags |= 1;
+    *flags |= 1 << (XITEM_OOT_NAYRU_FIERCE & 3);
+    if (*love == ITEM_NONE || (*child == ITEM_OOT_FORM_FIERCE_DEITY && !isSlotEquippedAnyOot(ITS_OOT_SPELL_LOVE)))
+        *love = ITEM_OOT_FORM_FIERCE_DEITY;
+
+    if (*child == ITEM_OOT_FORM_FIERCE_DEITY)
+    {
+        *child = ITEM_NONE;
+        for (int i = 0; i <= XITEM_OOT_CHILD_BOTTLE; ++i)
+        {
+            if (gOotExtraTrade.child & (1 << i))
+            {
+                *child = i == XITEM_OOT_CHILD_BOTTLE ? gOotExtraItems.bottleChildSlot : kOotTradeChild[i];
+                break;
+            }
+        }
+    }
+
+    OotItemEquips* loadouts[] = { &gOotSave.info.equips, &gOotSave.info.childEquips, &gOotSave.info.adultEquips };
+    for (int i = 0; i < ARRAY_COUNT(loadouts); ++i)
+    {
+        OotItemEquips* equips = loadouts[i];
+        for (int j = 0; j < ARRAY_COUNT(equips->cButtonSlots); ++j)
+        {
+            if (equips->cButtonSlots[j] != ITS_OOT_TRADE_CHILD || equips->buttonItems[j + 1] != ITEM_OOT_FORM_FIERCE_DEITY)
+                continue;
+            if (*love == ITEM_OOT_FORM_FIERCE_DEITY && !isSlotEquippedOot(equips, ITS_OOT_SPELL_LOVE))
+                equips->cButtonSlots[j] = ITS_OOT_SPELL_LOVE;
+            else
+            {
+                equips->cButtonSlots[j] = ITEM_NONE;
+                equips->buttonItems[j + 1] = ITEM_NONE;
+            }
+        }
+    }
+}
+
 void Save_ReadForeign(void)
 {
     u32 fileIndex = gSaveContext.fileNum;
@@ -167,6 +226,7 @@ void Save_ReadForeign(void)
 #endif
 
     Flash_ReadWrite(0x18000 + 0x4000 * fileIndex, &gSharedCustomSave, sizeof(gSharedCustomSave), OS_READ);
+    restoreFierceDeitySpellSlot();
 }
 
 static void saveFixup(void)
@@ -174,6 +234,10 @@ static void saveFixup(void)
     /* Instantly fill the magic bar */
     if (gSaveContext.magicState == MAGIC_STATE_FILL)
         gSave.info.playerData.magic = gSaveContext.magicFillTarget;
+#if defined(GAME_MM)
+    if (Config_Flag(CFG_ER_DOORS))
+        memcpy(gSharedCustomSave.masksGivenOnMoon, gSaveContext.masksGivenOnMoon, sizeof(gSaveContext.masksGivenOnMoon));
+#endif
 }
 
 void Save_Write(void)
@@ -188,6 +252,108 @@ void Save_Write(void)
 
     /* Write the custom save */
     Flash_ReadWrite(0x18000 + 0x4000 * gSaveContext.fileNum, &gSharedCustomSave, sizeof(gSharedCustomSave), OS_WRITE);
+}
+
+static void clearSaveRange(u32 addr, u32 size)
+{
+    ALIGNED(16) u8 zeros[0x100];
+
+    bzero(zeros, sizeof(zeros));
+    while (size)
+    {
+        u32 count = MIN(size, sizeof(zeros) - (addr & (sizeof(zeros) - 1)));
+        Flash_ReadWrite(addr, zeros, count, OS_WRITE);
+        addr += count;
+        size -= count;
+    }
+}
+
+static void saveDeathHealth(int mm, int capacity)
+{
+    u32 slot = gSaveContext.fileNum;
+    u32 base = mm ? 0x8000 + 0x8000 * slot : 0x20 + 0x1450 * slot;
+    u32 healthOffset = mm ? offsetof(MmSave, info.playerData.healthCapacity) : offsetof(OotSave, info.playerData.healthCapacity);
+    u32 checksumOffset = mm ? offsetof(MmSave, info.checksum) : offsetof(OotSave, info.checksum);
+    u16 (*sum)(void*, int) = mm ? computeChecksumMm : computeChecksumOot;
+
+    for (int backup = 1; backup >= 0; --backup)
+    {
+        u32 addr = base + backup * (mm ? 0x4000 : 0x3cf0);
+        struct { s16 capacity; s16 health; } saved;
+        u16 checksum;
+
+        Flash_ReadWrite(addr + healthOffset, &saved, sizeof(saved), OS_READ);
+        if (saved.capacity <= capacity)
+            continue;
+        Flash_ReadWrite(addr + checksumOffset, &checksum, sizeof(checksum), OS_READ);
+        checksum -= sum(&saved, sizeof(saved));
+        saved.capacity = capacity;
+        saved.health = MIN(saved.health, capacity);
+        checksum += sum(&saved, sizeof(saved));
+        Flash_ReadWrite(addr + healthOffset, &saved, sizeof(saved), OS_WRITE);
+        Flash_ReadWrite(addr + checksumOffset, &checksum, sizeof(checksum), OS_WRITE);
+    }
+}
+
+static void loseDeathHeart(void)
+{
+#if defined(GAME_MM)
+    const int mm = 1;
+#else
+    const int mm = 0;
+#endif
+    int capacity = gSave.info.playerData.healthCapacity - 0x10;
+    gSave.info.playerData.healthCapacity = capacity;
+    saveDeathHealth(mm, capacity);
+    if (Config_Flag(CFG_SHARED_HEALTH))
+    {
+        gForeignSave.info.playerData.healthCapacity = capacity;
+        gForeignSave.info.playerData.health = MIN(gForeignSave.info.playerData.health, capacity);
+        saveDeathHealth(!mm, capacity);
+    }
+}
+
+int Save_TryPermadeath(PlayState* play)
+{
+    static int deathHandled;
+    u32 slot = gSaveContext.fileNum;
+    int state = play->gameOverCtx.state;
+
+    if (state == GAMEOVER_INACTIVE)
+    {
+        deathHandled = 0;
+        return 0;
+    }
+    if (deathHandled || slot >= 2 || gSaveContext.gameMode != GAMEMODE_NORMAL || g.isCredits ||
+        !play->state.running || gSave.info.playerData.health != 0)
+        return 0;
+
+    int death = state == GAMEOVER_DEATH_START || state == GAMEOVER_DEATH_WAIT_GROUND;
+    int revive = state >= GAMEOVER_REVIVE_START && state <= GAMEOVER_REVIVE_WAIT_GROUND;
+    int permadeath = Config_Flag(CFG_PERMADEATH) && (death || (revive && Config_Flag(CFG_PERMADEATH_IGNORE_FAIRIES)));
+    if (!permadeath)
+    {
+        if (!Config_Flag(CFG_GLOOM_HEARTS_ON_DEATH) || gSave.info.playerData.healthCapacity <= 0)
+            return 0;
+        if (!death && !(revive && Config_Flag(CFG_GLOOM_HEARTS_ON_DEATH_IGNORE_FAIRIES)))
+            return 0;
+        if (gSave.info.playerData.healthCapacity > 0x10)
+        {
+            deathHandled = 1;
+            loseDeathHeart();
+            return 0;
+        }
+    }
+
+    Multi_FlushDamage();
+    Multi_Disconnect();
+    clearSaveRange(0x20 + 0x1450 * slot, 0x1450);
+    clearSaveRange(0x20 + 0x1450 * slot + 0x3cf0, 0x1450);
+    clearSaveRange(0x8000 + 0x8000 * slot, 0x8000);
+    clearSaveRange(0x18000 + 0x4000 * slot, 0x4000);
+    bzero(&gSharedCustomSave, sizeof(gSharedCustomSave));
+    gSaveContext.fileNum = 0xff;
+    return 1;
 }
 
 static void copyRawSave(u32 dst, u32 src, int size)
@@ -235,4 +401,6 @@ void comboHandleAutoInvertClockSpeed(void)
 void comboClearCustomRespawn(CustomRespawnMode customRespawnMode)
 {
     bzero(&gSharedCustomSave.respawn[customRespawnMode], sizeof(RespawnData));
+    if (customRespawnMode == CUSTOM_RESPAWN_MODE_DUNGEON_ENTRANCE)
+        gSharedCustomSave.interiorEntrance.playerParams = 0;
 }

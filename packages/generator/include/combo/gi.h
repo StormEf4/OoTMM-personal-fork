@@ -26,7 +26,6 @@ GetItem;
 
 extern const GetItem kExtendedGetItems[];
 extern const u8 kGetItemDrawGiParam[];
-/* Fork: kItemNames is a ROM file now (COMBO_VROM_ITEM_NAMES, ITEM_NAME_SIZE bytes per item), read by comboTextAppendItemNameEx */
 
 #endif
 

@@ -1,3 +1,4 @@
+import { align16 } from './util';
 import type { Game } from '@ootmm/data';
 import type { Patchfile } from './patch-build/patchfile';
 import type { RomBuilder } from './rom-builder';
@@ -11,8 +12,6 @@ const MAX_CANDIDATES = 8;
 const MAX_RANGES_PER_BANK = 511;
 const STORAGE_VROM = 0xee000000;
 const STORAGE_LIMIT = 0xf0000000;
-
-const align16 = (n: number) => (n + 15) & ~15;
 
 type Range = { logical: number; physical: number };
 type Bank = { size: number; ranges: Range[] };
@@ -38,7 +37,12 @@ function addRange(ranges: Range[], logical: number, physical: number) {
     ranges.push({ logical, physical });
 }
 
-export function buildAnimationStorage(sources: readonly [Uint8Array, Uint8Array]): AnimationStorage {
+function buildAnimationStoragePass(
+  sources: readonly [Uint8Array, Uint8Array],
+  minMatch: number,
+  maxCandidates: number,
+  reverse: boolean,
+): AnimationStorage {
   const pool = new Uint8Array(sources[0].length + sources[1].length);
   const poolView = new DataView(pool.buffer);
   const anchors = new Map<number, number | number[]>();
@@ -49,10 +53,14 @@ export function buildAnimationStorage(sources: readonly [Uint8Array, Uint8Array]
     while (nextAnchor + ANCHOR_SIZE <= used) {
       const hash = anchorHash(poolView, nextAnchor);
       const prior = anchors.get(hash);
-      if (prior === undefined) anchors.set(hash, nextAnchor);
-      else if (typeof prior === 'number') anchors.set(hash, [prior, nextAnchor]);
-      else if (prior.length < MAX_CANDIDATES) prior.push(nextAnchor);
-      else prior[prior.length - 1] = nextAnchor;
+      if (prior === undefined)
+        anchors.set(hash, nextAnchor);
+      else if (typeof prior === 'number')
+        anchors.set(hash, [prior, nextAnchor]);
+      else if (prior.length < maxCandidates)
+        prior.push(nextAnchor);
+      else
+        prior[prior.length - 1] = nextAnchor;
       nextAnchor += ANCHOR_STEP;
     }
   }
@@ -64,21 +72,23 @@ export function buildAnimationStorage(sources: readonly [Uint8Array, Uint8Array]
     while (logical < source.length) {
       let best = -1;
       let bestLength = 0;
-      if (source.length - logical >= MIN_MATCH && ranges.length + 2 <= MAX_RANGES_PER_BANK) {
+      if (source.length - logical >= minMatch && ranges.length + 2 <= MAX_RANGES_PER_BANK) {
         const found = anchors.get(anchorHash(view, logical));
         if (found !== undefined) {
           const candidates = typeof found === 'number' ? [found] : found;
           for (const physical of candidates) {
             const limit = Math.min(source.length - logical, used - physical);
-            if (limit < MIN_MATCH || limit <= bestLength) continue;
+            if (limit < minMatch || limit <= bestLength)
+              continue;
             let length = 0;
             while (length < limit && source[logical + length] === pool[physical + length])
               ++length;
             length &= ~1;
-            if (length >= MIN_MATCH && length > bestLength) {
+            if (length >= minMatch && length > bestLength) {
               best = physical;
               bestLength = length;
-              if (length === ((source.length - logical) & ~1)) break;
+              if (length === ((source.length - logical) & ~1))
+                break;
             }
           }
         }
@@ -90,7 +100,8 @@ export function buildAnimationStorage(sources: readonly [Uint8Array, Uint8Array]
         const size = Math.min(2, source.length - logical);
         addRange(ranges, logical, used);
         pool[used] = source[logical];
-        if (size === 2) pool[used + 1] = source[logical + 1];
+        if (size === 2)
+          pool[used + 1] = source[logical + 1];
         used += size;
         logical += size;
         indexPool();
@@ -101,7 +112,9 @@ export function buildAnimationStorage(sources: readonly [Uint8Array, Uint8Array]
     return { size: source.length, ranges };
   }
 
-  const banks: [Bank, Bank] = [buildBank(sources[0]), buildBank(sources[1])];
+  const first = buildBank(sources[reverse ? 1 : 0]);
+  const second = buildBank(sources[reverse ? 0 : 1]);
+  const banks: [Bank, Bank] = reverse ? [second, first] : [first, second];
   const tableSize = align16((banks[0].ranges.length + banks[1].ranges.length + 2) * 8);
   const data = new Uint8Array(tableSize + align16(used));
   const view = new DataView(data.buffer);
@@ -140,6 +153,21 @@ export function buildAnimationStorage(sources: readonly [Uint8Array, Uint8Array]
   return { data, banks, poolSize: used, tableSize, savedBytes };
 }
 
+export function buildAnimationStorage(sources: readonly [Uint8Array, Uint8Array]): AnimationStorage {
+  let best = buildAnimationStoragePass(sources, MIN_MATCH, MAX_CANDIDATES, false);
+  const alternatives = [
+    { minMatch: MIN_MATCH, maxCandidates: 32, reverse: false },
+    { minMatch: 128, maxCandidates: 32, reverse: false },
+    { minMatch: 128, maxCandidates: 32, reverse: true },
+  ];
+  for (const profile of alternatives) {
+    const candidate = buildAnimationStoragePass(sources, profile.minMatch, profile.maxCandidates, profile.reverse);
+    if (candidate.data.length < best.data.length)
+      best = candidate;
+  }
+  return best;
+}
+
 export async function applyAnimationStorageDedupe(builder: RomBuilder, patch: Patchfile) {
   if (patch.symPatches.has('COMPACT_LINK_ANIM_VROMS') || builder.fileByName('custom/mm_compact_link_anim'))
     throw new Error('Restore the native animation banks and rebuild before enabling address-preserving animation dedupe');
@@ -152,7 +180,8 @@ export async function applyAnimationStorageDedupe(builder: RomBuilder, patch: Pa
   }
 
   const storage = buildAnimationStorage([sourceFiles[0].data, sourceFiles[1].data]);
-  if (storage.savedBytes <= 0) return null;
+  if (storage.savedBytes <= 0)
+    return null;
 
   const end = STORAGE_VROM + storage.data.length;
   if (end > STORAGE_LIMIT || builder.allFiles().some(file => file.vaddr !== undefined &&
@@ -206,7 +235,8 @@ export async function applyAnimationStorageDedupe(builder: RomBuilder, patch: Pa
 
   const destinations = GAMES.map((game: Game) => {
     const symbols = patch.symbols[game].get('ANIMATION_DMA_MAP');
-    if (symbols?.length !== 1) throw new Error('Rebuild the payload for address-preserving animation dedupe');
+    if (symbols?.length !== 1)
+      throw new Error('Rebuild the payload for address-preserving animation dedupe');
     const file = builder.fileByVRAM(game, symbols[0]);
     const span = file?.vram?.[game];
     const offset = symbols[0] - (span?.[0] ?? 0);
@@ -222,8 +252,10 @@ export async function applyAnimationStorageDedupe(builder: RomBuilder, patch: Pa
   await builder.inject(packed);
   if (packed.paddr !== mapPaddr || packed.dma?.physEnd !== 0)
     throw new Error('Player animation storage physical address changed');
-  for (const { file, offset } of destinations) file.data.set(config, offset);
-  for (const file of sourceFiles) builder.removeFile(file.name!);
+  for (const { file, offset } of destinations)
+    file.data.set(config, offset);
+  for (const file of sourceFiles)
+    builder.removeFile(file.name!);
   return { savedBytes: storage.savedBytes, tableBytes: storage.tableSize,
     ranges: storage.banks.map(bank => bank.ranges.length) };
 }

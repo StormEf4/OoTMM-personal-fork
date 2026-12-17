@@ -1,5 +1,7 @@
 #include <combo.h>
 #include <combo/dma.h>
+#include <combo/oot/form.h>
+#include <combo/text.h>
 
 int comboMultibyteCharSize(u8 c)
 {
@@ -23,6 +25,42 @@ int comboMultibyteCharSize(u8 c)
     return 1;
 }
 
+static int formMinigameOffer(PlayState* play)
+{
+    u16 id = play->msgCtx.textId;
+    switch (play->sceneId)
+    {
+    case SCE_OOT_SHOOTING_GALLERY: return id == 0x2b;
+    case SCE_OOT_BOMBCHU_BOWLING_ALLEY: return id == 0x18 || id == 0x1a;
+    case SCE_OOT_FISHING_POND: return id == 0x407b || id == 0x4093;
+    case SCE_OOT_GERUDO_VALLEY:
+    case SCE_OOT_GERUDO_FORTRESS: return id == 0x6041;
+    case SCE_OOT_LON_LON_RANCH:
+        return id == 0x2030 || id == 0x2031 || id == 0x2038 || id == 0x205b ||
+            id == 0x2002 || id == 0x2003;
+    default: return 0;
+    }
+}
+
+static u8 sFormMinigameRefused;
+
+static int formMinigameMessageState(MessageContext* ctx)
+{
+    int state = Message_GetState(ctx);
+    if (sFormMinigameRefused && state == TEXT_STATE_DONE)
+    {
+        ctx->choiceIndex = 1;
+        return TEXT_STATE_CHOICE;
+    }
+    return state;
+}
+PATCH_CALL(0x809a0d84, formMinigameMessageState);
+PATCH_CALL(0x80aade20, formMinigameMessageState);
+PATCH_CALL(0x80a41b34, formMinigameMessageState);
+PATCH_CALL(0x80a903a4, formMinigameMessageState);
+PATCH_CALL(0x809c0b08, formMinigameMessageState);
+PATCH_CALL(0x80b76754, formMinigameMessageState);
+
 /* Instant text */
 static int DisplayTextBox_LoadFile(u8* dst, u32 vromAddr, u32 size)
 {
@@ -34,10 +72,18 @@ static int DisplayTextBox_LoadFile(u8* dst, u32 vromAddr, u32 size)
 
     u8* start = dst;
     int foreign = (vromAddr & VROM_FOREIGN_OFFSET) != 0;
+    sFormMinigameRefused = !foreign && OotPlayerForm() != ITEM_NONE && formMinigameOffer(gPlay);
+    if (sFormMinigameRefused)
+    {
+        static const char refusal[] = TEXT_FAST "Take off that mask" TEXT_NL "before you play." TEXT_END;
+        memcpy(dst, refusal, sizeof(refusal) - 1);
+        gPlay->msgCtx.msgLength = sizeof(refusal) - 1;
+        return 0;
+    }
     ret = LoadFile(buffer, vromAddr, size);
     *dst++ = 8;
 
-    i = foreign ? 11 : 0; /* Skip Tatl's textbox header. */
+    i = foreign ? 11 : 0;
     while (i < size)
     {
         c = buffer[i++];

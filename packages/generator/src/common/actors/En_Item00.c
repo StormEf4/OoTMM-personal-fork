@@ -14,20 +14,20 @@
 
 static void EnItem00_ExtendedItemQuery(ComboItemQuery* q, Actor_EnItem00* this)
 {
-    if (!this->isGoldReward)
+    if (!this->isGoldSkulltulaReward)
     {
         Xflag_ItemQuery(q, this->xflag, GI_NONE);
         return;
     }
     memset(q, 0, sizeof(*q));
-    q->id = this->goldReward & 0xff;
+    q->id = this->goldSkulltulaReward & 0xff;
 #if defined(GAME_OOT)
     q->ovType = OV_GS;
     q->gi = GI_OOT_GS_TOKEN;
 #else
     q->ovType = OV_CHEST;
-    q->sceneId = Play_SceneKey(this->goldReward >> 8);
-    q->gi = (this->goldReward >> 8) == SCE_MM_SPIDER_HOUSE_OCEAN ? GI_MM_GS_TOKEN_OCEAN : GI_MM_GS_TOKEN_SWAMP;
+    q->sceneId = Play_SceneKey(this->goldSkulltulaReward >> 8);
+    q->gi = (this->goldSkulltulaReward >> 8) == SCE_MM_SPIDER_HOUSE_OCEAN ? GI_MM_GS_TOKEN_OCEAN : GI_MM_GS_TOKEN_SWAMP;
 #endif
 }
 
@@ -157,7 +157,7 @@ void EnItem00_InitWrapper(Actor_EnItem00* this, PlayState* play)
     this->isExtendedCollected = 0;
     this->isExtendedMajor = 0;
     this->enemySourceQuantity = 0;
-    this->isGoldReward = 0;
+    this->isGoldSkulltulaReward = 0;
 
     /* Init the xflag */
     this->xflag = Xflag_Init(&this->actor, play);
@@ -214,7 +214,7 @@ void EnItem00_AddXflag(Actor_EnItem00* this)
 
     EnItem00_ExtendedItemQuery(&q, this);
     comboItemOverride(&o, &q);
-    if (this->isGoldReward)
+    if (this->isGoldSkulltulaReward)
         this->xflagGi = o.gi;
     if (!isItemFastBuy(o.gi))
     {
@@ -223,12 +223,12 @@ void EnItem00_AddXflag(Actor_EnItem00* this)
         this->isExtendedMajor = 1;
     }
     comboAddItemEx(gPlay, &q, this->isExtendedMajor);
-    if (!this->isGoldReward)
+    if (!this->isGoldSkulltulaReward)
         Xflag_Set(this->xflag);
 #if defined(GAME_OOT)
     else
     {
-        u8 id = this->goldReward & 0xff;
+        u8 id = this->goldSkulltulaReward & 0xff;
         if (id >= 0xb0)
             id -= 0xb0;
         BITMAP32_SET(gOotSave.info.gsFlags, id);
@@ -289,7 +289,7 @@ Actor_EnItem00* EnItem00_DropCustomEx(PlayState* play, const Vec3f* pos, XflagID
         if (actor->id != ACTOR_EN_ITEM00)
             continue;
         item = (Actor_EnItem00*)actor;
-        if (!item->isGoldReward && item->xflag == id)
+        if (!item->isGoldSkulltulaReward && item->xflag == id)
             return NULL;
     }
 
@@ -337,7 +337,7 @@ Actor_EnItem00* EnItem00_DropCustomPlayerEx(PlayState* play, XflagID id)
     return EnItem00_DropCustomEx(play, &pos, id, XFDROP_NO_INERTIA);
 }
 
-Actor_EnItem00* EnItem00_DropGoldReward(PlayState* play, const Vec3f* pos, u8 scene, u8 reward)
+Actor_EnItem00* EnItem00_DropGoldSkulltulaReward(PlayState* play, const Vec3f* pos, u8 scene, u8 reward)
 {
     u16 key = (scene << 8) | reward;
     for (Actor* actor = play->actorCtx.actors[ACTORCAT_MISC].first; actor; actor = actor->next)
@@ -345,7 +345,7 @@ Actor_EnItem00* EnItem00_DropGoldReward(PlayState* play, const Vec3f* pos, u8 sc
         if (actor->id != ACTOR_EN_ITEM00 || !actor->update)
             continue;
         Actor_EnItem00* item = (Actor_EnItem00*)actor;
-        if (item->isGoldReward && item->goldReward == key)
+        if (item->isGoldSkulltulaReward && item->goldSkulltulaReward == key)
             return item;
     }
 
@@ -360,8 +360,8 @@ Actor_EnItem00* EnItem00_DropGoldReward(PlayState* play, const Vec3f* pos, u8 sc
         return NULL;
 
     item->isExtended = 1;
-    item->isGoldReward = 1;
-    item->goldReward = key;
+    item->isGoldSkulltulaReward = 1;
+    item->goldSkulltulaReward = key;
     item->actor.room = play->roomCtx.curRoom.num;
     item->actor.update = EnItem00_UpdateXflagDrop;
     item->actor.draw = EnItem00_DrawXflag;

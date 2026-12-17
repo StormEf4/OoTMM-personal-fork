@@ -149,8 +149,12 @@ static int Bat_HasDynamicGeometry(const PlayState* play, const Vec3f* pos, f32 h
 
 static int Bat_ClearStaticEffectArea(PlayState* play, const Vec3f* pos, f32 fallbackExtent)
 {
-    enum { BUCKET_SIZE = 8, CACHE_SIZE = 128 };
-    typedef struct {
+    enum
+    {
+        BUCKET_SIZE = 8, CACHE_SIZE = 128
+    };
+    typedef struct
+    {
         s32 x, y, z;
         u8 clearExtent;
         u8 used;
@@ -544,9 +548,6 @@ static Vec3f Bat_FormationTarget(EnemyGomessBat* bat, PlayState* play, Vec3f* ce
     target.y += 15.f + 80.f * bat->actor.params / GOMESS_BAT_COUNT;
     target.z += 60.f * Math_CosS(angle);
 
-    /* A shuffled arena can put a formation slot behind a wall. Regrouping
-     * must finish before fallen bats recover, so use a reachable point on
-     * the parent's side of that wall instead of waiting forever. */
     f32 extent = MAX(fabsf(target.x - center->x), MAX(fabsf(target.y - center->y), fabsf(target.z - center->z))) + .1f;
     Vec3f hit;
     CollisionPoly* poly;
@@ -563,6 +564,9 @@ static Vec3f Bat_FormationTarget(EnemyGomessBat* bat, PlayState* play, Vec3f* ce
 
 static void Bat_Update(Actor* actor, PlayState* play)
 {
+    if (Message_IsEnemyHintActive(play))
+        return;
+
     EnemyGomessBat* bat = (EnemyGomessBat*)actor;
     Actor* parent = actor->parent;
     if (!parent || !parent->update)

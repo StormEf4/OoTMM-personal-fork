@@ -9,8 +9,23 @@
 #define ENTR_CROSS_RESPAWN 0xfffc
 #define ENTR_INVALID       0xffffffff
 
+#define ENTR_OOT_DOOR_BASE    0x100000
+#define ENTR_OOT_MQ_DOOR_BASE 0x200000
+
 typedef struct PlayState PlayState;
 
+int Door_RoomHome(PlayState* play);
+u32 Door_DecodeEntrance(u32 entrance);
+#if defined(GAME_OOT)
+int Door_Respawn(PlayState* play);
+int Door_SkipHammerTotem(PlayState* play, u16 params);
+#endif
+void Entrance_InitWaterReturn(PlayState* play);
+int Entrance_TryWaterReturn(PlayState* play);
+void Entrance_TrackInterior(void);
+void Entrance_TrackDungeon(void);
+void Entrance_RestoreDungeonRespawn(void);
+int Entrance_TryReturnToDungeon(PlayState* play);
 int  comboIsEntranceValidEpona(u32 entranceId);
 void comboTransitionOverride(PlayState* play, u32 entranceId);
 void comboTransition(PlayState* play, u32 entranceId);

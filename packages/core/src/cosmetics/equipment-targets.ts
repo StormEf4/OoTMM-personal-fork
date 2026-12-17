@@ -71,6 +71,10 @@ export const EQUIPMENT_TARGETS: EquipmentTargetInfo[] = [
 export type EquipmentRule = { sourceId: string; targetId: string | null };
 type EquipmentItem = Pick<EquipmentTargetInfo, 'family' | 'semantic'>;
 
+export function normalizeEquipmentName(value: string) {
+  return value.trim().toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ');
+}
+
 export function equipmentTargetOptions(item: EquipmentItem, game: EquipmentGame) {
   return EQUIPMENT_TARGETS.filter(target => target.game === game && target.family === item.family &&
     (item.family !== 'equipment' || target.semantic === item.semantic));
@@ -78,29 +82,50 @@ export function equipmentTargetOptions(item: EquipmentItem, game: EquipmentGame)
 
 export function defaultEquipmentTarget(item: EquipmentItem, game: EquipmentGame) {
   const options = equipmentTargetOptions(item, game);
-  return options.find(target => target.semantic === item.semantic)?.id ?? options[0]?.id ?? null;
+  return options.find(target => target.semantic === item.semantic)?.id ?? null;
 }
 
-// Resolve each file independently. Earlier files allowed competing defaults;
-// the last matching item in file order was the one used by the generator.
 export function equipmentTargetOwners(items: readonly (EquipmentItem & { sourceId: string })[], game: EquipmentGame,
-    rules: readonly EquipmentRule[] = []) {
+  rules?: readonly EquipmentRule[]) {
   const selections = new Map<string, (string | null)[]>();
-  for (const { sourceId, targetId } of rules) {
+  for (const { sourceId, targetId } of rules ?? []) {
     const list = selections.get(sourceId);
-    if (list) list.push(targetId);
-    else selections.set(sourceId, [targetId]);
+    if (list)
+      list.push(targetId);
+    else
+      selections.set(sourceId, [targetId]);
   }
   const owners = new Map<string, string>();
   for (const item of items) {
-    for (const target of selections.get(item.sourceId) ?? [defaultEquipmentTarget(item, game)]) {
-      if (target !== null) owners.set(target, item.sourceId);
+    const targets = selections.get(item.sourceId) ?? (rules === undefined ? [defaultEquipmentTarget(item, game)] : []);
+    for (const target of targets) {
+      if (target !== null)
+        owners.set(target, item.sourceId);
     }
   }
   return owners;
 }
 
-// Explicit null entries keep unchecked models disabled when a file is reopened.
+export function equipmentUpdateTargetSelection(owners: ReadonlyMap<string, string>,
+  item: EquipmentItem & { sourceId: string }, game: EquipmentGame, targetId: string, checked: boolean) {
+  const next = new Map(owners);
+  if (!checked) {
+    if (next.get(targetId) === item.sourceId)
+      next.delete(targetId);
+    return next;
+  }
+  if (next.has(targetId) && next.get(targetId) !== item.sourceId)
+    return next;
+  const defaultId = defaultEquipmentTarget(item, game);
+  if (item.family === 'sword' && defaultId !== null && defaultId !== targetId &&
+      next.get(defaultId) === item.sourceId &&
+      [...next.values()].filter(owner => owner === item.sourceId).length === 1) {
+    next.delete(defaultId);
+  }
+  next.set(targetId, item.sourceId);
+  return next;
+}
+
 export function equipmentFileRules(items: readonly { sourceId: string }[], owners: ReadonlyMap<string, string>): EquipmentRule[] {
   const rules: EquipmentRule[] = [];
   const assigned = new Set<string>();
@@ -109,7 +134,8 @@ export function equipmentFileRules(items: readonly { sourceId: string }[], owner
     assigned.add(sourceId);
   }
   for (const { sourceId } of items) {
-    if (!assigned.has(sourceId)) rules.push({ sourceId, targetId: null });
+    if (!assigned.has(sourceId))
+      rules.push({ sourceId, targetId: null });
   }
   return rules;
 }

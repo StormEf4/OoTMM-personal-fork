@@ -1,17 +1,17 @@
 import type { Game } from '@ootmm/data';
-import type { Settings, SongEventSongs, EnemyPlanCompatibility } from '@ootmm/core';
+import type { Settings, SongEventSongs, EnemyPlan, EnemyPlanCompatibility } from '@ootmm/core';
 import type { World, WorldArea, ExprMap, ExprParsers } from './types';
 import type { Expr } from '../expr';
 
 import { cloneDeep, mapValues } from 'lodash-es';
 import { gameId, MACROS, WORLD, REGIONS, CHECKS, GAMES, GOSSIPS_BY_LOCATION } from '@ootmm/data';
-import { Monitor, Random, SONG_EVENT_SONG_IDS, makeEnemyPlan, enemyDefinition, enemyPlacementLogicName, enemyLogicMacros, enemySoulSpecializations, enemyPlacementAreaEvents, enemyGoldLocationLogic } from '@ootmm/core';
-import { itemByID, ItemHelpers } from '../items';
+import { Monitor, Random, SONG_EVENT_SONG_IDS, makeEnemyPlan, enemyDefinition, enemyPlacementLogicName, enemyLogicMacros, enemySoulSpecializations, enemyEncounterSpecializations, enemyAreaRules, isEmptyEnemyPlacement } from '@ootmm/core';
+import { itemByID, ItemHelpers, SharedItemGroups } from '../items';
 import { ExprParser, exprTrue, MM_TIME_SLICES } from '../expr';
 import { defaultPrices } from '../price';
-import { ootEnemizerWorldLogic, mmEnemyAreaLogic } from '../../../core/src/enemies';
 import type { ResolvedWorldFlags } from './flags';
 import { resolveWorldFlags } from './flags';
+import { buildDoorAreas } from './doors';
 
 export const BOSS_INDEX_BY_DUNGEON = {
   DT: 0,
@@ -59,11 +59,13 @@ export const DUNGEONS_REGIONS: { [k: string]: string } = {
   TCG: "ENTRANCE",
 };
 
-const mapExprs = (exprParser: ExprParser | undefined, game: Game, char: string, data: any) => {
+type AreaRule = (rule: string, location?: string) => string;
+
+const mapExprs = (exprParser: ExprParser | undefined, game: Game, char: string, data: Record<string, string>, resolve: AreaRule, locations = false) => {
   const result: ExprMap = {};
-  for (const [k, v] of Object.entries(data)) {
+  for (const [k, rule] of Object.entries(data)) {
     const name = gameId(game, k, char);
-    result[name] = exprParser ? exprParser.parse(v as string) : exprTrue();
+    result[name] = exprParser ? exprParser.parse(resolve(rule, locations ? k : undefined)) : exprTrue();
   }
   return result;
 }
@@ -71,6 +73,7 @@ const mapExprs = (exprParser: ExprParser | undefined, game: Game, char: string, 
 function cloneWorldArea(worldArea: WorldArea): WorldArea {
   return {
     exits: { ...worldArea.exits },
+    doorLock: worldArea.doorLock,
     events: { ...worldArea.events },
     locations: { ...worldArea.locations },
     gossip: { ...worldArea.gossip },
@@ -99,7 +102,9 @@ export function cloneWorld(world: World): World {
     songEventsOot: [...world.songEventsOot],
     songEventsMm: [...world.songEventsMm],
     preCompleted: new Set(world.preCompleted),
+    roomPresets: world.roomPresets && new Set(world.roomPresets),
     bossIds: [...world.bossIds],
+    roomExchanges: world.roomExchanges,
     entranceOverrides: new Map(world.entranceOverrides),
     entranceOverridesRev: new Map(world.entranceOverridesRev),
     resolvedFlags: world.resolvedFlags,
@@ -117,6 +122,7 @@ type LogicPassWorldState = {
   mmModelReserve?: number;
   settingsListsOnly?: boolean;
   enemyCompatibility?: readonly EnemyPlanCompatibility[];
+  preservedEnemyPlans?: readonly (EnemyPlan | undefined)[];
   resolvedWorldFlags?: readonly ResolvedWorldFlags[];
 };
 
@@ -165,6 +171,8 @@ class LogicPassWorld {
         region: 'NONE',
       };
     }
+    if (!this.state.settingsListsOnly)
+      buildDoorAreas(this.world, this.state.settings);
     return this.world;
   }
 
@@ -173,35 +181,56 @@ class LogicPassWorld {
     const rolledFlags = resolveWorldFlags(this.state.settings, this.state.random);
     const resolvedFlags = this.state.resolvedWorldFlags?.[worldId] ?? rolledFlags;
 
-    const { settings, settingsListsOnly } = this.state;
+    const { settings, settingsListsOnly, monitor } = this.state;
+    const prefix = settings.players > 1 ? `World ${worldId + 1}/${settings.players} - ` : '';
+    const preserved = this.state.preservedEnemyPlans?.[worldId];
+    if (preserved)
+      monitor.log(prefix + 'Keeping compatible enemy placements');
     let lastMessage = '';
-    const enemyPlan = settingsListsOnly ? [] : makeEnemyPlan(settings, this.state.enemyRandom ?? this.state.random, {
+    const enemyPlan = settingsListsOnly ? [] : preserved ?? makeEnemyPlan(settings, this.state.enemyRandom ?? this.state.random, {
       mmModelReserve: this.state.mmModelReserve,
       compatibility: this.state.enemyCompatibility?.[worldId],
       mqDungeons: new Set(['DT', 'DC', 'JJ', 'Forest', 'Fire', 'Water', 'Spirit', 'Shadow', 'BotW', 'IC', 'GTG', 'Ganon'].filter(key => resolvedFlags.mqDungeons.has(key)))
     }, (message, completed, total) => {
       if (message !== lastMessage) {
-        this.state.monitor.log(message);
+        monitor.log(prefix + message);
         lastMessage = message;
       }
       if (completed !== undefined && total !== undefined)
-        this.state.monitor.setProgress(completed, total);
+        monitor.setProgress(completed, total);
     });
-    this.state.monitor.log('Applying enemy requirements to logic');
+    monitor.log(prefix + 'Applying enemy requirements to logic');
 
     /* Create expr parsers */
     const exprParsers = {} as ExprParsers;
     for (const g of GAMES) {
       const parser = new ExprParser(this.state.settings, resolvedFlags, g);
       exprParsers[g] = parser;
-      if (settingsListsOnly) continue;
+      if (settingsListsOnly)
+        continue;
       const macros = { ...MACROS.common, ...MACROS[g] };
       this.loadMacrosFile(parser, enemyLogicMacros(macros, enemyPlan, g));
-      if (this.state.settings.logic === 'allLocations') for (const row of enemyPlan) {
-        const name = enemyPlacementLogicName(row);
-        if (name && enemyDefinition(row.source).game === g)
-          parser.addEnemyMacro(name, row.target);
+      for (const name of ['can_clear_encounter', 'encounter_shuffled', 'can_kill_enemy', 'can_defeat_miniboss'])
+        parser.addMacro(name, ['id'], 'unknown_enemy_encounter');
+      parser.addMacro('can_clear_wave', ['id', 'wave'], 'unknown_enemy_encounter_wave');
+      for (const { name, args, buffer } of enemyEncounterSpecializations(g, enemyPlan, resolvedFlags))
+        parser.addMacroSpecialization(name, args, buffer);
+      if (settings.sharedSoulsEnemy) {
+        parser.addMacro('base_soul_enemy', ['x'], macros['soul_enemy(x)']);
+        parser.addMacro('soul_enemy', ['x'], 'base_soul_enemy(x)');
+        for (const soul of SharedItemGroups.SOULS_ENEMY) {
+          const localId = soul[g].id.slice(g.length + 1);
+          for (const id of [localId, soul.oot.id, soul.mm.id]) {
+            parser.addMacroSpecialization('base_soul_enemy', [id], `base_soul_enemy(${soul.shared.id})`);
+          }
+        }
       }
+      if (this.state.settings.logic === 'allLocations')
+        for (const row of enemyPlan) {
+          const name = enemyPlacementLogicName(row);
+          if (name && !isEmptyEnemyPlacement(row) && enemyDefinition(row.source).game === g)
+            parser.addEnemyMacro(name, row.target);
+        }
       for (const specialization of enemySoulSpecializations(macros, enemyPlan, g))
         parser.addMacroSpecialization(specialization.name, specialization.args, specialization.buffer);
     }
@@ -317,10 +346,11 @@ class LogicPassWorld {
     }
 
     const data = WORLD[game];
+    const listsOnly = this.state.settingsListsOnly;
+    const areaRules = enemyAreaRules(game, this.world.enemyPlan, this.world.resolvedFlags);
     for (let areaSetName in data) {
       let areaSet = (data as any)[areaSetName];
-      /* Handle MQ */
-      if (game === 'oot' && WORLD.mq.hasOwnProperty(areaSetName) && this.world.resolvedFlags.mqDungeons.has(areaSetName)) {
+      if (game === 'oot' && Object.hasOwn(WORLD.mq, areaSetName) && this.world.resolvedFlags.mqDungeons.has(areaSetName)) {
         areaSet = (WORLD.mq as any)[areaSetName];
       }
       /* Handle JP layouts */
@@ -333,11 +363,8 @@ class LogicPassWorld {
         }
       }
       for (let name in areaSet) {
-        const originalArea = areaSet[name];
-        const listsOnly = this.state.settingsListsOnly;
-        const area = listsOnly ? originalArea : game === 'oot' ? ootEnemizerWorldLogic(game, name, this.world.resolvedFlags.mqDungeons.has(areaSetName), originalArea, this.world.enemyPlan) :
-          mmEnemyAreaLogic(name, originalArea, this.world.enemyPlan, areaSetName,
-            this.world.resolvedFlags.jpLayouts.has(areaSetName) ? 'mm_jp' : 'mm_us');
+        const area = areaSet[name];
+        const resolve = areaRules(areaSetName, name);
         name = gameId(game, name, ' ');
         const boss = area.boss || false;
         const ageChange = area.age_change ?? (game === 'oot' ? true : false);
@@ -349,11 +376,11 @@ class LogicPassWorld {
         if (dungeon) {
           region = DUNGEONS_REGIONS[dungeon];
         }
-        const locationRules = listsOnly ? area.locations || {} : enemyGoldLocationLogic(game, area.locations || {}, this.world.enemyPlan, originalArea.locations || {});
-        const locations = mapExprs(listsOnly ? undefined : exprParser, game, ' ', locationRules);
-        const exits = listsOnly ? {} : mapExprs(exprParser, game, ' ', area.exits || {});
-        const events = listsOnly ? {} : mapExprs(exprParser, game, '_', { ...area.events, ...enemyPlacementAreaEvents(game, name.slice(game.length + 1), this.world.enemyPlan) });
-        const gossip = listsOnly ? {} : mapExprs(exprParser, game, ' ', area.gossip || {});
+        const exitRules = area.doors ? { ...area.exits, ...area.doors } : area.exits;
+        const locations = mapExprs(listsOnly ? undefined : exprParser, game, ' ', area.locations || {}, resolve, true);
+        const exits = listsOnly ? {} : mapExprs(exprParser, game, ' ', exitRules || {}, resolve);
+        const events = listsOnly ? {} : mapExprs(exprParser, game, '_', area.events || {}, resolve);
+        const gossip = listsOnly ? {} : mapExprs(exprParser, game, ' ', area.gossip || {}, resolve);
         const time = area.time || 'still';
         let stay: Expr[] | null = null;
 

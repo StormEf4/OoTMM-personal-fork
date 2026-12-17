@@ -1,6 +1,6 @@
 #include <combo/enemy_soul_preview.h>
 #include <combo/enemy_placement.h>
-#include <combo/enemy_gold.h>
+#include <combo/enemy_gold_skulltula.h>
 #include <combo/enemy.h>
 #include <combo.h>
 #include <combo/souls.h>
@@ -286,6 +286,12 @@ static int canSpawnSoul(PlayState *play, s16 actorId, u16 variable)
         return comboHasSoulMm(GI_MM_SOUL_ENEMY_MOTH);
     case 0x23f:
         return comboHasSoulMm(GI_MM_SOUL_ENEMY_GARAHNA);
+    case ACTOR_ENEMY_BOSS_REMAINS:
+        return variable == 4 || comboHasSoulMm(GI_MM_SOUL_ENEMY_BOSS_REMAINS);
+    case ACTOR_ENEMY_ODOLWA_BUG:
+        return comboHasSoulMm(GI_MM_SOUL_ENEMY_ODOLWA_BUG);
+    case ACTOR_ENEMY_BIG_OCTO:
+        return comboHasSoulMm(variable ? GI_MM_SOUL_ENEMY_JABU_BIG_OCTO : GI_MM_SOUL_ENEMY_SWAMP_BIG_OCTO);
     case 0x056:
         return variable ? 1 : comboHasSoulMm(GI_MM_SOUL_ENEMY_ARWING);
     case ACTOR_EN_GINKO_MAN:
@@ -475,6 +481,8 @@ static int canSpawnSoul(PlayState *play, s16 actorId, u16 variable)
         return comboHasSoulMm(GI_MM_SOUL_ENEMY_PEAHAT);
     case ACTOR_EN_DINOFOS:
         return comboHasSoulMm(GI_MM_SOUL_ENEMY_DINOLFOS);
+    case ACTOR_EN_BUBBLE:
+        return comboHasSoulMm(GI_MM_SOUL_ENEMY_SHABOM);
     case ACTOR_EN_ST:
         return comboHasSoulMm(GI_MM_SOUL_ENEMY_SKULLTULA);
     case ACTOR_EN_AM:
@@ -543,13 +551,14 @@ static int canSpawnSoul(PlayState *play, s16 actorId, u16 variable)
     case ACTOR_EN_BAGUO:
         return comboHasSoulMm(GI_MM_SOUL_ENEMY_NEJIRON);
     case ACTOR_BOSS_05:
-        return comboHasSoulMm(GI_MM_SOUL_ENEMY_BIO_BABA);
+        return variable == 2 || comboHasSoulMm(GI_MM_SOUL_ENEMY_BIO_BABA);
     case ACTOR_EN_JSO:
     case ACTOR_EN_JSO2:
         return comboHasSoulMm(GI_MM_SOUL_ENEMY_GARO);
     case ACTOR_EN_WIZ:
-    case ACTOR_EN_WIZ_BROCK:
         return comboHasSoulMm(GI_MM_SOUL_ENEMY_WIZZROBE);
+    case ACTOR_EN_WIZ_BROCK:
+        return opt(comboHasSoulMm(GI_MM_SOUL_ENEMY_WIZZROBE));
     case ACTOR_EN_DEATH:
         return comboHasSoulMm(GI_MM_SOUL_ENEMY_GOMESS);
     case ACTOR_EN_PAMETFROG:
@@ -573,8 +582,9 @@ static int canSpawnSoul(PlayState *play, s16 actorId, u16 variable)
     case ACTOR_BOSS_02:
         return comboHasSoulMm(GI_MM_SOUL_BOSS_TWINMOLD);
     case ACTOR_EN_KNIGHT:
-    case ACTOR_BOSS_06:
         return comboHasSoulMm(GI_MM_SOUL_BOSS_IGOS);
+    case ACTOR_BOSS_06:
+        return 1;
     case ACTOR_EN_NEO_REEBA:
         return comboHasSoulMm(GI_MM_SOUL_ENEMY_LEEVER);
     case ACTOR_EN_SKB:
@@ -660,6 +670,7 @@ Actor *Actor_SpawnAsChildAndCutsceneWrapper(ActorContext *actorCtx, PlayState *p
 {
     int ret;
 
+    variable = Door_ApplyLock(play, actorId, variable);
     if (comboIsForeignEnemyActor(actorId))
         return comboSpawnForeignEnemy(actorCtx, play, actorId, x, y, z, rx, ry, rz, variable, ex1, ex2, (Actor *)ex3);
 
@@ -700,7 +711,7 @@ Actor *Actor_SpawnAsChildAndCutsceneWrapper(ActorContext *actorCtx, PlayState *p
     sActorIdToSpawn = actorId;
     Actor *actor = _Actor_SpawnAsChildAndCutscene(actorCtx, play, comboEnemyMmStandaloneMinibossSlot(actorId, variable), x, y, z, rx, ry, rz, variable, ex1, ex2, ex3);
     if (actorId == ACTOR_EN_SW)
-        comboEnemyGoldWrap(actor, play, variable);
+        comboEnemyGoldSkulltulaWrap(actor, play, variable);
     if (actorId == ACTOR_EN_RAF)
         comboEnemyLilyWrap(actor, play, originalVariable);
     comboEnemyFamilySpawned(actor);
@@ -718,7 +729,7 @@ static int GetRoomClearFlagForActor(PlayState *play, int flag)
         return 0;
 #endif
 
-    if ((comboEnemyGoldSpawning() || comboEnemyLilySpawning() || comboEnemyFamilySpawning()))
+    if ((comboEnemyGoldSkulltulaSpawning() || comboEnemyLilySpawning() || comboEnemyFamilySpawning()))
         return 0;
     res = Flags_GetClear(play, flag);
     if (Config_Flag(CFG_ER_WALLMASTERS) && sActorIdToSpawn == ACTOR_EN_WALLMAS)

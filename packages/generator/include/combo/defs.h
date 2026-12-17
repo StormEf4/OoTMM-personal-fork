@@ -7,30 +7,34 @@
 #define COMBO_VROM_CHECKS               0xf0400000
 #define COMBO_VROM_XFLAGS               0xf0500000
 #define COMBO_VROM_ENTRANCES            0xf0800000
+#define COMBO_VROM_OOT_DEKU_FLOWERS     0xf0900000
 #define COMBO_VROM_MUSIC_NAMES          0xf1000000
 #define COMBO_VROM_TITLE_SCREEN_PAL     0xf1100000
 
 #if defined(GAME_OOT)
 #define COMBO_VROM_PAYLOAD      (COMBO_EXTRA_DMA_VROM | 0x00000000)
 #define COMBO_VROM_HINTS        (COMBO_EXTRA_DMA_VROM | 0x00600000)
-#define COMBO_VROM_ITEM_NAMES   0xf1400000 /* Fork: item names (lib/combo/patch-build/index.ts) */
 #else
 #define COMBO_VROM_PAYLOAD      (COMBO_EXTRA_DMA_VROM | 0x00100000)
 #define COMBO_VROM_HINTS        (COMBO_EXTRA_DMA_VROM | 0x00700000)
-#define COMBO_VROM_ITEM_NAMES   0xf1500000 /* Fork: item names (lib/combo/patch-build/index.ts) */
 #endif
 
 #define COMBO_META_ROM     0x03fff000
 #define COMBO_CTX_ADDR_OOT 0x80006584
 #define COMBO_CTX_ADDR_MM  0x80098280
+#define ROOM_MUSIC_HANDOFF 0x807fe000
 
 #ifdef GAME_OOT
 # define HEAP_BASE      0x80700000
 # define HEAP_SIZE      0x100000
+# define OOT_AUDIO_RECLAIM_BASE 0x8018ee60
+# define OOT_AUDIO_RECLAIM_END  0x801c6e60
+# define OOT_AUDIO_RECLAIM_SIZE (OOT_AUDIO_RECLAIM_END - OOT_AUDIO_RECLAIM_BASE)
+# define OOT_PAYLOAD_ORIGINAL_SIZE 0x80000
+# define OOT_RECLAIM_ARENA_OVERHEAD 0x60
+# define COMBO_VROM_ITEM_NAMES 0xf00c0000
 # define PAYLOAD_RAM    0x80400000
-/* Fork: 0x90000 instead of upstream's 0x80000 so the fork's OoT code fits next to the enemy shuffle.
- * The enemy arena and gameplay pool after it were shrunk to make room (include/combo/oot_gameplay_memory.h). */
-# define PAYLOAD_SIZE   0x90000
+# define PAYLOAD_SIZE   (OOT_PAYLOAD_ORIGINAL_SIZE + OOT_AUDIO_RECLAIM_SIZE - OOT_RECLAIM_ARENA_OVERHEAD)
 # define LOADER_ADDR    0x80006600
 
 # define COMBO_CTX_ADDR_READ    COMBO_CTX_ADDR_OOT
@@ -39,6 +43,7 @@
 
 #ifdef GAME_MM
 # define PAYLOAD_SIZE   0x80000
+# define COMBO_VROM_ITEM_NAMES 0xf0180000
 # define PAYLOAD_RAM    (0x80780000 - PAYLOAD_SIZE)
 # define HEAP_SIZE      0x40000
 # define HEAP_BASE      (PAYLOAD_RAM - HEAP_SIZE)

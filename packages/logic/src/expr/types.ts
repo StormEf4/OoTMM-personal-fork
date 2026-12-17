@@ -63,6 +63,7 @@ export type ExprState = {
   world: ExprStateWorld;
 
   evalCache?: ExprEvalCache;
+  itemUses?: Set<Item>;
   ignoreEnemyCombat?: boolean | ReadonlySet<string>;
 };
 

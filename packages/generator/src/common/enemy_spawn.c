@@ -155,8 +155,10 @@ static int enemyLookupRegistration(s16 id, ForeignEnemyRegistration* out)
         return 0;
     low = 0;
     high = header[3];
-    /* Batch the final candidates; this lookup also runs for repeat spawns. */
-    enum { REGISTRATION_WINDOW = 16 };
+    enum
+    {
+        REGISTRATION_WINDOW = 16
+    };
     ALIGNED(16) u8 window[REGISTRATION_WINDOW * sizeof(*out)];
     u32 windowFirst = 0, windowCount = 0;
     while (low < high)
@@ -530,6 +532,7 @@ static void enemyActorCallback(Actor* actor, PlayState* play, u32 callback)
     comboEnemyHintEnter(actor, instance->hint);
     comboEnemyCollisionEnter(actor);
     inDefeatAction = callback == 2 && comboEnemyDefeatState(actor, &instance->defeat, entry->data, instance->defeat.from);
+    Vec3f before = actor->world.pos;
     EnemyGroundGuard ground;
     if (callback == 0 && (flags & FOREIGN_ENEMY_AIR_BOUND))
         comboEnemyAirPlacement(play, actor, 40.f);
@@ -559,7 +562,10 @@ static void enemyActorCallback(Actor* actor, PlayState* play, u32 callback)
         g.roomEnemyLackSoul = previousLackSoul;
 #endif
     if (callback == 2)
+    {
         comboEnemyGroundGuardEnd(play, &ground);
+        comboEnemyCheckFloorCrossing(play, actor, before);
+    }
     comboEnemyCollisionLeave(actor);
     instance->hint = comboEnemyHintLeave(actor);
 #if defined(GAME_MM)
@@ -598,6 +604,8 @@ static void enemyActorDestroy(Actor* actor, PlayState* play)
 
 static void enemyActorUpdate(Actor* actor, PlayState* play)
 {
+    if (Message_IsEnemyHintActive(play))
+        return;
     enemyActorCallback(actor, play, 2);
 }
 
@@ -611,7 +619,6 @@ static int enemyHiploopFragment(ActorContext* ctx, PlayState* play, Actor* paren
 {
     Actor* owner = comboEnemyCurrentActor();
     int fragment = params == 8 || params == 10 || params == 13 || params == 17 || params == 23 || params == 26;
-    /* The native port spawns its cosmetic death pieces in Update. */
     return fragment && !split && !parent && owner && owner->id == 0xde9 && (u16)owner->params <= 2 &&
            *(s16*)((u8*)owner + 0x2c0) == 11 && comboEnemyCurrentCallback() == 2 && play && ctx == &play->actorCtx && owner->room == play->roomCtx.curRoom.num;
 }
@@ -657,7 +664,7 @@ static int enemyHasSoul(const ForeignEnemyRegistration* registration, s16 actorI
 {
 #if defined(GAME_MM)
     if (actorId == FOREIGN_ENEMY_ACTOR_BASE + 0x25 && params == 0xfffe)
-        return comboHasSoulMm(GI_MM_SOUL_ENEMY_DINOLFOS);
+        return comboHasSoulOot(GI_OOT_SOUL_ENEMY_DINOLFOS);
 #endif
     if (!registration->soulGi)
         return 1;
@@ -891,7 +898,7 @@ static Actor* enemySpawnRegistered(ActorContext* actorCtx, PlayState* play, s16 
     }
 
 #if defined(GAME_OOT)
-    if (actorCtx->total >= 200)
+    if (actorCtx->total + OotForm_PendingActors() >= 200)
 #else
     if (actorCtx->totalLoadedActors >= 255)
 #endif
@@ -1150,11 +1157,13 @@ Actor* comboSpawnForeignEnemy(ActorContext* actorCtx, PlayState* play, s16 actor
     return enemySpawnRegistered(actorCtx, play, actorId, x, y, z, rx, ry, rz, params, csId, halfDays, parent, NULL, 0, 0);
 }
 
-typedef struct {
+typedef struct
+{
     u16 id, params;
 } EnemySplitChild;
 
-typedef struct {
+typedef struct
+{
     u32 key;
     EnemySplitChild children[3];
     u16 poolStart;
@@ -1246,23 +1255,23 @@ static int enemySplitChild(PlayState* play, u32 key, u16* id, u16* params)
     return 0;
 }
 
-static int enemySplitChildPosition(PlayState* play, u16* id, Vec3f* pos)
+static void enemySplitChildPosition(PlayState* play, u16* id, Vec3f* pos)
 {
     if (!(*id & 0x8000))
-        return 1;
+        return;
     *id &= 0x7fff;
 
     CollisionPoly* floor = NULL;
     s32 bgId;
     Vec3f start = { pos->x, pos->y + 8.f, pos->z };
     f32 y = BgCheck_EntityRaycastDown4(&play->colCtx, &floor, &bgId, NULL, &start);
-    if (!floor || y > start.y || pos->y - y > 160.f)
-        return 0;
+    if (!floor || !(y > BGCHECK_Y_MIN && y <= start.y))
+        return;
 
     WaterBox* box;
     f32 waterY;
     if (WaterBox_GetSurface1_2(play, &play->colCtx, pos->x, pos->z, &waterY, &box) && waterY > y + 6.f)
-        return 0;
+        return;
 
     Vec3f center = { pos->x, y + 30.f, pos->z };
     static const Vec3f offsets[] = { { 18.f, 0.f, 0.f }, { -18.f, 0.f, 0.f }, { 0.f, 0.f, 18.f }, { 0.f, 0.f, -18.f } };
@@ -1272,21 +1281,21 @@ static int enemySplitChildPosition(PlayState* play, u16* id, Vec3f* pos)
         Vec3f hit;
         CollisionPoly* wall = NULL;
         if (BgCheck_EntityLineTest1(&play->colCtx, &center, &probe, &hit, &wall, 1, 0, 1, 0, &bgId))
-            return 0;
+            return;
         floor = NULL;
         f32 probeY = BgCheck_EntityRaycastDown4(&play->colCtx, &floor, &bgId, NULL, &probe);
-        if (!floor || fabsf(probeY - y) > 12.f)
-            return 0;
+        if (!floor || !(fabsf(probeY - y) <= 12.f))
+            return;
     }
     pos->y = y;
-    return 1;
 }
 
 #if defined(GAME_MM)
 int comboEnemyLoadSplitChildObject(PlayState*, u16);
 #endif
 
-typedef struct {
+typedef struct
+{
     Actor* owner;
     EnemyFamily family;
     ActorFunc fini;
@@ -1392,8 +1401,7 @@ static int enemyEenoReplaceSplit(Actor* owner, PlayState* play, u32 key)
         s32 bgId;
         if (BgCheck_EntityLineTest1(&play->colCtx, &from, &to, &hit, &wall, 1, 0, 1, 0, &bgId))
             return 0;
-        if (!enemySplitChildPosition(play, &targets[i], &positions[i]))
-            return 0;
+        enemySplitChildPosition(play, &targets[i], &positions[i]);
     }
 
     EnemyNativeSegments scope = { 0 };
@@ -1461,9 +1469,9 @@ static Actor* enemyNativeBariSplit(ActorContext* ctx, PlayState* play, s16 id,
     u16 target, targetParams;
     Vec3f pos = { x, y, z };
     if (id == ACTOR_EN_BILI && !rx && !rz && !params &&
-        enemySplitChild(play, comboEnemyNativeSplitKey(play, ACTOR_EN_VALI), &target, &targetParams) &&
-        enemySplitChildPosition(play, &target, &pos))
+        enemySplitChild(play, comboEnemyNativeSplitKey(play, ACTOR_EN_VALI), &target, &targetParams))
     {
+        enemySplitChildPosition(play, &target, &pos);
         int previousLackSoul = g.roomEnemyLackSoul;
         Actor* child = enemyDynamicChild(ctx, play, target, targetParams, &pos, ry, NULL);
         if (child)
@@ -1565,9 +1573,9 @@ static Actor* enemyBariSplit(ActorContext* ctx, PlayState* play, s16 id,
     int valid = id == 0x34 && !rx && !rz && !params;
     u16 target, targetParams;
     Vec3f pos = { x, y, z };
-    if (valid && enemySplitChild(play, comboEnemyEncounterSplitKey(play, &group), &target, &targetParams) &&
-        enemySplitChildPosition(play, &target, &pos))
+    if (valid && enemySplitChild(play, comboEnemyEncounterSplitKey(play, &group), &target, &targetParams))
     {
+        enemySplitChildPosition(play, &target, &pos);
         int previousLackSoul = g.roomEnemyLackSoul;
         Actor* child = enemyDynamicChild(ctx, play, target, targetParams, &pos, ry, NULL);
         if (child)

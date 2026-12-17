@@ -62,13 +62,11 @@ static s32 PlayerVoice_PointerTableEquals(const u8* a, const u8* b)
     return 1;
 }
 
-static void PlayerVoice_UpdateHumanAgeRouting(Player* player)
+static void PlayerVoice_UpdateHumanAgeRouting(void)
 {
     u8* seqData;
     u8* dst;
     const u8* src;
-    if (!player || player->transformation != MM_PLAYER_FORM_HUMAN)
-        return;
 
     seqData = PlayerVoice_GetSfxSequenceData();
     if (!seqData)
@@ -320,6 +318,26 @@ static void Player_SyncCustomSwordSpecialMaskB(
     }
 }
 
+static void Player_CheckEntranceWaterVoid(Player* player, PlayState* play)
+{
+    if (play->transitionTrigger != TRANS_TRIGGER_START || player->unk_3CF ||
+        (gSaveContext.respawnFlag != 1 && gSaveContext.respawnFlag != -5))
+        return;
+
+    if (player->transformation == MM_PLAYER_FORM_GORON &&
+        player->skelAnime.animation == &gPlayerAnim_link_swimer_swim_down)
+    {
+        if (Entrance_TryWaterReturn(play))
+            play->transitionType = TRANS_TYPE_FADE_BLACK_FAST;
+    }
+    else if (player->transformation == MM_PLAYER_FORM_DEKU && gSaveContext.respawnFlag == 1 &&
+             !player->remainingHopsCounter && player->actor.depthInWater > player->ageProperties->unk_2C &&
+             Entrance_TryWaterReturn(play))
+    {
+        player->stateFlags1 |= PLAYER_ACTOR_STATE_CUTSCENE_FROZEN;
+    }
+}
+
 void Player_UpdateWrapper(Player* this, PlayState* play)
 {
     ArrowCycle_Handle(this, play);
@@ -336,15 +354,19 @@ void Player_UpdateWrapper(Player* this, PlayState* play)
 
     Actor* hand = this->actor.parent;
     int heldByHand = hand && hand->id == 0xca5 && (this->stateFlags2 & PLAYER_STATE2_MM_80);
+    Dpad_Update(play);
+    if (this->transformation == MM_PLAYER_FORM_DEKU && (this->stateFlags1 & PLAYER_ACTOR_STATE_WATER))
+        this->remainingHopsCounter = 0;
     comboMmDarkLinkUpdatePlayer(this, play); /* Calls Player_Update */
-    GiantMask_AfterPlayerUpdate(this, play);
+    GiantMask_AfterPlayerUpdate(this, play); /* Fork: Giant's Mask anywhere */
+    Player_CheckEntranceWaterVoid(this, play);
     if (heldByHand && this->actor.parent == hand && !(this->stateFlags2 & PLAYER_STATE2_MM_80))
     {
         this->actor.parent = NULL;
         if (this->invincibilityTimer > -30)
             this->invincibilityTimer = -30;
     }
-    PlayerVoice_UpdateHumanAgeRouting(this);
+    PlayerVoice_UpdateHumanAgeRouting();
     if (this->transformation == MM_PLAYER_FORM_HUMAN)
     {
         MmShieldId shield = MmShield_GetEquipped();
@@ -355,7 +377,6 @@ void Player_UpdateWrapper(Player* this, PlayState* play)
     Player_UpdateCustomMaskBehavior(this);
     Player_SyncCustomSwordSpecialMaskB(this, play, 1);
     Player_HandleBronzeScale(this, play);
-    Dpad_Update(play);
     Ocarina_HandleWarp(this, play);
 }
 
@@ -363,7 +384,7 @@ int Player_DpadHook(Player* this, PlayState* play)
 {
     if (Player_UsingItem(this))
         return 1;
-    return Dpad_Use(play, DPF_ITEMS);
+    return Dpad_Use(play, DPF_ITEMS | DPF_EQUIP);
 }
 
 void Player_DrawHookshotReticleCustom(PlayState* play, Player* player)
@@ -1005,11 +1026,6 @@ void Player_CheckCustomBoots(PlayState* play)
             }
         }
     }
-    else
-    {
-        gSaveContext.save.info.itemEquips.boots = 0;
-        gSaveContext.save.info.itemEquips.tunic = 0;
-    }
 }
 
 s32 Player_CustomUseItem(Player* this, PlayState* play, s32 itemAction)
@@ -1185,6 +1201,36 @@ void Player_AfterInit(PlayState* play)
     if (gSaveContext.respawnFlag == 8)
     {
         Player_InitFaroresWindRespawn(play, player);
+    }
+
+    if (Config_Flag(CFG_ER_DOORS))
+    {
+        for (int button = EQUIP_SLOT_C_LEFT; button <= EQUIP_SLOT_C_RIGHT; ++button)
+        {
+            u8 item = GET_CUR_FORM_BTN_ITEM(button);
+            if (Mask_IsMoonTradeHidden(play, item))
+                Inventory_UnequipItem(item);
+        }
+        if (gSave.equippedMask >= MASK_TRUTH && gSave.equippedMask <= MASK_GIANT &&
+            Mask_IsMoonTradeHidden(play, Player_MaskIdToItemId(gSave.equippedMask - 1)))
+        {
+            gSave.equippedMask = MASK_NONE;
+            player->currentMask = MASK_NONE;
+        }
+    }
+
+    if (Config_Flag(CFG_ER_DOORS) && player->actor.draw && gSaveContext.gameMode == GAMEMODE_NORMAL)
+    {
+        if (gSharedCustomSave.heldStick && !player->heldActor && gSave.playerForm == MM_PLAYER_FORM_HUMAN)
+        {
+            void (*initItem)(PlayState*, Player*, s8) = OverlayAddr(0x8082f8bc);
+            player->nextModelGroup = 10;
+            player->heldItemId = ITEM_MM_STICK;
+            initItem(play, player, PLAYER_IA_DEKU_STICK);
+            player->unk_B28 = gSharedCustomSave.stickTimer;
+        }
+        gSharedCustomSave.heldStick = 0;
+        gSharedCustomSave.stickTimer = 0;
     }
 }
 
@@ -1466,25 +1512,14 @@ int prepareObject(PlayState* play, u16 objectId)
     return 1;
 }
 
-static void DrawHammer(PlayState* play)
+static void DrawStockLeftHandEquipment(PlayState* play, u16 objectId, u32 displayList)
 {
-    if (!prepareObject(play, CUSTOM_OBJECT_ID_EQ_HAMMER))
+    if (!prepareObject(play, objectId))
         return;
 
     OPEN_DISPS(play->state.gfxCtx);
     gSPMatrix(POLY_OPA_DISP++, 0x0D000300, G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
-    gSPDisplayList(POLY_OPA_DISP++, CUSTOM_OBJECT_EQ_HAMMER_0);
-    CLOSE_DISPS();
-}
-
-static void DrawBoomerang(PlayState* play)
-{
-    if (!prepareObject(play, CUSTOM_OBJECT_ID_EQ_BOOMERANG))
-        return;
-
-    OPEN_DISPS(play->state.gfxCtx);
-    gSPMatrix(POLY_OPA_DISP++, 0x0D000300, G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
-    gSPDisplayList(POLY_OPA_DISP++, CUSTOM_OBJECT_EQ_BOOMERANG_0);
+    gSPDisplayList(POLY_OPA_DISP++, displayList);
     CLOSE_DISPS();
 }
 
@@ -1645,12 +1680,48 @@ static u16 Player_ExtendedSwordObject(MmSwordId sword)
     return CUSTOM_OBJECT_ID_EQ_BIGGORON_SWORD;
 }
 
+static Gfx* Player_ExtendedSwordSheath(u16 swordId, s32 drawn)
+{
+    void* sword = NULL;
+    Gfx* sheath = NULL;
+    void* stock;
+    u32 dlist;
+
+    if (comboHasEquipmentOverride(swordId))
+    {
+        dlist = comboSwordSheathDlist(swordId, drawn, comboIsLinkAdult());
+        if (dlist || !drawn)
+            sword = comboGetObject(swordId);
+        if (sword && dlist)
+            return Player_CustomEquipment(0, sword, dlist);
+    }
+
+    if (drawn || sword)
+    {
+        stock = comboGetObject(CUSTOM_OBJECT_ID_EQ_SHEATH_SWORD_OOT_ADULT_EMPTY);
+        dlist = CUSTOM_OBJECT_EQ_SHEATH_SWORD_OOT_ADULT_EMPTY_0;
+    }
+    else
+    {
+        stock = comboGetObject(CUSTOM_OBJECT_ID_EQ_SHEATH_SWORD_OOT_ADULT_FULL);
+        dlist = CUSTOM_OBJECT_EQ_SHEATH_SWORD_OOT_ADULT_FULL_0;
+    }
+    if (stock)
+        sheath = Player_CustomEquipment(0, stock, dlist);
+    if (sword)
+        return Player_CustomEquipment((u32)sheath, sword, comboBackEquipmentDlist(swordId, TRUE));
+    return sheath;
+}
+
 static s32 Player_UsesChildHylianShield(Player* player)
 {
     return player->transformation == MM_PLAYER_FORM_HUMAN && player->currentShield != 0 && MmShield_GetEquipped() == MM_SHIELD_HYLIAN && !comboCheckItemAgeReqMm(ITEM_MM_SHIELD_HYLIAN);
 }
 
 static int (*sPlayerOverrideLimb)(PlayState*, s32, Gfx**, Vec3f*, Vec3s*, void*);
+
+static u8 sCustomPlayerModels[2] __attribute__((section(".data"))) = { 0, 0 };
+EXPORT_SYMBOL(MM_CUSTOM_PLAYER_MODELS, sCustomPlayerModels);
 
 extern void* kLinkHumanShieldsDLs[];
 
@@ -1699,20 +1770,7 @@ void Player_DrawShield(PlayState* play, Player* player)
     }
 
     OPEN_DISPS(play->state.gfxCtx);
-    if (comboIsLinkAdult() && player->currentShield == 2)
-    {
-        Mtx* mtx = GRAPH_ALLOC(play->state.gfxCtx, sizeof(Mtx));
-        if (mtx)
-        {
-            guTranslate(mtx, -280.0f, 0.0f, 0.0f);
-            gSPMatrix(POLY_OPA_DISP++, mtx, G_MTX_PUSH | G_MTX_MUL | G_MTX_MODELVIEW);
-        }
-        gSPDisplayList(POLY_OPA_DISP++, kLinkHumanShieldsDLs[(player->currentShield - 1) * 2]);
-        if (mtx)
-            gSPPopMatrix(POLY_OPA_DISP++, G_MTX_MODELVIEW);
-    }
-    else
-        gSPDisplayList(POLY_OPA_DISP++, kLinkHumanShieldsDLs[(player->currentShield - 1) * 2]);
+    gSPDisplayList(POLY_OPA_DISP++, kLinkHumanShieldsDLs[(player->currentShield - 1) * 2]);
     CLOSE_DISPS();
 }
 
@@ -1873,8 +1931,9 @@ static int Player_IsUsingCustomSlingshot(Player* player)
     return player->transformation == MM_PLAYER_FORM_HUMAN && (player->itemAction == PLAYER_CUSTOM_IA_SLINGSHOT || player->heldItemAction == PLAYER_CUSTOM_IA_SLINGSHOT);
 }
 
-static u8 sCustomPlayerModels[2] __attribute__((section(".data"))) = { 0, 0 };
-EXPORT_SYMBOL(MM_CUSTOM_PLAYER_MODELS, sCustomPlayerModels);
+static u32 sFirstPersonForearms[2] __attribute__((section(".data"))) = { 0, 0 };
+EXPORT_SYMBOL(MM_CHILD_FPS_FOREARM, sFirstPersonForearms[0]);
+EXPORT_SYMBOL(MM_ADULT_FPS_FOREARM, sFirstPersonForearms[1]);
 
 static void* Player_CustomSlingshotFirstPerson(s32 limbIndex)
 {
@@ -1997,6 +2056,20 @@ int Player_OverrideLimbWrapper(PlayState* play, s32 limbIndex, Gfx** dList, Vec3
     {
         if (limbIndex == PLAYER_LIMB_LEFT_HAND)
         {
+            if (sCustomPlayerModels[!!comboIsLinkAdult()] && gSaveContext.gameMode != GAMEMODE_END_CREDITS &&
+                (player->itemAction == PLAYER_CUSTOM_IA_HAMMER ||
+                 (player->itemAction == PLAYER_CUSTOM_IA_BOOMERANG && !Player_IsCustomBoomerangThrown(player))))
+            {
+                s32 hammer = player->itemAction == PLAYER_CUSTOM_IA_HAMMER;
+                void* object = comboGetObject(hammer ? CUSTOM_OBJECT_ID_EQ_HAMMER : CUSTOM_OBJECT_ID_EQ_BOOMERANG);
+                if (object)
+                {
+                    *dList = Player_CustomEquipment(DLIST_LHAND_CLOSED, object,
+                        hammer ? CUSTOM_OBJECT_EQ_HAMMER_0 : CUSTOM_OBJECT_EQ_BOOMERANG_0);
+                    return FALSE;
+                }
+            }
+
             if (player->leftHandType == PLAYER_MODELTYPE_LH_ONE_HAND_SWORD || player->leftHandType == PLAYER_MODELTYPE_LH_TWO_HAND_SWORD)
             {
                 MmSwordId sword = Player_GetActiveCustomSword(player);
@@ -2058,12 +2131,7 @@ int Player_OverrideLimbWrapper(PlayState* play, s32 limbIndex, Gfx** dList, Vec3
 
         if (limbIndex == PLAYER_LIMB_SHEATH)
         {
-            MmSwordId sword;
-            void* obj = NULL;
-            u32 sheathDlist;
-
-            MmSword_EnsureState();
-            sword = MmSword_GetEquipped();
+            MmSwordId sword = MmSword_GetEquipped();
 
             if (Player_IsExtendedSword(sword))
             {
@@ -2072,21 +2140,12 @@ int Player_OverrideLimbWrapper(PlayState* play, s32 limbIndex, Gfx** dList, Vec3
                      player->leftHandType == PLAYER_MODELTYPE_LH_TWO_HAND_SWORD) &&
                     Player_GetActiveCustomSword(player) == sword;
 
-                u16 swordId = Player_ExtendedSwordObject(sword);
-                sheathDlist = comboSwordSheathDlist(swordId, isDrawn, comboIsLinkAdult());
-                if (sheathDlist)
-                    obj = comboGetObject(swordId);
-                else
+                Gfx* sheath = Player_ExtendedSwordSheath(Player_ExtendedSwordObject(sword), isDrawn);
+                if (sheath)
                 {
-                    obj = comboGetObject(isDrawn ? CUSTOM_OBJECT_ID_EQ_SHEATH_SWORD_OOT_ADULT_EMPTY : CUSTOM_OBJECT_ID_EQ_SHEATH_SWORD_OOT_ADULT_FULL);
-                    sheathDlist = isDrawn ? CUSTOM_OBJECT_EQ_SHEATH_SWORD_OOT_ADULT_EMPTY_0 : CUSTOM_OBJECT_EQ_SHEATH_SWORD_OOT_ADULT_FULL_0;
+                    *dList = sheath;
+                    return FALSE;
                 }
-            }
-
-            if (obj)
-            {
-                *dList = Player_CustomEquipment(0, obj, sheathDlist);
-                return FALSE;
             }
 
             if (comboIsLinkAdult() && sword >= MM_SWORD_KOKIRI && sword <= MM_SWORD_GILDED)
@@ -2200,7 +2259,12 @@ int Player_OverrideLimbWrapper(PlayState* play, s32 limbIndex, Gfx** dList, Vec3
         }
     }
 
-    return sPlayerOverrideLimb(play, limbIndex, dList, pos, rot, unk);
+    s32 result = sPlayerOverrideLimb(play, limbIndex, dList, pos, rot, unk);
+    if (sPlayerOverrideLimb == Player_OverrideLimbDrawGameplayFirstPerson &&
+        player->transformation == MM_PLAYER_FORM_HUMAN && player->unk_AA5 == 3 &&
+        limbIndex == PLAYER_LIMB_RIGHT_FOREARM)
+        *dList = (Gfx*)sFirstPersonForearms[!!comboIsLinkAdult()];
+    return result;
 }
 
 static void DrawExtendedMask(PlayState* play, s32 customMask)
@@ -2316,12 +2380,12 @@ void Player_SkelAnime_DrawFlexLod(PlayState* play, void** skeleton, Vec3s* joint
             DrawExtendedMask(play, gCustomSave.customMask);
         }
 
-        if (player->transformation == MM_PLAYER_FORM_HUMAN && player->itemAction == PLAYER_CUSTOM_IA_HAMMER) {
-            DrawHammer(play);
-        }
-
-        if (player->transformation == MM_PLAYER_FORM_HUMAN && player->itemAction == PLAYER_CUSTOM_IA_BOOMERANG && !(player->stateFlags1 & PLAYER_STATE1_MM_2000000)) {
-            DrawBoomerang(play);
+        if (player->transformation == MM_PLAYER_FORM_HUMAN && !sCustomPlayerModels[!!comboIsLinkAdult()])
+        {
+            if (player->itemAction == PLAYER_CUSTOM_IA_HAMMER)
+                DrawStockLeftHandEquipment(play, CUSTOM_OBJECT_ID_EQ_HAMMER, CUSTOM_OBJECT_EQ_HAMMER_0);
+            else if (player->itemAction == PLAYER_CUSTOM_IA_BOOMERANG && !Player_IsCustomBoomerangThrown(player))
+                DrawStockLeftHandEquipment(play, CUSTOM_OBJECT_ID_EQ_BOOMERANG, CUSTOM_OBJECT_EQ_BOOMERANG_0);
         }
 
         if (player->transformation == MM_PLAYER_FORM_HUMAN && Config_Flag(CFG_MM_STRENGTH))
@@ -2431,15 +2495,45 @@ void Player_ColorAfterMask(GraphicsContext* gfxCtx, s32 maskIDMinusOne, PlayerMa
 
 PATCH_CALL(0x80124858, Player_SkelAnime_DrawFlexLod);
 
-u16 Player_GetFloorSfxByAge(Player* this, u16 sfxId) {
+static PlayerAnimationHeader* Player_GetRunAnimation(Player* this)
+{
+    enum { PLAYER_ANIMGROUP_RUN = 2, PLAYER_ANIMGROUP_DAMAGE_RUN = 3, PLAYER_ANIMTYPE_COUNT = 6 };
+    PlayerAnimationHeader* (*anims)[PLAYER_ANIMTYPE_COUNT] = OverlayAddr(0x8085be84);
+
+    if (this->unk_B64)
+        return anims[PLAYER_ANIMGROUP_DAMAGE_RUN][this->modelAnimType];
+
+    if (GET_PLAYER_CUSTOM_BOOTS(this) == PLAYER_BOOTS_IRON &&
+        !(this->stateFlags1 & (PLAYER_ACTOR_STATE_WATER | PLAYER_ACTOR_STATE_CUTSCENE_FROZEN)))
+    {
+        switch (this->modelAnimType)
+        {
+        case 1:
+            return (PlayerAnimationHeader*)&gPlayerAnim_link_normal_heavy_run;
+        case 3:
+            return (PlayerAnimationHeader*)&gPlayerAnim_link_fighter_heavy_run_long;
+        default:
+            return (PlayerAnimationHeader*)&gPlayerAnim_link_normal_heavy_run_free;
+        }
+    }
+
+    return anims[PLAYER_ANIMGROUP_RUN][this->modelAnimType];
+}
+
+PATCH_FUNC(0x8082eee0, Player_GetRunAnimation);
+
+u16 Player_GetFloorSfxByAge(Player* this, u16 sfxId)
+{
     if (GET_PLAYER_CUSTOM_BOOTS(this) == PLAYER_BOOTS_IRON)
     {
         switch (sfxId)
         {
-        case 0x800: /* NA_SE_PL_WALK_GROUND */
-        case 0x810: /* NA_SE_PL_JUMP_GROUND */
-        case 0x820: /* NA_SE_PL_LAND_GROUND */
-            return 0x28DC; /* NA_SE_EV_IRON_DOOR_CLOSE */
+        case NA_SE_PL_WALK_GROUND:
+            return CUSTOM_MM_SFX_IRON_BOOTS_WALK;
+        case NA_SE_PL_JUMP_GROUND:
+            return CUSTOM_MM_SFX_IRON_BOOTS_JUMP;
+        case NA_SE_PL_LAND_GROUND:
+            return CUSTOM_MM_SFX_IRON_BOOTS_LAND;
         }
     }
 
@@ -2447,6 +2541,14 @@ u16 Player_GetFloorSfxByAge(Player* this, u16 sfxId) {
 }
 
 PATCH_FUNC(0x8082e0cc, Player_GetFloorSfxByAge);
+
+u16 Player_GetCoastingSfx(Player* this, u16 sfxId)
+{
+    if (GET_PLAYER_CUSTOM_BOOTS(this) == PLAYER_BOOTS_HOVER)
+        return sfxId;
+
+    return sfxId + this->floorSfxOffset;
+}
 
 s32 Player_ShouldCheckItemUsabilityWhileSwimming(Player* player, u8 itemAction)
 {
@@ -2615,9 +2717,15 @@ s32 Player_IsFloorSlippery(Player* player, s32 floorType)
     /* End displaced code */
 }
 
+static int Player_IsWearingGoronTunic(Player* player)
+{
+    return player->transformation == MM_PLAYER_FORM_HUMAN &&
+           gSaveContext.save.info.itemEquips.tunic == PLAYER_TUNIC_GORON;
+}
+
 int Player_IsGoronOrGoronTunic(Player* player)
 {
-    return player->transformation == MM_PLAYER_FORM_GORON || gSaveContext.save.info.itemEquips.tunic == PLAYER_TUNIC_GORON;
+    return player->transformation == MM_PLAYER_FORM_GORON || Player_IsWearingGoronTunic(player);
 }
 
 static u8 sFloorDamageDelay[] = { 120, 60 };
@@ -2638,7 +2746,7 @@ s32 Player_ShouldTakeFloorDamage(Player* player, s32 isWallDamaging, s32 floorDa
         return 0;
     }
 
-    if (gSaveContext.save.info.itemEquips.tunic != PLAYER_TUNIC_GORON || player->floorTypeTimer >= sFloorDamageDelay[floorDamageType])
+    if (!Player_IsWearingGoronTunic(player) || player->floorTypeTimer >= sFloorDamageDelay[floorDamageType])
     {
         player->floorTypeTimer = 0;
         player->actor.colChkInfo.damage = 4;
@@ -3007,7 +3115,9 @@ void Player_StartCustomSpinAttack(PlayState* play, Player* this, s32 magicCost, 
     else
         this->unk_B08 = 0.5f;
     this->stateFlags1 |= (1 << 12);
-    if ((this->actor.id == ACTOR_PLAYER) && (isSwordBeam || this->transformation == MM_PLAYER_FORM_HUMAN))
+    if ((this->actor.id == ACTOR_PLAYER) &&
+        (isSwordBeam || this->transformation == MM_PLAYER_FORM_HUMAN ||
+         this->transformation == MM_PLAYER_FORM_FIERCE_DEITY))
     {
         s16 pitch = 0;
         Actor* thunder;
@@ -3304,12 +3414,13 @@ void Player_SetMeleeWeaponInfo(Player* this, PlayerMeleeWeaponAnimation meleeWea
         ? (human ? dmgInfo->dmgHumanStrong : dmgInfo->dmgTransformedStrong)
         : (human ? dmgInfo->dmgHumanNormal : dmgInfo->dmgTransformedNormal);
 
-    func_80833728(this, 0, dmgFlags, damage);
+    func_80833728(this, 0, dmgFlags, damage); /* Fork: Giant's Mask anywhere damage flags */
     func_80833728(this, 1, dmgFlags, damage);
-    if (this->actor.id == ACTOR_PLAYER) {
+    if (this->actor.id == ACTOR_PLAYER)
+    {
         s32 spin = meleeWeaponAnim >= PLAYER_MWA_SPIN_ATTACK_1H &&
                    meleeWeaponAnim <= PLAYER_MWA_BIG_SPIN_2H;
-        u32 sourceFlags = 0;
+        u32 sourceFlags = comboEnemyMeleeFlags(this, dmgInfo->dmgFlags, strong, spin);
 
         /* Fork: dmgFlags, not dmgInfo->dmgFlags, so the enemy shuffle sees what Giant's Mask Anywhere really swings */
         if (dmgFlags & (DMG_SWORD | DMG_SPIN_ATTACK)) {

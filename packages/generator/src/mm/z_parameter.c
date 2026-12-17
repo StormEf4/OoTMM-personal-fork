@@ -6,6 +6,8 @@
 #include "combo/custom.h"
 #include "combo/inventory.h"
 
+extern const size_t customIconSize;
+
 void Interface_LoadItemIconCustom(u32 vrom, s32 id, void* dst, size_t size)
 {
     DmaEntry dma;
@@ -22,16 +24,19 @@ void Interface_LoadItemIconCustom(u32 vrom, s32 id, void* dst, size_t size)
     {
         switch(id)
         {
-            case ITEM_MM_MASK_ADULT:
-            case ITEM_MM_GUN: /* Fork: the Gun */
+        case ITEM_MM_MASK_ADULT:
+        case ITEM_MM_GUN: /* Fork: the Gun */
+            if (size >= customIconSize)
+            {
+                LoadFile(dst, id == ITEM_MM_GUN ? CUSTOM_GUN_ICON_ADDR : CUSTOM_ADULT_MASK_ICON_ADDR, customIconSize);
+            }
+            else
             {
                 void* src = comboCacheGetFile(id == ITEM_MM_GUN ? CUSTOM_GUN_ICON_ADDR : CUSTOM_ADULT_MASK_ICON_ADDR);
-
                 if (src)
-                    memcpy(dst, src, size); /* or adultMaskIconSize if size is wrong */
-
-                return;
+                    memcpy(dst, src, size);
             }
+            return;
         case ITEM_MM_SPELL_FIRE:
             id = ITEM_OOT_SPELL_FIRE;
             break;
@@ -77,6 +82,12 @@ void Interface_LoadItemIconCustom(u32 vrom, s32 id, void* dst, size_t size)
         case ITEM_MM_SWORD_MASTER:
             id = ITEM_OOT_SWORD_MASTER;
             break;
+        case ITEM_MM_SHIELD_DEKU:
+            id = ITEM_OOT_SHIELD_DEKU;
+            break;
+        case ITEM_MM_SHIELD_HYLIAN:
+            id = ITEM_OOT_SHIELD_HYLIAN;
+            break;
 
         case ITEM_MM_SWORD_GIANTS_KNIFE:
             if (MmSword_GetGiantsKnifeHealth() == 0)
@@ -99,8 +110,12 @@ void Interface_LoadItemIconCustom(u32 vrom, s32 id, void* dst, size_t size)
 
 PATCH_CALL(0x80112BCC, Interface_LoadItemIconCustom)
 
+void comboItemIcon(void* dst, int itemId)
+{
+    Interface_LoadItemIconCustom(0xa36c10, itemId, dst, 0x1000);
+}
+
 extern u32 gCustomIconAddr;
-extern size_t customIconSize;
 
 u32 Interface_GetCustomIconTexture(PlayState* play, PauseContext* pauseCtx)
 {

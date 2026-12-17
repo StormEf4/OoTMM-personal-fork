@@ -71,10 +71,16 @@ PATCH_START 0x800c03bc
   move t6,t5
 PATCH_END
 
+PATCH_GROUP PG_OOT_ENEMY_SHUFFLE
 PATCH_START 0x800c6820
   j Audio_StoreBgmWithoutMiniboss
    nop
 PATCH_END
+PATCH_START 0x800c6894
+  j Audio_RestoreBgmForNativeEncounter
+   nop
+PATCH_END
+PATCH_GROUP_END
 
 .set push
 .set noreorder
@@ -101,10 +107,21 @@ Audio_StoreBgmWithoutMiniboss:
    nop
 .set pop
 
-PATCH_START 0x800c6894
-  j Audio_RestoreBgmForNativeEncounter
+/* Both channel and layer instrument commands call AudioSeq_GetInstrument.
+ * Reproduce the IDO NTSC 1.0 prologue before entering its unpatched body. */
+.set push
+.set noreorder
+.global Ocarina_NativeGetInstrument
+Ocarina_NativeGetInstrument:
+  addiu sp,sp,-0x20
+  j 0x800c04ec
+   sw a1,0x24(sp)
+
+PATCH_START 0x800c04e4
+  j Ocarina_GetFormInstrument
    nop
 PATCH_END
+.set pop
 
 .set push
 .set noreorder

@@ -124,7 +124,15 @@ PATCH_START 0x808555f4
   andi v0, v0, 0xcf0f
 PATCH_END
 
-PATCH_GROUP PG_MM_LENIENT_SPIKES
+/* The mask camera request and stop calls now target the resident patch. */
+PATCH_START 0x80861e3c
+  .int 0
+PATCH_END
+PATCH_START 0x80861e6c
+  .int 0
+PATCH_END
+
+PATCH_GROUP PG_LENIENT_SPIKES
 
 PATCH_START 0x8082da90 + 0x2a95e
 .half 0x1000
@@ -643,6 +651,15 @@ PATCH_START 0x80844798
   ori       a2,a2,0x3333
   nop
   nop
+PATCH_END
+
+PATCH_START 0x8084492c
+  jal       Player_GetCoastingSfx
+PATCH_END
+
+/* Remove the relocation for the original call to Player_GetFloorSfx. */
+PATCH_START 0x808605a8
+  .int 0
 PATCH_END
 
 /*
@@ -1452,3 +1469,21 @@ PATCH_END
 PATCH_START 0x808606d4
 .int 0
 PATCH_END
+
+PATCH_GROUP PG_ER_DOORS
+PATCH_START 0x808367CC
+  lb      a2, 0x037d (a3)
+  move    a0, t5
+  jal     Player_StartRoomTransition
+   move   a1, s0
+  .rept 22
+    nop
+  .endr
+PATCH_END
+PATCH_GROUP_END
+
+PATCH_GROUP PG_ER_DOORS
+PATCH_START 0x8016945c
+  jal Door_SetupFirstRoom
+PATCH_END
+PATCH_GROUP_END

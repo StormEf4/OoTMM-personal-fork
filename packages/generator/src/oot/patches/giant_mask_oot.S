@@ -200,19 +200,12 @@ PATCH_START 0x80021BE8
 PATCH_END
 
 /*
-Player_UpdateCommon: jal Actor_UpdatePos
-*/
-PATCH_START 0x80847708
-  jal   GiantMaskOot_PlayerUpdatePos
-PATCH_END
+Player_UpdateCommon (jal Actor_UpdatePos, 0x80847708) and Player_ProcessSceneCollision (jal Actor_UpdateBgCheckInfo,
+0x80845E28) are upstream's form hooks now (maskMove in player_forms.c, Player_FormBgCheck in actors/Player.c). They
+call GiantMaskOot_PlayerUpdatePos and GiantMaskOot_PlayerUpdateBgCheckInfo when no form has its own.
 
-/*
-Player_ProcessSceneCollision and climbing: jal Actor_UpdateBgCheckInfo (wall height 26)
+Climbing: jal Actor_UpdateBgCheckInfo (wall height 26)
 */
-PATCH_START 0x80845E28
-  jal   GiantMaskOot_PlayerUpdateBgCheckInfo
-PATCH_END
-
 PATCH_START 0x8084A17C
   jal   GiantMaskOot_PlayerUpdateBgCheckInfo
 PATCH_END

@@ -3,7 +3,7 @@
 #include <combo/dma.h>
 #include <combo/enemy.h>
 #include <combo/enemy_actor_layout.h>
-#include <combo/enemy_gold.h>
+#include <combo/enemy_gold_skulltula.h>
 #include <combo/enemy_native.h>
 #include <combo/enemy_placement.h>
 #include <combo/global.h>
@@ -31,6 +31,11 @@ static Actor* burialSpawn(s32 slot, ActorContext* ctx, PlayState* play, s16 id,
         return Actor_Spawn(ctx, play, id, x, y, z, rx, ry, rz, params);
 
     const BurialEnemyChoice* choice = &sBurialChoices[slot];
+    if (choice->operation == ENEMY_NATIVE_EMPTY)
+    {
+        comboEnemySkippedRoomSpawn(play);
+        return NULL;
+    }
     ActorEntry entry = { choice->id, { x, y, z }, { rx, ry, rz }, choice->params };
     if ((choice->operation & ENEMY_NATIVE_GROUND) && !(choice->operation & ENEMY_DYNAMIC_VIRTUAL_FLOOR))
     {
@@ -126,8 +131,17 @@ static Actor* forestBowSpawn(ActorContext* ctx, Actor* parent, PlayState* play, 
 {
     u32 slot = params == 1 ? 0 : x < 100.f ? 1 : 2;
     const ForestBowChoice* choice = &sChoices[slot];
-    if (play->sceneId != 3 || parent->room != 6 || !(choice->flags & 1))
+    if (play->sceneId != 3 || parent->room != 6)
         return Actor_SpawnAsChild(ctx, parent, play, id, x, y, z, rx, ry, rz, params);
+    if (choice->operation == ENEMY_NATIVE_EMPTY)
+        return NULL;
+    if (!(choice->flags & 1))
+    {
+        Actor* actor = Actor_SpawnAsChild(ctx, parent, play, id, x, y, z, rx, ry, rz, params);
+        if (!actor)
+            g.roomEnemyLackSoul = 1;
+        return actor ? actor : parent;
+    }
     if (sPlatform && sPlatform != parent)
         return parent;
     if (!sPlatform)
@@ -147,6 +161,8 @@ static Actor* forestBowSpawn(ActorContext* ctx, Actor* parent, PlayState* play, 
     g.roomEnemyLackSoul |= lackSoul;
     if (actor)
         actor->room = parent->room;
+    else
+        g.roomEnemyLackSoul = 1;
     return actor ? actor : parent;
 }
 
@@ -154,11 +170,13 @@ PATCH_CALL(0x8092731c, forestBowSpawn);
 PATCH_CALL(0x809275c4, forestBowSpawn);
 PATCH_CALL(0x80927624, forestBowSpawn);
 
-typedef struct {
+typedef struct
+{
     u16 id, params, operation, weight;
 } FieldChoice;
 
-typedef struct {
+typedef struct
+{
     u32 vrom;
     u16 count, weight;
 } FieldPool;
@@ -182,14 +200,11 @@ static void fieldComplete(EnemyFamily* family, PlayState* play)
 
 static void fieldPreservedComplete(EnemyFamily* family, PlayState* play)
 {
-    /* The native child already decrements its parent's live count. */
     memset(family, 0, sizeof(*family));
 }
 
 static void detachSpawnerChildren(Actor* parent, PlayState* play)
 {
-    /* Native children may be destroyed after their spawner's allocation is
-     * freed. Clear those links before the deferred family cleanup. */
     for (u32 category = 0; category < ARRAY_COUNT(play->actorCtx.actors); ++category)
         for (Actor* child = play->actorCtx.actors[category].first; child; child = child->next)
             if (child->parent == parent)
@@ -250,7 +265,7 @@ static Actor* fieldStalchildSpawn(ActorContext* ctx, Actor* parent, PlayState* p
     }
     for (u32 i = 0; i < ARRAY_COUNT(sFieldStalchildChoices); ++i)
     {
-        if (sFieldFamilies[i].live)
+        if (sFieldFamilies[i].live || sFieldStalchildChoices[i].vrom == 0xffffffffu)
             continue;
         int preserved = !sFieldStalchildChoices[i].vrom;
         FieldChoice choice = { id, params, 0, 1 };
@@ -320,7 +335,6 @@ static void desertComplete(EnemyFamily* family, PlayState* play)
 
 static void desertPreservedComplete(EnemyFamily* family, PlayState* play)
 {
-    /* Preserve the native Leever's counter and large-Leever bookkeeping. */
     memset((DesertLeeverChild*)family, 0, sizeof(DesertLeeverChild));
 }
 
@@ -349,7 +363,7 @@ static Actor* desertLeeverSpawn(ActorContext* ctx, Actor* parent, PlayState* pla
     {
         for (int i = first; i < first + count; ++i)
         {
-            if (sDesertChildren[i].spawner)
+            if (sDesertChildren[i].spawner || sDesertChoices[i].operation == ENEMY_NATIVE_EMPTY)
                 continue;
             const DesertLeeverChoice original = { id, params, 0, 0 };
             int preserved = !sDesertChoices[i].enabled;
@@ -457,11 +471,13 @@ static Actor* keetaGuardSpawn(ActorContext* ctx, Actor* parent, PlayState* play,
 
 PATCH_CALL(0x809c454c, keetaGuardSpawn);
 
-typedef struct {
+typedef struct
+{
     u16 scene, params, id, targetParams, air, operation;
 } LilyChoice;
 _Static_assert(sizeof(LilyChoice) == 12, "Lily source metadata ABI");
-typedef struct LilySource {
+typedef struct LilySource
+{
     struct LilySource* next;
     Actor* platform;
     ActorFunc init, update, fini;
@@ -510,6 +526,12 @@ u16 comboEnemyLilyPrepare(PlayState* play, u16 params)
     LilyChoice choice;
     if (!lilyChoice(play, params, &choice))
         return params;
+    if (choice.operation == ENEMY_NATIVE_EMPTY)
+    {
+        if ((params & 0x7f) != 0x7f)
+            Flags_SetSwitch(play, params & 0x7f);
+        return params | 0x1000;
+    }
     LilySource* source = malloc(sizeof(*source));
     if (!source)
         return params;
@@ -585,7 +607,10 @@ static void lilySourceUpdate(Actor* actor, PlayState* play)
         s->retry = 15;
         return;
     }
-    pos.y = y + (s->choice.air ? 40.f : 1.f);
+    if (s->choice.id == ACTOR_EN_OKUTA)
+        pos.y = y - 5.f;
+    else
+        pos.y = y + (s->choice.air ? 40.f : 1.f);
     ActorEntry entry = { .id = s->choice.id, .pos = { pos.x, pos.y, pos.z }, .rot = { 7, 0x7f, 0x7f }, .params = s->choice.targetParams };
     int previous = sSpawning;
     sSpawning = 1;

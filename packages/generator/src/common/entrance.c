@@ -1,8 +1,10 @@
 #include <combo.h>
 #include <combo/entrance.h>
+#include <combo/audio.h>
 #include <combo/dma.h>
 #include <combo/mask.h>
 #include <combo/config.h>
+#include <combo/context.h>
 #include <combo/global.h>
 
 #if defined(GAME_OOT)
@@ -37,6 +39,121 @@ s8  gIsEntranceOverride;
 s32 gLastEntrance;
 s32 gLastScene;
 
+static void captureEntrance(RespawnData* dest)
+{
+#if defined(GAME_OOT)
+    memcpy(dest, &gSaveContext.respawn[RESPAWN_MODE_DOWN], sizeof(OotRespawnData));
+    dest->data &= 0x7f;
+#else
+    *dest = gSaveContext.respawn[RESPAWN_MODE_DOWN];
+    dest->data |= 0x80;
+#endif
+}
+
+void Entrance_TrackInterior(void)
+{
+    if (!Config_Flag(CFG_ER_DOORS))
+    {
+        comboClearCustomRespawn(CUSTOM_RESPAWN_MODE_DUNGEON_ENTRANCE);
+        return;
+    }
+
+    if (!gSharedCustomSave.respawn[CUSTOM_RESPAWN_MODE_DUNGEON_ENTRANCE].playerParams &&
+        !gSharedCustomSave.interiorEntrance.playerParams)
+        captureEntrance(&gSharedCustomSave.interiorEntrance);
+}
+
+void Entrance_TrackDungeon(void)
+{
+    RespawnData* dungeon = &gSharedCustomSave.respawn[CUSTOM_RESPAWN_MODE_DUNGEON_ENTRANCE];
+    if (dungeon->playerParams)
+        return;
+
+    if (gSharedCustomSave.interiorEntrance.playerParams)
+    {
+        *dungeon = gSharedCustomSave.interiorEntrance;
+        gSharedCustomSave.interiorEntrance.playerParams = 0;
+        return;
+    }
+
+    captureEntrance(dungeon);
+#if defined(GAME_OOT)
+    if (!Config_Flag(CFG_ER_DOORS) && (gSave.entrance == 0x3f0 || gSave.entrance == 0x3f4))
+    {
+        static const OotRespawnData kSpiritTempleMainEntrance = {
+            { -5.0f, -150.f, 754.0f }, DEG_TO_BINANG(180), 0xdff, ENTR_OOT_TEMPLE_SPIRIT,
+        };
+        memcpy(dungeon, &kSpiritTempleMainEntrance, offsetof(OotRespawnData, data));
+    }
+#endif
+}
+
+void Entrance_RestoreDungeonRespawn(void)
+{
+    const RespawnData* dungeon = &gSharedCustomSave.respawn[CUSTOM_RESPAWN_MODE_DUNGEON_ENTRANCE];
+    if (!dungeon->playerParams)
+        return;
+
+#if defined(GAME_OOT)
+    memcpy(&gSaveContext.respawn[RESPAWN_MODE_RETURN], dungeon, sizeof(OotRespawnData));
+    memcpy(&gSaveContext.respawn[RESPAWN_MODE_DOWN], dungeon, sizeof(OotRespawnData));
+    gSaveContext.respawnFlag = RESPAWN_MODE_RETURN + 1;
+#else
+    gSaveContext.respawn[RESPAWN_MODE_TOP] = *dungeon;
+    gSaveContext.respawn[RESPAWN_MODE_TOP].data &= 0x7f;
+    gSaveContext.respawnFlag = -6;
+#endif
+}
+
+int Entrance_TryReturnToDungeon(PlayState* play)
+{
+    const RespawnData* dungeon = &gSharedCustomSave.respawn[CUSTOM_RESPAWN_MODE_DUNGEON_ENTRANCE];
+    if (!dungeon->playerParams)
+        return 0;
+    gIsEntranceOverride = 0;
+    play->transitionTrigger = TRANS_TRIGGER_START;
+    play->transitionType = TRANS_TYPE_FADE_BLACK;
+#if defined(GAME_MM)
+    if (!Config_Flag(CFG_MM_FD_ANYWHERE) && gSave.playerForm == MM_PLAYER_FORM_FIERCE_DEITY)
+    {
+        gSave.playerForm = MM_PLAYER_FORM_HUMAN;
+        gSave.equippedMask = MASK_NONE;
+    }
+    int foreign = !(dungeon->data & 0x80);
+#else
+    int foreign = dungeon->data & 0x80;
+#endif
+    if (foreign)
+        play->nextEntrance = ENTR_CROSS_RESPAWN;
+    else
+    {
+        Entrance_RestoreDungeonRespawn();
+        play->nextEntrance = dungeon->entrance;
+    }
+    return 1;
+}
+
+static u32 sWaterReturn = ENTR_INVALID;
+static s8 sArrivalRoom;
+
+void Entrance_InitWaterReturn(PlayState* play)
+{
+    sWaterReturn = gComboCtx.waterReturn;
+    gComboCtx.waterReturn = ENTR_INVALID;
+    sArrivalRoom = play->roomCtx.curRoom.num;
+}
+
+int Entrance_TryWaterReturn(PlayState* play)
+{
+    if (sWaterReturn == ENTR_INVALID || sArrivalRoom < 0 || play->roomCtx.curRoom.num != sArrivalRoom)
+        return 0;
+    gIsEntranceOverride = 0;
+    gSaveContext.respawnFlag = 0;
+    comboTransition(play, Entrance_ToRelative(sWaterReturn));
+    sWaterReturn = ENTR_INVALID;
+    return 1;
+}
+
 typedef struct PACKED ALIGNED(4)
 {
     u32 key;
@@ -48,11 +165,29 @@ static Entrance sEntranceCache[16];
 static u16 sEntranceCount;
 static u8 sEntranceCacheCursor;
 
+static u32 comboEntranceOverrideRaw(u32 entranceId);
+
 void comboInitEntrances(void)
 {
     memset(sEntranceCache, 0xff, sizeof(sEntranceCache));
     sEntranceCacheCursor = 0;
     sEntranceCount = (u16)(comboDmaLoadFile(NULL, COMBO_VROM_ENTRANCES) / sizeof(Entrance));
+    if (Config_Flag(CFG_ER_DOORS_MIX_ROOMS))
+    {
+        Audio_InitRoomMusic();
+        for (int i = 0; i <= SCE_OOT_INSIDE_GANON_CASTLE; ++i)
+        {
+            if (i == SCE_OOT_THIEVES_HIDEOUT)
+                continue;
+            u32 count = comboEntranceOverrideRaw(0x30000000 | i);
+            g.maxKeysOot[i] = count == ENTR_INVALID ? 0 : count;
+        }
+        for (int i = 0; i < ARRAY_COUNT(g.maxKeysMm); ++i)
+        {
+            u32 count = comboEntranceOverrideRaw(0x30000080 | i);
+            g.maxKeysMm[i] = count == ENTR_INVALID ? 0 : count;
+        }
+    }
 }
 
 static u32 comboEntranceOverrideRaw(u32 entranceId)
@@ -115,6 +250,53 @@ u32 comboEntranceOverride(u32 entranceId)
 }
 
 
+static int isFierceDeityArena(s16 sceneId)
+{
+#if defined(GAME_OOT)
+    return (sceneId >= SCE_OOT_LAIR_GOHMA && sceneId <= SCE_OOT_LAIR_GANONDORF) ||
+        sceneId == SCE_OOT_GANON_BATTLE_ARENA;
+#else
+    switch (sceneId)
+    {
+    case SCE_MM_LAIR_ODOLWA:
+    case SCE_MM_LAIR_GOHT:
+    case SCE_MM_LAIR_GYORG:
+    case SCE_MM_LAIR_TWINMOLD:
+    case SCE_MM_LAIR_MAJORA:
+        return 1;
+    default:
+        return 0;
+    }
+#endif
+}
+
+int comboFierceDeitySceneAllowed(s16 sceneId)
+{
+    return Config_Flag(CFG_MM_FD_ANYWHERE) || isFierceDeityArena(sceneId);
+}
+
+EntranceTableEntry* Entrance_GetTableEntryCustom(u16 entrance);
+
+s32 Entrance_GetTransitionFlags(u16 entrance)
+{
+    int flags = Entrance_GetTableEntryCustom(entrance)->flags;
+#if defined(GAME_OOT)
+    int door = g.nextEntrance >= ENTR_OOT_DOOR_BASE && g.nextEntrance < 0x300000;
+#else
+    int door = g.nextEntrance >= 0x20000 && g.nextEntrance < 0x30000;
+#endif
+    if (door && gIsEntranceOverride && gPlay->nextEntrance == ENTR_EXTENDED &&
+        Audio_RoomMusicPlaying() && !(comboEntranceOverride(g.nextEntrance) & MASK_FOREIGN_ENTRANCE))
+        flags |= 0x8000;
+    if (!(flags & 0x8000))
+        Audio_SaveRoomMusic();
+    return flags;
+}
+
+#if defined(GAME_MM)
+PATCH_CALL(0x80166bd8, Entrance_GetTransitionFlags);
+#endif
+
 void comboTransitionOverride(PlayState* play, u32 entrance)
 {
 #if defined(GAME_OOT)
@@ -123,19 +305,11 @@ void comboTransitionOverride(PlayState* play, u32 entrance)
 #endif
 
 #if defined(GAME_MM)
-    if (gSave.playerForm == MM_PLAYER_FORM_FIERCE_DEITY && !Config_Flag(CFG_MM_FD_ANYWHERE))
+    if (gSave.playerForm == MM_PLAYER_FORM_FIERCE_DEITY && !Config_Flag(CFG_MM_FD_ANYWHERE) &&
+        isFierceDeityArena(play->sceneId))
     {
-        switch (play->sceneId)
-        {
-        case SCE_MM_LAIR_ODOLWA:
-        case SCE_MM_LAIR_GOHT:
-        case SCE_MM_LAIR_GYORG:
-        case SCE_MM_LAIR_TWINMOLD:
-        case SCE_MM_LAIR_MAJORA:
-            gSave.playerForm = MM_PLAYER_FORM_HUMAN;
-            gSave.equippedMask = MASK_NONE;
-            break;
-        }
+        gSave.playerForm = MM_PLAYER_FORM_HUMAN;
+        gSave.equippedMask = MASK_NONE;
     }
 
     g.nextEntrance = entrance;

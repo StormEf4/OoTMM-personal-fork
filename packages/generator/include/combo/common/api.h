@@ -71,6 +71,8 @@ void    CollisionHeader_GetVirtual(void* colHeader, CollisionHeader** dest);
 void    Interface_UpdateButtonsPart2(PlayState* play);
 
 int SurfaceType_GetFloorType(CollisionContext* colCtx, CollisionPoly* poly, s32 bgId);
+u32 SurfaceType_GetFloorProperty(CollisionContext* colCtx, CollisionPoly* poly, s32 bgId);
+u32 SurfaceType_GetSceneExitIndex(CollisionContext* colCtx, CollisionPoly* poly, s32 bgId);
 u32 SurfaceType_GetConveyorSpeed(CollisionContext* colCtx, CollisionPoly* poly, s32 bgId);
 u32 SurfaceType_GetConveyorDirection(CollisionContext* colCtx, CollisionPoly* poly, s32 bgId);
 
@@ -133,6 +135,7 @@ s32     Flags_GetClear(PlayState* play, s32 roomNumber);
 
 
 #if defined(GAME_OOT)
+void Flags_SetClearPermanent(PlayState* play, s32 roomNumber);
 void* func_80033684(PlayState*, Actor*);
 #endif
 
@@ -384,6 +387,7 @@ u32 Letterbox_GetSizeTarget(void);
 void Play_LoadKaleidoOverlay(void*);
 void LoadMapMark(void*);
 
+u32 Room_SetupFirstRoom(PlayState* play, RoomContext* roomCtx);
 void Room_StartRoomTransition(PlayState* play, RoomContext* roomCtx, s32 roomNum);
 
 #define TINGLE_MAP_CLOCK_TOWN       0
@@ -821,7 +825,7 @@ void ComboPlay_SpawnExtraActors(PlayState* play);
 void ParseSceneRoomHeaders_ActorsList(PlayState* play, void* cmd);
 void _ParseSceneRoomHeaders_ActorsList(PlayState* play, void* cmd);
 
-void Actor_SpawnEntry(ActorContext* actorCtx, ActorEntry* entry, PlayState* play);
+Actor* Actor_SpawnEntry(ActorContext* actorCtx, ActorEntry* entry, PlayState* play);
 
 s32 Math3D_TriChkPointParaYSlopedY(Vec3f* v0, Vec3f* v1, Vec3f* v2, f32 z, f32 x);
 

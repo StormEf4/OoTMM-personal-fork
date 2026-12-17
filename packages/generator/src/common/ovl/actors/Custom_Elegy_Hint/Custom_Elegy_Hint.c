@@ -26,7 +26,6 @@
 # define MSG_BUFFER(play)   ((play)->msgCtx.font.msgBuf)
 # define MSG_ACTOR(play)    ((play)->msgCtx.talkActor)
 # define TALK_ACCEPTED(a, play) Actor_TalkOfferAccepted((a), (play))
-extern Actor_CustomEnTorch2* gElegyShell;
 #else
 # define DUMMY_MSG          0x52
 # define MSG_BUFFER(play)   ((play)->msgCtx.font.textBuffer.schar)
@@ -69,12 +68,33 @@ ElegyHint;
 static const char* const kGames[] = { "Ocarina of Time", "Majora's Mask", "Shared" };
 static const char* const kKinds[] = { "Items", "Songs", "Masks", "Quest Items", "Dungeon Items", "Souls" };
 
+#if defined(GAME_OOT)
+/* Upstream's Elegy shells (Custom_Torch2.c, one per form): the nearest one, or with solid set the nearest that has finished appearing */
+static Actor* ElegyHint_FindShell(PlayState* play, int solid)
+{
+    Actor* best;
+    Actor* actor;
+    Actor_CustomEnTorch2* shell;
+
+    best = NULL;
+    for (actor = play->actorCtx.actors[ACTORCAT_ITEMACTION].first; actor; actor = actor->next)
+    {
+        if (actor->id != ACTOR_CUSTOM_TORCH2 || !actor->update)
+            continue;
+        shell = (Actor_CustomEnTorch2*)actor;
+        if (solid && (shell->state < TORCH2_STATE_SOLID || shell->state == TORCH2_STATE_DYING))
+            continue;
+        if (!best || actor->xzDistToPlayer < best->xzDistToPlayer)
+            best = actor;
+    }
+    return best;
+}
+#endif
+
 static Actor* ElegyHint_Statue(PlayState* play)
 {
 #if defined(GAME_OOT)
-    if (!gElegyShell || gElegyShell->state < TORCH2_STATE_SOLID || gElegyShell->state == TORCH2_STATE_DYING)
-        return NULL;
-    return &gElegyShell->base;
+    return ElegyHint_FindShell(play, 1);
 #else
     Actor* best;
     Actor* statue;
@@ -399,8 +419,8 @@ static void ElegyHint_Update(Actor* thisx, PlayState* play)
 #if defined(GAME_MM)
         Actor_Kill(thisx);
 #else
-        /* OoT moves its one statue when Elegy is played again: only gone for good once it is destroyed */
-        if (!gElegyShell)
+        /* OoT moves a statue when Elegy is played again: only gone for good once no statue is left */
+        if (!ElegyHint_FindShell(play, 0))
             Actor_Kill(thisx);
 #endif
         return;

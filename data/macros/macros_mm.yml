@@ -303,7 +303,7 @@
 "can_break_boulders": "has_explosives || has_mask_goron || can_hammer"
 "can_break_red_boulders": "has_mask_goron || can_hammer || (can_use_keg && trick(MM_KEG_RED_BOULDER))"
 "break_icicle": "has_nuts || has_arrows || can_use_slingshot || can_use_din || can_fight || has_mask_deku || has_explosives"
-"keeta_rock_wall": has_bombchu || has_bombs || (short_hook_anywhere && has_mask_blast)
+"keeta_rock_wall": "has_bombchu || has_bombs || (short_hook_anywhere && has_mask_blast)"
 
 "can_use_fire_short_range": "can_use_fire_arrows || can_use_din"
 "can_break_snowballs": "can_break_boulders || can_use_fire_short_range"
@@ -352,7 +352,7 @@
 "can_reset_time": "event(ACCESS)"
 "can_reset_time_impl": "setting(moonCrash, cycle) || can_play_time || (event(MAJORA) && trick(MM_MAJORA_LOGIC) && !is_goal_triforce)"
 "can_reset_time_dungeon": "cond(setting(erMoon), (((trick(MM_MAJORA_LOGIC) && event(MAJORA) && !is_goal_triforce) || setting(moonCrash, cycle)) && (before(NIGHT3_AM_12_00) || can_use_farore || setting(autoInvert, always))) || can_play_time, can_reset_time)"
-"can_reset_time_on_moon": "can_play_time || (event(MAJORA) && trick(MM_MAJORA_LOGIC) && !is_goal_triforce)"
+"can_leave_moon": "!setting(erDoors, none) || can_play_time || (event(MAJORA) && trick(MM_MAJORA_LOGIC) && !is_goal_triforce)"
 
 "has_shovel": "!setting(shovelMm) || has(SHOVEL) || has(SHARED_SHOVEL)"
 
@@ -364,8 +364,8 @@
 "has_bow": "age_bow && (has(BOW) || has(SHARED_BOW))"
 "has_arrows": "has_bow && (event(ARROWS) || renewable(ARROWS_10) || renewable(ARROWS_30) || renewable(ARROWS_40) || renewable(SHARED_ARROWS_5) || renewable(SHARED_ARROWS_10) || renewable(SHARED_ARROWS_30) || renewable(SHARED_ARROWS_40))"
 "has_bombs": "age_bomb && (has_bomb_bag && (event(BOMBS) || event(BOMBS_OR_BOMBCHU) || (setting(sharedBombBags) && (event(OOT_BOMBS) || event(OOT_BOMBS_OR_BOMBCHU))) || renewable(BOMBS_5) || renewable(BOMBS_10) || renewable(BOMBS_20) || renewable(BOMBS_30) || renewable(SHARED_BOMBS_5) || renewable(SHARED_BOMBS_10) || renewable(SHARED_BOMBS_20) || renewable(SHARED_BOMBS_30)))"
-"has_magic": "(has(MAGIC_UPGRADE) || has(SHARED_MAGIC_UPGRADE)) && (event(MAGIC) || has_magic_jar || has_green_potion || has_blue_potion || has_chateau || has_infinite_magic)"
-"has_double_magic": "((has(MAGIC_UPGRADE, 2) || has(SHARED_MAGIC_UPGRADE, 2)) && (event(MAGIC) || has_green_potion || has_blue_potion || has_chateau)) || ((has(MAGIC_UPGRADE) || has(SHARED_MAGIC_UPGRADE)) && has_infinite_magic)"
+"has_magic": "(has(MAGIC_UPGRADE) || has(SHARED_MAGIC_UPGRADE)) && (event(MAGIC) || has_magic_jar || has_green_potion || has_blue_potion || has_chateau)"
+"has_double_magic": "(has(MAGIC_UPGRADE, 2) || has(SHARED_MAGIC_UPGRADE, 2)) && (event(MAGIC) || has_green_potion || has_blue_potion || has_chateau)"
 "has_rupees": "event(RUPEES)"
 "bombers1": "event(BOMBERS_NORTH1) && event(BOMBERS_EAST1) && event(BOMBERS_WEST1)"
 "bombers2": "event(BOMBERS_NORTH2) && event(BOMBERS_EAST2) && event(BOMBERS_WEST2)"
@@ -436,8 +436,8 @@
 # Masks
 "has_mask_adult": "has(MM_MASK_ADULT)"
 "has_mask_deku": "age_mask_deku && (has(MASK_DEKU) || has(SHARED_MASK_DEKU))"
-"has_mask_goron": "age_mask_goron && (has(MASK_GORON) || has(SHARED_MASK_GORON) || has(SHARED_MASK_GORON_MM_TRANSFORM))"
-"has_mask_zora": "age_mask_zora && (has(MASK_ZORA) || has(SHARED_MASK_ZORA) || has(SHARED_MASK_ZORA_MM_TRANSFORM))"
+"has_mask_goron": "age_mask_goron && (has(MASK_GORON) || has(SHARED_MASK_GORON))"
+"has_mask_zora": "age_mask_zora && (has(MASK_ZORA) || has(SHARED_MASK_ZORA))"
 "has_mask_fierce_deity": "age_mask_fierce_deity && (has(MASK_FIERCE_DEITY) || has(SHARED_MASK_FIERCE_DEITY))"
 
 "has_mask_postman": "age_mask_postman && has(MASK_POSTMAN)"
@@ -459,7 +459,7 @@
 "has_mask_gibdo": "age_mask_gibdo && has(MASK_GIBDO)"
 "has_mask_garo": "age_mask_garo && has(MASK_GARO)"
 "has_mask_captain": "age_mask_captain && has(MASK_CAPTAIN)"
-"has_mask_giant": "age_mask_giant && (has(MASK_GIANT) || has(SHARED_MASK_GIANT))"
+"has_mask_giant": "age_mask_giant && has(MASK_GIANT)"
 "has_mask_gerudo": "age_mask_gerudo && cond(setting(sharedMaskGerudo), has(SHARED_MASK_GERUDO), has(MASK_GERUDO))"
 "has_mask_skull": "age_mask_skull && cond(setting(sharedMaskSkull), has(SHARED_MASK_SKULL), has(MASK_SKULL))"
 "has_mask_spooky": "age_mask_spooky && cond(setting(sharedMaskSpooky), has(SHARED_MASK_SPOOKY), has(MASK_SPOOKY))"
@@ -473,10 +473,8 @@
 "soul_npc(x)": "(!setting(soulsNpcMm)) || has(x)"
 "soul_animal(x)": "(!setting(soulsAnimalMm)) || has(x)"
 "soul_misc(x)": "(!setting(soulsMiscMm)) || has(x)"
-"short_hook_anywhere": "can_hookshot_short && (setting(hookshotAnywhereMm, logical) || magic_hookshot)"
-"hookshot_anywhere": "can_hookshot && (setting(hookshotAnywhereMm, logical) || magic_hookshot)"
-"magic_hookshot": "setting(magicHookshotMm, logical) && has(HOOKSHOT_MAGIC)"
-"has_gun": "setting(gun) && has(GUN)"
+"short_hook_anywhere": "can_hookshot_short && setting(hookshotAnywhereMm, logical)"
+"hookshot_anywhere": "can_hookshot && setting(hookshotAnywhereMm, logical)"
 "gs": "soul_gs"
 
 # Enemies
@@ -531,8 +529,7 @@
 "can_kill_deep_python": "soul_enemy(SOUL_ENEMY_DEEP_PYTHON) && (has_mask_zora || can_hookshot_short) && can_swim"
 "can_kill_stalchildren": "soul_stalchild && (can_fight || has_arrows || can_hookshot_short || can_use_deku_bubble || can_use_slingshot || can_use_din || has_explosives || deku_stick_fighting)"
 "can_kill_leevers": "soul_leever && (can_fight || has_arrows || can_hookshot_short || can_use_deku_bubble || can_use_slingshot || can_use_din || has_explosives)"
-#"can_kill_shaboms": #Unused actor.
-"can_kill_shaboms": "can_fight || can_use_deku_bubble || can_use_slingshot || has_arrows || has_nuts || has_explosives || can_use_din"
+"can_kill_shaboms": "soul_shaboms && (can_fight || can_use_deku_bubble || can_use_slingshot || has_arrows || has_nuts || has_explosives || can_use_din)"
 "can_kill_skullfish": "soul_skull_fish && (has_mask_zora || (has_iron_boots && can_hookshot))"
 "can_kill_wasp": "soul_wasp && (can_fight || has_arrows || can_hookshot || can_use_din || has_mask_deku)" # currently not used anywhere but created for enemy drops
 "can_kill_dexihands": "shared_soul_enemy(SOUL_ENEMY_DEXIHAND, SHARED_SOUL_ENEMY_DEXIHAND) && (has_mask_zora || has_explosives || has_boomerang)"
@@ -600,11 +597,15 @@
 "soul_moth": "true"
 "can_kill_moths": "has_explosives"
 
+"can_kill_boss_remains": "soul_boss_remains && (has_arrows || can_use_deku_bubble || can_use_slingshot)"
+"can_kill_odolwa_bug": "soul_odolwa_bug && (can_fight || has_explosives)"
+"can_kill_swamp_big_octo": "soul_swamp_big_octo && (has_arrows || can_hookshot || has_mask_zora || has_boomerang)"
+"can_kill_jabu_big_octo": "soul_jabu_big_octo && (can_fight)"
 "can_kill_arwing": "soul_arwing && (has_arrows || can_use_deku_bubble || can_use_slingshot)"
 
 "can_kill_keeta_guards": "can_kill_stalchildren"
 
-"can_kill_carnivorous_lilies": "(has_bombs || has_mask_goron)"
+"can_kill_carnivorous_lilies": "has_bombs"
 
 "can_kill_floormasters_lens": "can_use_lens && can_kill_floormasters"
 

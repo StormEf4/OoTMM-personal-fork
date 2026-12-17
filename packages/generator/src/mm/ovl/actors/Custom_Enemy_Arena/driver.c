@@ -12,9 +12,13 @@
 
 int comboEnemyCombatActive(PlayState* play);
 
-enum { ARENA_INIT, ARENA_ACTIVE, ARENA_HINT, ARENA_REWARD, ARENA_DONE };
+enum
+{
+    ARENA_INIT, ARENA_ACTIVE, ARENA_HINT, ARENA_CLEAR, ARENA_REWARD, ARENA_DONE
+};
 
-typedef struct EnemyScriptedArena {
+typedef struct EnemyScriptedArena
+{
     EnemyScriptedBinding binding;
     struct EnemyScriptedArena* next;
     EnemyFamily family;
@@ -22,7 +26,8 @@ typedef struct EnemyScriptedArena {
     u8 phase, music, curtains, reward;
 } EnemyScriptedArena;
 
-typedef struct {
+typedef struct
+{
     Actor actor;
     u16 lightAngle;
     u8 state[0x153 - 0x146];
@@ -85,7 +90,8 @@ static int curtains(EnemyScriptedArena* arena, PlayState* play)
 {
     if (sourceId(arena) != 0x115)
         return 1;
-    if (!arena->curtains) {
+    if (!arena->curtains)
+    {
         if (sCurtainArena && sCurtainArena != arena)
             return 0;
         sCurtainArena = arena;
@@ -97,7 +103,8 @@ static int curtains(EnemyScriptedArena* arena, PlayState* play)
         arena->curtains = 1;
     }
     sCurtainOwner.lightAngle = gSave.time;
-    if (sCurtainOwner.lighting) {
+    if (sCurtainOwner.lighting)
+    {
         play->envCtx.lightSettingOverride = 0;
         play->envCtx.lightBlendOverride = 2;
         play->envCtx.lightSetting = sCurtainOwner.lighting == 1 ? 8 : 0;
@@ -108,7 +115,8 @@ static int curtains(EnemyScriptedArena* arena, PlayState* play)
         play->envCtx.lightBlend = time * (2.f / 0x10000);
     }
     int ready = 1;
-    for (int i = 0; i < 2; ++i) {
+    for (int i = 0; i < 2; ++i)
+    {
         if (!sCurtains[i])
             sCurtains[i] = Actor_SpawnAsChild(&play->actorCtx, &sCurtainOwner.actor, play, 0x12e,
                 0.f, 0.f, 0.f, 0, 0, 0, i);
@@ -118,26 +126,37 @@ static int curtains(EnemyScriptedArena* arena, PlayState* play)
     return ready;
 }
 
-static void releasePlacement(EnemyScriptedArena* arena, PlayState* play)
-{
-    arena->binding.pending = 0;
-    comboEnemyScriptedCancelPlacement(&arena->binding.actor, play);
-}
-
-static void clearRoom(EnemyScriptedArena* arena, PlayState* play)
+static void finishEncounter(EnemyScriptedArena* arena, PlayState* play)
 {
     s16 flag = sourceSwitch(arena);
     if (flag != 0x7f)
         Flags_SetSwitch(play, flag);
-    if (g.roomEnemyLackSoul || comboEnemyEncounterPending(arena->binding.actor.room))
-        return;
-    for (int category = ACTORCAT_ENEMY; category <= ACTORCAT_BOSS; ++category)
-        if (category == ACTORCAT_ENEMY || category == ACTORCAT_BOSS)
-            for (Actor* actor = play->actorCtx.actors[category].first; actor; actor = actor->next)
-                if (actor->room == arena->binding.actor.room && actor->update && actor->id != 0x12e)
-                    return;
-    Flags_SetClearTemp(play, arena->binding.actor.room);
-    Flags_SetClear(play, arena->binding.actor.room);
+    if (sourceId(arena) == ACTOR_EN_WIZ)
+        for (Actor* prop = play->actorCtx.actors[ACTORCAT_PROP].first; prop; prop = prop->next)
+            if (prop->id == ACTOR_EN_WIZ_BROCK && prop->room == arena->binding.actor.room)
+                prop->colChkInfo.health = 0;
+
+    arena->binding.pending = 0;
+    comboEnemyScriptedCancelPlacement(&arena->binding.actor, play);
+    arena->phase = ARENA_CLEAR;
+}
+
+static int tryClearRoom(EnemyScriptedArena* arena, PlayState* play)
+{
+    s32 room = arena->binding.actor.room;
+    if (Flags_GetClear(play, room))
+        return 1;
+    if (g.roomEnemyLackSoul || comboEnemyEncounterPending(room))
+        return 0;
+    static const u8 categories[] = { ACTORCAT_ENEMY, ACTORCAT_BOSS };
+    for (u32 i = 0; i < ARRAY_COUNT(categories); ++i)
+        for (Actor* actor = play->actorCtx.actors[categories[i]].first; actor; actor = actor->next)
+            if (actor->id != ACTOR_BOSS_06 && actor->id != ACTOR_EN_WATER_EFFECT &&
+                comboEnemyActiveInRoom(actor, room))
+                return 0;
+
+    Flags_SetClearTemp(play, room);
+    return 1;
 }
 
 static int frog(EnemyScriptedArena* arena, PlayState* play)
@@ -160,9 +179,12 @@ static void ArenaInit(Actor* actor, PlayState* play)
 static void ArenaDestroy(Actor* actor, PlayState* play)
 {
     EnemyScriptedArena* arena = (EnemyScriptedArena*)actor;
-    if (sCurtainArena == arena) {
-        for (int i = 0; i < 2; ++i) {
-            if (live(play, sCurtains[i])) {
+    if (sCurtainArena == arena)
+    {
+        for (int i = 0; i < 2; ++i)
+        {
+            if (live(play, sCurtains[i]))
+            {
                 if (sCurtains[i]->child && live(play, sCurtains[i]->child))
                     Actor_Kill(sCurtains[i]->child);
                 Actor_Kill(sCurtains[i]);
@@ -184,12 +206,15 @@ static void ArenaUpdate(Actor* actor, PlayState* play)
         return;
     if (!curtains(arena, play))
         return;
-    if (arena->phase == ARENA_INIT) {
-        if (completed(arena, play)) {
-            releasePlacement(arena, play);
-            arena->phase = ARENA_REWARD;
+    if (arena->phase == ARENA_INIT)
+    {
+        if (completed(arena, play))
+        {
+            finishEncounter(arena, play);
             arena->reward = 2;
-        } else {
+        }
+        else
+        {
             CollisionPoly* floor = NULL;
             s32 bgId;
             Vec3f pos = actor->world.pos;
@@ -200,8 +225,10 @@ static void ArenaUpdate(Actor* actor, PlayState* play)
             arena->phase = ARENA_ACTIVE;
         }
     }
-    if (arena->phase == ARENA_ACTIVE) {
-        if (!arena->family.started) {
+    if (arena->phase == ARENA_ACTIVE)
+    {
+        if (!arena->family.started)
+        {
             Vec3f* pos = &actor->world.pos;
             if (!comboEnemyScriptedSpawnTarget(actor, play, pos->x, pos->y, pos->z, actor->shape.rot.y, &arena->family))
                 return;
@@ -210,20 +237,24 @@ static void ArenaUpdate(Actor* actor, PlayState* play)
             else if (sourceId(arena) == 0x12c)
                 MM_SET_EVENT_INF(EVENTINF_INTRO_CS_WATCHED_WART);
         }
-        if (!comboEnemyFamilyDone(&arena->family)) {
+        if (!comboEnemyFamilyDone(&arena->family))
+        {
             if (!arena->music && sourceId(arena) != 0x184 &&
                 CutsceneManager_GetCurrentCsId() == -1 &&
-                Message_GetState(&play->msgCtx) == TEXT_STATE_NONE && comboEnemyCombatActive(play)) {
+                Message_GetState(&play->msgCtx) == TEXT_STATE_NONE && comboEnemyCombatActive(play))
+            {
                 Audio_PlayBgm_StorePrevBgm(NA_BGM_MINI_BOSS);
                 arena->music = 1;
             }
             return;
         }
-        if (arena->music) {
+        if (arena->music)
+        {
             Audio_RestorePrevBgm();
             arena->music = 0;
         }
-        if (sourceId(arena) == 0x182 && arena->binding.original.params == 0) {
+        if (sourceId(arena) == 0x182 && arena->binding.original.params == 0)
+        {
             if (Message_GetState(&play->msgCtx) != TEXT_STATE_NONE || CutsceneManager_GetCurrentCsId() != -1)
                 return;
             arena->text = 0x13ae;
@@ -231,33 +262,45 @@ static void ArenaUpdate(Actor* actor, PlayState* play)
             arena->phase = ARENA_HINT;
             return;
         }
-        releasePlacement(arena, play);
-        arena->phase = ARENA_REWARD;
+        finishEncounter(arena, play);
     }
-    if (arena->phase == ARENA_HINT) {
+    if (arena->phase == ARENA_HINT)
+    {
         int state = Message_GetState(&play->msgCtx);
         if ((state != TEXT_STATE_EVENT && state != TEXT_STATE_DONE) || !Message_ShouldAdvance(play))
             return;
-        if (arena->text < 0x13b1) {
+        if (arena->text < 0x13b1)
+        {
             Message_ContinueTextbox(play, ++arena->text);
             return;
         }
         Message_Close(play);
-        releasePlacement(arena, play);
+        finishEncounter(arena, play);
+    }
+    if (arena->phase == ARENA_CLEAR)
+    {
+        if (!tryClearRoom(arena, play))
+            return;
         arena->phase = ARENA_REWARD;
     }
-    if (arena->phase == ARENA_REWARD) {
-        clearRoom(arena, play);
-        if (sourceId(arena) == 0x115) {
-            if (Actor_HasParentZ(actor) || gMmExtraFlags.songEmptiness) {
+    if (arena->phase == ARENA_REWARD)
+    {
+        if (sourceId(arena) == 0x115)
+        {
+            if (Actor_HasParentZ(actor) || gMmExtraFlags.songEmptiness)
+            {
                 gMmExtraFlags.songEmptiness = 1;
                 actor->parent = NULL;
-            } else {
+            }
+            else
+            {
                 if (CutsceneManager_GetCurrentCsId() == -1 && Message_GetState(&play->msgCtx) == TEXT_STATE_NONE)
                     comboGiveItemNpc(actor, play, GI_MM_SONG_EMPTINESS, NPC_MM_SONG_EMPTINESS, 9999.f, 9999.f);
                 return;
             }
-        } else if ((sourceId(arena) == 7 || sourceId(arena) == 0x65) && arena->reward != 1) {
+        }
+        else if ((sourceId(arena) == 7 || sourceId(arena) == 0x65) && arena->reward != 1)
+        {
             if (!frog(arena, play))
                 return;
             if (!arena->reward)

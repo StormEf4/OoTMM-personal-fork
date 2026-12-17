@@ -1,10 +1,15 @@
 /*
- * Fork: Host Pranks (Custom > Versus > "Host Pranks"): the module.
+ * Fork: Host Pranks (Custom > Versus > "Host Pranks"), and the entry points of
+ * the Versus module.
  *
- * Not an actor: it is built like an actor overlay so it stays out of the
- * payload (MM's is nearly full), and src/common/pranks.c loads it once per
- * boot and calls it through kPranksApi. Being an overlay, it can't hold asm
- * patches or exported symbols: those stay in the payload.
+ * The module is not an actor: it is built like an actor overlay so it stays
+ * out of the payload (MM's is nearly full), and src/common/pranks.c loads it
+ * once per boot and calls it through kPranksApi, at the end of this file.
+ * Being an overlay, it can't hold asm patches or exported symbols: those stay
+ * in the payload. It also holds the Rupee Sabotage Shop (sabotage.c) and the
+ * Fairy Companion cosmetic (fairy_companion.c), so every seed has it, and it
+ * is loaded when any of the three is on: everything here checks its own
+ * setting.
  *
  * The host: entering the host code (any time in normal play) sets a save flag,
  * which adds a "Host Pranks" page to the pause menu's info screens (Map page,
@@ -21,6 +26,7 @@
 #include <combo/actor_ovl.h>
 #include <combo/config.h>
 #include <combo/context.h>
+#include <combo/fairy_companion.h>
 #include <combo/global.h>
 #include <combo/item.h>
 #include <combo/menu.h>
@@ -920,7 +926,7 @@ static void Pranks_UpdateHostCode(PlayState* play)
 /*
  * Going between OoT and MM boots the other game, which loads its own copy of
  * the module. What is left of the voice and the sky travels in the context
- * the two games share (ComboContext.prank, 3 spare bytes: 10 bits of seconds
+ * the two games share (ComboContext.prank, 22 spare bits: 10 bits of seconds
  * for the voice, 10 for the sky, 2 for the sky's image), so they go on in the
  * other game. Nothing else does: texts that were waiting are dropped.
  */
@@ -934,7 +940,7 @@ static void Pranks_Resume(void)
     gPranksSkyFilters = Pranks_SkyFilters;
     sState.textId = Rand_Next() >> 8; /* So a text can't carry on one that an earlier copy left half sent */
 
-    left = (gComboCtx.prank[0] << 16) | (gComboCtx.prank[1] << 8) | gComboCtx.prank[2];
+    left = gComboCtx.prank;
     sky = (left >> 2) & 0x3ff;
     image = left & 3;
     if (Config_Flag(CFG_CUSTOM_PRANK_VOICE))
@@ -954,9 +960,7 @@ static void Pranks_Keep(void)
     left = ((sState.voiceTimer + FPS - 1) / FPS) << 12;
     left |= ((sState.skyTimer + FPS - 1) / FPS) << 2;
     left |= sState.skyImage & 3;
-    gComboCtx.prank[0] = left >> 16;
-    gComboCtx.prank[1] = left >> 8;
-    gComboCtx.prank[2] = left;
+    gComboCtx.prank = left;
 }
 
 static void Pranks_Tick(PlayState* play)
@@ -1317,12 +1321,51 @@ static void Pranks_MenuDraw(PlayState* play)
     Pranks_DrawStatus(play, 42 - 12 * 8);
 }
 
+/*
+ * Entry points of the module (include/combo/pranks.h)
+ */
+
+static void Versus_Update(PlayState* play)
+{
+    if (Config_Flag(CFG_CUSTOM_PRANKS))
+        Pranks_Tick(play);
+    Sabotage_Update(play);
+}
+
+static int Versus_Receive(u8 to, u8 op, u16 gi, u16 flags, u32 key, u8 from, const u8* name)
+{
+    if (to == SABOTAGE_TO)
+        return Sabotage_Receive(gPlay, gi, key, from, name);
+
+    /* A prank never holds the WAL up */
+    if (Config_Flag(CFG_CUSTOM_PRANKS))
+        Pranks_Receive(op, gi, flags, key, from);
+    return 1;
+}
+
+static void Versus_MenuUpdate(PlayState* play)
+{
+    if (g.menuScreen == MENU_SABOTAGE)
+        Sabotage_MenuUpdate(play);
+    else
+        Pranks_MenuUpdate(play);
+}
+
+static void Versus_MenuDraw(PlayState* play)
+{
+    if (g.menuScreen == MENU_SABOTAGE)
+        Sabotage_MenuDraw(play);
+    else
+        Pranks_MenuDraw(play);
+}
+
 static const PranksApi kPranksApi = {
-    Pranks_Tick,
-    Pranks_Receive,
-    Pranks_MenuUpdate,
-    Pranks_MenuDraw,
+    Versus_Update,
+    Versus_Receive,
+    Versus_MenuUpdate,
+    Versus_MenuDraw,
+    FairyCompanion_Attach,
 };
 
-/* Type 0x10: a module for src/common/pranks.c, not an actor (lib/combo/patch-build/index.ts) */
+/* Type 0x10: the Versus module for src/common/pranks.c, not an actor (lib/combo/patch-build/index.ts) */
 __attribute__((section(".meta"), used)) static OvlInfoMetaActor __meta = { { 0x10 }, 0, (void*)&kPranksApi };

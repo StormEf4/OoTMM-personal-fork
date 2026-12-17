@@ -193,6 +193,23 @@ int Player_GetEnvironmentalHazard(PlayState* play);
 int Player_InCsMode(PlayState* play);
 void Player_Freeze(PlayState* play);
 void Player_Unfreeze(PlayState* play);
+int Player_GloomWholeHearts(int damage);
+void Player_ApplyGloom(int damage, int wholeHearts);
+void Player_ClampHealth(void);
+
+typedef struct PlayerHitParams
+{
+    s32 type;
+    f32 speed;
+    f32 velocityY;
+    s32 yaw;
+    s32 invincibility;
+}
+PlayerHitParams;
+
+s32 Player_ApplyHitDamage(PlayState* play, Player* player, s32 damage, const PlayerHitParams* hit);
+void Player_ApplyDamage(PlayState* play, Player* player, s32 type, f32 speed, f32 velocityY, s16 yaw, s32 invincibility);
+void Player_ApplyLinkedKnockback(PlayState* play, Player* player, int type, f32 speed, f32 velocityY, int invincibility);
 void Player_UseItem(PlayState* play, Player* link, s16 itemId);
 s32 Player_CheckHostileLockOn(Player* link);
 s32 Player_IsChildWithHylianShield(Player* link);
@@ -201,6 +218,7 @@ float Player_GetHeight(Player* player);
 int Player_OverrideLimbDrawGameplayDefault(PlayState* play, s32 limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot, Player* player);
 int Player_OverrideLimbDrawPause(PlayState* play, s32 limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot, Player* player);
 int Player_OverrideLimbDrawGameplayFirstPerson(PlayState* play, s32 limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot, void*);
+int Player_OverrideLimbDrawGameplayCrawling(PlayState* play, s32 limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot, void*);
 void Player_SetBootData(PlayState* play, Player* player);
 int Player_GetStrength(void);
 s32 Player_SetCsAction(PlayState* play, Actor* csActor, u8 csAction);
@@ -219,6 +237,7 @@ int Player_InBlockingCsMode(PlayState *play, Player *player);
 
 /* Custom stuff */
 void Player_HandleBronzeScale(Player* this, PlayState* play);
+void Player_RespawnAtLand(PlayState* play, Vec3f* pos, s16 yaw, s32 room);
 
 void Player_UpdateWrapper(Player* this, PlayState* play);
 

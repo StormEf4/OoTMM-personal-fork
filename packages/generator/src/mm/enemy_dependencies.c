@@ -2,7 +2,6 @@
 #include <combo/dma.h>
 #include <combo/enemy.h>
 #include <combo/enemy_placement.h>
-#include <combo/souls.h>
 
 typedef struct
 {
@@ -21,11 +20,15 @@ typedef struct
     Vec3f lastPos;
     u16 params;
     s16 yaw;
-    u8 hostSlot, type;
-    u8 room, slot, seen, done;
+    u8 hostSlot;
+    u8 room;
+    u8 slot;
+    u8 type : 6;
+    u8 seen : 1;
+    u8 done : 1;
 } EnemyDependencyState;
 
-_Static_assert(sizeof(EnemyDependencyState) == 24, "Compact runtime dependency state");
+_Static_assert(sizeof(EnemyDependencyState) == 20, "Compact runtime dependency state");
 static EnemyDependencyState sDependencies[64];
 static u32 sDependencyVrom __attribute__((section(".data"))) = 0;
 EXPORT_SYMBOL(ENEMY_MM_ROOM_DEPENDENCIES_V1, sDependencyVrom);
@@ -101,7 +104,6 @@ void comboEnemyDependenciesSpawnActors(PlayState* play)
         EnemyDependencyState* state = &sDependencies[i];
         if (state->type < 2 || state->type > 4 || state->done || state->room != (u8)play->roomCtx.curRoom.num)
             continue;
-        int missingSoul = state->type == 3 && !comboHasSoulMm(GI_MM_SOUL_ENEMY_BIO_BABA);
         u16 params = state->type == 3 ? 2 : state->params;
         s16 id = state->type == 4 ? ACTOR_OBJ_ETCETERA : state->type == 3 ? ACTOR_BOSS_05 : ACTOR_OBJ_ICE_POLY;
         Actor* dependency = Actor_Spawn(&play->actorCtx, play, id,
@@ -111,14 +113,10 @@ void comboEnemyDependenciesSpawnActors(PlayState* play)
             dependency->room = state->room;
             state->done = 1;
         }
-        if (missingSoul)
-            state->done = 1;
     }
     gCurrentSpawnActorNum = saved;
 }
 
-/* A native scrub may also roll at a protected flower slot (including a
- * chaotic choice). Its death spawn reuses the flower we made at room load. */
 Actor* comboEnemyExistingDekuFlower(PlayState* play, f32 x, f32 y, f32 z)
 {
     for (u32 i = 0; i < ARRAY_COUNT(sDependencies); ++i)
@@ -143,6 +141,8 @@ int comboEnemyFairyHost(Actor* fairy, PlayState* play, Vec3f* pos)
         if (state->type != 1 || state->room != fairy->room || state->slot != fairy->actorIndex)
             continue;
         *pos = state->lastPos;
+        if (state->params == 0xffff)
+            return 2;
         int foreign = comboIsForeignEnemyActor(state->params);
         if (foreign && comboEnemyRoomSlotComplete(state->room, state->hostSlot))
             return 2;

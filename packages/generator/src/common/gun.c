@@ -7,7 +7,7 @@
 
 /*
  * Fork: the Gun (Hylian Flintlock). Owning it is a save flag per game, and each game has its own pouch of 20 bullets
- * (gOotExtraAmmo.gunBullets, gMmExtraAmmo.gunBullets). Bullets are only sold, 10 for 80 Rupees: by the beggar in OoT's
+ * (gSharedCustomSave.gunBulletsOot, gMmExtraAmmo.gunBullets). Bullets are only sold, 10 for 80 Rupees: by the beggar in OoT's
  * Market and by the bank man in MM. MM's pouch empties on a 3-day reset, like the other ammo. See docs/custom/gun.md.
  */
 
@@ -18,7 +18,7 @@ int Gun_IsOwnedGame(int game)
 
 s8* Gun_BulletsGame(int game)
 {
-    return game == GUN_GAME_OOT ? &gOotExtraAmmo.gunBullets : &gMmExtraAmmo.gunBullets;
+    return game == GUN_GAME_OOT ? &gSharedCustomSave.gunBulletsOot : &gMmExtraAmmo.gunBullets;
 }
 
 void Gun_AddBulletsGame(int game, int count)

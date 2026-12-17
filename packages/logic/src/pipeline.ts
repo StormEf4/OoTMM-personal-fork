@@ -7,10 +7,13 @@ import type { DungeonEntrance, ResolvedWorldFlags, World } from './world';
 import type { Location } from './types';
 
 import { mmModelEnemyReserve, Monitor, Random, enemyDefinition, enemyWeight, enemyPlacementLogicName, enemyLogicMacros, EnemyMemoryAllocationError } from '@ootmm/core';
-import { MACROS } from '@ootmm/data';
+import { physicalRoom } from './world/door-rooms';
+import { physicalEntrances } from './world/doors';
+import { ENTRANCES, MACROS } from '@ootmm/data';
 import { ExprParser, exprAnd, exprOr, exprTrue, type Expr } from './expr';
 import { ItemGroups } from './items';
-import { EnemyCompatibilityError, EnemyRerollError } from './error';
+import { EnemyCompatibilityError, EnemyRerollError, LogicError, LogicSeedError } from './error';
+import { Pathfinder } from './pathfind';
 import { logicPassConfig, logicPassFixer, logicPassHash, logicPassSongEvents } from './misc';
 import { logicPassItemProperties } from './items/properties';
 import { logicPassWorld, logicPassWorldTransform } from './world';
@@ -39,12 +42,16 @@ export type LogicResultWorld = {
   resolvedFlags: ResolvedWorldFlags;
   enemyPlan: EnemyPlan;
   prices: number[];
+  bossPads?: Map<string, string>;
+  doorHomes?: Map<string, string>;
+  doorLocks?: Map<string, { id: number; key: string }>;
   entranceOverrides: Map<string, string>;
   bossIds: number[];
   songEventsOot: number[];
   songEventsMm: number[];
   dungeonsEntrances: Map<string, DungeonEntrance>;
   preCompleted: Set<string>;
+  roomPresets?: World['roomPresets'];
   locations: Set<string>;
   regions: { [k: string]: string };
   dungeons: { [k: string]: Set<string> };
@@ -68,14 +75,12 @@ function pipeline<State>(state: State): LogicPipeline<State> {
 }
 
 async function buildWorldState(monitor: Monitor, opts: PlanningOptions, settingsListsOnly: boolean, compatibility: readonly EnemyPlanCompatibility[] = [],
-  attempt = 0, resolvedWorldFlags?: readonly ResolvedWorldFlags[]) {
+  attempt = 0, resolvedWorldFlags?: readonly ResolvedWorldFlags[], preservedEnemyPlans?: readonly (EnemyPlan | undefined)[]) {
   const random = new Random();
   const seedKey = [opts.seed.length.toString(16), opts.seed, opts.settings.generateSpoilerLog ? '1' : '0'].join('\0');
   const attemptSeed = attempt ? seedKey + '\0enemy-compatibility-' + attempt : seedKey;
   await random.seed(attemptSeed);
 
-  // Later players' layouts, fish weights and bottle contents must be reproducible
-  // without rolling enemies. Keep the original stream for other seed settings.
   const { settings } = opts;
   let enemyRandom = random;
   if (!settingsListsOnly && (settings.players > 1 || settings.pondFishShuffle || settings.bottleContentShuffle)) {
@@ -87,7 +92,11 @@ async function buildWorldState(monitor: Monitor, opts: PlanningOptions, settings
   return pipeline(state)
     .apply(logicPassConfig)
     .apply(logicPassItemProperties)
-    .apply(state => logicPassWorld({ ...state, enemyRandom, settingsListsOnly, mmModelReserve: opts.mmModelReserve ?? mmModelEnemyReserve(opts.cosmetics), enemyCompatibility: compatibility, resolvedWorldFlags }))
+    .apply(state => logicPassWorld({
+      ...state, enemyRandom, settingsListsOnly, resolvedWorldFlags, preservedEnemyPlans,
+      mmModelReserve: opts.mmModelReserve ?? mmModelEnemyReserve(opts.cosmetics),
+      enemyCompatibility: compatibility,
+    }))
     .apply(logicPassFixer)
     .apply(logicPassWorldTransform)
     .exec();
@@ -107,14 +116,17 @@ function enemyCompatibilityRules(world: World, settings: Options['settings']) {
   const expressions = new Map<string, Expr>();
   return (name: string, allows: (candidate: Expr) => boolean) => {
     const row = world.enemyPlan.find(row => enemyPlacementLogicName(row) === name);
-    if (!row) throw new Error('Missing incompatible enemy placement: ' + name);
+    if (!row)
+      throw new Error('Missing incompatible enemy placement: ' + name);
     const host = enemyDefinition(row.source).game;
     const cache = new Map<string, boolean>();
     return (target: EnemyDefinition): boolean => {
-      if (enemyWeight(settings, host, target) <= 0) return false;
+      if (enemyWeight(settings, host, target) <= 0)
+        return false;
       const key = host + '/' + target.key + '/' + target.spawnParams;
       let result = cache.get(key);
-      if (result !== undefined) return result;
+      if (result !== undefined)
+        return result;
       let expr = expressions.get(key);
       if (!expr) {
         const probe = { source: row.source, target: target.key, kind: 'gold' as const };
@@ -125,9 +137,12 @@ function enemyCompatibilityRules(world: World, settings: Options['settings']) {
           parser.addMacro(macro, args, body);
         }
         const assumeSoul = (value: Expr): Expr => {
-          if (value.type === 'item' && ItemGroups.SOULS_ENEMY.has(value.item)) return exprTrue();
-          if (value.type === 'and') return exprAnd(value.exprs.map(assumeSoul));
-          if (value.type === 'or') return exprOr(value.exprs.map(assumeSoul));
+          if (value.type === 'item' && ItemGroups.SOULS_ENEMY.has(value.item))
+            return exprTrue();
+          if (value.type === 'and')
+            return exprAnd(value.exprs.map(assumeSoul));
+          if (value.type === 'or')
+            return exprOr(value.exprs.map(assumeSoul));
           return value;
         };
         expr = assumeSoul(parser.parse(enemyPlacementLogicName(probe)!));
@@ -144,13 +159,15 @@ export const solvedWorldState = async (monitor: Monitor, opts: PlanningOptions) 
   const compatibility = Array.from({ length: opts.settings.players }, () => new Map<string, (target: EnemyDefinition) => boolean>());
   let resolvedWorldFlags: ResolvedWorldFlags[] | undefined;
   let retryWorlds: World[] | undefined;
+  let preservedEnemyPlans: (EnemyPlan | undefined)[] | undefined;
   for (let attempt = 0; ; ++attempt) {
-    let state: Awaited<ReturnType<typeof worldState>>;
+    let state: Awaited<ReturnType<typeof buildWorldState>>;
     try {
-      state = await worldState(monitor, opts, compatibility, attempt, resolvedWorldFlags);
+      state = await buildWorldState(monitor, opts, false, compatibility, attempt, resolvedWorldFlags, preservedEnemyPlans);
     } catch (error) {
       /* Fork: the enemy planner gave up fitting a scene in memory; start over with fresh enemies like a fight reroll */
       if (!(error instanceof EnemyMemoryAllocationError) || attempt >= 15) throw error;
+      preservedEnemyPlans = undefined;
       monitor.log(`Rerolling enemies that don't fit in memory (attempt ${attempt + 2})`);
       continue;
     }
@@ -160,34 +177,68 @@ export const solvedWorldState = async (monitor: Monitor, opts: PlanningOptions) 
         .apply(logicPassPrice)
         .apply(logicPassSongEvents)
         .apply(state => {
-          if (retryWorlds) state.worlds.forEach((world, i) => {
-            world.prices = [...retryWorlds![i].prices];
-            world.songEventsOot = [...retryWorlds![i].songEventsOot];
-            world.songEventsMm = [...retryWorlds![i].songEventsMm];
-          });
-          return logicPassEntrances({ ...state, enemyEntranceOverrides: retryWorlds?.map(world => world.entranceOverrides) });
+          if (retryWorlds)
+            state.worlds.forEach((world, i) => {
+              world.prices = [...retryWorlds![i].prices];
+              world.songEventsOot = [...retryWorlds![i].songEventsOot];
+              world.songEventsMm = [...retryWorlds![i].songEventsMm];
+            });
+          const shuffleDoors = state.settings.erDoors !== 'none' && !retryWorlds;
+          let entrances = logicPassEntrances({ ...state, enemyRetryWorlds: retryWorlds });
+          const mixed = entrances.worlds.some(world => world.roomExchanges);
+          let itemRetry = 0;
+          for (let attempt = 0; ; ) {
+            try {
+              const solved = logicPassSolver({ ...state, ...entrances });
+              const minimized = logicPassMinimize({ ...state, ...entrances, ...solved });
+              if (state.settings.logic !== 'none') {
+                const pathfinder = new Pathfinder(solved.worlds, state.settings, solved.startingItems);
+                if (!pathfinder.checkDoorProgression(solved.items))
+                  throw new LogicSeedError('Spending small keys could lock progression');
+              }
+              return { ...entrances, ...solved, ...minimized };
+            } catch (error) {
+              if (!(error instanceof LogicError) || attempt >= 9 || (!shuffleDoors && !(error instanceof LogicSeedError)))
+                throw error;
+              if (mixed && shuffleDoors && itemRetry < 2) {
+                ++itemRetry;
+                monitor.log('Retrying mixed dungeon item placement');
+                continue;
+              }
+              itemRetry = 0;
+              ++attempt;
+              monitor.log(`Retrying ${shuffleDoors ? 'door layout' : 'item placement'} (${attempt + 1}/10)`);
+              if (shuffleDoors)
+                entrances = logicPassEntrances(state);
+            }
+          }
         })
-        .apply(logicPassSolver)
-        .apply(logicPassMinimize)
         .exec();
     } catch (error) {
       /* Fork: start over with a fresh enemy plan (and fresh entrances) when the logic keeps failing, see EnemyRerollError */
       if (error instanceof EnemyRerollError) {
         if (attempt >= 15) throw new Error('Could not find beatable enemy replacements after 16 attempts: ' + error.message);
         retryWorlds = undefined;
+        preservedEnemyPlans = undefined;
         monitor.log(`Rerolling enemies after repeated logic failures (attempt ${attempt + 2})`);
         continue;
       }
-      if (!(error instanceof EnemyCompatibilityError) || opts.settings.logic !== 'allLocations') throw error;
-      if (attempt >= 15) throw new Error('Could not find compatible enemy replacements after 16 attempts');
+      if (!(error instanceof EnemyCompatibilityError) || opts.settings.logic !== 'allLocations')
+        throw error;
+      if (attempt >= 15)
+        throw new Error('Could not find compatible enemy replacements after 16 attempts');
       retryWorlds = error.worlds;
+      const failedWorlds = new Set(error.failures.map(failure => failure.world));
+      preservedEnemyPlans = retryWorlds.map((world, i) => failedWorlds.has(i) ? undefined : world.enemyPlan);
       const rules = state.worlds.map(world => enemyCompatibilityRules(world, opts.settings));
       for (const failure of error.failures) {
         const previous = compatibility[failure.world].get(failure.name);
         const allowed = rules[failure.world](failure.name, failure.allows);
         compatibility[failure.world].set(failure.name, target => (!previous || previous(target)) && allowed(target));
       }
-      monitor.log(`Rerolling impossible enemy fights (${error.failures.length} checks, attempt ${attempt + 2})`);
+      const scope = opts.settings.players > 1 ? ` for ${failedWorlds.size} of ${opts.settings.players} worlds` : '';
+      const count = error.failures.length;
+      monitor.log(`Rerolling impossible enemy fights${scope} (${count} ${count === 1 ? 'check' : 'checks'}, attempt ${attempt + 2}/16)`);
     }
   }
 };
@@ -206,14 +257,26 @@ export async function logic(monitor: Monitor, opts: PlanningOptions): Promise<Lo
 
     const worlds: LogicResultWorld[] = data.worlds.map(w => ({
       resolvedFlags: w.resolvedFlags,
-    enemyPlan: w.enemyPlan,
+      enemyPlan: w.enemyPlan,
       prices: w.prices,
-      entranceOverrides: w.entranceOverrides,
+      bossPads: w.roomExchanges && new Map(w.roomExchanges.flat().flatMap(({ boss }) =>
+        boss?.startsWith('MM_') ? [[boss, w.entranceOverrides.get(boss) ?? boss] as const] : [])),
+      doorHomes: w.roomExchanges && new Map([
+        ...Object.entries(ENTRANCES).flatMap(([name, e]) => {
+          const home = w.areas[e.from]?.dungeon;
+          return home && e.type === 'door' && physicalRoom(e.id) !== undefined ? [[name, home] as const] : [];
+        }),
+        ...w.roomExchanges.flatMap(([a, b]) => a.boss && b.boss ? [[a.boss, b.dungeon] as const, [b.boss, a.dungeon] as const] : []),
+      ]),
+      doorLocks: w.roomExchanges && new Map(Object.entries(w.areas).flatMap(([area, { doorLock }]) =>
+        doorLock ? [[area, { id: doorLock.id, key: doorLock.key.id }] as const] : [])),
+      entranceOverrides: physicalEntrances(w),
       bossIds: w.bossIds,
       songEventsOot: w.songEventsOot,
       songEventsMm: w.songEventsMm,
       dungeonsEntrances: w.dungeonsEntrances,
       preCompleted: w.preCompleted,
+      roomPresets: w.roomPresets,
       locations: w.locations,
       regions: w.regions,
       dungeons: w.dungeons,

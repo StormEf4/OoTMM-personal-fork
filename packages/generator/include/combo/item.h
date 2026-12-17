@@ -136,8 +136,9 @@
 #define IA_MM_GIBDOSPOOKY       0x7d
 #define IA_MM_FIERCE_DEITY_ADULT 0x7e
 #define IA_SAVE_FLAG            0x7f
-#define IA_GUN                  0x80 /* Fork */
-#define IA_MAX                  0x81
+#define IA_OOT_SPELL_MASK       0x80
+#define IA_GUN                  0x81 /* Fork */
+#define IA_MAX                  0x82
 #define IA_NONE                 0xff
 
 #define ITT_NONE        0x00
@@ -221,6 +222,7 @@ extern const u8 kMmTrade2[];
 extern const u8 kMmTrade3[];
 extern const u8 kMmGFSHammer[];
 extern const u8 kMmPictoBoom[];
+u8 OotFormMaskAgeRequirement(u8 item);
 extern const u8 kOotHammerGFS[];
 extern const u8 kMmBowSlingshot[];
 extern const u8 kMmStoneGerudoSkull[];
