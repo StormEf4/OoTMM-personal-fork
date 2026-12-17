@@ -1186,14 +1186,35 @@ function installNativePlacements(game: Game, rom: Uint8Array, patch: Patchfile, 
   }
 }
 
-function modifiedRomRange(game: Game, start: number, size: number, addresses: GameAddresses, patch: Patchfile, requireContiguous = false) {
+/*
+ * Fork: payload patches inside collision that the enemy randomizer certifies, which can't change what it certified.
+ * Zora Cape (src/mm/scenes/z2_31misaki_scene.S, upstream's "Fix for FD link"): terrain vertices 434 and 435 raised
+ * from y=156 to 169. The 11 polygons that use them span x -5379..-4468, z 1143..2493: none of the slots certified
+ * against this collision (its water-surface slots) is under them, and the game's floor checks use the polygons'
+ * stored planes, which the patch leaves alone. Without this, a seed that put a Carnivorous Lily or a Big Octo on
+ * Zora Cape's water stopped with "Staged patch modifies certified water-surface geometry"
+ * (docs/custom/enemy-shuffle-preview.md).
+ */
+const FORK_INERT_GEOMETRY_EDITS: readonly { file: string; addr: number; data: readonly number[] }[] = [
+  { file: 'mm/scenes/z2_31misaki_scene', addr: 0x8ff6, data: [0x00, 0xa9] },
+  { file: 'mm/scenes/z2_31misaki_scene', addr: 0x8ffc, data: [0x00, 0xa9] },
+];
+
+function forkInertGeometryEdit(file: string, edit: { addr: number; data: Uint8Array }): boolean {
+  return FORK_INERT_GEOMETRY_EDITS.some(known => known.file === file && known.addr === edit.addr &&
+    known.data.length === edit.data.length && known.data.every((byte, i) => byte === edit.data[i]));
+}
+
+function modifiedRomRange(game: Game, start: number, size: number, addresses: GameAddresses, patch: Patchfile, requireContiguous = false,
+  ignoreInertGeometry = false) {
   const first = addresses[game].fileFromROM(start);
   const last = addresses[game].fileFromROM(start + size - 1);
   return first.name !== last.name || (requireContiguous && last.offset !== first.offset + size - 1) ||
     patch.removedFiles.includes(first.name) ||
     patch.newFiles.some(file => file.name === first.name) ||
     (patch.patches[first.name] ?? []).some(edit =>
-      edit.addr < last.offset + 1 && edit.addr + edit.data.length > first.offset);
+      edit.addr < last.offset + 1 && edit.addr + edit.data.length > first.offset &&
+      !(ignoreInertGeometry && forkInertGeometryEdit(first.name, edit)));
 }
 
 function verifyPlacementGeometry(game: Game, rom: Uint8Array, ranges: readonly (readonly number[])[],
@@ -1204,7 +1225,7 @@ function verifyPlacementGeometry(game: Game, rom: Uint8Array, ranges: readonly (
     if (patch) {
       if (!addresses)
         throw new Error(errors.missingAddresses);
-      if (modifiedRomRange(game, start, size, addresses, patch, errors.checkReplacement))
+      if (modifiedRomRange(game, start, size, addresses, patch, errors.checkReplacement, true /* Fork */))
         throw new Error(errors.modified);
     }
   }
