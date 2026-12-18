@@ -178,6 +178,11 @@ function(build game)
   list(REMOVE_ITEM SOURCES ${NATIVE_PORT_SOURCES})
   add_executable(${game} ${SOURCES} ${OVL_OBJECTS})
   target_compile_options(${game} PRIVATE "-ffunction-sections" "-fdata-sections")
+  # Fork: smaller game code (the payload), same behavior. These only trade a little speed for size:
+  # switches become compare chains, prologues are not shrink-wrapped, small functions are not inlined
+  # or split. Only the payload: overlays keep their sizes, so the enemy memory facts stay the same.
+  # MM went from 1,064 to 5,256 bytes free. See docs/custom/code-space.md.
+  target_compile_options(${game} PRIVATE "$<$<COMPILE_LANGUAGE:C>:-fno-jump-tables;-fno-shrink-wrap;-fno-inline-small-functions;-fno-partial-inlining>")
   target_link_options(${game} PRIVATE "-Wl,--gc-sections")
   set_target_properties(${game} PROPERTIES LINK_DEPENDS "${ldscript}")
   add_dependencies(${game} ldscript_${game})
