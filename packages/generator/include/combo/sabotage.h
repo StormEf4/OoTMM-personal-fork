@@ -3,7 +3,8 @@
 
 /*
  * Fork: Rupee Sabotage Shop (Custom > Versus > "Rupee Sabotage Shop").
- * See src/common/sabotage.c and docs/custom/sabotage-shop.md.
+ * See src/common/sabotage.c, src/common/ovl/actors/Custom_Pranks/sabotage.c
+ * and docs/custom/sabotage-shop.md.
  */
 
 #include <ultra64.h>
@@ -31,13 +32,27 @@
 
 typedef struct PlayState PlayState;
 
+/* Set by the generator (lib/combo/randomizer/custom-versus.ts) */
+typedef struct
+{
+    u16 effects;    /* Bit per SABOTAGE_* effect */
+    u16 priceScale; /* Percent */
+    u16 cooldown;   /* Seconds */
+    u16 unused;
+}
+SabotageConfig;
+
+extern SabotageConfig gSabotageConfig;
+
 /* multi.c (Multi_SendVersus is in pranks.h) */
 u32  Multi_SabotageId(void);
 
-/* sabotage.c */
+/* sabotage.c, in the payload */
+int  Sabotage_MenuNext(void);
+
+/* ovl/actors/Custom_Pranks/sabotage.c, in the Versus module (pranks.h) */
 int  Sabotage_Receive(PlayState* play, u16 effect, u32 key, u8 from, const u8* name);
 void Sabotage_Update(PlayState* play);
-int  Sabotage_MenuNext(void);
 void Sabotage_MenuUpdate(PlayState* play);
 void Sabotage_MenuDraw(PlayState* play);
 

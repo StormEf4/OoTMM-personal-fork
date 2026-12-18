@@ -254,10 +254,6 @@ const ITEM_POOL_PLENTIFUL = new Set([
   Items.SHARED_MASK_KAMARO,
   Items.OOT_MASK_GIANT,
   Items.SHARED_MASK_GIANT,
-  Items.OOT_MASK_FIERCE_DEITY,
-  Items.OOT_MASK_DEKU,
-  Items.OOT_MASK_GORON_MM_TRANSFORM,
-  Items.OOT_MASK_ZORA_MM_TRANSFORM,
   Items.MM_MASK_SCENTS,
   Items.MM_MASK_KAFEI,
   Items.MM_MAGIC_UPGRADE,
@@ -985,6 +981,18 @@ class LogicPassWorldTransform {
       this.addItem(Items.MM_STRENGTH, 3);
     }
 
+    if (settings.sharedMaskDeku) {
+      this.replaceItem(Items.MM_MASK_DEKU, Items.SHARED_MASK_DEKU);
+    } else if (settings.dekuMaskOot !== 'off') {
+      this.addItem(Items.OOT_MASK_DEKU);
+    }
+
+    if (settings.sharedMaskFierceDeity) {
+      this.replaceItem(Items.MM_MASK_FIERCE_DEITY, Items.SHARED_MASK_FIERCE_DEITY);
+    } else if (settings.fierceDeityMaskOot) {
+      this.addItem(Items.OOT_MASK_FIERCE_DEITY);
+    }
+
     if (settings.sharedMaskBlast) {
       this.replaceItem(Items.MM_MASK_BLAST, Items.SHARED_MASK_BLAST);
     } else if (settings.blastMaskOot) {
@@ -1008,33 +1016,6 @@ class LogicPassWorldTransform {
       this.replaceItem(Items.MM_MASK_GIANT, Items.SHARED_MASK_GIANT);
     } else if (settings.giantMaskOot) {
       this.addItem(Items.OOT_MASK_GIANT);
-    }
-
-    /* Fork: Fierce Deity's Mask in OoT (custom.ts) */
-    if (settings.sharedMaskFierceDeity) {
-      this.replaceItem(Items.MM_MASK_FIERCE_DEITY, Items.SHARED_MASK_FIERCE_DEITY);
-    } else if (settings.fierceDeityMaskOot) {
-      this.addItem(Items.OOT_MASK_FIERCE_DEITY);
-    }
-
-    /* Fork: Deku Mask in OoT (custom.ts) */
-    if (settings.sharedMaskDeku) {
-      this.replaceItem(Items.MM_MASK_DEKU, Items.SHARED_MASK_DEKU);
-    } else if (settings.dekuMaskOot) {
-      this.addItem(Items.OOT_MASK_DEKU);
-    }
-
-    /* Fork: MM Goron and Zora Masks in OoT (custom.ts). OoT's own Goron and Zora Masks are unchanged. */
-    if (settings.sharedMaskGoronMmTransform && !settings.sharedMaskGoron) {
-      this.replaceItem(Items.MM_MASK_GORON, Items.SHARED_MASK_GORON_MM_TRANSFORM);
-    } else if (settings.goronMmTransformMaskOot) {
-      this.addItem(Items.OOT_MASK_GORON_MM_TRANSFORM);
-    }
-
-    if (settings.sharedMaskZoraMmTransform && !settings.sharedMaskZora) {
-      this.replaceItem(Items.MM_MASK_ZORA, Items.SHARED_MASK_ZORA_MM_TRANSFORM);
-    } else if (settings.zoraMmTransformMaskOot) {
-      this.addItem(Items.OOT_MASK_ZORA_MM_TRANSFORM);
     }
 
     if (settings.sharedMaskGerudo) {
@@ -1444,7 +1425,8 @@ class LogicPassWorldTransform {
   }
 
   private removeWorldLocations(worldId: number, locs: string[]) {
-    if (!locs.length) return;
+    if (!locs.length)
+      return;
     const world = this.state.worlds[worldId];
     for (const loc of locs) {
       world.checkItems.delete(loc);
@@ -1456,7 +1438,8 @@ class LogicPassWorldTransform {
     for (const areaName in world.areas) {
       const locations = world.areas[areaName].locations;
       for (const loc in locations) {
-        if (removed.has(loc)) delete locations[loc];
+        if (removed.has(loc))
+          delete locations[loc];
       }
     }
     for (const dungeonId of Object.keys(world.dungeons)) {
@@ -1729,6 +1712,10 @@ class LogicPassWorldTransform {
       this.removeLocations(SELL_MASKS_CHECKS);
     }
 
+    if (!settings.erDoorsOverworld || settings.erDoors === 'ownDungeon' || settings.erDoors === 'none') {
+      this.removeLocations(CHECKS.filter(x => x.scene === 'MM_OPENING').map(x => x.location));
+    }
+
     this.filterChecksPond();
     this.filterChecksPots();
     this.filterChecksCrates();
@@ -1806,7 +1793,8 @@ class LogicPassWorldTransform {
       this.addItems(ItemGroups.OOT_SOULS_ENEMY);
       if ((settings.enemyShuffleOot && settings.crossGameEnemies) || settings.enemyShuffleOotMinibossOnly) {
         for (const { sourceGame, soul } of FOREIGN_ENEMY_SOULS)
-          if (sourceGame === 'mm') this.addItem(Items[`OOT_${soul}`]);
+          if (sourceGame === 'mm')
+            this.addItem(Items[`OOT_${soul}`]);
       }
     }
     if (settings.soulsBossOot) this.addItems(ItemGroups.OOT_SOULS_BOSS);
@@ -1817,7 +1805,8 @@ class LogicPassWorldTransform {
       this.addItems(ItemGroups.MM_SOULS_ENEMY);
       if ((settings.enemyShuffleMm && settings.crossGameEnemies) || settings.enemyShuffleMmMinibossOnly) {
         for (const { sourceGame, soul } of FOREIGN_ENEMY_SOULS)
-          if (sourceGame === 'oot') this.addItem(Items[`MM_${soul}`]);
+          if (sourceGame === 'oot')
+            this.addItem(Items[`MM_${soul}`]);
       }
     }
     if (settings.soulsBossMm) this.addItems(ItemGroups.MM_SOULS_BOSS);

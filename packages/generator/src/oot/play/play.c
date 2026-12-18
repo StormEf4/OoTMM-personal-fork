@@ -368,17 +368,6 @@ static const GrottoExit kGrottoExits[] = {
     { ENTR_OOT_GERUDO_VALLEY_FROM_FIELD,        0, {   280, -555,  1470 } }, /* OOT_GROTTO_EXIT_OCTOROK */
 };
 
-static const OotRespawnData kSpiritTempleMainEntrance = {
-    { -5.0f, -150.f, 754.0f },
-    DEG_TO_BINANG(180),
-    0xdff,
-    ENTR_OOT_TEMPLE_SPIRIT,
-    0,
-    0,
-    0,
-    0,
-};
-
 static u32 applyGrottoExit(int id)
 {
     OotRespawnData* rs;
@@ -409,6 +398,9 @@ static u32 applyGrottoExit(int id)
 
 u32 Play_ApplyCustomEntrance(u32 entrance)
 {
+    if ((entrance & ~0xfffffu) == ENTR_OOT_DOOR_BASE || (entrance & ~0xfffffu) == ENTR_OOT_MQ_DOOR_BASE)
+        return Door_DecodeEntrance(entrance);
+
     if (entrance >= ENTR_OOT_GROTTO_GENERIC_KOKIRI_FOREST && entrance <= ENTR_OOT_GROTTO_GENERIC_HF_MARKET)
     {
         entrance -= ENTR_OOT_GROTTO_GENERIC_KOKIRI_FOREST;
@@ -490,6 +482,7 @@ static void masterSwordFix(PlayState* play)
 
 static void Play_AfterInit(PlayState* play)
 {
+    Entrance_InitWaterReturn(play);
     DrawGiSystem_Reset(play);
     gLastEntrance = gSave.entrance;
     g.inGrotto = (play->sceneId == SCE_OOT_GROTTOS || play->sceneId == SCE_OOT_FAIRY_FOUNTAIN);
@@ -505,6 +498,7 @@ static void Play_AfterInit(PlayState* play)
     /* Fork: the boss kit's arenas (first: it also resets the kit's object table), and the Pot God */
     BossKit_OnSceneInit(play);
     PotGod_SpawnForScene(play);
+    Play_SpawnDekuFlowers(play, -1);
 
     /* Adult kakariko gate */
     if (Config_Flag(CFG_OOT_ADULT_KAKARIKO_GATE) && play->sceneId == SCE_OOT_KAKARIKO_VILLAGE && gSave.age == AGE_ADULT)
@@ -543,19 +537,58 @@ static void Play_AfterInit(PlayState* play)
             comboClearCustomRespawn(CUSTOM_RESPAWN_MODE_DUNGEON_ENTRANCE);
             break;
         }
-        if (!gSharedCustomSave.respawn[CUSTOM_RESPAWN_MODE_DUNGEON_ENTRANCE].playerParams)
-        {
-            /* Copy to the custom death respawn */
-            memcpy(&gSharedCustomSave.respawn[CUSTOM_RESPAWN_MODE_DUNGEON_ENTRANCE], &gSaveContext.respawn[RESPAWN_MODE_DOWN], sizeof(OotRespawnData));
-            if (gSave.entrance == 0x3f0 || gSave.entrance == 0x3f4)
-            {
-                /* Copy pos, yaw, playerParams, entrance and roomIndex */
-                memcpy(&gSharedCustomSave.respawn[CUSTOM_RESPAWN_MODE_DUNGEON_ENTRANCE], &kSpiritTempleMainEntrance, offsetof(OotRespawnData, data));
-            }
-        }
+        Entrance_TrackDungeon();
         break;
+    case SCE_OOT_THIEVES_HIDEOUT:
+    case SCE_OOT_TREASURE_SHOP:
+    case SCE_OOT_KOKIRI_KNOW_IT_ALL:
+    case SCE_OOT_KOKIRI_TWINS:
+    case SCE_OOT_KOKIRI_MIDO:
+    case SCE_OOT_KOKIRI_SARIA:
+    case SCE_OOT_CARPENTER_BOSS_HOUSE:
+    case SCE_OOT_BACK_ALLEY_HOUSE:
+    case SCE_OOT_BAZAAR:
+    case SCE_OOT_KOKIRI_SHOP:
+    case SCE_OOT_GORON_SHOP:
+    case SCE_OOT_ZORA_SHOP:
+    case SCE_OOT_KAKARIKO_POTION_SHOP:
+    case SCE_OOT_MARKET_POTION_SHOP:
+    case SCE_OOT_BOMBCHU_SHOP:
+    case SCE_OOT_HAPPY_MASK_SHOP:
+    case SCE_OOT_LINK_HOUSE:
+    case SCE_OOT_BACK_ALLEY_HOUSE2:
+    case SCE_OOT_STABLE:
+    case SCE_OOT_IMPA_HOUSE:
+    case SCE_OOT_LABORATORY:
+    case SCE_OOT_CARPENTER_TENT:
+    case SCE_OOT_GRAVEKEEPER_HUT:
+    case SCE_OOT_GREAT_FAIRY_FOUNTAIN_UPGRADES:
+    case SCE_OOT_GREAT_FAIRY_FOUNTAIN_SPELLS:
+    case SCE_OOT_TOMB_REDEAD:
+    case SCE_OOT_TOMB_FAIRY:
+    case SCE_OOT_TOMB_ROYAL:
+    case SCE_OOT_SHOOTING_GALLERY:
+    case SCE_OOT_TEMPLE_OF_TIME:
+    case SCE_OOT_CASTLE_MAZE_DAY:
+    case SCE_OOT_CASTLE_MAZE_NIGHT:
+    case SCE_OOT_TOMB_DAMPE_WINDMILL:
+    case SCE_OOT_FISHING_POND:
+    case SCE_OOT_CASTLE_COURTYARD:
+    case SCE_OOT_BOMBCHU_BOWLING_ALLEY:
+    case SCE_OOT_RANCH_HOUSE_SILO:
+    case SCE_OOT_GUARD_HOUSE:
+    case SCE_OOT_GRANNY_POTION_SHOP:
+    case SCE_OOT_HOUSE_OF_SKULLTULA:
+        Entrance_TrackInterior();
+        break;
+    case SCE_OOT_FAIRY_FOUNTAIN:
+    case SCE_OOT_GROTTOS:
+        if (Config_Flag(CFG_ER_DOORS))
+            break;
+        __attribute__((fallthrough));
     default:
-        comboClearCustomRespawn(CUSTOM_RESPAWN_MODE_DUNGEON_ENTRANCE);
+        if (!g.doorArrival)
+            comboClearCustomRespawn(CUSTOM_RESPAWN_MODE_DUNGEON_ENTRANCE);
         break;
     }
 }
@@ -632,7 +665,15 @@ void Play_MainWrapper(PlayState* play)
         Multi_Disconnect();
 
     Play_Main(play);
-    /* Do not spawn or reconcile enemies while gameplay is transitioning. */
+    Player_ClampHealth();
+    if (Save_TryPermadeath(play))
+    {
+        gSaveContext.gameMode = GAMEMODE_FILE_SELECT;
+        Play_GoToFileSelect(&play->state);
+        play->state.running = false;
+        return;
+    }
+
     if (play->state.running &&
         play->gameOverCtx.state == GAMEOVER_INACTIVE &&
         play->transitionTrigger == TRANS_TRIGGER_OFF &&
@@ -762,6 +803,16 @@ void Play_FastInit(GameState* gs)
     /* Enable audio */
     R_AUDIOMGR_DEBUG_LEVEL = 0;
 
+    if (gComboCtx.saveIndex == 0xff)
+    {
+        gComboCtx.valid = 0;
+        Save_LoadOptions();
+        gSaveContext.fileNum = 0xff;
+        gSaveContext.gameMode = GAMEMODE_FILE_SELECT;
+        Play_GoToFileSelect(gs);
+        return;
+    }
+
     /* Set the next GameState */
     gs->nextGameStateInit = Play_Init;
     gs->nextGameStateSize = sizeof(PlayState);
@@ -811,12 +862,7 @@ void Play_FastInit(GameState* gs)
     if (gComboCtx.isDungeonEntranceSpawn)
     {
         gComboCtx.isDungeonEntranceSpawn = 0;
-
-        if (gSharedCustomSave.respawn[CUSTOM_RESPAWN_MODE_DUNGEON_ENTRANCE].playerParams)
-        {
-            memcpy(&gSaveContext.respawn[RESPAWN_MODE_RETURN], &gSharedCustomSave.respawn[CUSTOM_RESPAWN_MODE_DUNGEON_ENTRANCE], sizeof(OotRespawnData));
-            gSaveContext.respawnFlag = 2;
-        }
+        Entrance_RestoreDungeonRespawn();
     }
 
     gSave.cutscene = 0;

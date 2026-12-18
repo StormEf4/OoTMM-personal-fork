@@ -24,6 +24,8 @@ from unicorn.mips_const import UC_MIPS_REG_SP, UC_MIPS_REG_RA
 
 GAMES = ['oot', 'mm']
 VROM_ITEM_NAMES = {'oot': 0xf1400000, 'mm': 0xf1500000}
+# Upstream's item name bank (COMBO_VROM_ITEM_NAMES), used since the 2026-12-17 re-merge of upstream's enemy preview
+VROM_ITEM_NAME_BANK = {'oot': 0xf00c0000, 'mm': 0xf0180000}
 BUF, PTR, OVR = 0x81800000, 0x817FFFF0, 0x817FFF00
 PLAY, PLAY_SIZE = 0x81400000, 0x30000  # a zeroed PlayState; the text lands in its message buffer
 ELEGY_THIS = 0x81300000
@@ -71,16 +73,22 @@ def elegy_offsets(gen, game):
 
 
 def name_table(e, elf_path, gi_count):
-    """The item names as the build stores them: ROM file (since 2026-12-01) or kItemNames[] in the payload."""
+    """The item names as the build stores them: upstream's ROM bank (since 2026-12-17), the fork's ROM file (2026-12-01)
+    or kItemNames[] in the payload."""
     from elftools.elf.elffile import ELFFile
     with open(elf_path, 'rb') as f:
         sec = ELFFile(f).get_section_by_name('.item_names')
         elf_names = sec.data() if sec is not None else None
     if elf_names is not None:
-        size = len(elf_names) // gi_count
-        data = e.rom.file(VROM_ITEM_NAMES[e.game])
+        bank = e.rom.lookup(VROM_ITEM_NAME_BANK[e.game]) is not None
+        data = e.rom.file(VROM_ITEM_NAME_BANK[e.game] if bank else VROM_ITEM_NAMES[e.game])
         if data != elf_names:
             raise SystemExit(f'{e.game}: the ROM item name file differs from the build ({len(data)} vs {len(elf_names)} bytes)')
+        if bank:
+            # Upstream's ItemNameBank: a u16 offset per item (item gi at index gi - 1), then the names, each ending with a 0
+            offsets = [int.from_bytes(data[2 * i:2 * i + 2], 'big') for i in range(gi_count)]
+            return [data[o:].split(b'\0', 1)[0] for o in offsets]
+        size = len(elf_names) // gi_count
         return [data[i * size:(i + 1) * size].split(b'\0', 1)[0] for i in range(gi_count)]
     names = []
     base = e.sym('kItemNames')
@@ -278,7 +286,7 @@ def listing(path, out):
 if __name__ == '__main__':
     cmd = sys.argv[1] if len(sys.argv) > 1 else ''
     if cmd == 'dump' and len(sys.argv) >= 5:
-        dump(sys.argv[2], sys.argv[3], sys.argv[4], '--stack' in sys.argv)
+        dump(sys.argv[2], os.path.abspath(sys.argv[3]), sys.argv[4], '--stack' in sys.argv)
     elif cmd == 'diff' and len(sys.argv) == 4:
         sys.exit(diff(sys.argv[2], sys.argv[3]))
     elif cmd == 'list' and len(sys.argv) == 4:

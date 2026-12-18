@@ -6,8 +6,8 @@ Cosmetics > "Fairy Companion" picks a style for Navi (OoT) and Tatl (MM). It is 
 
 - The drop-down: `packages/core/src/cosmetics/custom.ts` (`fairyStyle`). Fork cosmetics live there and are appended to upstream's `COSMETICS` list, the same way fork settings live in `settings/custom.ts`. `type: 'enum'` cosmetics are drop-downs (`values` + `default`).
 - What each style does at ROM build time: `packages/generator/lib/combo/cosmetics/fairy.ts`, called from the cosmetics pass in `cosmetics/index.ts`. It writes the `FAIRY_STYLE` byte (bit 0 Furby sprite, bit 1 RGB glow) for the game code.
-- What each style does in game: `packages/generator/src/common/fairy_companion.c`. `EnElf_InitWrapper` (`src/common/actors/En_Elf.c`) calls `FairyCompanion_Init`, which swaps Navi's/Tatl's (fairy type 0 in both games) draw for `FairyCompanion_Draw` when a style is on.
-- To add a style: add a value to `fairyStyle` in `custom.ts`, a bit in `FAIRY_STYLE_FLAGS` (`fairy.ts`) and `fairy_companion.c`, and handle it in `FairyCompanion_Draw`.
+- What each style does in game: `packages/generator/src/common/ovl/actors/Custom_Pranks/fairy_companion.c`, in the Versus module (`pranks.md`) since 2026-12-17, to keep it out of MM's full payload. `EnElf_InitWrapper` (`src/common/actors/En_Elf.c`) calls `FairyCompanion_Init` (`src/common/fairy_companion.c`, payload), which, when a style is on, loads the module and hands it Navi or Tatl (fairy type 0 in both games); the module's `FairyCompanion_Attach` swaps her draw for `FairyCompanion_Draw`. Every seed has the module because the style is picked after the seed is made.
+- To add a style: add a value to `fairyStyle` in `custom.ts`, a bit in `FAIRY_STYLE_FLAGS` (`fairy.ts`) and `include/combo/fairy_companion.h`, and handle it in `FairyCompanion_Draw`.
 
 ## What a style can change
 

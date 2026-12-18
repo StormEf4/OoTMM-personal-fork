@@ -185,6 +185,9 @@ static void* _realloc_shrink(HeapBlockHeader* block, size_t size)
     if (newBlock->next)
         newBlock->next->prev = newBlock;
 
+#if defined(DEBUG_ALLOC)
+    memset(newBlock + 1, 0x99, newBlock->size - sizeof(*newBlock));
+#endif
     return &block[1];
 }
 
@@ -360,6 +363,18 @@ void free(void* ptr)
 
     mask = osSetIntMask(1);
     _free(ptr);
+    osSetIntMask(mask);
+}
+
+void mallocTrim(void* ptr, size_t size)
+{
+    if (!ptr || size >= 0x10000000)
+        return;
+    u64 mask = osSetIntMask(1);
+    HeapBlockHeader* block = (HeapBlockHeader*)ptr - 1;
+    size_t retained = ALIGN16(size) + sizeof(*block);
+    if (retained < block->size)
+        _realloc_shrink(block, retained);
     osSetIntMask(mask);
 }
 

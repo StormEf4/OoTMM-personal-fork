@@ -3,7 +3,8 @@
 
 #include <combo.h>
 
-typedef struct {
+typedef struct
+{
     Actor* actor;
     Vec3f position;
     CollisionPoly* floor;
@@ -14,10 +15,13 @@ typedef struct {
     u8 active;
 } EnemyGroundStep;
 
-typedef struct {
+typedef struct
+{
     EnemyGroundStep steps[2];
 } EnemyGroundGuard;
 
+int comboEnemyBurrows(s16 id);
+void comboEnemyCheckFloorCrossing(PlayState* play, Actor* actor, Vec3f before);
 int comboEnemyAirBound(Actor* actor);
 int comboEnemyAirPlacement(PlayState* play, Actor* actor, f32 clearance);
 void comboEnemyGroundGuardBegin(PlayState* play, Actor* actor, EnemyGroundGuard* guard);

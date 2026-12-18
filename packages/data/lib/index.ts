@@ -8,6 +8,7 @@ export * from './gossips';
 export * from './entrances';
 
 export { default as SCENES } from '../dist/lib/data-scenes.json';
+export { default as OOT_DEKU_FLOWERS } from '../dist/lib/oot-deku-flowers.json';
 export { default as NPC } from '../dist/lib/data-npc.json';
 export { default as MACROS } from '../dist/lib/data-macros.json';
 export { default as WORLD } from '../dist/lib/data-world.json';
@@ -18,10 +19,13 @@ export { default as RAW_DRAWGI } from '../dist/lib/data-drawgi.json';
 export { default as FILES } from '../dist/lib/data-files.json';
 
 export * from './enemy-catalog';
+export type { SoundSequenceNode, SoundSequenceReference } from './enemy-audio';
 export { ENEMY_SOUNDS_OOT, ENEMY_SOUNDS_MM, SFX_IDS } from './enemy-audio';
 export * from './engine-actors';
 
 export * from './foreign-enemy-souls';
+export { default as ENEMY_LOGIC_ENCOUNTERS } from '../dist/lib/enemy-logic-encounters.json';
+export { default as ENEMY_LOGIC_GOLD_SKULLTULA } from '../dist/lib/enemy-logic-gold_skulltula.json';
 export { default as ENEMY_LOGIC_MM_ROOMS } from '../dist/lib/enemy-logic-mm-rooms.json';
 export { default as ENEMY_LOGIC_OOT_ROOMS } from '../dist/lib/enemy-logic-oot-rooms.json';
 export * from './enemy-spawn-rules';

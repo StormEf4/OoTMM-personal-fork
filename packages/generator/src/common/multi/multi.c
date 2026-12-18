@@ -6,8 +6,6 @@
 #include <combo/pranks.h>
 #include "multi.h"
 
-#define TTL_RESEND 60
-
 #define HELLO_MAGIC "OoTMM\x7f\x01\x00"
 
 MultiState gMulti;
@@ -98,6 +96,7 @@ static void Multi_ProcessMessagesDisconnected(void)
     gComboCtx.isMultiConnected = 1;
     gComboCtx.multiSeqGame = pkt->seqGame;
     gComboCtx.multiSeqNet = pkt->seqNet;
+    gMulti.ttlDamage = 0;
 
     return;
 }
@@ -136,17 +135,9 @@ static int MultiProcessMessageItemWAL(MultiPacketWalItemIn* pkt, int size)
     u8 isSamePlayer;
     u8 needsMark;
 
-    /* Fork: Rupee Sabotage Shop (src/common/sabotage.c) */
-    if (pkt->to == SABOTAGE_TO)
-        return Sabotage_Receive(gPlay, pkt->gi, pkt->key, pkt->wal.from, pkt->wal.playerName);
-
-    /* Fork: Host Pranks (src/common/pranks.c). Never holds the WAL up */
-    if (pkt->to == PRANKS_TO)
-    {
-        if (gPranks)
-            gPranks->receive(pkt->unused, pkt->gi, pkt->flags, pkt->key, pkt->wal.from);
-        return 1;
-    }
+    /* Fork: Rupee Sabotage Shop and Host Pranks, in the Versus module (src/common/pranks.c). Without it, nobody here can use them */
+    if (pkt->to == SABOTAGE_TO || pkt->to == PRANKS_TO)
+        return gPranks ? gPranks->receive(pkt->to, pkt->unused, pkt->gi, pkt->flags, pkt->key, pkt->wal.from, pkt->wal.playerName) : 1;
 
     if (!Item_IsPlayerSelf(pkt->to))
         return 1;
@@ -258,6 +249,9 @@ static int MultiProcessMessageEventWAL(MultiPacketWalEventIn* pkt, int size)
     PlayState* play;
     u8 type;
 
+    if (pkt->eventId & MULTI_EVENT_DAMAGE)
+        return Multi_ReceiveDamage(pkt);
+
     if (!Item_IsPlayerSelf(pkt->wal.from))
         return 1;
     play = gPlay;
@@ -305,6 +299,13 @@ static int MultiProcessMessageWAL(MultiPacketWalInHeader* pkt, int size)
 
 static void MultiProcessAck(MultiPacketWalAckIn* pkt)
 {
+    if (gSharedCustomSave.damage.eventId && pkt->token == gSharedCustomSave.damage.token)
+    {
+        gSharedCustomSave.damage.eventId = 0;
+        gMulti.ttlDamage = 0;
+        return;
+    }
+
     if (pkt->token != gSharedCustomSave.multi.sendBufferToken)
         return;
 
@@ -350,20 +351,20 @@ static void Multi_ProcessMessagesConnected(void)
 
         if (size < sizeof(MultiPacketHeader))
         {
-            gComboCtx.isMultiConnected = 0;
+            Multi_Disconnect();
             return;
         }
 
         MultiPacketHeader* pkt = (MultiPacketHeader*)sBuffer;
         if (pkt->seq != gComboCtx.multiSeqNet++)
         {
-            gComboCtx.isMultiConnected = 0;
+            Multi_Disconnect();
             return;
         }
 
         if (!MultiProcessMessage(pkt, size))
         {
-            gComboCtx.isMultiConnected = 0;
+            Multi_Disconnect();
             return;
         }
     }
@@ -386,7 +387,7 @@ int Multi_SendPacket(MultiPacketHeader* pkt, u32 size)
 static void Multi_Resend(void)
 {
     /* Fork: the Sabotage Shop and the pranks also send from Singleplayer seeds */
-    if (!Config_Flag(CFG_MULTIPLAYER) && !Config_Flag(CFG_CUSTOM_SABOTAGE_SHOP) && !gPranks)
+    if (!Config_Flag(CFG_MULTIPLAYER) && !Config_Flag(CFG_CUSTOM_SABOTAGE_SHOP) && !Config_Flag(CFG_CUSTOM_PRANKS))
         return;
 
     if (!gComboCtx.isMultiConnected)
@@ -422,12 +423,12 @@ static void Multi_QueryWal(void)
     pkt.header.op = MULTI_OP_WAL_QUERY;
     pkt.index = gSharedCustomSave.multi.walIndex;
     if (!Multi_SendPacket(&pkt.header, sizeof(pkt)))
-        gComboCtx.isMultiConnected = 0;
+        Multi_Disconnect();
 }
 
 void Multi_Update(PlayState* play)
 {
-    Pranks_Update(play); /* Fork: Host Pranks, first so the module is loaded before any message comes in */
+    Pranks_Update(play); /* Fork: Host Pranks and Rupee Sabotage Shop, first so the module is loaded before any message comes in */
 
     /* Ignore non-play */
     /* Decrease TTL, if any */
@@ -438,8 +439,7 @@ void Multi_Update(PlayState* play)
     IPC_Refresh();
     if (gComboCtx.isMultiConnected && !IPC_IsConnected())
     {
-        gComboCtx.isMultiConnected = 0;
-        gMulti.ttl = 0;
+        Multi_Disconnect();
     }
 
     if (!gComboCtx.isMultiConnected && IPC_IsConnected())
@@ -454,16 +454,18 @@ void Multi_Update(PlayState* play)
     {
         Multi_Resend();
         Multi_QueryWal();
+        Multi_SendDamage();
         Multi_SendPosition(play);
     }
 
+    Multi_ApplyDamage(play);
     Multi_UpdateWisps();
-    Sabotage_Update(play); /* Fork: Rupee Sabotage Shop */
 }
 
 void Multi_Disconnect(void)
 {
     gComboCtx.isMultiConnected = 0;
+    gMulti.ttlDamage = 0;
     gMulti.ttl = 0;
     gPranksVoice.sfx = 0; /* Fork: Host Pranks, no sound is swapped outside of normal play */
 }
@@ -481,8 +483,7 @@ static void Multi_EnsureSendBufferEmpty(void)
         IPC_Refresh();
         if (gComboCtx.isMultiConnected && !IPC_IsConnected())
         {
-            gComboCtx.isMultiConnected = 0;
-            gMulti.ttl = 0;
+            Multi_Disconnect();
         }
 
         if (!gComboCtx.isMultiConnected && IPC_IsConnected())

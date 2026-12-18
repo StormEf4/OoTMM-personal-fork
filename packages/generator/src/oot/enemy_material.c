@@ -1,19 +1,23 @@
 #include <combo.h>
 #include <combo/enemy.h>
 
-typedef struct {
+typedef struct
+{
     s8 segment;
     s16 type;
     void* params;
 } EnemyMaterial;
-typedef struct {
+typedef struct
+{
     s8 x, y;
     u8 width, height;
 } EnemyMaterialScroll;
-typedef struct {
+typedef struct
+{
     u8 r, g, b, a, lod;
 } EnemyMaterialPrim;
-typedef struct {
+typedef struct
+{
     u8 r, g, b, a;
 } EnemyMaterialEnv;
 typedef struct
@@ -23,7 +27,8 @@ typedef struct
     EnemyMaterialEnv* env;
     u16* frames;
 } EnemyMaterialColor;
-typedef struct {
+typedef struct
+{
     u16 length;
     void** textures;
     u8* indices;
@@ -310,7 +315,8 @@ static void enemyFloorRotation(Actor* actor, s16 angle, Vec3s* out)
 }
 EXPORT_LINKABLE_SYMBOL(FOREIGN_ENEMY_API_FLOOR_ROTATION, enemyFloorRotation);
 
-typedef struct {
+typedef struct
+{
     u8 coverage[4][12][12];
     Vtx vertices[4];
     Gfx material[4];
@@ -352,12 +358,15 @@ static void enemyShadowGenerate(Vec3f* limbs, Vec3f* world, u8* tex, f32 weight,
 
 static void enemyShadowDraw(Actor* actor, GameState* state, u8* tex)
 {
+    if (!actor->floorPoly || actor->floorHeight <= BGCHECK_Y_MIN || actor->floorHeight > actor->world.pos.y)
+        return;
+
     GraphicsContext* gfx = state->gfxCtx;
     OPEN_DISPS(gfx);
     Gfx_SetupDL25_Opa(gfx);
     gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 0, 0, 0, 100);
     gDPSetEnvColor(POLY_OPA_DISP++, 0, 0, 0, 0);
-    Matrix_Translate(actor->world.pos.x, 0.f, actor->world.pos.z, MTXMODE_NEW);
+    Matrix_Translate(actor->world.pos.x, actor->floorHeight, actor->world.pos.z, MTXMODE_NEW);
     Matrix_Scale(.6f, 1.f, .6f, MTXMODE_APPLY);
     MATRIX_FINALIZE_AND_LOAD(POLY_OPA_DISP++, gfx);
     gSPDisplayList(POLY_OPA_DISP++, sShadow.material);

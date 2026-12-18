@@ -17,10 +17,6 @@
 # define MASK_STONE     0x0a
 # define MASK_KAMARO    0x0b
 # define MASK_GIANT     0x0c
-# define MASK_FIERCE_DEITY 0x0d
-# define MASK_DEKU      0x0e
-# define MASK_GORON_MM_TRANSFORM 0x0f
-# define MASK_ZORA_MM_TRANSFORM  0x10
 #endif
 
 #if defined(GAME_MM)
@@ -52,8 +48,13 @@
 #endif
 
 u8 Player_MaskIdToItemId(s32 maskIdMinusOne);
+int comboFierceDeitySceneAllowed(s16 sceneId);
 
 typedef struct PlayState PlayState;
+
+#if defined(GAME_MM)
+int Mask_IsMoonTradeHidden(PlayState* play, u8 item);
+#endif
 
 #if defined(GAME_OOT)
 # define MASK_REACTION_SET_CARPENTER_BOSS                 0x00

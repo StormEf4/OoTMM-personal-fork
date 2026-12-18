@@ -2,14 +2,16 @@
 #define COMBO_PRANKS_H
 
 /*
- * Fork: Host Pranks (Custom > Versus > "Host Pranks").
- * See src/common/pranks.c, src/common/ovl/actors/Custom_Pranks/pranks.c and
+ * Fork: Host Pranks (Custom > Versus > "Host Pranks"), and the module that
+ * also holds the Rupee Sabotage Shop and the Fairy Companion cosmetic.
+ * See src/common/pranks.c, src/common/ovl/actors/Custom_Pranks/ and
  * docs/custom/pranks.md.
  */
 
 #include <ultra64.h>
 
 typedef struct PlayState PlayState;
+typedef struct Actor_EnElf Actor_EnElf;
 
 /* A prank travels as a WAL item entry addressed to this "player", like the
  * Sabotage Shop's SABOTAGE_TO: no real world uses it, so builds without
@@ -43,17 +45,20 @@ typedef struct PlayState PlayState;
 #define PRANK_SKY_MARK_B        0xedcb
 #define PRANK_SKY_MARK_TEX      0xfcfdfeff
 
-/* Entry points of the pranks module */
+/* Entry points of the Versus module (src/common/ovl/actors/Custom_Pranks):
+ * the Host Pranks, the Rupee Sabotage Shop and the Fairy Companion cosmetic
+ * live there, outside the payload (MM's is nearly full) */
 typedef struct
 {
-    void (*update)(PlayState* play);
-    void (*receive)(u8 op, u16 gi, u16 flags, u32 key, u8 from);
-    void (*menuUpdate)(PlayState* play);
+    void (*update)(PlayState* play);    /* Every frame of normal play, pause included (Multi_Update): the pranks, then the shop */
+    int  (*receive)(u8 to, u8 op, u16 gi, u16 flags, u32 key, u8 from, const u8* name); /* A WAL item entry for SABOTAGE_TO or PRANKS_TO. 0: hold it, try again later */
+    void (*menuUpdate)(PlayState* play); /* The Versus page in g.menuScreen (MENU_SABOTAGE or MENU_PRANKS) */
     void (*menuDraw)(PlayState* play);
+    void (*fairyInit)(Actor_EnElf* fairy, PlayState* play); /* Fairy Companion cosmetic: Navi or Tatl was just spawned */
 }
 PranksApi;
 
-/* Set by the generator when pranks are on (PRANKS_INFO_OOT, PRANKS_INFO_MM) */
+/* Set by the generator (PRANKS_INFO_OOT, PRANKS_INFO_MM): every seed has the module */
 typedef struct
 {
     u32 vromStart;  /* The module's file */
@@ -76,7 +81,7 @@ typedef struct
 PranksVoice;
 
 extern PranksInfo       gPranksInfo;
-extern const PranksApi* gPranks;        /* NULL until the module is loaded */
+extern const PranksApi* gPranks;        /* NULL until the module is loaded (Pranks_Load) */
 extern PranksVoice      gPranksVoice;
 extern u8               gPranksSky;     /* MM: a sky image is shown (patches/pranks.S) */
 
@@ -86,6 +91,7 @@ extern u8               gPranksSky;     /* MM: a sky image is shown (patches/pra
 extern void (*gPranksSkyFilters)(PlayState* play);
 
 /* pranks.c */
+const PranksApi* Pranks_Load(void);     /* Loads the module once per boot. NULL if it couldn't */
 void Pranks_Update(PlayState* play);
 
 /* multi.c */

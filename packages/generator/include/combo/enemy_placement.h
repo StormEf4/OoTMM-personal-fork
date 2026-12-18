@@ -16,11 +16,29 @@
 #define ENEMY_NATIVE_GROUND         1024u
 #define ENEMY_DYNAMIC_VIRTUAL_FLOOR 2048u
 #define ENEMY_NATIVE_IRON_KNUCKLE   64u
+#define ENEMY_NATIVE_EMPTY          130u
+
+#define ENEMY_FLYING_ENGAGEMENT_RANGE 480.f
+
+static inline int comboEnemyCanEngage(int inRange)
+{
+    return inRange || Config_Flag(CFG_ENEMY_INFINITE_RANGE);
+}
+static inline int comboEnemyStalfosCanActivate(Actor* actor, int ceiling)
+{
+    return comboEnemyCanEngage(fabsf(actor->yDistanceFromLink) < 800.f &&
+        (!ceiling || actor->xzDistToPlayer < 600.f));
+}
+
+void comboEnemySkippedRoomSpawn(PlayState* play);
 int comboEnemyFlyingAttackInRange(Actor*, PlayState*, f32);
 void comboEnemyFlyingAttackAim(Actor*, PlayState*, int);
 void comboEnemyRedeadUpdate(Actor*, PlayState*, ActorFunc);
 int comboEnemyNativeAirBound(Actor*);
 int comboEnemyNativePlacementActive(Actor*);
+#if defined(GAME_OOT)
+int comboEnemyNativeBurrowRetreat(Actor*);
+#endif
 int comboEnemyShuffledDeadHand(Actor*, PlayState*);
 int comboEnemyNativeMusicSuppressed(void);
 int comboEnemyNativePlacementOrigin(Actor*, Vec3f*);
@@ -32,6 +50,14 @@ int comboEnemyNativePlacementSpawn(ActorContext*, ActorEntry*, PlayState*);
 void comboEnemyNativePlacementUpdate(PlayState*);
 int comboEnemyNativePlacementPending(s32 room);
 #if defined(GAME_OOT)
+typedef enum
+{
+    HIDEOUT_GUARD_WAITING = -1,
+    HIDEOUT_GUARD_DEFEATED,
+    HIDEOUT_GUARD_FIGHTING,
+    HIDEOUT_GUARD_VANILLA,
+} HideoutGuardState;
+HideoutGuardState comboEnemyHideoutGuardState(PlayState*, Actor*);
 Actor* comboEnemyNativeDryAquaticOwner(PlayState*, f32*);
 #endif
 #if defined(GAME_MM)

@@ -41,11 +41,7 @@ const u8 kOotTradeChild[] = {
     ITEM_OOT_MASK_STONE,
     ITEM_OOT_MASK_KAMARO,
     ITEM_OOT_BOTTLE_EMPTY,
-    ITEM_OOT_MASK_GIANT,
-    ITEM_OOT_MASK_FIERCE_DEITY,
-    ITEM_OOT_MASK_DEKU,
-    ITEM_OOT_MASK_GORON_MM_TRANSFORM,
-    ITEM_OOT_MASK_ZORA_MM_TRANSFORM,
+    ITEM_OOT_MASK_GIANT, /* Fork: Giant's Mask (OoT), XITEM_OOT_CHILD_MASK_GIANT */
 };
 
 const u8 kOotOcarina[] = {
@@ -107,6 +103,26 @@ const u8 kMmPictoBoom[] = {
     ITEM_MM_PICTOGRAPH_BOX,
     ITEM_MM_BOOMERANG,
 };
+
+#if defined(GAME_OOT)
+u8 OotFormMaskAgeRequirement(u8 item)
+{
+    static const u16 ageless[] = {
+        CFG_OOT_AGELESS_MASK_DEKU,
+        CFG_OOT_AGELESS_MASK_GORON,
+        CFG_OOT_AGELESS_MASK_ZORA,
+        CFG_OOT_AGELESS_MASK_FIERCE_DEITY,
+    };
+    if (item >= ITEM_OOT_FORM_DEKU && item <= ITEM_OOT_FORM_FIERCE_DEITY &&
+        !Config_Flag(ageless[item - ITEM_OOT_FORM_DEKU]))
+        return AGE_CHILD;
+    return 9;
+}
+
+static const u8 kOotFireSlot[] = { ITEM_OOT_SPELL_FIRE, ITEM_OOT_FORM_DEKU };
+static const u8 kOotWindSlot[] = { ITEM_OOT_SPELL_WIND, ITEM_OOT_FORM_GORON };
+static const u8 kOotLoveSlot[] = { ITEM_OOT_SPELL_LOVE, ITEM_OOT_FORM_ZORA, ITEM_OOT_FORM_FIERCE_DEITY };
+#endif
 
 const u8 kOotHammerGFS[] = {
     ITEM_OOT_HAMMER,
@@ -245,6 +261,24 @@ s32 comboGetSlotExtras(u32 slot, u8** outItemPtr, u32* outFlags, const u8** outT
         *outTable = kOotBomb;
         *outTableSize = ARRAY_COUNT(kOotBomb);
         result = 4;
+        break;
+    case ITS_OOT_SPELL_FIRE:
+        *outFlags = gOotExtraAmmo.spellMaskSlots[0] | (**outItemPtr == ITEM_OOT_SPELL_FIRE);
+        *outTable = kOotFireSlot;
+        *outTableSize = ARRAY_COUNT(kOotFireSlot);
+        result = 6;
+        break;
+    case ITS_OOT_SPELL_WIND:
+        *outFlags = gOotExtraAmmo.spellMaskSlots[1] | (**outItemPtr == ITEM_OOT_SPELL_WIND);
+        *outTable = kOotWindSlot;
+        *outTableSize = ARRAY_COUNT(kOotWindSlot);
+        result = 7;
+        break;
+    case ITS_OOT_SPELL_LOVE:
+        *outFlags = gOotExtraAmmo.spellMaskSlots[2] | (**outItemPtr == ITEM_OOT_SPELL_LOVE);
+        *outTable = kOotLoveSlot;
+        *outTableSize = ARRAY_COUNT(kOotLoveSlot);
+        result = 8;
         break;
     case ITS_OOT_HAMMER:
         *outFlags = gOotExtraItems.gfsHammer;

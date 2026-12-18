@@ -223,7 +223,6 @@ void* Object_AllocateSlotCustom(ObjectContext* objectCtx, s32 slot, s16 id)
     const ObjectData* fileTableEntry;
     s32 isAdultLink;
 
-    /* Patch the human-form load to the custom Adult Link object. */
     if (comboIsLinkAdult() && id == OBJECT_LINK_CHILD)
         id = CUSTOM_OBJECT_ID_MM_ADULT_LINK;
 
@@ -272,9 +271,6 @@ void* Object_AllocateSlotCustom(ObjectContext* objectCtx, s32 slot, s16 id)
             objectCtx->slots[slot].id = 0;
             return (void*)slotLimit;
         }
-        comboLoadObject(objectCtx->slots[slot].segment, id);
-        objectCtx->slots[slot].id = id;
-        return (void*)addr;
     }
     objectCtx->slots[slot].id = -id;
     return (void*)addr;
@@ -311,6 +307,11 @@ void Object_UpdateEntriesCustom(ObjectContext* objectCtx)
                              "Object_UpdateEntries"))
                 {
                     entry->id = 0;
+                }
+                else if (id == CUSTOM_OBJECT_ID_MM_ADULT_LINK)
+                {
+                    comboLoadObject(entry->segment, id);
+                    entry->id = id;
                 }
                 else
                 {

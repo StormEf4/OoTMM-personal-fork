@@ -80,6 +80,13 @@ export const exprRestrictionsOr = (exprs: ExprResult[]): ExprRestrictions => {
   return restrictions;
 };
 
+function restoreDependencies(deps: ExprDependencies, items: number, events: number) {
+  if (deps.items.length !== items)
+    deps.items.length = items;
+  if (deps.events.length !== events)
+    deps.events.length = events;
+}
+
 function evalOr(exprs: Expr[], state: ExprState, deps: ExprDependencies) {
 
   let restrictions: ExprRestrictions | undefined;
@@ -88,10 +95,10 @@ function evalOr(exprs: Expr[], state: ExprState, deps: ExprDependencies) {
 
   for (const e of exprs) {
     const r = e.eval(state, deps);
-    if (!r.result) continue;
+    if (!r.result)
+      continue;
     if (!r.restrictions) {
-      deps.items = deps.items.slice(0, indexItems);
-      deps.events = deps.events.slice(0, indexEvents);
+      restoreDependencies(deps, indexItems, indexEvents);
       return RESULT_TRUE;
     }
     restrictions ??= maxRestrictions();
@@ -102,10 +109,10 @@ function evalOr(exprs: Expr[], state: ExprState, deps: ExprDependencies) {
     restrictions.flagsOff = (restrictions.flagsOff & r.restrictions.flagsOff) >>> 0;
   }
 
-  if (!restrictions) return RESULT_FALSE;
+  if (!restrictions)
+    return RESULT_FALSE;
   if (isDefaultRestrictions(restrictions)) {
-    deps.items = deps.items.slice(0, indexItems);
-    deps.events = deps.events.slice(0, indexEvents);
+    restoreDependencies(deps, indexItems, indexEvents);
     return RESULT_TRUE;
   }
   return { result: true, restrictions };
@@ -118,8 +125,10 @@ function evalAnd(exprs: Expr[], state: ExprState, deps: ExprDependencies) {
 
   for (const e of exprs) {
     const r = e.eval(state, deps);
-    if (!r.result) return RESULT_FALSE;
-    if (!r.restrictions) continue;
+    if (!r.result)
+      return RESULT_FALSE;
+    if (!r.restrictions)
+      continue;
     restrictions ??= defaultRestrictions();
     restrictions.ootTime = (restrictions.ootTime | r.restrictions.ootTime) >>> 0;
     restrictions.mmTime = (restrictions.mmTime | r.restrictions.mmTime) >>> 0;
@@ -128,19 +137,23 @@ function evalAnd(exprs: Expr[], state: ExprState, deps: ExprDependencies) {
     restrictions.flagsOff = (restrictions.flagsOff | r.restrictions.flagsOff) >>> 0;
   }
 
-  if (restrictions && isRestrictionImpossible(restrictions)) return RESULT_FALSE;
+  if (restrictions && isRestrictionImpossible(restrictions))
+    return RESULT_FALSE;
   if (!restrictions || isDefaultRestrictions(restrictions)) {
-    deps.items = deps.items.slice(0, indexItems);
-    deps.events = deps.events.slice(0, indexEvents);
+    restoreDependencies(deps, indexItems, indexEvents);
     return RESULT_TRUE;
   }
   return { result: true, restrictions };
 }
 
-const itemCount = (state: ExprState, item: Item): number => state.items.get(item) || 0;
+const itemCount = (state: ExprState, item: Item): number => {
+  state.itemUses?.add(item);
+  return state.items.get(item) || 0;
+};
 const itemsCount = (state: ExprState, items: Item[]): number => items.reduce((acc, item) => acc + itemCount(state, item), 0);
 
-function evalItem(counts: CountMap<Item>, item: Item, count: number, deps: ExprDependencies): ExprResult {
+function evalItem(counts: CountMap<Item>, item: Item, count: number, deps: ExprDependencies, uses?: Set<Item>): ExprResult {
+  uses?.add(item);
   if ((counts.get(item) || 0) >= count) {
     return RESULT_TRUE;
   } else {
@@ -149,10 +162,10 @@ function evalItem(counts: CountMap<Item>, item: Item, count: number, deps: ExprD
   }
 }
 
-function evalItems(counts: CountMap<Item>, items: Set<Item>, count: number, deps: ExprDependencies): ExprResult {
+function evalItems(state: ExprState, items: Set<Item>, count: number, deps: ExprDependencies): ExprResult {
   let acc = 0;
   for (const i of items) {
-    acc += (counts.get(i) || 0) > 0 ? 1 : 0;
+    acc += itemCount(state, i) > 0 ? 1 : 0;
     if (acc >= count) {
       return RESULT_TRUE;
     }
@@ -277,18 +290,19 @@ function makeEvalFunc(expr: ExprNode): ExprFunc {
     case 'false': return () => RESULT_FALSE;
     case 'or': return (state, deps) => evalOr(expr.exprs, state, deps);
     case 'and': return (state, deps) => evalAnd(expr.exprs, state, deps);
-    case 'enemy': return (state, deps) => {
-      if (state.ignoreEnemyCombat === true || state.ignoreEnemyCombat && state.ignoreEnemyCombat.has(expr.name)) return RESULT_TRUE;
-      return expr.expr.eval(state, deps);
-    };
+  case 'enemy': return (state, deps) => {
+    if (state.ignoreEnemyCombat === true || state.ignoreEnemyCombat && state.ignoreEnemyCombat.has(expr.name))
+      return RESULT_TRUE;
+    return expr.expr.eval(state, deps);
+  };
     case 'age': return (state) => (state.age === expr.age) ? RESULT_TRUE : RESULT_FALSE;
-    case 'item': return (state, deps) => evalItem(state.items, expr.item, expr.count, deps);
-    case 'license': return (state, deps) => evalItem(state.licenses, expr.item, 1, deps);
-    case 'renewable': return (state, deps) => evalItem(state.renewables, expr.item, 1, deps);
+    case 'item': return (state, deps) => evalItem(state.items, expr.item, expr.count, deps, state.itemUses);
+    case 'license': return (state, deps) => evalItem(state.licenses, expr.item, 1, deps, state.itemUses);
+    case 'renewable': return (state, deps) => evalItem(state.renewables, expr.item, 1, deps, state.itemUses);
     case 'price': return (state) => state.world.prices[expr.slot] <= expr.max ? RESULT_TRUE : RESULT_FALSE;
     case 'song-event-oot': return (state) => state.world.songEventsOot[expr.songId] === expr.cmp ? RESULT_TRUE : RESULT_FALSE;
     case 'song-event-mm': return (state) => state.world.songEventsMm[expr.songId] === expr.cmp ? RESULT_TRUE : RESULT_FALSE;
-    case 'masks': return (state, deps) => evalItems(state.items, ItemGroups.MASKS_REGULAR_VANILLA_MM, expr.count, deps);
+    case 'masks': return (state, deps) => evalItems(state, ItemGroups.MASKS_REGULAR_VANILLA_MM, expr.count, deps);
     case 'event': return (state, deps) => evalEvent(state, expr.event, deps);
     case 'special': return (state, deps) => evalSpecial(state, expr.specialId, deps);
     case 'time-oot': return evalTimeOot(expr.flag);
@@ -301,21 +315,24 @@ function makeEvalFunc(expr: ExprNode): ExprFunc {
 const exprAreaMasks: number[] = [];
 function areaMask(expr: ExprNode): number {
   switch (expr.type) {
-    case 'time-oot': return 1;
-    case 'time-mm': return 2;
-    case 'flag-on': case 'flag-off': return 4;
-    case 'enemy': return exprAreaMasks[expr.expr.id];
-    case 'and': case 'or': return expr.exprs.reduce((mask, child) => mask | exprAreaMasks[child.id], 0);
-    default: return 0;
+  case 'time-oot': return 1;
+  case 'time-mm': return 2;
+  case 'flag-on': case 'flag-off': return 4;
+  case 'enemy': return exprAreaMasks[expr.expr.id];
+  case 'and': case 'or': return expr.exprs.reduce((mask, child) => mask | exprAreaMasks[child.id], 0);
+  default: return 0;
   }
 }
+
 function cachedEval(id: number, evaluate: ExprFunc): ExprFunc {
   return (state, deps) => {
     const cache = state.evalCache;
-    if (cache && cache.successes[id] === cache.run) return RESULT_TRUE;
+    if (cache && cache.successes[id] === cache.run)
+      return RESULT_TRUE;
     const result = evaluate(state, deps);
 
-    if (cache && result.result && !result.restrictions) cache.successes[id] = cache.run;
+    if (cache && result.result && !result.restrictions)
+      cache.successes[id] = cache.run;
     return result;
   };
 }

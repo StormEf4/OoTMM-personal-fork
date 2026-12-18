@@ -8,8 +8,7 @@
 #include <combo/collision.h>
 #include <combo/age.h>
 #include <combo/oot/giant_mask.h>
-#include <combo/oot/fierce_deity.h>
-#include <combo/oot/transform_mask.h>
+#include <combo/oot/form.h>
 
 /*
  * Giant's Mask (OoT)
@@ -285,7 +284,8 @@ void GiantMaskOot_UseMask(PlayState* play, Player* player)
         return;
     }
 
-    if (!GiantMaskOot_CanGrow(play, player))
+    /* Not while in one of upstream's Deku, Goron, Zora or Fierce Deity forms */
+    if (OotPlayerForm() != ITEM_NONE || !GiantMaskOot_CanGrow(play, player))
     {
         PlaySound(NA_SE_SY_ERROR);
         return;
@@ -394,28 +394,16 @@ void GiantMaskOot_AfterPlayerUpdate(Player* player, PlayState* play)
         sCylinderRadiusWritten = 0;
 }
 
-/* Replaces Player_GetHeight, used by the camera and many actors */
-float GiantMaskOot_PlayerGetHeight(Player* player)
+/*
+ * Player_GetHeight, used by the camera and many actors, is replaced by upstream's OotForm_PlayerHeight
+ * (player_forms.c). For Link's own body it calls this, so the height grows with the giant.
+ */
+f32 GiantMaskOot_ScaleHeight(Player* player, f32 height)
 {
-    f32 height;
-
-    /* Fierce Deity's Mask uses MM's Fierce Deity height */
-    if (player->actor.id == ACTOR_PLAYER && FierceDeityOot_IsFdForm())
-        return ((player->stateFlags1 & PLAYER_STATE1_23) ? 32.0f : 0.0f) + FierceDeityOot_GetHeight();
-
-    /* Deku, Goron and Zora use MM's heights */
-    if (player->actor.id == ACTOR_PLAYER && TransformOot_GetForm() != TRANSFORM_OOT_FORM_NONE)
-        return ((player->stateFlags1 & PLAYER_STATE1_23) ? 32.0f : 0.0f) + TransformOot_GetHeight(player);
-
-    height = (player->stateFlags1 & PLAYER_STATE1_23) ? 32.0f : 0.0f;
-    height += (gSave.age == AGE_ADULT) ? 68.0f : 44.0f;
-
     if (player->actor.id == ACTOR_PLAYER)
         height *= GiantMaskOot_GetSmoothScaleModifier();
     return height;
 }
-
-PATCH_FUNC(0x80021600, GiantMaskOot_PlayerGetHeight);
 
 /*
  * Movement physics, called from src/oot/patches/giant_mask_oot.S

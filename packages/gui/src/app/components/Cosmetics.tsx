@@ -1,12 +1,14 @@
-import { equipmentFileRules, equipmentTargetOwners } from '@ootmm/core';
+import { equipmentFileRules, equipmentTargetOwners, equipmentUpdateTargetSelection } from '@ootmm/core';
 import type { Cosmetics } from '@ootmm/generator';
 
 import { COLORS, COSMETICS } from '@ootmm/generator';
 import { type DragEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckboxField } from './ui/CheckboxField';
+import { EquipmentPreview } from './EquipmentPreview';
 import { FileSelectField, FileUploadTile, SelectField } from './ui';
 import {
   configureEquipmentFile,
+  equipmentFromPlayerModel,
   inspectEquipmentFile,
   targetsForItem,
   type EquipmentGame,
@@ -14,7 +16,8 @@ import {
 } from './equipment-cosmetic';
 
 import ootmmLogo from '../../assets/logo.png';
-import { useStore } from '../store';
+import { cosmeticFilesReady, useStore } from '../store';
+import { equipmentModelSlots, isModelSlot, setModelEquipment, type ModelSlot } from '../model-equipment';
 import { SettingAvailability } from './settings/Setting';
 
 const COLOR_OPTIONS: { label: string, value: string }[] = [{ value: 'default', label: 'Default' }, { value: 'auto', label: 'Auto' }, { value: 'random', label: 'Random' }, ...Object.entries(COLORS).map(([key, x]) => ({ label: x.name, value: key }))];
@@ -49,13 +52,62 @@ function CosmeticTooltips({ cosmetic }: { cosmetic: string }) {
   </>;
 }
 
+const pendingModels = new Map<ModelSlot, File>();
+
+async function setPlayerModel(slot: ModelSlot, file: File | null) {
+  await cosmeticFilesReady;
+  const game = slot.startsWith('modelOot') ? 'oot' : 'mm';
+  const key = game === 'oot' ? 'equipmentOot' : 'equipmentMm';
+  const apply = (equipment: File | null) => useStore.setState(({ cosmetics }) => ({
+    cosmetics: { ...cosmetics, [slot]: file, [key]: setModelEquipment(cosmetics[key], slot, equipment) },
+  }));
+
+  if (!file) {
+    pendingModels.delete(slot);
+    apply(null);
+    return;
+  }
+
+  pendingModels.set(slot, file);
+  if (!useStore.getState().cosmetics[slot])
+    useStore.getState().setCosmetic(slot, file);
+  try {
+    const equipment = await equipmentFromPlayerModel(file, game);
+    while (pendingModels.get(slot) === file) {
+      if (!equipment) {
+        apply(null);
+        break;
+      }
+      const current = useStore.getState().cosmetics[key];
+      const matches = await Promise.all(current.map(entry => entry instanceof File && equipment.matches(entry)));
+      if (pendingModels.get(slot) !== file)
+        return;
+      if (current !== useStore.getState().cosmetics[key])
+        continue;
+      const match = current.find((entry, i) => matches[i] && entry instanceof File && equipmentModelSlots.has(entry))
+        ?? current[matches.indexOf(true)];
+      apply(match instanceof File ? match : equipment.file);
+      break;
+    }
+  } catch (error) {
+    if (pendingModels.get(slot) === file) {
+      apply(null);
+      throw error;
+    }
+  } finally {
+    if (pendingModels.get(slot) === file)
+      pendingModels.delete(slot);
+  }
+}
+
 function Cosmetic({ cosmetic }: { cosmetic: keyof Cosmetics }) {
   const cosmetics = useStore(state => state.cosmetics);
   const setCosmetic = useStore(state => state.setCosmetic);
   const data = COSMETICS.find(x => x.key === cosmetic)!;
+  const [equipmentError, setEquipmentError] = useState('');
 
   switch (data.type) {
-    case 'color': {
+  case 'color': {
       const selectedColorKey = cosmetics[cosmetic] as string;
       const colorValue = selectedColorKey && selectedColorKey !== 'default' && selectedColorKey !== 'auto' && selectedColorKey !== 'random'
         ? COLORS[selectedColorKey as keyof typeof COLORS]?.value
@@ -72,16 +124,26 @@ function Cosmetic({ cosmetic }: { cosmetic: keyof Cosmetics }) {
           onSelect={v => setCosmetic(cosmetic, v)}
         />
       );
-    }
+  }
     case 'file':
       return (
-        <FileSelectField
+      <div><FileSelectField
           imageSrc={ootmmLogo}
           label={data.name}
-          accept={data.ext.split(',').map(ext => `.${ext.trim()}`).join(',')}
+        accept={data.ext.split(',').map(ext => `.${ext.trim()}`).join(',')}
           file={cosmetics[cosmetic] as File | null}
-          onInput={(f) => setCosmetic(cosmetic, f)}
-        />
+        onInput={f => {
+          setEquipmentError('');
+          if (isModelSlot(cosmetic)) {
+            void setPlayerModel(cosmetic, f).catch(error => {
+              if (f && useStore.getState().cosmetics[cosmetic] === f)
+                setEquipmentError(`Could not inspect equipment in ${f.name}: ${errorMessage(error)}`);
+            });
+          } else {
+            setCosmetic(cosmetic, f);
+          }
+        }}
+      />{equipmentError && <div role="alert" className="text-sm text-red-400">{equipmentError}</div>}</div>
       );
     case 'enum':
       return (
@@ -121,6 +183,7 @@ function EquipmentFileRow({
   localCount,
   game,
   info,
+  earlierOwners,
   onRemove,
   onMove,
   onReplace,
@@ -131,6 +194,7 @@ function EquipmentFileRow({
   localCount: number;
   game: EquipmentGame;
   info?: Inspected;
+  earlierOwners: ReadonlyMap<string, string>;
   onRemove: (globalIndex: number) => void;
   onMove: (localIndex: number, delta: number) => void;
   onReplace: (original: File, file: File, info: Inspected) => void;
@@ -142,13 +206,15 @@ function EquipmentFileRow({
   const owners = equipmentTargetOwners(inspection?.items ?? [], game, inspection?.config?.rules);
 
   const updateRule = async (sourceId: string, targetId: string, checked: boolean) => {
-    if (!inspection || busy) return;
+    if (!inspection || busy)
+      return;
+    const item = inspection.items.find(item => item.sourceId === sourceId);
+    if (!item)
+      return;
     setBusy(true);
     setUpdateError(null);
     try {
-      const next = new Map(owners);
-      if (checked) next.set(targetId, sourceId);
-      else next.delete(targetId);
+      const next = equipmentUpdateTargetSelection(owners, item, game, targetId, checked);
       const rules = equipmentFileRules(inspection.items, next);
       const configuredFile = await configureEquipmentFile(file, game, rules);
 
@@ -184,9 +250,11 @@ function EquipmentFileRow({
       const options = targetsForItem(item, game);
       const crossGame = item.nativeGame !== null && item.nativeGame !== game;
       return <div key={item.sourceId} className="rounded bg-black/10 px-3 py-2">
-        <div className="flex gap-2 items-start">
-          <div className="flex-1 min-w-0">
+        <div className="flex gap-3 items-center">
+          <EquipmentPreview item={item} fileName={file.name} />
+          <div className="flex-1 min-w-0 break-words">
             <div className="font-medium">{item.label}</div>
+            {item.sourcePath && <div className="text-sm break-all">{item.sourcePath}</div>}
             <div className="text-xs opacity-70">
               Detected {item.family}{item.nativeGame ? ` · source ${item.nativeGame.toUpperCase()}` : ''}
               {crossGame ? ' · cross-game mapping' : ''}
@@ -196,6 +264,7 @@ function EquipmentFileRow({
         </div>
         {options.length > 0 && <fieldset className="mt-2 grid gap-1 sm:grid-cols-2" disabled={busy}>
           <legend className="text-xs opacity-70 mb-1">Apply {item.label} to</legend>
+          {item.family === 'sword' && <div className="text-xs opacity-70 sm:col-span-2">Selecting a different sword moves the sole default assignment. Re-check the original slot to use the model on both.</div>}
           {options.map(option => {
             const owner = owners.get(option.id);
             const claimed = owner !== undefined && owner !== item.sourceId;
@@ -203,6 +272,8 @@ function EquipmentFileRow({
               <input type="checkbox" checked={owner === item.sourceId} disabled={claimed}
                 onChange={event => updateRule(item.sourceId, option.id, event.currentTarget.checked)} />
               {option.label}
+              {owner === item.sourceId && earlierOwners.has(option.id) &&
+                <span className="text-xs text-yellow-400">Overrides {earlierOwners.get(option.id)}</span>}
             </label>;
           })}
         </fieldset>}
@@ -233,28 +304,38 @@ function EquipmentFilesField({ game, label, cosmeticKey }: { game: EquipmentGame
 
   useEffect(() => {
     for (const file of files) {
-      if (inspectionCache.current.has(file) || inspectionPending.current.has(file)) continue;
+      if (inspectionCache.current.has(file) || inspectionPending.current.has(file))
+        continue;
       inspectionPending.current.add(file);
       void inspectEquipmentFile(file).then(
         (inspection) => inspectionCache.current.set(file, { inspection }),
         (error) => inspectionCache.current.set(file, { error: errorMessage(error) }),
       ).finally(() => {
         inspectionPending.current.delete(file);
-        if (mounted.current) forceInspectionRender((version) => version + 1);
+        if (mounted.current)
+          forceInspectionRender((version) => version + 1);
       });
     }
   }, [files]);
 
-  const entries = files.map((file, globalIndex) => ({
-    file,
-    globalIndex,
-    info: inspectionCache.current.get(file),
-  }));
+  const priorOwners = new Map<string, string>();
+  const entries = files.map((file, globalIndex) => {
+    const info = inspectionCache.current.get(file);
+    const earlierOwners = new Map(priorOwners);
+    const inspection = info?.inspection;
+    if (inspection) {
+      const owners = equipmentTargetOwners(inspection.items, game, inspection.config?.rules);
+      for (const target of owners.keys())
+        priorOwners.set(target, `#${globalIndex + 1} ${file.name}`);
+    }
+    return { file, globalIndex, info, earlierOwners };
+  });
 
   const setFiles = (next: File[]) => setCosmetic(cosmeticKey, next);
 
   const appendBatch = async (incoming: readonly File[]) => {
-    if (incoming.length === 0) return;
+    if (incoming.length === 0)
+      return;
     setAddError(null);
     const added: File[] = [];
     const errors: string[] = [];
@@ -274,8 +355,10 @@ function EquipmentFilesField({ game, label, cosmeticKey }: { game: EquipmentGame
       }
     }
 
-    if (!mounted.current) return;
-    if (errors.length) setAddError(errors.join('\n'));
+    if (!mounted.current)
+      return;
+    if (errors.length)
+      setAddError(errors.join('\n'));
     if (added.length) {
       const current = useStore.getState().cosmetics[cosmeticKey];
       const existing = Array.isArray(current) ? current.filter((entry): entry is File => entry instanceof File) : [];
@@ -286,13 +369,18 @@ function EquipmentFilesField({ game, label, cosmeticKey }: { game: EquipmentGame
 
   const addFiles = (incoming: File[]) => {
     pendingAdds.current = pendingAdds.current.then(() => appendBatch(incoming)).catch(error => {
-      if (mounted.current) setAddError(errorMessage(error));
+      if (mounted.current)
+        setAddError(errorMessage(error));
     });
   };
 
   const replace = (original: File, file: File, info: Inspected) => {
     const current = useStore.getState().cosmetics[cosmeticKey];
-    if (!Array.isArray(current) || !current.includes(original)) return;
+    if (!Array.isArray(current) || !current.includes(original))
+      return;
+    const slots = equipmentModelSlots.get(original);
+    if (slots)
+      equipmentModelSlots.set(file, slots);
     inspectionCache.current.set(file, info);
     setFiles(current.map(entry => entry === original ? file : entry) as File[]);
     forceInspectionRender((version) => version + 1);
@@ -300,7 +388,8 @@ function EquipmentFilesField({ game, label, cosmeticKey }: { game: EquipmentGame
 
   const move = (localIndex: number, delta: number) => {
     const other = localIndex + delta;
-    if (other < 0 || other >= entries.length) return;
+    if (other < 0 || other >= entries.length)
+      return;
     const a = entries[localIndex].globalIndex;
     const b = entries[other].globalIndex;
     const next = [...files];
@@ -318,14 +407,16 @@ function EquipmentFilesField({ game, label, cosmeticKey }: { game: EquipmentGame
   const onDragOver = (event: DragEvent<HTMLElement>) => {
     event.preventDefault();
     event.stopPropagation();
-    if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+    if (event.dataTransfer)
+      event.dataTransfer.dropEffect = 'copy';
   };
 
   const onDragLeave = (event: DragEvent<HTMLElement>) => {
     event.preventDefault();
     event.stopPropagation();
     dragDepth.current = Math.max(0, dragDepth.current - 1);
-    if (dragDepth.current === 0) setDragActive(false);
+    if (dragDepth.current === 0)
+      setDragActive(false);
   };
 
   const onDrop = (event: DragEvent<HTMLElement>) => {
@@ -333,7 +424,8 @@ function EquipmentFilesField({ game, label, cosmeticKey }: { game: EquipmentGame
     event.stopPropagation();
     dragDepth.current = 0;
     setDragActive(false);
-    if (event.dataTransfer) void addFiles(Array.from(event.dataTransfer.files));
+    if (event.dataTransfer)
+      void addFiles(Array.from(event.dataTransfer.files));
   };
 
   return <section className="rounded-lg border border-slate-500/40 p-4 flex flex-col gap-4">
@@ -373,6 +465,7 @@ function EquipmentFilesField({ game, label, cosmeticKey }: { game: EquipmentGame
         localCount={entries.length}
         game={game}
         info={entry.info}
+        earlierOwners={entry.earlierOwners}
         onRemove={(globalIndex) => setFiles(files.filter((_, index) => index !== globalIndex))}
         onMove={move}
         onReplace={replace}

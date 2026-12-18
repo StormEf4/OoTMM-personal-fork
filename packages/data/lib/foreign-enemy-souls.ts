@@ -38,4 +38,8 @@ export const FOREIGN_ENEMY_SOULS = [
   { sourceGame: 'oot', soul: 'SOUL_ENEMY_TORCH_SLUG' },
   { sourceGame: 'mm', soul: 'SOUL_ENEMY_MOTH' },
   { sourceGame: 'mm', soul: 'SOUL_ENEMY_GARAHNA' },
+  { sourceGame: 'mm', soul: 'SOUL_ENEMY_BOSS_REMAINS' },
+  { sourceGame: 'mm', soul: 'SOUL_ENEMY_ODOLWA_BUG' },
+  { sourceGame: 'mm', soul: 'SOUL_ENEMY_SWAMP_BIG_OCTO' },
+  { sourceGame: 'oot', soul: 'SOUL_ENEMY_JABU_BIG_OCTO' },
 ] as const;

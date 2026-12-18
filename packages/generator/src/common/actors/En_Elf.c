@@ -5,6 +5,7 @@
 #include <combo/global.h>
 #include <combo/draw.h>
 #include <combo/actor.h>
+#include <combo/fairy_companion.h> /* Fork */
 
 #if defined(GAME_OOT)
 # define EN_ELF_INIT_VROM        0x808862f4
@@ -170,8 +171,6 @@ static int EnElf_IsShuffled(Actor_EnElf* this, PlayState* play)
     comboItemOverride(&o, &q);
     return o.gi != GI_NONE;
 }
-
-void FairyCompanion_Init(Actor_EnElf* this, PlayState* play);
 
 void EnElf_InitWrapper(Actor_EnElf* this, PlayState* play)
 {

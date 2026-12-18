@@ -1,12 +1,24 @@
 #include <combo.h>
 #include <combo/enemy.h>
-#include <combo/enemy_gold.h>
+#include <combo/enemy_gold_skulltula.h>
 #include <combo/global.h>
 #include <combo/actors.h>
 
+int comboEnemyIsRedeadCorpse(const Actor* actor)
+{
+#if defined(GAME_OOT)
+    const s16 foreignRedead = FOREIGN_ENEMY_ACTOR_BASE + 0x4c;
+#else
+    const s16 foreignRedead = FOREIGN_ENEMY_ACTOR_BASE + 0x90;
+#endif
+    return actor->category == ACTORCAT_PROP && !actor->colChkInfo.health &&
+        (actor->id == ACTOR_EN_RD || actor->id == foreignRedead);
+}
+
 int comboEnemyActiveInRoom(const Actor* actor, s32 room)
 {
-    return (actor->init || actor->update) && ((s8)actor->room < 0 || actor->room == room);
+    return (actor->init || actor->update) && ((s8)actor->room < 0 || actor->room == room) &&
+        !comboEnemyIsRedeadCorpse(actor);
 }
 
 void SetRoomClearHook(PlayState* play, u32 flag)
@@ -30,7 +42,7 @@ void Actor_Hyper(Actor* this, PlayState* play, ActorFunc update)
         return;
 
     if (this->category != ACTORCAT_BOSS && this->category != ACTORCAT_ENEMY &&
-        !(this->category == ACTORCAT_NPC && comboEnemyGoldIsTarget(this)))
+        !(this->category == ACTORCAT_NPC && comboEnemyGoldSkulltulaIsTarget(this)))
         return;
 
     if (this->update == NULL)

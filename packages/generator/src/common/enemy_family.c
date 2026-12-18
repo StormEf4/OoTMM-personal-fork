@@ -1,4 +1,6 @@
 #include <combo.h>
+#include <combo/enemy.h>
+#include <combo/enemy_ground.h>
 #include <combo/enemy_native.h>
 #include <combo/enemy_placement.h>
 
@@ -70,7 +72,6 @@ static FamilyVirtualFloor* sVirtualFloors;
 #if defined(GAME_OOT)
 typedef f32 (*FamilyRaycast)(PlayState*, CollisionContext*, u16, CollisionPoly**, s32*, Vec3f*, Actor*, u32, f32);
 #else
-/* MM BgCheck_RaycastFloorImpl has an additional static/dynamic query flag. */
 typedef f32 (*FamilyRaycast)(PlayState*, CollisionContext*, u16, CollisionPoly**, s32*, Vec3f*, Actor*, u32, f32, s32);
 #endif
 static FamilyRaycast volatile sOriginalRaycast __attribute__((section(".data"))) = NULL;
@@ -275,11 +276,19 @@ int comboEnemyFamilySpawning(void)
     return sFamily != NULL && !(sFamily->flags & ENEMY_FAMILY_FLOOR_ONLY);
 }
 
-int comboEnemyFamilyIsGold(Actor* actor)
+int comboEnemyFamilyIsGoldSkulltula(Actor* actor)
 {
     FamilyChild* child = familyChild(actor, 0);
-    return child && (child->family->flags & ENEMY_FAMILY_GOLD);
+    return child && (child->family->flags & ENEMY_FAMILY_GOLD_SKULLTULA);
 }
+
+#if defined(GAME_OOT)
+int comboEnemyFamilyIsAmbient(Actor* actor)
+{
+    FamilyChild* child = familyChild(actor, 0);
+    return child && (child->family->flags & (ENEMY_FAMILY_FIELD_STALCHILD | ENEMY_FAMILY_DESERT_LEEVER));
+}
+#endif
 
 int comboEnemyFamilyNoClear(Actor* actor)
 {
@@ -307,10 +316,10 @@ int comboEnemyFamilyRewardReady(const EnemyFamily* family)
 
 void comboEnemyFamilySpawned(Actor* actor)
 {
-    if (!sFamily || !actor || (actor->category == ACTORCAT_ITEMACTION && !(sFamily->flags & ENEMY_FAMILY_GOLD)) || actor->id == ACTOR_EN_ELF || actor->id == ACTOR_EN_ITEM00)
+    if (!sFamily || !actor || (actor->category == ACTORCAT_ITEMACTION && !(sFamily->flags & ENEMY_FAMILY_GOLD_SKULLTULA)) || actor->id == ACTOR_EN_ELF || actor->id == ACTOR_EN_ITEM00)
         return;
 #if defined(GAME_OOT)
-    if (actor->id == 0x60 && actor->params == 10)
+    if ((actor->id == ACTOR_EN_DEKUNUTS && actor->params == 10) || actor->id == ACTOR_OOT_DEKU_FLOWER)
         return;
 #else
     if ((actor->id == 0xc60 && actor->params == 10) || (actor->id == 0x183 && actor->params == 0x80))
@@ -334,6 +343,26 @@ void comboEnemyFamilySpawned(Actor* actor)
         familyBind(child);
 }
 
+static void familyRemoveChild(FamilyChild* child)
+{
+    FamilyVirtualFloor* floor = familyFloor(child->family, 0);
+    if (floor && floor->root == child->actor)
+        floor->root = NULL;
+    familyUnbind(child);
+    *child = (FamilyChild){ .actor = (Actor*)1 };
+}
+
+static void familyMemberFinished(EnemyFamily* family, PlayState* play)
+{
+    if (family->live && !--family->live)
+    {
+        if (family->complete)
+            family->complete(family, play);
+        if (!family->live && sFamily != family)
+            familyReleaseFloor(family);
+    }
+}
+
 static void familyRun(Actor* actor, PlayState* play, int action)
 {
     FamilyChild* child = familyChild(actor, 0);
@@ -345,18 +374,40 @@ static void familyRun(Actor* actor, PlayState* play, int action)
     sFamily = child->family;
     if (action != 2)
         familyFloorClamp(actor, play);
+    Vec3f before = actor->world.pos;
+#if defined(GAME_OOT)
+    const s16 beeId = FOREIGN_ENEMY_ACTOR_BASE + 0x204;
+#else
+    const s16 beeId = ACTOR_EN_BEE;
+#endif
+    int updateBee = action == 0 && actor->id == beeId && actor->category == ACTORCAT_BOSS &&
+                    (child->family->flags & ENEMY_FAMILY_NO_CLEAR);
+    if (updateBee)
+        actor->category = ACTORCAT_ENEMY;
     if (callback)
         callback(actor, play);
+    if (updateBee)
+        actor->category = ACTORCAT_BOSS;
+    if (action == 0 && !comboIsForeignEnemyActor(actor->id))
+        comboEnemyCheckFloorCrossing(play, actor, before);
     if (action != 2 && actor->update)
         familyFloorClamp(actor, play);
     sFamily = previous;
+    if (action == 0 && comboEnemyIsRedeadCorpse(actor) &&
+        !(child->family->flags & (ENEMY_FAMILY_GOLD_SKULLTULA | ENEMY_FAMILY_FIELD_STALCHILD |
+                                  ENEMY_FAMILY_DESERT_LEEVER | ENEMY_FAMILY_FLOOR_ONLY)))
+    {
+        EnemyFamily* family = child->family;
+        familyRemoveChild(child);
+        familyMemberFinished(family, play);
+        return;
+    }
     if (action == 1)
     {
         actor->init = NULL;
         if (!actor->update)
             child->family->blocked = 1;
     }
-    /* The boss list has enemy targeting and does not count toward room clear. */
     if ((child->family->flags & ENEMY_FAMILY_NO_CLEAR) && actor->category == ACTORCAT_ENEMY)
         Actor_ChangeCategory(play, &play->actorCtx, actor, ACTORCAT_BOSS);
     if (action != 2)
@@ -369,7 +420,7 @@ static void familyRun(Actor* actor, PlayState* play, int action)
         int terminalHealth = actor->id == 0x4c || actor->id == 0xc90 ||
             actor->id == 0xca4 || actor->id == 0x6c || actor->id == 0xcdd;
 #endif
-        if (terminalHealth && (child->family->flags & ENEMY_FAMILY_GOLD) && child->hadHealth &&
+        if (terminalHealth && (child->family->flags & ENEMY_FAMILY_GOLD_SKULLTULA) && child->hadHealth &&
             !actor->colChkInfo.health && !(actor->flags & ACTOR_FLAG_ATTENTION_ENABLED))
             child->defeated = 1;
     }
@@ -393,10 +444,9 @@ static int familyScriptedChildOutOfRange(Actor* actor, PlayState* play)
     Player* player = GET_PLAYER(play);
     if (!player)
         return 0;
-    const Vec3f* pos = flags & ENEMY_FAMILY_FIELD_STALCHILD ? &actor->home.pos : &actor->world.pos;
-    f32 dx = pos->x - player->actor.world.pos.x;
-    f32 dz = pos->z - player->actor.world.pos.z;
-    f32 radius = flags & ENEMY_FAMILY_FIELD_STALCHILD ? 800.f : 400.f;
+    f32 dx = actor->world.pos.x - player->actor.world.pos.x;
+    f32 dz = actor->world.pos.z - player->actor.world.pos.z;
+    f32 radius = flags & ENEMY_FAMILY_FIELD_STALCHILD ? 1200.f : 800.f;
     return dx * dx + dz * dz > radius * radius;
 }
 #endif
@@ -424,27 +474,17 @@ static void familyFini(Actor* actor, PlayState* play)
     if (!child)
         return;
     EnemyFamily* family = child->family;
-    FamilyVirtualFloor* floor = familyFloor(family, 0);
-    if (floor && floor->root == actor)
-        floor->root = NULL;
     ActorFunc fini = child->fini;
     if (actor->init || actor->update)
         family->blocked = 1;
-    familyUnbind(child);
-    *child = (FamilyChild){ .actor = (Actor*)1 };
+    familyRemoveChild(child);
     EnemyFamily* previous = sFamily;
     sFamily = family;
     actor->fini = fini;
     if (fini)
         fini(actor, play);
     sFamily = previous;
-    if (family->live && !--family->live)
-    {
-        if (family->complete)
-            family->complete(family, play);
-        if (!family->live && sFamily != family)
-            familyReleaseFloor(family);
-    }
+    familyMemberFinished(family, play);
 }
 
 void comboEnemyFamilyClear(EnemyFamily* family)
@@ -530,7 +570,13 @@ Actor* comboEnemyFamilySpawnVanillaChild(EnemyFamily* family, ActorContext* ctx,
         family->flags |= previous->flags & ~ENEMY_FAMILY_FLOOR_ONLY;
     sFamily = family;
     sCollecting = 1;
-    Actor* actor = Actor_SpawnAsChild(ctx, parent, play, id, x, y, z, rx, ry, rz, params);
+    Actor* actor;
+#if defined(GAME_OOT)
+    if (comboIsForeignEnemyActor(id))
+        actor = comboSpawnForeignEnemy(ctx, play, id, x, y, z, rx, ry, rz, params, 0x7f, 0x3ff, parent);
+    else
+#endif
+        actor = Actor_SpawnAsChild(ctx, parent, play, id, x, y, z, rx, ry, rz, params);
     return familyFinishSpawn(family, actor, previous, collecting);
 }
 
@@ -550,20 +596,10 @@ static void familyActorDestroy(Actor* actor, PlayState* play)
     if (!child)
         return;
     EnemyFamily* family = child->family;
-    FamilyVirtualFloor* floor = familyFloor(family, 0);
-    if (floor && floor->root == actor)
-        floor->root = NULL;
     family->blocked = 1;
-    familyUnbind(child);
-    *child = (FamilyChild){ .actor = (Actor*)1 };
+    familyRemoveChild(child);
     comboEnemyNativeCancelInit(actor, play);
-    if (family->live && !--family->live)
-    {
-        if (family->complete)
-            family->complete(family, play);
-        if (!family->live && sFamily != family)
-            familyReleaseFloor(family);
-    }
+    familyMemberFinished(family, play);
 }
 
 PATCH_FUNC(0x800b6948, familyActorDestroy);

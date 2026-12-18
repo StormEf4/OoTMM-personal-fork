@@ -31,8 +31,6 @@ void Message_UpdateBlocking(PlayState* play)
     }
 }
 
-/* Both players add the actor hint byte to the native fairy message base.
- * The upper half selects messages imported from the opposite game. */
 void Message_FindMessageNES(PlayState* play, u16 textId);
 
 #if defined(GAME_OOT)
@@ -47,8 +45,25 @@ void Message_FindMessageNES(PlayState* play, u16 textId);
 # define LAST_FOREIGN_HINT NAVI_ENEMY_POE_WASTELAND
 #endif
 
-/* Keep ROM ranges, so unloading an enemy overlay cannot invalidate an open hint. */
 static EnemyHintRange* sEnemyHints;
+
+int Message_IsEnemyHintActive(PlayState* play)
+{
+    Player* player = GET_PLAYER(play);
+    if (!(player->stateFlags1 & PLAYER_ACTOR_STATE_TALKING))
+        return 0;
+
+    u16 textId = player->actor.messageId;
+    if (play->msgCtx.msgMode != MSGMODE_NONE)
+    {
+#if defined(GAME_OOT)
+        textId = play->msgCtx.textId;
+#else
+        textId = play->msgCtx.currentTextId;
+#endif
+    }
+    return (textId & 0xff00) == FAIRY_TEXT_BASE;
+}
 
 EnemyHintRange* comboEnemyHintRanges(void)
 {
@@ -72,7 +87,7 @@ static void findEnemyMessage(PlayState* play, u16 textId)
 #if defined(GAME_OOT)
         font->msgOffset = vrom - NATIVE_TEXT_VROM;
         font->msgLength = sEnemyHints[hint].size;
-        font->charTexBuf[0] = 0x20; /* blue textbox, variable position */
+        font->charTexBuf[0] = 0x20;
 #else
         font->messageStart = (u8*)(vrom - NATIVE_TEXT_VROM);
         font->messageEnd = (u8*)(u32)sEnemyHints[hint].size;

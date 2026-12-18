@@ -1,19 +1,11 @@
+import { concatUint8Arrays } from 'uint8array-extras';
 import { DATA_ANIMATIONS, FILES, GAMES, type Game } from '@ootmm/data';
 import type { DecompressedRoms } from './decompress';
 import type { RomBuilder, RomFile } from './rom-builder';
 import type { Patchfile } from './patch-build/patchfile';
 import { DmaData } from './dma';
 import { align, arrayToIndexMap } from './util';
-import { bufEqual, bufReadU16BE, bufReadU32BE, bufWriteU32BE } from './util/buffer';
-
-function hashBytes(data: Uint8Array): number {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < data.length; ++i) {
-    h ^= data[i];
-    h = Math.imul(h, 0x01000193);
-  }
-  return h >>> 0;
-}
+import { bufEqual, bufReadU16BE, bufReadU32BE, bufWriteU32BE, hashBytes } from './util/buffer';
 
 const FILES_TO_INDEX = {
   oot: arrayToIndexMap(FILES.oot),
@@ -50,11 +42,14 @@ class PlayerAnimationPool {
   private size = 0;
 
   find(data: Uint8Array): number | undefined {
-    if (!data.length || data.length % PLAYER_ANIM_FRAME_SIZE) return undefined;
+    if (!data.length || data.length % PLAYER_ANIM_FRAME_SIZE)
+      return undefined;
     const key = hashBytes(data.subarray(0, PLAYER_ANIM_FRAME_SIZE));
     for (const site of this.frameIndex.get(key) ?? []) {
-      if (site.data.length - site.relative < data.length) continue;
-      if (!bufEqual(site.data.subarray(site.relative, site.relative + data.length), data)) continue;
+      if (site.data.length - site.relative < data.length)
+        continue;
+      if (!bufEqual(site.data.subarray(site.relative, site.relative + data.length), data))
+        continue;
       return site.offset + site.relative;
     }
     return undefined;
@@ -62,7 +57,8 @@ class PlayerAnimationPool {
 
   append(data: Uint8Array) {
     const match = this.find(data);
-    if (match !== undefined) return match;
+    if (match !== undefined)
+      return match;
 
     const offset = this.size;
     const copy = new Uint8Array(align(data.length, 16));
@@ -79,19 +75,15 @@ class PlayerAnimationPool {
       const key = hashBytes(data.subarray(relative, relative + PLAYER_ANIM_FRAME_SIZE));
       const sites = this.frameIndex.get(key);
       const site = { data, offset, relative };
-      if (sites) sites.push(site);
-      else this.frameIndex.set(key, [site]);
+      if (sites)
+        sites.push(site);
+      else
+        this.frameIndex.set(key, [site]);
     }
   }
 
   finish() {
-    const out = new Uint8Array(this.size);
-    let offset = 0;
-    for (const chunk of this.chunks) {
-      out.set(chunk, offset);
-      offset += chunk.length;
-    }
-    return out;
+    return concatUint8Arrays(this.chunks, this.size);
   }
 }
 
@@ -103,11 +95,14 @@ export type PlayerAnimationDedupePlan = {
 };
 
 function parseNum(value: number | string | undefined, label: string) {
-  if (value === undefined || value === null) throw new Error(`Missing ${label}`);
-  if (typeof value === 'number') return value;
+  if (value === undefined || value === null)
+    throw new Error(`Missing ${label}`);
+  if (typeof value === 'number')
+    return value;
   const text = value.trim();
   const n = Number.parseInt(text, /^0x/i.test(text) ? 16 : 10);
-  if (!Number.isFinite(n)) throw new Error(`Invalid ${label}: ${value}`);
+  if (!Number.isFinite(n))
+    throw new Error(`Invalid ${label}: ${value}`);
   return n;
 }
 
@@ -117,9 +112,11 @@ function scanPlayerAnimationHeaders(gameplayKeep: Uint8Array, linkAnim: Uint8Arr
     const frameCount = bufReadU16BE(gameplayKeep, off);
     const ptr = bufReadU32BE(gameplayKeep, off + 4);
     const dataOffset = ptr & 0x00ffffff;
-    if ((ptr >>> 24) !== NATIVE_SEGMENT || bufReadU16BE(gameplayKeep, off + 2) || !frameCount || frameCount > 0x1000) continue;
+    if ((ptr >>> 24) !== NATIVE_SEGMENT || bufReadU16BE(gameplayKeep, off + 2) || !frameCount || frameCount > 0x1000)
+      continue;
     const size = frameCount * PLAYER_ANIM_FRAME_SIZE;
-    if (dataOffset + size > linkAnim.length) continue;
+    if (dataOffset + size > linkAnim.length)
+      continue;
     out.push({ headerOffset: off, dataOffset, data: linkAnim.subarray(dataOffset, dataOffset + size) });
   }
   return out;
@@ -131,7 +128,8 @@ function uniquePlayerSources(headers: PlayerAnimHeader[]) {
   const byOffset = new Map<number, Uint8Array>();
   for (const header of headers) {
     const current = byOffset.get(header.dataOffset);
-    if (!current || header.data.length > current.length) byOffset.set(header.dataOffset, header.data);
+    if (!current || header.data.length > current.length)
+      byOffset.set(header.dataOffset, header.data);
   }
   return [...byOffset]
     .map(([dataOffset, data]) => ({ dataOffset, data }))
@@ -162,13 +160,15 @@ function buildMmState(headers: PlayerAnimHeader[], ootPool: PlayerAnimationPool)
   for (const header of headers) {
     const match = pinned.has(header.dataOffset) ? undefined : ootPool.find(header.data);
     pointers.set(header.headerOffset, match === undefined ? 0 : segmented(FOREIGN_SEGMENT, match));
-    if (match === undefined) localHeaders.push(header);
+    if (match === undefined)
+      localHeaders.push(header);
   }
 
   const local = buildLocalPool(localHeaders);
   for (const header of localHeaders) {
     const offset = local.oldToNew.get(header.dataOffset);
-    if (offset === undefined) throw new Error('Missing MM player animation 0x' + header.dataOffset.toString(16));
+    if (offset === undefined)
+      throw new Error('Missing MM player animation 0x' + header.dataOffset.toString(16));
     pointers.set(header.headerOffset, segmented(NATIVE_SEGMENT, offset));
   }
   return { ...local, pointers };
@@ -242,17 +242,43 @@ const MUTATED_OR_LAYOUT_SENSITIVE = new Set([
 ]);
 
 function canDeduplicateFile(file: RomFile): boolean {
-  if (file.injected || file.alias || file.type === 'dummy' || !file.data.length) return false;
-  if (file.name && MUTATED_OR_LAYOUT_SENSITIVE.has(file.name)) return false;
-  if ((file.game === 'oot' || file.game === 'mm') && file.index !== undefined && file.index < 6) return false;
+  if (file.injected || file.alias || file.type === 'dummy' || !file.data.length)
+    return false;
+  if (file.name && MUTATED_OR_LAYOUT_SENSITIVE.has(file.name))
+    return false;
+  if ((file.game === 'oot' || file.game === 'mm') && file.index !== undefined && file.index < 6)
+    return false;
   return true;
 }
 
 export function applyWholeFileDedupe(builder: RomBuilder) {
+  const files = builder.allFiles().filter(canDeduplicateFile);
+  const contentKeys = new Map<RomFile, string>();
+  const rawFiles = new Map<string, RomFile[]>();
+  for (const file of files) {
+    const key = [file.data.length, hashBytes(file.data)].join(':');
+    contentKeys.set(file, key);
+    if (file.type === 'uncompressed' && file.data.length % 16 === 0) {
+      const candidates = rawFiles.get(key) ?? [];
+      candidates.push(file);
+      rawFiles.set(key, candidates);
+    }
+  }
+
   const canonicalFiles = new Map<string, RomFile>();
-  for (const file of builder.allFiles()) {
-    if (!canDeduplicateFile(file)) continue;
-    const key = [file.type, file.data.length, hashBytes(file.data)].join(':');
+  for (const file of files) {
+    const contentKey = contentKeys.get(file)!;
+    if (file.type === 'compressed') {
+      const raw = rawFiles.get(contentKey)?.find(candidate => bufEqual(candidate.data, file.data));
+      if (raw) {
+        file.alias = raw;
+        file.data = raw.data;
+        file.type = 'uncompressed';
+        continue;
+      }
+    }
+
+    const key = `${file.type}:${contentKey}`;
     const canonical = canonicalFiles.get(key);
     if (!canonical) {
       canonicalFiles.set(key, file);

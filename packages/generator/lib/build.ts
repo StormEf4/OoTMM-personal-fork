@@ -6,16 +6,17 @@ import childProcess from 'child_process';
 import { Monitor } from '@ootmm/core';
 
 import { codegen as comboCodegen } from './combo/codegen';
-import { customAssetsKeep, customFiles } from './combo/custom';
+import { customAssetsKeep, customFiles, custom } from './combo/custom';
 import { cosmeticsAssets } from './combo/cosmetics';
-import { custom } from './combo/custom';
 import { decompressGames } from './combo/decompress';
 import { Patchfile } from './combo/patch-build/patchfile';
 import { CodeGen } from './combo/util/codegen';
+import { PAYLOAD_LAYOUT } from './combo/config';
 
 import { setupAssetsMap } from './build/build-assets-map';
 import { checkPayloadSizes } from './build/payload-size';
 import { refreshEnemyMemory } from './build/refresh-enemy-memory';
+import { refreshOotFormMemory } from './build/refresh-oot-form-memory';
 
 const env = process.env.NODE_ENV || 'development';
 const isProd = (env === 'production');
@@ -57,10 +58,11 @@ export async function buildNative() {
   await runCommand('cmake', ['--build', buildDir]);
   await runCommand('cmake', ['--install', buildDir, '--prefix', installDir]);
 
-  for (const game of ['oot', 'mm']) {
+  for (const game of ['oot', 'mm'] as const) {
     const { size } = await fs.stat(path.join(binDir, `${game}_payload.bin`));
-    const limit = game === 'oot' ? 0x90000 : 0x80000; /* Fork: OoT payload is 0x90000 (include/combo/defs.h) */
-    if (size > limit) throw new Error(`${game} payload exceeds its reserved ${limit / 1024} KiB by ${size - limit} bytes`);
+    const limit = PAYLOAD_LAYOUT[game].maxSize;
+    if (size > limit)
+      throw new Error(`${game} payload exceeds its RAM limit by ${size - limit} bytes`);
   }
   return binDir;
 }
@@ -111,6 +113,11 @@ async function build() {
   await refreshEnemyMemory(
     installDir,
     path.resolve(import.meta.dirname, '../../core/src/enemy-memory-data.ts'),
+    !!process.env.CI,
+  );
+  await refreshOotFormMemory(
+    installDir,
+    path.resolve(import.meta.dirname, '../../core/src/oot-form-memory.ts'),
     !!process.env.CI,
   );
 

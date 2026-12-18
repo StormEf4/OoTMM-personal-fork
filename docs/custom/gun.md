@@ -9,7 +9,7 @@ part), then NPCs that beg while aimed at and NPC kill checks, then Song of Heali
   game). They are in `REQUIRED` (`packages/logic/src/items/groups.ts`) so they are never replaced by junk. The logic
   never needs them (`has_gun` macro exists for later checks).
 - Item ids: `ITEM_OOT_GUN` (0xaf) and `ITEM_MM_GUN` (0xc6) in `include/combo/data/items.h`.
-- Owning it: `SAVE_FLAG_GUN_OOT` / `SAVE_FLAG_GUN_MM`. Add handler `IA_GUN` (`addItemGun` in
+- Owning it: `SAVE_FLAG_GUN_OOT` / `SAVE_FLAG_GUN_MM`. Add handler `IA_GUN` (0x81 since 2026-12-17, after upstream's `IA_OOT_SPELL_MASK` 0x80; `addItemGun` in
   `src/common/item/item_add.c`), param 0 = OoT, 1 = MM. It only fills an empty slot, it never replaces what is there.
 - Slots: in OoT it shares the slingshot slot (cycle with L or C-Up in the pause menu, `kOotSlingshotGun` in
   `src/common/trade.c`, pause vertex index 6). The slingshot slot is child-only in vanilla, so
@@ -32,7 +32,8 @@ part), then NPCs that beg while aimed at and NPC kill checks, then Song of Heali
 
 ## Bullets
 
-- Each game has its own pouch: `gOotExtraAmmo.gunBullets` and `gMmExtraAmmo.gunBullets` (max 20,
+- Each game has its own pouch: `gSharedCustomSave.gunBulletsOot` (moved there on 2026-12-17: upstream's OoT forms
+  took the spare bytes of `gOotExtraAmmo` for their spell slots) and `gMmExtraAmmo.gunBullets` (max 20,
   `include/combo/gun.h`). The Gun comes empty. MM's pouch empties on the 3-day reset (`src/mm/save.c`).
 - There are no bullet drops or bullet items. Bullets are only sold, always 10 for 80 Rupees, never shuffled or
   repriced:

@@ -10,6 +10,8 @@ const ROM_SIZE = 64 * 1024 * 1024;
 const ROM_META_SIZE = 0x1000;
 const ROM_DATA_LIMIT = ROM_SIZE - ROM_META_SIZE;
 
+export class RomCapacityError extends Error {}
+
 function u32(v: number) {
   return v >>> 0;
 }
@@ -133,7 +135,7 @@ export type RomSizeMeasurement = {
   headroom: number;
 };
 
-type HeadroomEstimator = () => Promise<number>;
+type HeadroomEstimator = (exclude?: ReadonlySet<string>) => Promise<number>;
 
 export class RomBuilder {
   private files: RomFile[];
@@ -169,10 +171,10 @@ export class RomBuilder {
     this.headroomEstimator = estimator;
   }
 
-  async projectedHeadroom() {
+  async projectedHeadroom(exclude?: ReadonlySet<string>) {
     if (!this.headroomEstimator)
       return 0;
-    return Math.max(0, await this.headroomEstimator());
+    return Math.max(0, await this.headroomEstimator(exclude));
   }
 
   cloneForPlanning() {
@@ -200,9 +202,11 @@ export class RomBuilder {
     }
     for (let i = 0; i < this.files.length; ++i) {
       const alias = this.files[i].alias;
-      if (!alias) continue;
+      if (!alias)
+        continue;
       const cloneAlias = fileMap.get(alias);
-      if (!cloneAlias) throw new Error('RomBuilder alias target is missing from the planning clone');
+      if (!cloneAlias)
+        throw new Error('RomBuilder alias target is missing from the planning clone');
       clone.files[i].alias = cloneAlias;
       clone.files[i].data = cloneAlias.data;
     }
@@ -210,16 +214,10 @@ export class RomBuilder {
     return clone;
   }
 
-  async measurePackedSize(): Promise<RomSizeMeasurement> {
+  async measurePackedSize(exclude?: ReadonlySet<string>): Promise<RomSizeMeasurement> {
+    let files = this.currentPaddr();
     for (const file of this.files) {
-      if (file.injected || file.paddr !== undefined || file.dma !== undefined) {
-        throw new Error('Cannot measure packed size after injection has started');
-      }
-    }
-
-    let files = 0;
-    for (const file of this.files) {
-      if (file.alias || file.type === 'dummy')
+      if (file.injected || file.alias || file.type === 'dummy' || (file.name && exclude?.has(file.name)))
         continue;
 
       if (file.type === 'uncompressed') {
@@ -237,7 +235,7 @@ export class RomBuilder {
       files,
       extraDma,
       total,
-      headroom: Math.max(0, ROM_DATA_LIMIT - total),
+      headroom: ROM_DATA_LIMIT - total,
     };
   }
 
@@ -245,7 +243,7 @@ export class RomBuilder {
     const end = this.paddr + size;
     const limit = this.out.length - 0x1000;
     if (end > limit) {
-      throw new Error(`ROM too large while packing ${name ?? 'an unnamed file'} (${end.toLocaleString()} bytes, limit ${limit.toLocaleString()})`);
+      throw new RomCapacityError(`ROM too large while packing ${name ?? 'an unnamed file'} (${end.toLocaleString()} bytes, limit ${limit.toLocaleString()})`);
     }
     const address = this.paddr;
     this.paddr = end;
@@ -272,7 +270,7 @@ export class RomBuilder {
       switch (file.type) {
       case 'uncompressed': {
         if (file.paddr === undefined) {
-            file.paddr = this.addPaddr((file.data.length + 0xf) & ~0xf, file.name);
+          file.paddr = this.addPaddr((file.data.length + 0xf) & ~0xf, file.name);
         }
         const vaddr = file.vaddr || 0;
         if (!file.alias) {
@@ -290,7 +288,7 @@ export class RomBuilder {
         const compressedSize = compressedData.length;
         const compressedSizeAligned = (compressedSize + 0xf) & ~0xf;
         if (file.paddr === undefined) {
-            file.paddr = this.addPaddr(compressedSizeAligned, file.name);
+          file.paddr = this.addPaddr(compressedSizeAligned, file.name);
         }
         const vaddr = file.vaddr || 0;
         this.out.set(compressedData, file.paddr);

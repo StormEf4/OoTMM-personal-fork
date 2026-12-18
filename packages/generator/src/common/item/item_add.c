@@ -171,7 +171,7 @@ static void reloadSlotEquipsOot(OotItemEquips* equips, int slot)
 void reloadSlotRawOot(int slot)
 {
     reloadSlotEquipsOot(&gOotSave.info.equips, slot);
-    if (slot == ITS_OOT_HAMMER)
+    if (slot == ITS_OOT_HAMMER || slot == ITS_OOT_SPELL_FIRE || slot == ITS_OOT_SPELL_WIND || slot == ITS_OOT_SPELL_LOVE)
         return;
     reloadSlotEquipsOot(&gOotSave.info.childEquips, slot);
     reloadSlotEquipsOot(&gOotSave.info.adultEquips, slot);
@@ -892,10 +892,29 @@ static int addItemHookshotMm(PlayState* play, u8 itemId, s16 gi, u16 param)
     return 0;
 }
 
+static int addItemSpellMaskOot(PlayState* play, u8 itemId, s16 gi, u16 param)
+{
+    static const u8 slots[] = { ITS_OOT_SPELL_FIRE, ITS_OOT_SPELL_WIND, ITS_OOT_SPELL_LOVE };
+    static const u8 spells[] = { ITEM_OOT_SPELL_FIRE, ITEM_OOT_SPELL_WIND, ITEM_OOT_SPELL_LOVE };
+    const unsigned group = param >> 2;
+    u8* selected = &gOotSave.info.inventory.items[slots[group]];
+
+    if (*selected == spells[group])
+        gOotExtraAmmo.spellMaskSlots[group] |= 1;
+    gOotExtraAmmo.spellMaskSlots[group] |= 1 << (param & 3);
+    if (*selected == ITEM_NONE)
+        *selected = itemId;
+    return 0;
+}
+
 static int addItemTradeOotChild(PlayState* play, u8 itemId, s16 gi, u16 param)
 {
     u32 mask;
 
+    if (gi == GI_OOT_MASK_GORON && Config_Flag(CFG_OOT_TRANSFORM_GORON))
+        return addItemSpellMaskOot(play, ITEM_OOT_FORM_GORON, gi, XITEM_OOT_FARORE_GORON);
+    if (gi == GI_OOT_MASK_ZORA && Config_Flag(CFG_OOT_TRANSFORM_ZORA))
+        return addItemSpellMaskOot(play, ITEM_OOT_FORM_ZORA, gi, XITEM_OOT_NAYRU_ZORA);
     itemId = kOotTradeChild[param];
     mask = 1u << param;
     if (OotTradeChild_GetSaveFlags() & mask)
@@ -2694,6 +2713,7 @@ static const AddItemFunc kAddItemHandlers[] = {
     addItemGibdoSpookyMm,
     addItemFierceDeityAdult,
     addItemSaveFlag,
+    addItemSpellMaskOot,
     addItemGun,
 };
 
@@ -2777,8 +2797,13 @@ static const SharedItem kSimpleSharedItems[] = {
     { CFG_SHARED_SOULS_ENEMY, GI_OOT_SOUL_ENEMY_TEKTITE, GI_MM_SOUL_ENEMY_TEKTITE },
     { CFG_SHARED_SOULS_ENEMY, GI_OOT_SOUL_ENEMY_PEAHAT, GI_MM_SOUL_ENEMY_PEAHAT },
     { CFG_SHARED_SOULS_ENEMY, GI_OOT_SOUL_ENEMY_DINOLFOS, GI_MM_SOUL_ENEMY_DINOLFOS },
+    { CFG_SHARED_SOULS_ENEMY, GI_OOT_SOUL_ENEMY_BOSS_REMAINS, GI_MM_SOUL_ENEMY_BOSS_REMAINS },
+    { CFG_SHARED_SOULS_ENEMY, GI_OOT_SOUL_ENEMY_ODOLWA_BUG, GI_MM_SOUL_ENEMY_ODOLWA_BUG },
+    { CFG_SHARED_SOULS_ENEMY, GI_OOT_SOUL_ENEMY_SWAMP_BIG_OCTO, GI_MM_SOUL_ENEMY_SWAMP_BIG_OCTO },
+    { CFG_SHARED_SOULS_ENEMY, GI_OOT_SOUL_ENEMY_JABU_BIG_OCTO, GI_MM_SOUL_ENEMY_JABU_BIG_OCTO },
     { CFG_SHARED_SOULS_ENEMY, GI_OOT_SOUL_ENEMY_ARWING, GI_MM_SOUL_ENEMY_ARWING },
     { CFG_SHARED_SOULS_ENEMY, GI_OOT_SOUL_ENEMY_GARAHNA, GI_MM_SOUL_ENEMY_GARAHNA },
+    { CFG_SHARED_SOULS_ENEMY, GI_OOT_SOUL_ENEMY_SHABOM, GI_MM_SOUL_ENEMY_SHABOM },
     { CFG_SHARED_SOULS_ENEMY, GI_OOT_SOUL_ENEMY_MOTH, GI_MM_SOUL_ENEMY_MOTH },
     { CFG_SHARED_SOULS_ENEMY, GI_OOT_SOUL_ENEMY_BAD_BAT, GI_MM_SOUL_ENEMY_BAD_BAT },
     { CFG_SHARED_SOULS_ENEMY, GI_OOT_SOUL_ENEMY_BIO_BABA, GI_MM_SOUL_ENEMY_BIO_BABA },
@@ -2884,14 +2909,12 @@ static const SharedItem kSimpleSharedItems[] = {
     { CFG_SHARED_BOOTS_HOVER, GI_OOT_BOOTS_HOVER, GI_MM_BOOTS_HOVER },
     { CFG_SHARED_TUNIC_GORON, GI_OOT_TUNIC_GORON, GI_MM_TUNIC_GORON },
     { CFG_SHARED_TUNIC_ZORA, GI_OOT_TUNIC_ZORA, GI_MM_TUNIC_ZORA },
+    { CFG_SHARED_MASK_DEKU, GI_OOT_MASK_DEKU, GI_MM_MASK_DEKU },
+    { CFG_SHARED_MASK_FIERCE_DEITY, GI_OOT_MASK_FIERCE_DEITY, GI_MM_MASK_FIERCE_DEITY },
     { CFG_SHARED_MASK_BLAST, GI_OOT_MASK_BLAST, GI_MM_MASK_BLAST },
     { CFG_SHARED_MASK_STONE, GI_OOT_MASK_STONE, GI_MM_MASK_STONE },
     { CFG_SHARED_MASK_KAMARO, GI_OOT_MASK_KAMARO, GI_MM_MASK_KAMARO },
     { CFG_CUSTOM_SHARED_MASK_GIANT, GI_OOT_MASK_GIANT, GI_MM_MASK_GIANT },
-    { CFG_CUSTOM_SHARED_MASK_FIERCE_DEITY, GI_OOT_MASK_FIERCE_DEITY, GI_MM_MASK_FIERCE_DEITY },
-    { CFG_CUSTOM_SHARED_MASK_DEKU, GI_OOT_MASK_DEKU, GI_MM_MASK_DEKU },
-    { CFG_CUSTOM_SHARED_MASK_GORON_MM_TRANSFORM, GI_OOT_MASK_GORON_MM_TRANSFORM, GI_MM_MASK_GORON },
-    { CFG_CUSTOM_SHARED_MASK_ZORA_MM_TRANSFORM, GI_OOT_MASK_ZORA_MM_TRANSFORM, GI_MM_MASK_ZORA },
     { CFG_SHARED_MASK_GERUDO, GI_OOT_MASK_GERUDO, GI_MM_MASK_GERUDO },
     { CFG_SHARED_MASK_SKULL, GI_OOT_MASK_SKULL, GI_MM_MASK_SKULL },
     { CFG_SHARED_MASK_SPOOKY, GI_OOT_MASK_SPOOKY, GI_MM_MASK_SPOOKY },
@@ -2991,10 +3014,8 @@ int comboAddItemRaw(PlayState* play, s16 gi)
             otherGi = si->gi;
         else
             continue;
-        /* Fork: GI_MM_MASK_GORON/ZORA are in two rows (upstream's shared mask and the fork's shared MM transform mask), so skip a disabled row instead of stopping at it */
-        if (!Config_Flag(si->cfg))
-            continue;
-        addItem(play, otherGi);
+        if (Config_Flag(si->cfg))
+            addItem(play, otherGi);
         break;
     }
     return count;

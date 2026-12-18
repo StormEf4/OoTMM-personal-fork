@@ -21,13 +21,14 @@ typedef struct
     u8                      isNextEntranceInitialSong:1;
     u8                      bronzeScaleSolidGround:1;
     u8                      blockingMessage:1;
+    u8                      doorArrival:1;
     u8                      bronzeScaleTimer;
     u8                      decoysCount;
     u8                      menuScreen;
     u8                      menuCursor;
     u8                      menuCursorMax;
     u8                      maxKeysOot[0x11];
-    u8                      maxKeysMm[4];
+    u8                      maxKeysMm[9];
     u8                      sceneSetupId;
     u32                     nextEntrance;
     s8                      prevRoom;
@@ -36,6 +37,9 @@ typedef struct
     u8                      triggerWeirdEgg:1;
     u8                      triggerPocketEgg:1;
 #endif
+    u8                      sharedTrapActive:1;
+    u8                      sharedTrapBurning:1;
+    void*                   sharedTrapAction;
 }
 ComboGlobal;
 

@@ -4,6 +4,8 @@
 #include <combo/custom.h>
 #include <combo/player.h>
 #include <combo/mask.h>
+#include <combo/oot/form.h>
+#include <combo/oot/form_combat.h>
 #include <combo/config.h>
 #include <combo/global.h>
 #include <combo/dpad.h>
@@ -11,13 +13,15 @@
 #include <combo/actor.h>
 #include <combo/hint.h>
 #include <combo/entrance.h>
+#include <combo/souls.h>
+#include <assets/oot/objects/object_ru1.h>
 #include <actors/En_Kanban/En_Kanban.h>
 #include <combo/oot/player_action.h>
 #include <combo/oot/giant_mask.h>
-#include <combo/oot/fierce_deity.h>
-#include <combo/oot/transform_mask.h>
 #include <actors/Custom_En_Bom/Custom_En_Bom.h>
 #include <combo/inventory.h>
+
+s16 Camera_GetInputDirYaw(Camera* camera);
 
 void ArrowCycle_Handle(Player* link, PlayState* play);
 void Ocarina_HandleCustomSongs(Player* link, PlayState* play);
@@ -29,6 +33,9 @@ s32 Player_IsKamaroMaskActiveOoT(Player* link);
 
 static Input sKamaroInput;
 static s32 sKamaroInputValid;
+static s8 sRutoRoom;
+
+static void Door_CheckRutoPickup(PlayState* play);
 
 void* Player_AllocObjectBuffer(u32 size)
 {
@@ -61,7 +68,7 @@ static void Player_UseBoots(PlayState* play, Player* this, int bootsId)
     PlaySound(0x835);
 }
 
-/* What a giant or Fierce Deity can still do with the item buttons: swing the sword and put items away */
+/* Fork: what a giant (Giant's Mask, OoT) can still do with the item buttons: swing the sword and put items away */
 static int Player_IsAllowedWhileTransformed(s16 itemId)
 {
     switch (itemId)
@@ -82,31 +89,31 @@ void Player_UseItem(PlayState* play, Player* link, s16 itemId)
     void (*Player_UseItemImpl)(PlayState* play, Player* link, s16 itemId);
     u8 prevMask;
 
+    if (itemId == ITEM_OOT_FORM_ATTACK)
+    {
+        if (link != GET_PLAYER(play) || OotPlayerForm() == ITEM_NONE)
+            return;
+        itemId = ITEM_NONE;
+    }
+    if (OotForm_ItemBlocked(itemId))
+        return;
     prevMask = link->mask;
 
-    /* A giant or Fierce Deity can only use the sword, and the mask to take it off (Fierce Deity can also switch to another form) */
-    if (!Player_IsAllowedWhileTransformed(itemId)
-        && ((GiantMaskOot_IsGiant() && itemId != ITEM_OOT_MASK_GIANT) || (FierceDeityOot_IsActive() && itemId != ITEM_OOT_MASK_FIERCE_DEITY && !TransformOot_IsFormMaskItem(itemId))))
+    /* Fork: a giant can only use the sword, and the mask to take it off */
+    if (!Player_IsAllowedWhileTransformed(itemId) && GiantMaskOot_IsGiant() && itemId != ITEM_OOT_MASK_GIANT)
     {
         PlaySound(NA_SE_SY_ERROR);
         return;
     }
 
-    /* Deku: B blows a bubble (src/oot/transform_mask.c) */
-    if (TransformOot_TryDekuBubble(play, link))
-        return;
-
-    /* Deku, Goron and Zora forms: the items they can use in MM */
-    if (!TransformOot_CanUseItem(itemId))
-    {
-        /* Deku has no sword: B does nothing rather than buzz */
-        if (!Player_IsAllowedWhileTransformed(itemId))
-            PlaySound(NA_SE_SY_ERROR);
-        return;
-    }
-
     switch (itemId)
     {
+    case ITEM_OOT_FORM_DEKU:
+    case ITEM_OOT_FORM_GORON:
+    case ITEM_OOT_FORM_ZORA:
+    case ITEM_OOT_FORM_FIERCE_DEITY:
+        OotForm_Use(play, link, itemId);
+        break;
     case ITEM_OOT_WEIRD_EGG:
         g.triggerWeirdEgg = 1;
         break;
@@ -122,19 +129,8 @@ void Player_UseItem(PlayState* play, Player* link, s16 itemId)
     case ITEM_OOT_MASK_KAMARO:
         maskToggle(play, link, MASK_KAMARO);
         break;
-    case ITEM_OOT_MASK_GIANT:
+    case ITEM_OOT_MASK_GIANT: /* Fork: Giant's Mask (OoT) */
         GiantMaskOot_UseMask(play, link);
-        break;
-    case ITEM_OOT_MASK_FIERCE_DEITY:
-        /* From a Deku, Goron or Zora form: back to Link first */
-        if (TransformOot_IsActive())
-            TransformOot_ForceLeave(play, link);
-        FierceDeityOot_UseMask(play, link);
-        break;
-    case ITEM_OOT_MASK_DEKU:
-    case ITEM_OOT_MASK_GORON_MM_TRANSFORM:
-    case ITEM_OOT_MASK_ZORA_MM_TRANSFORM:
-        TransformOot_UseMask(play, link, itemId);
         break;
     case ITEM_OOT_BOOTS_IRON:
         Player_UseBoots(play, link, 2);
@@ -142,10 +138,33 @@ void Player_UseItem(PlayState* play, Player* link, s16 itemId)
     case ITEM_OOT_BOOTS_HOVER:
         Player_UseBoots(play, link, 3);
         break;
-    default:
-        Player_UseItemImpl = OverlayAddr(0x80834000);
-        Player_UseItemImpl(play, link, itemId);
+    case ITEM_OOT_TUNIC_GORON:
+    case ITEM_OOT_TUNIC_ZORA:
+    {
+        int tunic = itemId - ITEM_OOT_TUNIC_KOKIRI + 1;
+        gSave.info.equips.equipment.tunics = gSave.info.equips.equipment.tunics == tunic ? 1 : tunic;
+        UpdateEquipment(play, link);
+        PlaySound(0x835);
         break;
+    }
+    default:
+    {
+        Player_UseItemImpl = OverlayAddr(0x80834000);
+        int waterOcarina = link == GET_PLAYER(play) && OotPlayerForm() == ITEM_OOT_FORM_ZORA &&
+            (link->stateFlags1 & PLAYER_ACTOR_STATE_WATER) &&
+            (itemId == ITEM_OOT_OCARINA_FAIRY || itemId == ITEM_OOT_OCARINA_TIME);
+        if (waterOcarina)
+        {
+            if (!gOotFormZoraSink || !(link->actor.bgCheckFlags & BGCHECKFLAG_GROUND) ||
+                play->interfaceCtx.restrictions.ocarina)
+                return;
+            link->stateFlags1 &= ~PLAYER_ACTOR_STATE_WATER;
+        }
+        Player_UseItemImpl(play, link, itemId);
+        if (waterOcarina)
+            link->stateFlags1 |= PLAYER_ACTOR_STATE_WATER;
+        break;
+    }
     }
 
     if (prevMask != link->mask)
@@ -170,20 +189,13 @@ s32 Player_CustomActionToMeleeWeapon(s32 itemAction) {
 
 PATCH_FUNC(0x80079C2C, Player_CustomActionToMeleeWeapon)
 
-s32 Player_CustomHoldsTwoHandedWeapon(Player* this) {
-    if (this->heldItemAction == PLAYER_CUSTOM_IA_GREAT_FAIRY_SWORD) {
-        return 1;
-    }
-
-    if ((this->heldItemAction >= PLAYER_IA_SWORD_BIGGORON) &&
-        (this->heldItemAction <= PLAYER_IA_HAMMER)) {
-        return 1;
-        }
-
-    return 0;
+static s32 Player_FormMeleeWeaponHeld(Player* player)
+{
+    if (player->actor.id == ACTOR_PLAYER && OotPlayerForm() == ITEM_OOT_FORM_GORON)
+        return 0;
+    return Player_CustomActionToMeleeWeapon(player->equippedItemAction);
 }
-
-PATCH_FUNC(0x80079C78, Player_CustomHoldsTwoHandedWeapon)
+PATCH_FUNC(0x80079c54, Player_FormMeleeWeaponHeld);
 
 static int prepareMask(PlayState* play, u16 objectId, int needsMatrix)
 {
@@ -271,45 +283,11 @@ static void DrawExtendedMaskGiant(PlayState* play, Player* link)
     CLOSE_DISPS();
 }
 
-static void DrawExtendedMaskFierceDeity(PlayState* play, Player* link)
-{
-    /* Transformed: Link is drawn as Fierce Deity, no mask on top */
-    if (FierceDeityOot_DrawMask(play, link))
-        return;
-
-    /* MM object_mask_boy */
-    if (!prepareMask(play, 0x1e4 | MASK_FOREIGN_OBJECT, 1))
-        return;
-
-    OPEN_DISPS(play->state.gfxCtx);
-    gSPDisplayList(POLY_OPA_DISP++, 0x0a000900);
-    CLOSE_DISPS();
-}
-
-static void DrawExtendedMaskDeku(PlayState* play, Player* link)
-{
-    TransformOot_DrawMask(play, link, TRANSFORM_OOT_FORM_DEKU);
-}
-
-static void DrawExtendedMaskGoronMmTransform(PlayState* play, Player* link)
-{
-    TransformOot_DrawMask(play, link, TRANSFORM_OOT_FORM_GORON);
-}
-
-static void DrawExtendedMaskZoraMmTransform(PlayState* play, Player* link)
-{
-    TransformOot_DrawMask(play, link, TRANSFORM_OOT_FORM_ZORA);
-}
-
 /* Fork masks, drawn after upstream's sExtendedMaskDraws (link->mask 12 and up) */
 typedef void (*MaskCallback)(PlayState*, Player*);
 
 static const MaskCallback kForkMaskCallbacks[] = {
     DrawExtendedMaskGiant,
-    DrawExtendedMaskFierceDeity,
-    DrawExtendedMaskDeku,
-    DrawExtendedMaskGoronMmTransform,
-    DrawExtendedMaskZoraMmTransform,
 };
 
 void comboDrawExtendedMask(void)
@@ -526,11 +504,315 @@ s32 Player_BiggoronSwordHealthWrapper(PlayState* play, Player* this)
 
 PATCH_FUNC(0x80840c3c, Player_BiggoronSwordHealthWrapper);
 
+void Player_NativeSetupRoll(Player* this, PlayState* play, void* continuation);
+
+static void Player_FormSetupRoll(Player* this, PlayState* play)
+{
+    u8 form = this->actor.id == ACTOR_PLAYER ? OotPlayerForm() : ITEM_NONE;
+    if (form == ITEM_OOT_FORM_DEKU || form == ITEM_OOT_FORM_GORON)
+        return;
+    Player_NativeSetupRoll(this, play, OverlayAddr(0x80839cd4));
+}
+PATCH_FUNC(0x80839ccc, Player_FormSetupRoll);
+
+static void Player_FormTargetRoll(Player* player, PlayState* play)
+{
+    if (player == GET_PLAYER(play) && OotPlayerForm() == ITEM_OOT_FORM_ZORA)
+    {
+        FormCombatActor* combat = OotForm_CombatActor(play);
+        if (combat && combat->tryZoraJumpKick && combat->tryZoraJumpKick(combat, play, player))
+            return;
+    }
+    Player_FormSetupRoll(player, play);
+}
+PATCH_CALL(0x80839fe0, Player_FormTargetRoll);
+
+static void Player_FormUpdateZTargeting(Player* player, PlayState* play)
+{
+    TargetContext* target = &play->actorCtx.targetCtx;
+    int sameTarget = player == GET_PLAYER(play) && OotPlayerForm() == ITEM_OOT_FORM_ZORA &&
+        player->focusActor && target->arrowPointedActor == player->focusActor && !target->unk_94;
+    if (sameTarget)
+        target->unk_94 = player->focusActor;
+    ((void (*)(Player*, PlayState*))OverlayAddr(0x80834cb0))(player, play);
+    if (sameTarget)
+        target->unk_94 = NULL;
+}
+PATCH_CALL(0x80847184, Player_FormUpdateZTargeting);
+
+int OotForm_NativeRolling(Player* player)
+{
+    return player->actionFunc == OverlayAddr(0x808427bc);
+}
+
+static void Player_FormAirborneLanding(PlayState* play, SkelAnime* skel, LinkAnimationHeader* animation,
+                                       f32 speed, f32 start, f32 end, u8 mode, f32 morph)
+{
+    if (skel == &GET_PLAYER(play)->skelAnime && OotForm_CombatAction(play) == FORM_ACTION_DEKU_HOP_SPIN)
+        animation = (LinkAnimationHeader*)&gPlayerAnim_form_deku_landing;
+    LinkAnimation_Change(play, skel, animation, speed, start, end, mode, morph);
+}
+PATCH_CALL(0x808423fc, Player_FormAirborneLanding);
+
+void Player_NativeWaterUpdate(PlayState* play, Player* player, void* continuation);
+
+static void Player_FormWaterUpdate(PlayState* play, Player* player)
+{
+    int formSwim = player == GET_PLAYER(play) && OotForm_ZoraSwimming();
+    if (player == GET_PLAYER(play))
+    {
+        FormCombatActor* combat = OotForm_CombatActor(play);
+        if (combat && combat->actor.update && combat->waterOwnsAction &&
+            combat->waterOwnsAction(combat, play, player))
+            formSwim = 1;
+    }
+    void* action = player->actionFunc;
+    if (formSwim)
+        player->actionFunc = OverlayAddr(0x80843728);
+    Player_NativeWaterUpdate(play, player, OverlayAddr(0x8083b5f8));
+    if (formSwim)
+        player->actionFunc = action;
+    if (player == GET_PLAYER(play) && OotPlayerForm() == ITEM_OOT_FORM_ZORA)
+        player->underwaterTimer = 0;
+}
+PATCH_FUNC(0x8083b5f0, Player_FormWaterUpdate);
+
+s32 Player_NativeEnvironmentalHazard(PlayState* play);
+
+static s32 Player_FormEnvironmentalHazard(PlayState* play)
+{
+    if (play->roomCtx.curRoom.behaviorType2 == ROOM_BEHAVIOR_TYPE2_HOT &&
+        OotPlayerForm() == ITEM_OOT_FORM_GORON)
+        return 0;
+    return Player_NativeEnvironmentalHazard(play);
+}
+PATCH_FUNC(0x80079dd0, Player_FormEnvironmentalHazard);
+
+enum
+{
+    DEKU_SIDE_HOP_LEDGE_INACTIVE,
+    DEKU_SIDE_HOP_LEDGE_CHECK,
+    DEKU_SIDE_HOP_LEDGE_RESTORE,
+};
+
+static u8 sDekuSideHopLedgeCheck;
+
+static void Player_FormAction(Player* player, PlayState* play)
+{
+    if (player == GET_PLAYER(play) && !(player->stateFlags2 & PLAYER_STATE2_GRABBED))
+    {
+        if (OotForm_CutsceneFrame())
+        {
+            player->actor.speed = player->speedXZ = 0.f;
+            return;
+        }
+        FormCombatActor* combat = OotForm_CombatActor(play);
+        if (combat && combat->actor.update && combat->playerAction)
+        {
+            sDekuSideHopLedgeCheck = DEKU_SIDE_HOP_LEDGE_CHECK;
+            int handled = combat->playerAction(combat, play, player);
+            if (sDekuSideHopLedgeCheck == DEKU_SIDE_HOP_LEDGE_RESTORE &&
+                player->actionFunc == OverlayAddr(0x808421c8) &&
+                !(player->actor.bgCheckFlags & BGCHECKFLAG_GROUND) &&
+                !OotForm_IsClimbing(player))
+                player->stateFlags2 |= PLAYER_STATE2_19;
+            sDekuSideHopLedgeCheck = DEKU_SIDE_HOP_LEDGE_INACTIVE;
+            if (handled)
+                return;
+        }
+    }
+    ((void (*)(Player*, PlayState*))player->actionFunc)(player, play);
+}
+PATCH_CALL(0x80847cd0, Player_FormAction);
+
+static void Player_FormWaterEffects(PlayState* play, Player* player)
+{
+    if (player == GET_PLAYER(play))
+    {
+        FormCombatActor* combat = OotForm_CombatActor(play);
+        if (combat && combat->actor.update && combat->waterEffects &&
+            combat->waterEffects(combat, play, player))
+            return;
+    }
+    ((void (*)(PlayState*, Player*))OverlayAddr(0x8083b7a0))(play, player);
+}
+PATCH_CALL(0x80847bc8, Player_FormWaterEffects);
+
+f32 OotForm_DekuJumpVelocity(f32 speedXZ, u8 remainingHops, int waterHop)
+{
+    f32 speed = speedXZ > IREG(66) / 100.f ? IREG(67) / 100.f :
+        IREG(68) / 100.f + IREG(69) * speedXZ / 1000.f;
+    if ((waterHop || Config_Flag(CFG_OOT_AIR_PHYSICS_MM)) && speedXZ <= IREG(66) / 100.f)
+        speed = MAX(8.f, speed);
+    return MAX(4.f, speed * (0.3f + (5 - remainingHops) * 0.18f));
+}
+
+static void Player_FormLedgeTakeoff(Player* player, LinkAnimationHeader* animation, f32 speed, PlayState* play, u16 sfx)
+{
+    u8 form = player == GET_PLAYER(play) ? OotPlayerForm() : ITEM_NONE;
+    if (form == ITEM_OOT_FORM_DEKU)
+        speed = OotForm_DekuJumpVelocity(player->speedXZ, gOotFormRemainingHops, 0);
+    else if ((form == ITEM_OOT_FORM_FIERCE_DEITY || form == ITEM_OOT_FORM_ZORA) &&
+             Config_Flag(CFG_OOT_AIR_PHYSICS_MM) && player->speedXZ <= IREG(66) / 100.f)
+        speed = MAX(5.f, speed);
+
+    ((void (*)(Player*, LinkAnimationHeader*, f32, PlayState*, u16))OverlayAddr(0x80836a40))(
+        player, animation, speed, play, sfx);
+}
+PATCH_CALL(0x808386c0, Player_FormLedgeTakeoff);
+
+static s32 Player_FormLedgeDiveWater(PlayState* play, CollisionContext* colCtx, f32 x, f32 z,
+                                     f32* surfaceY, WaterBox** box)
+{
+    u8 form = OotPlayerForm();
+    if (form != ITEM_NONE && form != ITEM_OOT_FORM_ZORA)
+        return 0;
+    return WaterBox_GetSurface1(play, colCtx, x, z, surfaceY, box);
+}
+PATCH_CALL(0x80838d90, Player_FormLedgeDiveWater);
+
+static void Player_FormLeaveGround(Player* player, PlayState* play)
+{
+    u16 leave = 0;
+    int ownsFall = 0;
+    void* action = player->actionFunc;
+    if (player == GET_PLAYER(play) && OotPlayerForm() == ITEM_OOT_FORM_GORON)
+    {
+        leave = player->actor.bgCheckFlags & BGCHECKFLAG_GROUND_LEAVE;
+        player->actor.bgCheckFlags &= ~BGCHECKFLAG_GROUND_LEAVE;
+        FormCombatActor* combat = OotForm_CombatActor(play);
+        ownsFall = Config_Flag(CFG_OOT_AIR_PHYSICS_MM) && combat && combat->roll && combat->roll->curlFrame &&
+            !(player->state3 & PLAYER_STATE3_1);
+        if (ownsFall)
+            player->state3 |= PLAYER_STATE3_1;
+    }
+    ((void (*)(Player*, PlayState*))OverlayAddr(0x80838b3c))(player, play);
+    if (ownsFall && player->actionFunc == action)
+        player->state3 &= ~PLAYER_STATE3_1;
+    player->actor.bgCheckFlags |= leave;
+}
+PATCH_CALL(0x80847a74, Player_FormLeaveGround);
+
+static s32 Player_FormCatchLedge(Player* player, PlayState* play)
+{
+    u8 form = player == GET_PLAYER(play) ? OotPlayerForm() : ITEM_NONE;
+    if (form == ITEM_OOT_FORM_GORON || form == ITEM_OOT_FORM_DEKU)
+        return 0;
+    return ((s32 (*)(Player*, PlayState*))OverlayAddr(0x808387dc))(player, play);
+}
+PATCH_CALL(0x80838e38, Player_FormCatchLedge);
+
+static s32 Player_FormShieldOnBack(Player* player)
+{
+    u8 form = player->actor.id == ACTOR_PLAYER ? OotPlayerForm() : ITEM_NONE;
+    if (form != ITEM_NONE)
+        return form == ITEM_OOT_FORM_DEKU || form == ITEM_OOT_FORM_GORON;
+    return gSave.age != AGE_ADULT && player->currentShield == 2;
+}
+PATCH_FUNC(0x80079488, Player_FormShieldOnBack);
+
+static s32 Player_FormTwoHanded(Player* player)
+{
+    if (player->actor.id == ACTOR_PLAYER && OotPlayerForm() == ITEM_OOT_FORM_FIERCE_DEITY &&
+        OotForm_DeitySwordInHand(player))
+        return 1;
+
+    return player->heldItemAction == PLAYER_CUSTOM_IA_GREAT_FAIRY_SWORD ||
+        (player->heldItemAction >= PLAYER_IA_SWORD_BIGGORON && player->heldItemAction <= PLAYER_IA_HAMMER);
+}
+PATCH_FUNC(0x80079c78, Player_FormTwoHanded);
+
+s32 Player_NativeGuardEntry(void* first, void* second, void* continuation);
+
+static int Player_FormGuardBlocked(PlayState* play, Player* player)
+{
+    if (player == GET_PLAYER(play) && OotPlayerForm() != ITEM_NONE)
+    {
+        FormCombatActor* combat = OotForm_CombatActor(play);
+        return combat && combat->actor.update && combat->guardBlocked;
+    }
+    return 0;
+}
+
+static s32 Player_FormFullGuard(Player* player, PlayState* play)
+{
+    if ((player == GET_PLAYER(play) && OotPlayerForm() == ITEM_OOT_FORM_FIERCE_DEITY) ||
+        Player_FormGuardBlocked(play, player))
+        return 0;
+    return Player_NativeGuardEntry(player, play, OverlayAddr(0x8083a38c));
+}
+PATCH_FUNC(0x8083a384, Player_FormFullGuard);
+
+static s32 Player_FormUpperGuard(PlayState* play, Player* player)
+{
+    if (Player_FormGuardBlocked(play, player))
+        return 0;
+    if (player == GET_PLAYER(play) && OotPlayerForm() == ITEM_OOT_FORM_FIERCE_DEITY &&
+        player->heldItemAction == PLAYER_IA_NONE && player->itemAction == PLAYER_IA_NONE)
+    {
+        u32 parallel = player->stateFlags1 & PLAYER_STATE1_PARALLEL;
+        player->stateFlags1 |= PLAYER_STATE1_PARALLEL;
+        s32 result = Player_NativeGuardEntry(play, player, OverlayAddr(0x808327bc));
+        player->stateFlags1 = (player->stateFlags1 & ~PLAYER_STATE1_PARALLEL) | parallel;
+        return result;
+    }
+    return Player_NativeGuardEntry(play, player, OverlayAddr(0x808327bc));
+}
+PATCH_FUNC(0x808327b4, Player_FormUpperGuard);
+
+static void Player_FormBgCheck(PlayState* play, Actor* actor, f32 wallHeight, f32 wallRadius,
+                               f32 ceilingHeight, u32 flags)
+{
+    if (gFormPlayerBgCheck == Actor_UpdateBgCheckInfo) /* Fork: Giant's Mask (OoT) raises the wall check */
+    {
+        GiantMaskOot_PlayerUpdateBgCheckInfo(play, actor, wallHeight, wallRadius, ceilingHeight, flags);
+        return;
+    }
+    gFormPlayerBgCheck(play, actor, wallHeight, wallRadius, ceilingHeight, flags);
+}
+PATCH_CALL(0x80845e28, Player_FormBgCheck);
+
+typedef s32 (*RegisterCollider)(PlayState*, CollisionCheckContext*, Collider*);
+
+static s32 Player_FormSetBody(PlayState* play, CollisionCheckContext* ctx, Collider* collider, RegisterCollider reg)
+{
+    Player* player = GET_PLAYER(play);
+    if (collider == &player->cylinder.base && OotPlayerForm() != ITEM_NONE)
+    {
+        FormCombatActor* combat = OotForm_CombatActor(play);
+        if (combat && combat->skipBodyCollision &&
+            combat->skipBodyCollision(combat, play, player, reg == CollisionCheck_SetOC))
+            return -1;
+    }
+    return reg(play, ctx, collider);
+}
+
+static s32 Player_FormSetBodyOC(PlayState* play, CollisionCheckContext* ctx, Collider* collider)
+{
+    return Player_FormSetBody(play, ctx, collider, CollisionCheck_SetOC);
+}
+PATCH_CALL(0x80847ec0, Player_FormSetBodyOC);
+
+static s32 Player_FormSetBodyAC(PlayState* play, CollisionCheckContext* ctx, Collider* collider)
+{
+    return Player_FormSetBody(play, ctx, collider, CollisionCheck_SetAC);
+}
+PATCH_CALL(0x80847efc, Player_FormSetBodyAC);
+
+static s32 Player_FormSetBodyAT(PlayState* play, CollisionCheckContext* ctx, Collider* collider)
+{
+    return Player_FormSetBody(play, ctx, collider, CollisionCheck_SetAT);
+}
+PATCH_CALL(0x80847f18, Player_FormSetBodyAT);
+
 void Player_UpdateWrapper(Player* this, PlayState* play)
 {
     Input* input;
     Input* kamaroInput;
     updateKokiriSwordLength();
+
+    if (play->sceneId == SCE_OOT_INSIDE_JABU_JABU && sRutoRoom != play->roomCtx.curRoom.num)
+        Door_CheckRutoPickup(play);
 
     if (gBlastMaskDelayAcc)
     {
@@ -541,13 +823,25 @@ void Player_UpdateWrapper(Player* this, PlayState* play)
 
     ArrowCycle_Handle(this, play);
     sKamaroInputValid = 0;
-    GiantMaskOot_BeforePlayerUpdate(this, play);
-    FierceDeityOot_BeforePlayerUpdate(this, play);
-    TransformOot_BeforePlayerUpdate(this, play);
+    int formInput = OotForm_ControlsInput();
+    Input savedInput = play->state.input[0];
+    Input nativeInput = savedInput;
+    Dpad_Update(play);
+    OotForm_BeforeUpdate(play, this, &nativeInput);
+    formInput = formInput || nativeInput.press.button != savedInput.press.button;
+    if (formInput)
+        play->state.input[0] = nativeInput;
+    void* actionBeforeUpdate = this->actionFunc;
+    int formSwim = OotForm_ZoraSwimming();
+    int formOwnsFall = (OotForm_GoronRolling() || formSwim) && !(this->state3 & PLAYER_STATE3_1);
+    if (formOwnsFall)
+        this->state3 |= PLAYER_STATE3_1;
+    GiantMaskOot_BeforePlayerUpdate(this, play); /* Fork: Giant's Mask (OoT) */
     Player_Update(this, play);
-    GiantMaskOot_AfterPlayerUpdate(this, play);
-    FierceDeityOot_AfterPlayerUpdate(this, play);
-    TransformOot_AfterPlayerUpdate(this, play);
+    GiantMaskOot_AfterPlayerUpdate(this, play); /* Fork: Giant's Mask (OoT) */
+    if (formOwnsFall && this->actionFunc == actionBeforeUpdate)
+        this->state3 &= ~PLAYER_STATE3_1;
+    OotForm_AfterUpdate(play, this);
     input = *(Input**)(OverlayAddr(0x80856734));
     kamaroInput = sKamaroInputValid ? &sKamaroInput : input;
     if (!(this->stateFlags1 & (PLAYER_ACTOR_STATE_HOLD_ITEM | PLAYER_ACTOR_STATE_CUTSCENE_FROZEN)) && !Player_UsingItem(this) && GET_PLAYER(play)->rideActor == NULL)
@@ -556,8 +850,9 @@ void Player_UpdateWrapper(Player* this, PlayState* play)
     }
     Player_HandleBronzeScale(this, play);
     Ocarina_HandleCustomSongs(this, play);
-    Dpad_Update(play);
     Dpad_Use(play, DPF_EQUIP);
+    if (formInput)
+        play->state.input[0] = savedInput;
 }
 
 int Player_DpadHook(Player* this, PlayState* play)
@@ -655,6 +950,35 @@ static void Player_BlastMask(PlayState* play, Player* link)
     Interface_LoadItemIconImpl(play, 0);
 }
 
+s32 Player_GetBButtonItem(void)
+{
+    return gSave.info.equips.buttonItems[0];
+}
+
+s32 Player_GetItemOnButton(PlayState* play, s32 button)
+{
+    s32 item;
+
+    if (button >= 4)
+        return ITEM_NONE;
+    if (play->bombchuBowlingStatus != 0)
+        return play->bombchuBowlingStatus > 0 ? ITEM_OOT_BOMBCHU_10 : ITEM_NONE;
+    if (button == 0)
+    {
+        item = gSave.info.equips.buttonItems[0];
+        if (gSaveContext.buttonStatus[0] == BTN_DISABLED)
+            return item == ITEM_OOT_FISHING_POLE ? item : ITEM_NONE;
+        if (OotPlayerForm() != ITEM_NONE)
+            return ITEM_OOT_FORM_ATTACK;
+        return item == ITEM_OOT_SWORD_KNIFE_BROKEN ? ITEM_OOT_SWORD_KNIFE_BIGGORON : item;
+    }
+    if (button != 1 && button != 2)
+        button = 3;
+    return gSaveContext.buttonStatus[button] == BTN_DISABLED ? ITEM_NONE : gSave.info.equips.buttonItems[button];
+}
+
+PATCH_FUNC(0x80831d48, Player_GetItemOnButton);
+
 void Player_ProcessItemButtonsWrapper(Player* link, PlayState* play)
 {
     void (*Player_ProcessItemButtons)(Player* link, PlayState* play);
@@ -749,6 +1073,17 @@ PATCH_FUNC(0x800794b0, Player_ActionToModelGroup);
 void Player_AfterSetEquipmentData(PlayState* play)
 {
     Player* player = GET_PLAYER(play);
+    u8 form = OotPlayerForm();
+    if (form != ITEM_NONE)
+    {
+        int boots = form == ITEM_OOT_FORM_ZORA && gOotFormZoraSink;
+        player->currentTunic = form == ITEM_OOT_FORM_GORON ? 1 : form == ITEM_OOT_FORM_ZORA ? 2 : 0;
+        if (player->currentBoots != boots)
+        {
+            player->currentBoots = boots;
+            ((void (*)(PlayState*, Player*))0x80079200)(play, player);
+        }
+    }
     if (player->rightHandType != 0xd && /* PLAYER_MODELTYPE_RH_OCARINA */
         player->rightHandType != 0xe && /* PLAYER_MODELTYPE_RH_OOT */
         (player->heldItemAction == 0x1c || /* PLAYER_IA_OCARINA_FAIRY */
@@ -765,6 +1100,8 @@ void Player_AfterSetEquipmentData(PlayState* play)
 #define DLIST_ADULT_RHAND_CLOSED    DLIST_INDIRECT(0x800f77b8)
 #define DLIST_ADULT_RHAND_OPEN      DLIST_INDIRECT(0x800f7918)
 #define DLIST_CHILD_STRING          DLIST_INDIRECT(0x800f7c14)
+#define CHILD_HAS_FPS_ARM (DLIST_INDIRECT(0x800f7a0c) == 0x060053a0)
+#define CHILD_FPS_GRIP (CHILD_HAS_FPS_ARM ? 0x060051d8 : DLIST_CHILD_RHAND_CLOSED)
 #define DLIST_ADULT_STRING          DLIST_INDIRECT(0x800f7c04)
 
 static void* Player_CustomEquipmentDlist(u32 handDlist, s32 includeHand, void* eqData, u32 eqDlist)
@@ -927,7 +1264,8 @@ static void Player_OverrideCustomSheath(PlayState* play, Player* this, Gfx** dli
     sword = NULL;
     swordInUse = !!isPause;
 
-    if (!isPause) switch (this->leftHandType)
+    if (!isPause)
+        switch (this->leftHandType)
     {
     case PLAYER_MODELTYPE_LH_SWORD:
     case PLAYER_MODELTYPE_LH_SWORD_2:
@@ -1019,7 +1357,8 @@ static void Player_OverrideAdult(PlayState* play, Player* this, int limb, Gfx** 
     {
         if (this->heldItemAction == PLAYER_CUSTOM_IA_GREAT_FAIRY_SWORD)
             *dlist = Player_CustomHandEq(DLIST_ADULT_LHAND_CLOSED, comboGetObject(CUSTOM_OBJECT_ID_EQ_GREAT_FAIRY_SWORD), CUSTOM_OBJECT_EQ_GREAT_FAIRY_SWORD_0);
-        if ((this->leftHandType == PLAYER_MODELTYPE_LH_SWORD || isPause) && gSave.info.equips.equipment.swords == 1)
+        if ((this->leftHandType == PLAYER_MODELTYPE_LH_SWORD || this->leftHandType == PLAYER_MODELTYPE_LH_SWORD_2 || isPause) &&
+            gSave.info.equips.equipment.swords == 1)
         {
             u8 sword = OotChildSword_GetEquippedVariant();
 
@@ -1170,7 +1509,7 @@ int Player_OverrideLimbDrawPauseWrapper(PlayState* play, s32 limbIndex, Gfx** dL
 
 int Player_OverrideLimbDrawGameplayFirstPersonWrapper(PlayState* play, s32 limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot, Player* player)
 {
-    if (!(gSave.age == AGE_CHILD && limbIndex == PLAYER_LIMB_R_FOREARM && player->heldItemAction != 15 && play->sceneId != SCE_OOT_SHOOTING_GALLERY))
+    if (!(gSave.age == AGE_CHILD && limbIndex == PLAYER_LIMB_R_FOREARM && !CHILD_HAS_FPS_ARM && player->heldItemAction != 15 && play->sceneId != SCE_OOT_SHOOTING_GALLERY))
     {
         /* Forward */
         if (Player_OverrideLimbDrawGameplayFirstPerson(play, limbIndex, dList, pos, rot, player))
@@ -1193,7 +1532,7 @@ int Player_OverrideLimbDrawGameplayFirstPersonWrapper(PlayState* play, s32 limbI
 
     /* Handle child bow */
     if (gSave.age == AGE_CHILD && limbIndex == PLAYER_LIMB_R_HAND && (player->rightHandType == PLAYER_MODELTYPE_RH_BOW_SLINGSHOT || player->rightHandType == PLAYER_MODELTYPE_RH_BOW_SLINGSHOT_2) && player->heldItemAction != 15 && play->sceneId != SCE_OOT_SHOOTING_GALLERY)
-        *dList = Player_CustomHandEq(DLIST_CHILD_RHAND_CLOSED, comboGetObject(CUSTOM_OBJECT_ID_EQ_BOW), CUSTOM_OBJECT_EQ_BOW_0);
+        *dList = Player_CustomHandEq(CHILD_FPS_GRIP, comboGetObject(CUSTOM_OBJECT_ID_EQ_BOW), CUSTOM_OBJECT_EQ_BOW_0);
 
     return 0;
 }
@@ -1205,7 +1544,17 @@ static Color_RGB8 sGauntletColors[] = {
 
 void DrawChildGauntlets(PlayState* play);
 
-void Player_DrawFlexLod(PlayState* play, void** skeleton, Vec3s* jointTable, s32 dListCount, void* overrideLimbDraw, void* postLimbDraw, void* arg, s32 lod)
+typedef void (*PlayerPostLimb)(PlayState*, s32, Gfx**, Vec3s*, void*);
+static PlayerPostLimb sNativePostLimb;
+
+static void Player_PostLimbWithFormMask(PlayState* play, s32 limb, Gfx** dl, Vec3s* rot, void* arg)
+{
+    if (sNativePostLimb)
+        sNativePostLimb(play, limb, dl, rot, arg);
+    OotForm_DrawMask(play, limb);
+}
+
+static int Player_DrawFlexLod(PlayState* play, void** skeleton, Vec3s* jointTable, s32 dListCount, void* overrideLimbDraw, void* postLimbDraw, void* arg, s32 lod)
 {
     Color_RGB8* c;
     void* hookshotObj;
@@ -1213,13 +1562,18 @@ void Player_DrawFlexLod(PlayState* play, void** skeleton, Vec3s* jointTable, s32
     u32 bootsList;
     u32 bootsList2;
 
-    /* Fierce Deity's Mask: draw MM's Fierce Deity instead */
-    if (arg == GET_PLAYER(play) && FierceDeityOot_DrawSkeleton(play, jointTable, dListCount, overrideLimbDraw, postLimbDraw, arg, lod))
-        return;
-
-    /* Deku, Goron and Zora forms: draw MM's form model */
-    if (arg == GET_PLAYER(play) && TransformOot_DrawSkeleton(play, jointTable, dListCount, overrideLimbDraw, postLimbDraw, arg, lod))
-        return;
+    if (arg == GET_PLAYER(play))
+    {
+        if (OotForm_Draw(play, arg, jointTable, lod, overrideLimbDraw))
+            return 1;
+        Vec3s* pose = OotForm_HumanPose(jointTable);
+        if (pose != jointTable)
+        {
+            jointTable = pose;
+            sNativePostLimb = postLimbDraw;
+            postLimbDraw = Player_PostLimbWithFormMask;
+        }
+    }
 
     /* Load hookshot data if child */
     if (gSave.age == AGE_CHILD)
@@ -1230,7 +1584,7 @@ void Player_DrawFlexLod(PlayState* play, void** skeleton, Vec3s* jointTable, s32
             gDlistHookshotEnd = Player_CustomEq(hookshotObj, CUSTOM_OBJECT_EQ_HOOKSHOT_0);
             gDlistHookshotChain = Player_CustomEq(hookshotObj, CUSTOM_OBJECT_EQ_HOOKSHOT_1);
             gDlistHookshotReticle = Player_CustomEq(hookshotObj, CUSTOM_OBJECT_EQ_HOOKSHOT_2);
-            gDlistHookshotBodyFP = Player_CustomHandEq(DLIST_CHILD_RHAND_CLOSED, hookshotObj, CUSTOM_OBJECT_EQ_HOOKSHOT_3);
+            gDlistHookshotBodyFP = Player_CustomHandEq(CHILD_FPS_GRIP, hookshotObj, CUSTOM_OBJECT_EQ_HOOKSHOT_3);
             gDlistHookshotBodyTP = Player_CustomHandEq(DLIST_CHILD_RHAND_CLOSED, hookshotObj, CUSTOM_OBJECT_EQ_HOOKSHOT_4);
         }
         else
@@ -1282,6 +1636,7 @@ void Player_DrawFlexLod(PlayState* play, void** skeleton, Vec3s* jointTable, s32
             DrawChildGauntlets(play);
         }
     }
+    return 0;
 }
 
 PATCH_CALL(0x8007a0d0, Player_DrawFlexLod);
@@ -1296,13 +1651,19 @@ PATCH_CALL(0x80850758, Player_AddMasterSwordGanonFight);
 
 int Player_GetStrength(void)
 {
-    int level;
+    u8 form = OotPlayerForm();
+    if (form == ITEM_OOT_FORM_DEKU)
+        return 0;
+    if (form == ITEM_OOT_FORM_GORON)
+        return 3;
 
-    level = gSave.info.inventory.upgrades.strength;
+    int level = gSave.info.inventory.upgrades.strength;
     if (level > 3)
         level = 3;
     if (gSave.age == AGE_CHILD && level > 1 && !Config_Flag(CFG_OOT_AGELESS_STRENGTH))
         level = 1;
+    if (form == ITEM_OOT_FORM_ZORA && level < 2)
+        return 2;
     return level;
 }
 
@@ -1310,8 +1671,6 @@ PATCH_FUNC(0x80079af8, Player_GetStrength);
 
 static int Player_IsStrengthGoronBracelet(void)
 {
-    if (FierceDeityOot_IsFdForm() || TransformOot_GetForm() != TRANSFORM_OOT_FORM_NONE)
-        return 0;
     return Player_GetStrength() == 1;
 }
 
@@ -1324,7 +1683,7 @@ static int Player_ItemAndArrowType(PlayState* play, Player* this, int* outItem, 
         /* Fork: the Gun fires a seed, with its own bullets */
         *outItem = ITEM_OOT_GUN;
         *outArrow = 9;
-        return gOotExtraAmmo.gunBullets;
+        return gSharedCustomSave.gunBulletsOot;
     }
     if (this->heldItemAction == 15 || (gSave.age == AGE_CHILD && play->sceneId == SCE_OOT_SHOOTING_GALLERY))
     {
@@ -1491,16 +1850,18 @@ static s32 sCustomItemActions[] =
     PLAYER_CUSTOM_IA_POWDER_KEG,        /* ITEM_OOT_POWDER_KEG */
     PLAYER_CUSTOM_IA_GREAT_FAIRY_SWORD, /* ITEM_GFS_MM */
     0,                                  /* ITEM_OOT_SHIELD_HERO */
-    0,                                  /* ITEM_OOT_MASK_GIANT */
-    0,                                  /* ITEM_OOT_MASK_FIERCE_DEITY */
-    0,                                  /* ITEM_OOT_MASK_DEKU */
-    0,                                  /* ITEM_OOT_MASK_GORON_MM_TRANSFORM */
-    0,                                  /* ITEM_OOT_MASK_ZORA_MM_TRANSFORM */
+    0,                                  /* ITEM_OOT_FORM_DEKU */
+    0,                                  /* ITEM_OOT_FORM_GORON */
+    0,                                  /* ITEM_OOT_FORM_ZORA */
+    0,                                  /* ITEM_OOT_FORM_FIERCE_DEITY */
+    0,                                  /* ITEM_OOT_MASK_GIANT (fork) */
     15,                                 /* ITEM_OOT_GUN: fires like the slingshot (PLAYER_IA_SLINGSHOT) */
 };
 
 s32 Player_CustomItemToItemAction(s32 item, s32 itemAction)
 {
+    if (item == ITEM_OOT_FORM_ATTACK)
+        return PLAYER_IA_NONE;
     s32 customItem = item - ITEM_OOT_CUSTOM_MIN;
     if (customItem < 0)
     {
@@ -1898,6 +2259,112 @@ s32 Player_HandleRespawnFlag(PlayState* play, Player* player)
     return respawnFlag;
 }
 
+typedef struct
+{
+    Actor actor;
+    SkelAnime skelAnime;
+    Vec3s jointTable[17];
+    Vec3s morphTable[17];
+    s16 eyes;
+    s16 blinkTimer;
+    s16 mouth;
+    s32 action;
+    s32 drawConfig;
+} EnRu1;
+
+ASSERT_OFFSET(EnRu1, action, 0x254);
+ASSERT_OFFSET(EnRu1, drawConfig, 0x258);
+
+enum {
+    RUTO_SITTING = 27,
+    RUTO_CARRIED = 31,
+};
+
+static Actor* Door_SpawnRuto(PlayState* play, Vec3f pos, s16 yaw, int action)
+{
+    u16 params = BITMAP16_GET(gSave.info.eventsMisc, EV_OOT_INF_RUTO_ON_BLUE_SWITCH) ? 0x0206 :
+                 BITMAP16_GET(gSave.info.eventsMisc, EV_OOT_INF_RUTO_TOP_FLOOR) ? 0x0202 : 0x0203;
+    Actor* actor = Actor_Spawn(&play->actorCtx, play, ACTOR_EN_RU1, pos.x, pos.y, pos.z, 0, yaw, 0, params);
+    if (!actor || actor->init || !actor->update)
+        return NULL;
+
+    EnRu1* ruto = (EnRu1*)actor;
+    u32 segment = gSegments[6];
+    Actor_SetObjectDependency(play, actor);
+    Animation_PlayLoop(&ruto->skelAnime, (AnimationHeader*)gRutoChildSittingAnim);
+    gSegments[6] = segment;
+    ruto->action = action;
+    ruto->drawConfig = 1;
+    actor->flags &= ~(ACTOR_FLAG_ATTENTION_ENABLED | ACTOR_FLAG_FRIENDLY);
+    return actor;
+}
+
+static void Door_CheckRutoPickup(PlayState* play)
+{
+    int room = play->roomCtx.curRoom.num;
+    if (room < 0 || play->roomCtx.status || play->numActorEntries)
+        return;
+    sRutoRoom = room;
+    if (!Config_Flag(CFG_PRESET_JABU_RUTO) || !Config_Flag(CFG_ER_DOORS_MIX_ROOMS) ||
+        gSaveContext.gameMode != GAMEMODE_NORMAL)
+        return;
+    Vec3f pos;
+    s16 yaw;
+    if (room == 6 && !Flags_GetClear(play, room))
+    {
+        pos = (Vec3f){ -1100.f, -1025.f, -3400.f };
+        yaw = 0x4000;
+    }
+    else if (room == 7 && !Config_IsMq(MQ_JABU_JABU))
+    {
+        pos = (Vec3f){ 0.f, -340.f, -4100.f };
+        yaw = 0;
+    }
+    else
+        return;
+
+    int home = Door_RoomHome(play);
+    if (home == DUNGEONID_TEMPLE_STONE_TOWER_INVERTED)
+        home = DUNGEONID_TEMPLE_STONE_TOWER;
+    if (home < 0 || home >= 32 || (gComboConfig.preCompleted & (1u << home)) ||
+        !comboHasSoulOot(GI_OOT_SOUL_NPC_RUTO))
+        return;
+    for (Actor* actor = play->actorCtx.actors[ACTORCAT_NPC].first; actor; actor = actor->next)
+    {
+        if (actor->id != ACTOR_EN_RU1)
+            continue;
+        if (actor->init)
+        {
+            sRutoRoom = -1;
+            return;
+        }
+        if (actor->update)
+            return;
+    }
+    Door_SpawnRuto(play, pos, yaw, RUTO_SITTING);
+}
+
+static void Door_RestoreRuto(PlayState* play, Player* player)
+{
+    gSharedCustomSave.storedRuto = 0;
+    Actor* ruto = Door_SpawnRuto(play, player->actor.world.pos, player->actor.shape.rot.y, RUTO_CARRIED);
+    if (ruto != NULL)
+    {
+        ruto->room = player->actor.room;
+        ruto->parent = &player->actor;
+        player->actor.child = ruto;
+
+        player->heldActor = ruto;
+        player->interactRangeActor = ruto;
+        player->gi = GI_NONE;
+        player->unk_3BC.y = ruto->shape.rot.y - player->actor.shape.rot.y;
+        player->stateFlags1 |= PLAYER_ACTOR_STATE_HOLD_ITEM;
+
+        void (*startCarry)(Player*, PlayState*) = OverlayAddr(0x80833710);
+        startCarry(player, play);
+    }
+}
+
 void Player_AfterInit(PlayState* play)
 {
     /* Displaced code: */
@@ -1906,24 +2373,255 @@ void Player_AfterInit(PlayState* play)
     Player* player = GET_PLAYER(play);
 
     Player_ResetKamaroMaskStateOoT(player);
-    GiantMaskOot_Reset(play, player);
-    FierceDeityOot_Reset(play, player);
-    TransformOot_AfterPlayerInit(play, player);
+    GiantMaskOot_Reset(play, player); /* Fork: Giant's Mask (OoT) */
+    OotForm_Init(play, player);
+    sRutoRoom = -1;
 
     Player_SetLastSafePos(play, player);
     gPlayerLastSafeExists = 0;
+
+    if (Config_Flag(CFG_ER_DOORS) && player->actor.draw && gSaveContext.gameMode == GAMEMODE_NORMAL)
+    {
+        if (play->sceneId == SCE_OOT_INSIDE_JABU_JABU && gSharedCustomSave.storedRuto && OotPlayerForm() == ITEM_NONE)
+            Door_RestoreRuto(play, player);
+        if (gSharedCustomSave.heldStick && !player->heldActor && OotPlayerForm() == ITEM_NONE)
+        {
+            void (*initItem)(PlayState*, Player*, s8) = OverlayAddr(0x80831a04);
+            player->nextModelGroup = Player_ActionToModelGroup(player, PLAYER_IA_DEKU_STICK);
+            player->heldItemId = ITEM_OOT_STICK;
+            initItem(play, player, PLAYER_IA_DEKU_STICK);
+            player->unk_860 = gSharedCustomSave.stickTimer;
+        }
+        gSharedCustomSave.heldStick = 0;
+        gSharedCustomSave.stickTimer = 0;
+    }
 }
 
 PATCH_CALL(0x808452cc, Player_AfterInit);
 
+s16 Player_MmAtan2S(f32 x, f32 y)
+{
+    f32 ax = fabsf(x);
+    f32 ay = fabsf(y);
+    f32 minor;
+
+    if (ax >= ay)
+    {
+        if (ax == 0.f)
+            return 0;
+        minor = (s32)((ay / ax) * 1024.f);
+        return Math_Atan2S(x < 0.f ? -1024.f : 1024.f, y < 0.f ? -minor : minor);
+    }
+
+    minor = (s32)((ax / ay) * 1024.f);
+    return Math_Atan2S(x < 0.f ? -minor : minor, y < 0.f ? -1024.f : 1024.f);
+}
+
+static void Player_FormShapeYaw(Player* player, PlayState* play)
+{
+    s16 previous = player->actor.shape.rot.y;
+    if (!(player->stateFlags2 & (PLAYER_STATE2_5 | PLAYER_STATE2_6)))
+    {
+        Actor* focus = player->focusActor;
+        if (focus && (play->actorCtx.targetCtx.unk_4B || player->actor.category != ACTORCAT_PLAYER))
+        {
+            u8 form = player == GET_PLAYER(play) ? OotPlayerForm() : ITEM_NONE;
+            int mmYaw = form == ITEM_OOT_FORM_ZORA;
+            if (!mmYaw && form != ITEM_NONE && Config_Flag(CFG_OOT_AIR_PHYSICS_MM))
+            {
+                FormCombatActor* combat = OotForm_CombatActor(play);
+                mmYaw = !(player->actor.bgCheckFlags & BGCHECKFLAG_GROUND) ||
+                    (combat && combat->meleeRootMotion == FORM_ROOT_MOTION_MM);
+            }
+            s16 target = mmYaw ?
+                Player_MmAtan2S(focus->focus.pos.z - player->actor.world.pos.z,
+                                focus->focus.pos.x - player->actor.world.pos.x) :
+                Math_Vec3f_Yaw(&player->actor.world.pos, &focus->focus.pos);
+            Math_ScaledStepToS(&player->actor.shape.rot.y, target, 4000);
+        }
+        else if (player->stateFlags1 & PLAYER_STATE1_PARALLEL)
+            Math_ScaledStepToS(&player->actor.shape.rot.y, player->parallelYaw, 4000);
+    }
+    else if (!(player->stateFlags2 & PLAYER_STATE2_6))
+        Math_ScaledStepToS(&player->actor.shape.rot.y, player->yaw, 2000);
+    player->unk_87C = player->actor.shape.rot.y - previous;
+}
+
+PATCH_FUNC(0x808349b4, Player_FormShapeYaw);
+
+static void Player_FormFinishAnimMovement(Player* player)
+{
+    SkelAnime* skel = &player->skelAnime;
+    if (!skel->moveFlags)
+        return;
+    FormCombatActor* combat = gPlay && player == GET_PLAYER(gPlay) ? OotForm_CombatActor(gPlay) : NULL;
+    if (!combat || combat->meleeRootMotion != FORM_ROOT_MOTION_MM)
+        player->actor.shape.rot.y += skel->jointTable[1].y;
+    skel->jointTable[1].y = 0;
+    skel->jointTable[0].x = skel->baseTransl.x;
+    skel->jointTable[0].z = skel->baseTransl.z;
+    if (skel->moveFlags & 8)
+    {
+        if (skel->moveFlags & 2)
+            skel->jointTable[0].y = skel->prevTransl.y;
+    }
+    else
+        skel->jointTable[0].y = skel->baseTransl.y;
+    skel->prevTransl = skel->baseTransl;
+    skel->prevRot = player->actor.shape.rot.y;
+    skel->moveFlags = 0;
+}
+
+PATCH_FUNC(0x80830d94, Player_FormFinishAnimMovement);
+
+static void Player_FormControlStickData(f32* magnitude, s16* angle, Input* input, Player* player)
+{
+    if (player != GET_PLAYER(gPlay) || OotPlayerForm() != ITEM_OOT_FORM_ZORA ||
+        !((s32 (*)(Player*))OverlayAddr(0x80831c24))(player))
+    {
+        ((void (*)(f32*, s16*, Input*))0x80063b74)(magnitude, angle, input);
+        return;
+    }
+
+    f32 x = input->rel.stick_x;
+    f32 y = input->rel.stick_y;
+    f32 length = sqrtf(x * x + y * y);
+    *magnitude = length < 8.f ? 0.f : MIN(length, 60.f);
+    *angle = length > 0.f ? Player_MmAtan2S(input->cur.stick_y, -input->cur.stick_x) : 0;
+}
+PATCH_CALL(0x80831180, Player_FormControlStickData);
+
+s8 OotForm_GetAirStickDirection(Player* player, PlayState* play)
+{
+    if (player != GET_PLAYER(play) || OotPlayerForm() == ITEM_NONE || !Config_Flag(CFG_OOT_AIR_PHYSICS_MM))
+        return player->controlStickDirections[player->controlStickDataIndex];
+
+    const Input* input = *(Input**)OverlayAddr(0x80856734);
+    f32 x = input->rel.stick_x;
+    f32 y = input->rel.stick_y;
+    if (sqrtf(x * x + y * y) < 55.f)
+        return -1;
+
+    s16 yaw = Player_MmAtan2S(input->cur.stick_y, -input->cur.stick_x) +
+        Camera_GetInputDirYaw(GET_ACTIVE_CAM(play));
+    return ((u16)((s16)(yaw - player->actor.shape.rot.y) + 0x2000)) >> 14;
+}
+
+static int Player_UseMmAirMovement(Player* player, u8 form)
+{
+    if (form == ITEM_OOT_FORM_ZORA &&
+        ((player->stateFlags2 & PLAYER_STATE2_19) || player->actionFunc == OverlayAddr(0x80842ba8)))
+        return 1;
+    return Config_Flag(CFG_OOT_AIR_PHYSICS_MM);
+}
+
+s32 OotForm_GetAirMovement(Player* player, f32* speedTarget, s16* yawTarget, PlayState* play)
+{
+    u8 form = player == GET_PLAYER(play) ? OotPlayerForm() : ITEM_NONE;
+
+    if (form == ITEM_NONE || !Player_UseMmAirMovement(player, form) ||
+        (player->actor.bgCheckFlags & BGCHECKFLAG_GROUND))
+        return ((s32 (*)(Player*, f32*, s16*, f32, PlayState*))OverlayAddr(0x80835338))(
+            player, speedTarget, yawTarget, 0.f, play);
+
+    *speedTarget = 0.f;
+    if (!player->unk_6ad && !play->transitionTrigger && !play->transitionMode &&
+        !(player->stateFlags1 & PLAYER_STATE1_0))
+    {
+        const Input* input = *(Input**)OverlayAddr(0x80856734);
+        f32 x = input->rel.stick_x;
+        f32 y = input->rel.stick_y;
+        f32 magnitude = sqrtf(x * x + y * y);
+
+        magnitude = MIN(magnitude, 60.f);
+        if (magnitude >= 8.f)
+        {
+            f32 floorPitchInfluence = Math_SinS(player->floorPitch);
+            f32 speedCap = player->unk_880;
+
+            *speedTarget = magnitude * 0.8f;
+            if (form == ITEM_OOT_FORM_FIERCE_DEITY)
+                *speedTarget *= 1.5f;
+            if (player->unk_6c4 != 0.f)
+            {
+                speedCap -= player->unk_6c4 * (player->focusActor ? 0.002f : 0.008f);
+                speedCap = MAX(speedCap, 2.f);
+            }
+            *speedTarget = (*speedTarget * 0.14f) -
+                (8.f * floorPitchInfluence * floorPitchInfluence);
+            *speedTarget = CLAMP(*speedTarget, 0.f, speedCap);
+            *yawTarget = Player_MmAtan2S(input->cur.stick_y, -input->cur.stick_x) +
+                Camera_GetInputDirYaw(GET_ACTIVE_CAM(play));
+            return 1;
+        }
+    }
+
+    *yawTarget = player->actor.shape.rot.y;
+    if (player->focusActor)
+    {
+        if (play->actorCtx.targetCtx.unk_4B && !(player->stateFlags2 & PLAYER_STATE2_6))
+            *yawTarget = Player_MmAtan2S(
+                player->focusActor->focus.pos.z - player->actor.world.pos.z,
+                player->focusActor->focus.pos.x - player->actor.world.pos.x);
+    }
+    else if (player->stateFlags1 & (PLAYER_STATE1_FRIENDLY_ACTOR_FOCUS |
+                                   PLAYER_STATE1_PARALLEL | PLAYER_STATE1_LOCK_ON_FORCED_TO_RELEASE))
+    {
+        *yawTarget = player->parallelYaw;
+    }
+    return 0;
+}
+
 void Player_CapSpeedXZ(Player* this, f32* speedTarget, s16* yawTarget)
 {
-    s16 yawDiff = this->yaw - *yawTarget;
+    if (this == GET_PLAYER(gPlay) && (OotForm_GoronRolling() || OotForm_ZoraSwimming()))
+        return;
 
-    f32 step = 1.0f;
+    u8 form = this == GET_PLAYER(gPlay) ? OotPlayerForm() : ITEM_NONE;
+    int deku = form == ITEM_OOT_FORM_DEKU;
+    int dekuAir = deku && this->actionFunc == OverlayAddr(0x808421c8);
+    int mmAir = Player_UseMmAirMovement(this, form);
+    int directionalJump = this->stateFlags2 & PLAYER_STATE2_19;
+    int dekuSideHop = deku && directionalJump &&
+        (this->av1.actionVar1 == 1 || this->av1.actionVar1 == 3);
+    s16 targetYaw = *yawTarget;
+
+    if (mmAir && form != ITEM_NONE)
+    {
+        OotForm_GetAirMovement(this, speedTarget, &targetYaw, gPlay);
+        if (yawTarget == &this->yaw)
+            targetYaw = this->yaw;
+    }
+
+    if (dekuAir && mmAir && !((s32 (*)(Player*))OverlayAddr(0x80831c60))(this))
+        this->stateFlags2 |= PLAYER_STATE2_5;
+
+    if (dekuAir && (mmAir || dekuSideHop) &&
+        this->actor.velocity.y < 0.f && this->actor.depthInWater > 0.f &&
+        gOotFormRemainingHops && gSave.info.playerData.health &&
+        (!this->talkActor || !(this->talkActor->flags & ACTOR_FLAG_TALK_OFFER_AUTO_ACCEPTED)))
+    {
+        FormCombatActor* combat = OotForm_CombatActor(gPlay);
+        if (combat && combat->actor.update && combat->waterHop)
+            combat->waterHop(&combat->actor, gPlay, this, &gOotFormRemainingHops);
+    }
+
+    if (directionalJump && (!mmAir || form == ITEM_NONE) && !(dekuSideHop && gOotFormWaterHopActive))
+        return;
+    if (dekuAir && !mmAir && dekuSideHop &&
+        !(this->stateFlags1 & (PLAYER_STATE1_HOSTILE_LOCK_ON | PLAYER_STATE1_FRIENDLY_ACTOR_FOCUS |
+                               PLAYER_STATE1_PARALLEL | PLAYER_STATE1_LOCK_ON_FORCED_TO_RELEASE)))
+        this->stateFlags2 |= PLAYER_STATE2_5;
+
+    int dekuMmAir = dekuAir && mmAir;
+    f32 step = dekuMmAir ? 2.0f : 1.0f;
+    f32 acceleration = dekuMmAir ? 0.2f : 0.05f;
     f32 stepInverse = 0.1f;
+    s16 turnStep = dekuMmAir ? 400 : 200;
+    if (dekuMmAir)
+        *speedTarget *= 0.5f;
 
-    if (Config_Flag(CFG_OOT_AIR_PHYSICS_MM))
+    if (mmAir)
     {
         if ((this->unk_880 * 1.5f) < fabsf(this->speedXZ)) {
             step *= 4.0f;
@@ -1935,17 +2633,31 @@ void Player_CapSpeedXZ(Player* this, f32* speedTarget, s16* yawTarget)
         this->speedXZ = CLAMP(this->speedXZ, -(R_RUN_SPEED_LIMIT / 100.0f), (R_RUN_SPEED_LIMIT / 100.0f));
     }
 
+    s16 yawDiff = this->yaw - targetYaw;
     if (ABS(yawDiff) > 0x6000)
     {
         if (Math_StepToF(&this->speedXZ, 0.0f, step))
         {
-            this->yaw = *yawTarget;
+            this->yaw = targetYaw;
         }
     }
     else
     {
-        Math_AsymStepToF(&this->speedXZ, *speedTarget, 0.05f, stepInverse);
-        Math_ScaledStepToS(&this->yaw, *yawTarget, 200);
+        Math_AsymStepToF(&this->speedXZ, *speedTarget, acceleration, stepInverse);
+        Math_ScaledStepToS(&this->yaw, targetYaw, turnStep);
+    }
+    if (deku && !mmAir && gOotFormWaterHopActive && !directionalJump && !this->focusActor)
+        this->actor.shape.rot.y = this->yaw;
+    if (sDekuSideHopLedgeCheck == DEKU_SIDE_HOP_LEDGE_CHECK &&
+        deku && directionalJump && (this->stateFlags2 & PLAYER_STATE2_19) &&
+        gOotFormWaterHopActive && gOotFormRemainingHops &&
+        this->actionFunc == OverlayAddr(0x808421c8) &&
+        this->actor.velocity.y < 0.f && this->av2.actionVar2 < 0 &&
+        (this->actor.bgCheckFlags & BGCHECKFLAG_PLAYER_WALL_INTERACT) &&
+        this->ledgeClimbType >= 2 && this->speedXZ > 0.f)
+    {
+        this->stateFlags2 &= ~PLAYER_STATE2_19;
+        sDekuSideHopLedgeCheck = DEKU_SIDE_HOP_LEDGE_RESTORE;
     }
 }
 

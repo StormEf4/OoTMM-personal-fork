@@ -1,5 +1,5 @@
 #include <combo.h>
-#include <combo/enemy_gold.h>
+#include <combo/enemy_gold_skulltula.h>
 #include <combo/enemy_native.h>
 #include <combo/enemy_soul_preview.h>
 
@@ -9,7 +9,8 @@
 #define POE_SISTER_ID 0x1e8
 #endif
 
-typedef struct {
+typedef struct
+{
     Actor actor;
     EnemyFamily wave;
     u8 phase, spawned, delay;
@@ -52,7 +53,7 @@ static void encounterUpdate(Actor* actor, PlayState* play)
                 pos.x += 50.f * Math_SinS(yaw);
                 pos.z += 50.f * Math_CosS(yaw);
             }
-            if (!comboEnemyGoldIsTarget(actor) && !comboEnemyFindFloor(play, actor, &pos, 30.f, 50, 0))
+            if (!comboEnemyGoldSkulltulaIsTarget(actor) && !comboEnemyFindFloor(play, actor, &pos, 30.f, 50, 0))
                 comboEnemyFindFloor(play, actor, &pos, 30.f, 150, 0);
             ActorEntry entry = { .id = POE_SISTER_ID, .params = forms[encounter->phase][i],
                 .pos = { pos.x, pos.y, pos.z } };

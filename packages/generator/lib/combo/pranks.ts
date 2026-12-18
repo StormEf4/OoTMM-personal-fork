@@ -1,9 +1,11 @@
 /*
  * Fork: Host Pranks (Custom > Versus > "Host Pranks").
  *
- * The pranks are a module built like an overlay (src/common/ovl/actors/
- * Custom_Pranks/pranks.c) that the payload loads when PRANKS_INFO says where
- * it is. Seeds without pranks get neither the module nor its hooks.
+ * The pranks are in the Versus module, built like an overlay
+ * (src/common/ovl/actors/Custom_Pranks/), with the Rupee Sabotage Shop and the
+ * Fairy Companion cosmetic. Every seed has the module, and PRANKS_INFO says
+ * where it is; the payload loads it only when one of them is on. Seeds without
+ * pranks don't get the pranks' sound and sky hooks (patch group CUSTOM_PRANKS).
  * See docs/custom/pranks.md.
  */
 import type { Game } from '@ootmm/data';

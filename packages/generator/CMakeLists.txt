@@ -176,20 +176,13 @@ function(build game)
   file(GLOB_RECURSE SOURCES_OVL "src/${game}/ovl/*.c" "src/common/ovl/*.c")
   list(REMOVE_ITEM SOURCES ${SOURCES_OVL})
   list(REMOVE_ITEM SOURCES ${NATIVE_PORT_SOURCES})
-  # These handwritten ports are included by their generated overlay wrappers.
-  # Compile each only into its overlay, never into the resident payload as well.
-  if(game STREQUAL "mm")
-    foreach(port stalfos lizalfos moblin skull_kid)
-      list(REMOVE_ITEM SOURCES "${CMAKE_SOURCE_DIR}/src/mm/enemy_ports/${port}.c")
-    endforeach()
-  else()
-    list(REMOVE_ITEM SOURCES "${CMAKE_SOURCE_DIR}/src/oot/enemy_ports/garo.c")
-  endif()
-
   add_executable(${game} ${SOURCES} ${OVL_OBJECTS})
-  # Main-payload functions/data can be stripped individually. The linker script
-  # keeps patch/export roots and every separately loaded overlay intact.
   target_compile_options(${game} PRIVATE "-ffunction-sections" "-fdata-sections")
+  # Fork: smaller game code (the payload), same behavior. These only trade a little speed for size:
+  # switches become compare chains, prologues are not shrink-wrapped, small functions are not inlined
+  # or split. Only the payload: overlays keep their sizes, so the enemy memory facts stay the same.
+  # MM went from 1,064 to 5,256 bytes free. See docs/custom/code-space.md.
+  target_compile_options(${game} PRIVATE "$<$<COMPILE_LANGUAGE:C>:-fno-jump-tables;-fno-shrink-wrap;-fno-inline-small-functions;-fno-partial-inlining>")
   target_link_options(${game} PRIVATE "-Wl,--gc-sections")
   set_target_properties(${game} PROPERTIES LINK_DEPENDS "${ldscript}")
   add_dependencies(${game} ldscript_${game})
@@ -200,30 +193,30 @@ function(build game)
 
   # Extract main sections
   set(game_payload "${CMAKE_BINARY_DIR}/${game}_payload.bin")
+  set(game_item_names "${CMAKE_BINARY_DIR}/${game}_item_names.bin")
   set(game_patch "${CMAKE_BINARY_DIR}/${game}_patch.bin")
   set(game_symbols_name "${CMAKE_BINARY_DIR}/${game}_symbols_name.bin")
   set(game_symbols_addr "${CMAKE_BINARY_DIR}/${game}_symbols_addr.bin")
-  set(game_item_names "${CMAKE_BINARY_DIR}/${game}_item_names.bin") # Fork: item names ROM file
   add_custom_command(
     OUTPUT
       "${game_payload}"
+      "${game_item_names}"
       "${game_patch}"
       "${game_symbols_name}"
       "${game_symbols_addr}"
-      "${game_item_names}"
     COMMAND "${ARCH}-objcopy" --only-section=.text -O binary "$<TARGET_FILE:${game}>" ${game_payload}
+    COMMAND "${ARCH}-objcopy" --only-section=.item_names -O binary "$<TARGET_FILE:${game}>" ${game_item_names}
     COMMAND "${ARCH}-objcopy" --only-section=.patch -O binary "$<TARGET_FILE:${game}>" ${game_patch}
     COMMAND "${ARCH}-objcopy" --only-section=.symbols_name -O binary "$<TARGET_FILE:${game}>" ${game_symbols_name}
     COMMAND "${ARCH}-objcopy" --only-section=.symbols_addr -O binary "$<TARGET_FILE:${game}>" ${game_symbols_addr}
-    COMMAND "${ARCH}-objcopy" --only-section=.item_names -O binary "$<TARGET_FILE:${game}>" ${game_item_names}
     DEPENDS ${game}
     COMMENT "Extracting sections for ${game}"
     VERBATIM
   )
   add_custom_target(
-    ${game}_sections ALL DEPENDS "${game_payload}" "${game_patch}" "${game_symbols_name}" "${game_symbols_addr}" "${game_item_names}"
+    ${game}_sections ALL DEPENDS "${game_item_names}" "${game_payload}" "${game_patch}" "${game_symbols_name}" "${game_symbols_addr}"
   )
-  install(FILES ${game_payload} ${game_patch} ${game_symbols_name} ${game_symbols_addr} ${game_item_names} DESTINATION "bin")
+  install(FILES ${game_item_names} ${game_payload} ${game_patch} ${game_symbols_name} ${game_symbols_addr} DESTINATION "bin")
 
   # Extract overlays
   foreach(ovl ${OVL_NAMES})

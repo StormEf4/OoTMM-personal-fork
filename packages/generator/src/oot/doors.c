@@ -1,8 +1,10 @@
 #include <combo.h>
 #include <combo/dungeon.h>
 #include <combo/config.h>
+#include <combo/entrance.h>
 #include <combo/actor.h>
 #include <combo/oot/actors/En_Door.h>
+#include <combo/oot/actors/Door_Shutter.h>
 
 #define DOOR_NONE       0
 #define DOOR_SMALL_KEY  1
@@ -42,6 +44,12 @@ int comboDoorIsUnlocked(PlayState* play, Actor* actor)
 
     sceneId = play->sceneId;
     type = doorType(play, actor);
+    if (type == DOOR_SMALL_KEY)
+    {
+        int unlocked = Door_HomeUnlocked(play, actor);
+        if (unlocked >= 0)
+            return unlocked;
+    }
     flag = actor->params & 0x3f;
 
     /* Fire temple 1st door */
@@ -51,6 +59,13 @@ int comboDoorIsUnlocked(PlayState* play, Actor* actor)
     /* Water temple water raise door */
     if (sceneId == SCE_OOT_TEMPLE_WATER && flag == 0x15 && !(Config_IsMq(MQ_TEMPLE_WATER)))
         return 1;
+
+    if (type == DOOR_BOSS_KEY && Config_Flag(CFG_ER_DOORS_MIX_ROOMS))
+    {
+        int requirement = Door_SceneBossRequirement();
+        if (requirement >= 0)
+            return requirement;
+    }
 
     if (type == DOOR_BOSS_KEY)
     {
@@ -71,4 +86,50 @@ int comboDoorIsUnlocked(PlayState* play, Actor* actor)
         return 1;
 
     return Flags_GetSwitch(play, flag);
+}
+
+int DoorShutter_ShouldCheckSwitch(DoorShutter* door)
+{
+    Actor* actor = &door->dyna.actor;
+
+    /* Type 7 uses a room clear on side 0 and a switch on side 1. A shuffled
+     * entrance can reach the clear side without ever setting that switch. */
+    if (door->doorType == 7)
+    {
+        TransitionActorEntry* entry = &gPlay->transiActorCtx.list[GET_TRANSITION_ACTOR_INDEX(actor)];
+        return actor->room != entry->sides[0].room;
+    }
+    return door->doorType > 1;
+}
+
+void DoorShutter_DrawLock(PlayState* play, DoorShutter* door, int type)
+{
+    if (type == 0)
+    {
+        switch (door->gfxType)
+        {
+        case 0:
+        case 1:
+        case 8:
+            Door_DrawShutterLock(play, door->unlockTimer, 4000.f, 5500.f, 5500.f, 500.f);
+            return;
+        case 2:
+            Door_DrawShutterLock(play, door->unlockTimer, 10000.f, 11000.f, 11000.f, 500.f);
+            return;
+        case 3:
+        {
+            Actor* actor = &door->dyna.actor;
+            s16 yaw = Math_Vec3f_Yaw(&play->view.eye, &actor->world.pos);
+            if (ABS((s16)(actor->shape.rot.y - yaw)) < 0x4000)
+                Matrix_RotateY(M_PI, MTXMODE_APPLY);
+            Matrix_Scale(10.f, 10.f, 10.f, MTXMODE_APPLY);
+            Door_DrawShutterLock(play, door->unlockTimer, 6000.f, 6000.f, 0.f, 500.f);
+            return;
+        }
+        case 16:
+            Door_DrawShutterLock(play, door->unlockTimer, 4000.f, 5000.f, 5000.f, 500.f);
+            return;
+        }
+    }
+    Actor_DrawDoorLock(play, door->unlockTimer, type);
 }
