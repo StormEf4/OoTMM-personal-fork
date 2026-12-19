@@ -381,7 +381,8 @@ for (let i = 0; i < CONFVARS.length; ++i) {
   CONFVARS_VALUES[CONFVARS[i]] = i;
 }
 
-/* Custom fork settings: each boolean and enum value gets its own flag (CFG_CUSTOM_...) */
+/* Custom fork settings: each boolean and enum value gets its own flag (CFG_CUSTOM_...), unless it has
+ * `confvar: false` (the Chaos page's switches, which the game reads from the ChaosConfig file instead) */
 function customConfvarName(...parts: string[]) {
   return ['CUSTOM', ...parts].map(p => p.replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/[^A-Za-z0-9]+/g, '_').toUpperCase()).join('_');
 }
@@ -389,6 +390,7 @@ function customConfvarName(...parts: string[]) {
 export function customConfvars(settings: Settings): string[] {
   const result: string[] = [];
   for (const s of CUSTOM_SETTINGS as ReadonlyArray<any>) {
+    if (s.confvar === false) continue;
     const value = (settings as any)[s.key];
     if (s.type === 'boolean' && value) {
       result.push(customConfvarName(s.key));
@@ -403,7 +405,8 @@ export function customConfvars(settings: Settings): string[] {
  * of names, because upstream's list can repeat a name (and then a custom flag would share its bit). */
 let nextCustomConfvar = CONFVARS.length;
 for (const s of CUSTOM_SETTINGS as ReadonlyArray<any>) {
-  const names = s.type === 'boolean' ? [customConfvarName(s.key)]
+  const names = s.confvar === false ? []
+    : s.type === 'boolean' ? [customConfvarName(s.key)]
     : s.type === 'enum' ? s.values.map((v: { value: string }) => customConfvarName(s.key, v.value))
     : [];
   for (const name of names) {

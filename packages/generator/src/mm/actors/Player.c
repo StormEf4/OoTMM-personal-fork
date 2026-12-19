@@ -21,6 +21,7 @@
 #include <combo/mm/adultmask.h>
 #include <combo/mm/giant_mask.h>
 #include "combo/age.h"
+#include <combo/chaos.h>
 
 void ArrowCycle_Handle(Player* link, PlayState* play);
 
@@ -1596,7 +1597,8 @@ static Color_RGB8 sGauntletColors[] = {
 static Vec3s sHoverBootsRot = { 0, 0, 0 };
 static s32 sHoverBootCircleAlpha = 255;
 
-static Color_RGB8 sTunicColors[4] = {
+/* Fork: not static, Chaos Mode's Rainbow Tunic changes it while Link is drawn */
+Color_RGB8 sTunicColors[4] = {
     { 30, 105, 27 }, /* PLAYER_TUNIC_NONE (default in MM) */
     { 30, 105, 27 }, /* PLAYER_TUNIC_KOKIRI (will not be used) */
     { 100, 20, 0 },  /* PLAYER_TUNIC_GORON */
@@ -2042,6 +2044,11 @@ static int Player_IsCustomSlingshotZTargetAiming(PlayState* play, Player* player
 int Player_OverrideLimbWrapper(PlayState* play, s32 limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot, void* unk)
 {
     Player* player = GET_PLAYER(play);
+
+    /* Fork: Chaos Mode's Big Head Mode */
+    if (limbIndex == PLAYER_LIMB_HEAD && gChaosInfo.bigHead)
+        Chaos_BigHead(pos);
+
     if (Player_IsUsingCustomSlingshot(player) &&
             sPlayerOverrideLimb == Player_OverrideLimbDrawGameplayFirstPerson)
     {

@@ -20,6 +20,7 @@
 #include <combo/oot/giant_mask.h>
 #include <actors/Custom_En_Bom/Custom_En_Bom.h>
 #include <combo/inventory.h>
+#include <combo/chaos.h>
 
 s16 Camera_GetInputDirYaw(Camera* camera);
 
@@ -1480,6 +1481,10 @@ static void Player_OverrideCustom(PlayState* play, Player* this, int limb, Gfx**
 
 int Player_OverrideLimbDrawGameplayDefaultWrapper(PlayState* play, s32 limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot, Player* player)
 {
+    /* Fork: Chaos Mode's Big Head Mode */
+    if (limbIndex == PLAYER_LIMB_HEAD && gChaosInfo.bigHead)
+        Chaos_BigHead(pos);
+
     /* Forward */
     if (Player_OverrideLimbDrawGameplayDefault(play, limbIndex, dList, pos, rot, player))
         return 0;

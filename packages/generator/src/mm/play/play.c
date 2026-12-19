@@ -2,6 +2,7 @@
 #include <combo/enemy.h>
 #include <combo/enemy_room_models.h>
 #include <combo/audio.h>
+#include <combo/chaos.h>
 #include <combo/checks.h>
 #include <combo/config.h>
 #include <combo/context.h>
@@ -796,8 +797,10 @@ void Play_DrawMainWrapper(PlayState* play)
         return;
     }
     Picto_PrepareDraw();
+    Chaos_PreDraw(play); /* Fork: Chaos Mode, camera effects and its timer on screen */
 
     Play_DrawMain(play);
+    Chaos_PostDraw(play); /* Fork: Chaos Mode, over the whole picture */
 }
 
 PATCH_CALL(0x80168f48, Play_DrawMainWrapper);

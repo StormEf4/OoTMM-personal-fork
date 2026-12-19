@@ -12,6 +12,7 @@ import { RandomizerPatcherChecks } from './checks';
 import { toU8Buffer, toU16Buffer } from '../util';
 import { RandomizerPatcherXflags } from './xflags';
 import { patchCustomVersus } from './custom-versus';
+import { patchChaos } from './custom-chaos';
 import { patchElegyHints } from './elegy-hints';
 
 export function patchRandomizer(worldId: number, logic: LogicResult, settings: Settings, patchfile: Patchfile) {
@@ -25,6 +26,7 @@ export function patchRandomizer(worldId: number, logic: LogicResult, settings: S
 
   patchfile.addSymbolPatch('MULTI_WORLD_ID', toU8Buffer([worldId + 1]));
   patchCustomVersus(settings, patchfile); /* Fork: Custom > Versus */
+  patchChaos(settings, patchfile); /* Fork: Chaos Mode */
   patchElegyHints(worldId, logic, settings, patchfile); /* Fork: Elegy Statue Hints */
   patchfile.addNewFile({ vrom: 0xf0200000, data: bufConfig, compressed: true });
   patchfile.addNewFile({ vrom: 0xf0300000, data: bufStartingItems, compressed: false });
