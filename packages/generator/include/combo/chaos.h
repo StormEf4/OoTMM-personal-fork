@@ -18,8 +18,10 @@
 typedef struct PlayState PlayState;
 
 /* The effects, in the order of CHAOS_EFFECTS in
- * packages/generator/lib/combo/randomizer/custom-chaos.ts (bit i of
- * ChaosConfig.effects is effect i). Only add at the end. */
+ * packages/core/src/settings/custom.ts (bit i of ChaosConfig.effects and
+ * ChaosConfig.length[i] are effect i). Only add at the end; a new effect also
+ * needs its row there, which puts its switch and length on the app's Chaos
+ * page. */
 #define CHAOS_REVERSE_CONTROLS  0
 #define CHAOS_MIRROR_CONTROLS   1
 #define CHAOS_DRUNK_CONTROLS    2
@@ -61,9 +63,9 @@ typedef struct PlayState PlayState;
 /* Set by the generator (CHAOS_CONFIG, lib/combo/randomizer/custom-chaos.ts) */
 typedef struct
 {
-    u16 interval;   /* Seconds between two effects */
-    u16 duration;   /* Seconds a timed effect lasts */
-    u32 effects[2]; /* Bit i: effect i can be picked */
+    u32 effects[2];         /* Bit i: effect i can be picked (its switch on the Chaos page) */
+    u16 interval;           /* Seconds between two effects */
+    u16 length[CHAOS_MAX];  /* Seconds effect i lasts (0: it happens once) */
 }
 ChaosConfig;
 

@@ -17,17 +17,31 @@ across game switches (effects that were running end at the switch).
 
 ## Settings
 
+On Custom > General, the **Chaos Mode** card:
+
 | Setting | Key | Default | What it does |
 | --- | --- | --- | --- |
-| Chaos Mode | `chaosMode` | off | Turns it on. The card's title toggle |
+| Chaos Mode | `chaosMode` | off | Turns it on. The card's title toggle. Also shows the Chaos page |
 | Chaos Interval (seconds) | `chaosInterval` | 30 s (5 to 600) | How long the bar takes to fill |
-| Chaos Effect Duration (seconds) | `chaosDuration` | 45 s (5 to 600) | How long a timed effect lasts |
-| Chaos Effects | `chaosEffects` | All | Which effects can be picked (all, none, a list, or random like other sets) |
 
-The settings are in `packages/core/src/settings/custom.ts` (section `custom.general.chaos`). They are in the spoiler
-log's settings like other customs (the Effects set prints as `[object Object]` there, as the Sabotage Shop's set does).
-The generator (`lib/combo/randomizer/custom-chaos.ts`) writes them to the payload symbol `CHAOS_CONFIG`
-(`ChaosConfig` in `include/combo/chaos.h`: u16 interval, u16 duration, two u32 effect masks).
+On Custom > **Chaos** (Elijah's ask, 2026-12-19: a page only there while Chaos Mode is on, with every effect, a switch
+for each and its length): one card per kind of effect, one row per effect with its switch (on by default) and, for an
+effect that lasts a while, its length in seconds (its own default, 1 to 600; grayed out while the effect is off).
+Effects that happen once say "once". At the top: how many effects are on, All On, All Off and Default Lengths. With
+every effect off the page says Chaos Mode does nothing (the bar fills and nothing happens).
+
+Where it comes from: `CHAOS_EFFECTS` in `packages/core/src/settings/custom.ts`, one row per effect (key, name, group,
+description, `length` for one that lasts). `chaosEffectSettings` there turns each row into the settings
+`chaos<Key>` (switch) and `chaos<Key>Length` (number), with literal types so `settings.chaosGiantLinkLength` is
+typed. The switches have `confvar: false`, so they don't take config flags (`lib/combo/confvars.ts` skips them; the
+block holds 512 and 424 were used). The page is `custom.chaos` in `CUSTOM_CATEGORIES`, with a `cond` (a page with a
+`cond` only shows while it is true), and its cards are the `custom.chaos.*` groups in `CUSTOM_SECTIONS`. The app draws
+the rows with `packages/gui/src/app/components/custom/ChaosEffects.tsx` (wired in `GeneratorCustom.tsx`), so a new row
+in `CHAOS_EFFECTS` shows up on the page by itself.
+
+The settings are in the spoiler log's settings like other customs, only while Chaos Mode is on. The generator
+(`lib/combo/randomizer/custom-chaos.ts`) writes them to the payload symbol `CHAOS_CONFIG` (`ChaosConfig` in
+`include/combo/chaos.h`: two u32 effect masks, u16 interval, a u16 length per effect).
 
 ## How it plays
 
@@ -44,33 +58,33 @@ The generator (`lib/combo/randomizer/custom-chaos.ts`) writes them to the payloa
 
 ### Effects (36)
 
-Timed (last the Chaos Effect Duration):
+Timed (each lasts its own length, set on the Chaos page; default in brackets):
 
 | Effect | What it does |
 | --- | --- |
-| Reverse Controls | Stick up is down, left is right |
-| Mirror Controls | Stick left is right |
-| Drunk Controls | The stick drifts around its direction |
-| No B Button | B does nothing |
-| No Z-Targeting | Z does nothing |
-| Phantom Buttons | A, B, R or Z gets pressed every 1 to 2.5 s |
-| Moon Gravity | Falls 65% slower |
-| Heavy Gravity | Falls 2.5 times faster |
-| Gale Force Winds | Wind pushes Link, changing direction every 4 s |
-| Giant Link / Tiny Link / Paper Link | Link 2 times bigger / 0.4 times / flat. Normal size on ladders, in cutscenes and crawlspaces, and never while the Giant's Mask or a form has its own size |
-| Invincible | No damage (no blinking) |
-| Disco Fever | The lights cycle through colors |
-| Lights Out | Very dark |
-| Pea Soup Fog | Thick fog |
-| Fisheye / Tunnel Vision | Very wide / very narrow camera |
-| Upside Down | The camera turns over |
-| Drunk Camera | The camera sways and zooms |
-| No HUD | Hearts, buttons, map and magic hidden |
-| Hey! Listen! | Navi calls every few seconds (Tatl's chime in MM) |
-| Low Health Panic | The low health beep, nonstop |
-| Chaos Overdrive | The bar fills 3 times faster |
+| Reverse Controls (30 s) | Stick up is down, left is right |
+| Mirror Controls (30 s) | Stick left is right |
+| Drunk Controls (45 s) | The stick drifts around its direction |
+| No B Button (30 s) | B does nothing |
+| No Z-Targeting (45 s) | Z does nothing |
+| Phantom Buttons (30 s) | A, B, R or Z gets pressed every 1 to 2.5 s |
+| Moon Gravity (45 s) | Falls 65% slower |
+| Heavy Gravity (45 s) | Falls 2.5 times faster |
+| Gale Force Winds (30 s) | Wind pushes Link, changing direction every 4 s |
+| Giant Link / Tiny Link / Paper Link (60 s each) | Link 2 times bigger / 0.4 times / flat. Normal size on ladders, in cutscenes and crawlspaces, and never while the Giant's Mask or a form has its own size |
+| Invincible (30 s) | No damage (no blinking) |
+| Disco Fever (60 s) | The lights cycle through colors |
+| Lights Out (30 s) | Very dark |
+| Pea Soup Fog (45 s) | Thick fog |
+| Fisheye (45 s) / Tunnel Vision (30 s) | Very wide / very narrow camera |
+| Upside Down (20 s) | The camera turns over |
+| Drunk Camera (30 s) | The camera sways and zooms |
+| No HUD (60 s) | Hearts, buttons, map and magic hidden |
+| Hey! Listen! (30 s) | Navi calls every few seconds (Tatl's chime in MM) |
+| Low Health Panic (20 s) | The low health beep, nonstop |
+| Chaos Overdrive (30 s) | The bar fills 3 times faster |
 
-Once:
+Once (no length):
 
 | Effect | What it does |
 | --- | --- |
@@ -113,15 +127,22 @@ Once:
 
 ## Checked
 
-- Both games build with the app's compiler (`scripts/cloud-toolchain.sh`, `NODE_ENV=production`). MM payload 5,096
-  bytes free (160 less), OoT 177,776. The module grew from about 12 KB to about 21 KB; it is loaded into the fork's
+- Both games build with the app's compiler (`scripts/cloud-toolchain.sh`, `NODE_ENV=production`). MM payload 5,016
+  bytes free (240 less, 72 of them the per-effect lengths), OoT 177,712. The module grew from about 12 KB to about 21 KB; it is loaded into the fork's
   heap only when one of its features is on.
-- Seeds with the ROMs: all effects (interval 20, duration 40) and a list of 3 effects with Pranks and the Sabotage Shop;
-  `CHAOS_CONFIG` holds the right values in both games' payloads and the OoT hook is in place.
+- Seeds with the ROMs: all effects, and a list of 3 effects with Pranks and the Sabotage Shop (before the Chaos page);
+  then with the Chaos page: 3 effects switched off and 2 lengths changed, whose `CHAOS_CONFIG` bytes were found in both
+  games' payloads in the ROM, exactly as expected. The OoT hook is in place.
+- The Chaos page in the app (Playwright): it appears and goes away with Chaos Mode, a length grays out when its effect
+  is off, a change is saved in the app's settings, All Off shows the warning, All On and Default Lengths put things
+  back.
 - The update and pick code compiled natively with sanitizers (stubbed game structs) and run 36,000 frames in 4 setups
   with pauses, cutscenes, text boxes and scene changes: no errors, no effect twice, one per group, camera values in
-  range, health never below a quarter heart, everything back to normal after each effect.
-- `packages/logic/tests/custom/chaos.test.ts`: the header, the app's list and the generator's list match.
+  range, health never below a quarter heart, everything back to normal after each effect; with per-effect lengths
+  (1 to 600 s, and 0, which the module treats as 1 s), every timed effect lasted exactly its own length.
+- `packages/logic/tests/custom/chaos.test.ts`: the header, the module's names and kinds and `CHAOS_EFFECTS` match;
+  every effect has its switch (and its length when it lasts) on the Chaos page, which only shows while Chaos Mode is
+  on.
 - **Not played in game.** MM uses the same player and interface fields under its own names; Link's size with MM forms,
   the HUD alphas and the camera roll in MM are the parts most likely to need a fix after a first play.
 
@@ -134,10 +155,16 @@ Once:
 
 ## Adding an effect
 
+Elijah's rule (2026-12-19): every new effect also goes on the Chaos page, with its switch and, if it lasts, its length.
+The row in step 3 does that; the test fails without it.
+
 1. Add `CHAOS_<NAME>` before `CHAOS_MAX` in `include/combo/chaos.h` (at most 64).
 2. Add it to `kEffects` in the module's `chaos.c` (name, `F_TIMED` or `F_SAFE`, group) and do its work: timed effects
    in the functions `Chaos_Update` and `Chaos_Draw` call for running effects (`Chaos_Controls`, `Chaos_Physics`,
    `Chaos_Sounds`, `Chaos_EnvApply`, `Chaos_SizeApply`, `Chaos_View`...) and their undo in `Chaos_End`; once effects in
    `Chaos_Fire`, and any "can't do anything now" rule in `Chaos_CanPick`.
-3. Add it, same order, to `CHAOS_EFFECTS` in `lib/combo/randomizer/custom-chaos.ts` and to the `chaosEffects` values
-   in `custom.ts`. The test checks the three lists match.
+3. Add its row at the end of `CHAOS_EFFECTS` in `packages/core/src/settings/custom.ts`: same name as in `kEffects`,
+   a group of the Chaos page (`custom.chaos.*`, or a new group in `CUSTOM_SECTIONS`), a description, and `length` (its
+   default in seconds) exactly when it is `F_TIMED`. That adds its switch and length to the Chaos page and to the
+   generator. `packages/logic/tests/custom/chaos.test.ts` checks the header, the module and the table agree.
+4. Add it to the effect tables above and to the change log.

@@ -122,5 +122,5 @@ names byte for byte. Printing a name now uses about 544 bytes of the game thread
 - Compiler flags: the payload is `-Os` with `--gc-sections`, and since 2026-12-18 four size options ("Compiler size
   options" above). `-mno-check-zero-division` would change what a division by zero does, so it is not used.
 - New fork features should stay out of the payload when they can: the Versus module, loaded on demand (Host Pranks,
-  Sabotage Shop, Fairy Companion: `pranks.md`; Chaos Mode, 160 bytes of payload and about 8 KB of module: `chaos-mode.md`; a new feature there checks its own setting), an overlay actor (Elegy Statue Hints), textures in the custom keep (`fairy-cosmetics.md`), or a ROM
+  Sabotage Shop, Fairy Companion: `pranks.md`; Chaos Mode, 240 bytes of payload and about 8 KB of module: `chaos-mode.md`; a new feature there checks its own setting), an overlay actor (Elegy Statue Hints), textures in the custom keep (`fairy-cosmetics.md`), or a ROM
   file read by offset (the item names above, the Elegy hint table).
