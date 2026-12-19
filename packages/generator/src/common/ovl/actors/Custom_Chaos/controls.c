@@ -12,6 +12,9 @@
 #define LAG_FRAMES      (FPS / 2)
 #define STICKY_FRAMES   FPS
 #define STICK_DEAD      8               /* A stick this close to the middle is let go */
+#define STICK_RUN       50              /* A stick this far out: Link runs (Cruise Control) */
+
+#define SCREEN_W        320
 
 /* The four buttons Button Shuffle and A/B Swap move around */
 static const u16 kButtons[4] = { A_BUTTON, B_BUTTON, R_TRIG, Z_TRIG };
@@ -40,8 +43,42 @@ static struct
     u8          stickyLeft;
     u8          phantomLeft;
     u8          rollLeft;
+    u8          itchyLeft;
+    u8          stuckDir;       /* Stuck Direction: 0 up, 1 down, 2 left, 3 right */
+    s8          autoX;          /* Autopilot: where the stick points */
+    s8          autoY;
+    u8          autoLeft;
+    u8          tiredLeft;      /* I'm So Tired: frames to his next stop... */
+    u8          stopLeft;       /* ...frames he stays stopped... */
+    u8          awakeLeft;      /* ...or awake after a roll */
+    s8          cruiseX[2];     /* Cruise Control: the stick he ran with (cur, rel) */
+    s8          cruiseY[2];
+    u8          cruiseOn;
+    u8          flipLeft;       /* Kickflip: frames to the next backflip... */
+    u8          flipStep;       /* ...and how far into it (0: not doing one) */
+    u8          simonButton;    /* Simon Says: the button to press (kSimon) */
+    u8          simonDone;
 }
 sCtl;
+
+/* Simon Says' buttons, with their name and color on screen */
+typedef struct
+{
+    u16         button;
+    const char* name;
+    u32         color;
+}
+ChaosSimon;
+
+static const ChaosSimon kSimon[] = {
+    { A_BUTTON,     "A",        0x5a96ff },
+    { B_BUTTON,     "B",        0x64ff78 },
+    { Z_TRIG,       "Z",        0xd2d2d2 },
+    { R_TRIG,       "R",        0xd2d2d2 },
+    { L_CBUTTONS,   "C-Left",   0xffff32 },
+    { D_CBUTTONS,   "C-Down",   0xffff32 },
+    { R_CBUTTONS,   "C-Right",  0xffff32 },
+};
 
 static void Chaos_Buttons(Input* input, u16 mask)
 {
@@ -145,6 +182,32 @@ void ChaosCtl_Start(PlayState* play, int effect)
     case CHAOS_FORCED_Z:
         sCtl.zHeld = 0;
         break;
+    case CHAOS_ITCHY_TRIGGER:
+        sCtl.itchyLeft = FPS;
+        break;
+    case CHAOS_STUCK_DIRECTION:
+        sCtl.stuckDir = ChaosFx_Rand(4);
+        break;
+    case CHAOS_AUTOPILOT:
+        sCtl.autoLeft = 0;
+        break;
+    case CHAOS_SO_TIRED:
+        sCtl.tiredLeft = FPS;
+        sCtl.stopLeft = 0;
+        sCtl.awakeLeft = 0;
+        break;
+    case CHAOS_CRUISE_CONTROL:
+        sCtl.cruiseOn = 0;
+        break;
+    case CHAOS_KICKFLIP:
+        sCtl.flipLeft = FPS;
+        sCtl.flipStep = 0;
+        break;
+    case CHAOS_SIMON_SAYS:
+        sCtl.simonButton = ChaosFx_Rand(ARRAY_COUNT(kSimon));
+        sCtl.simonDone = 0;
+        PlaySound(SFX_HEY);
+        break;
     }
 }
 
@@ -156,6 +219,8 @@ void ChaosCtl_NewScene(void)
 {
     sCtl.lastFrame = 0;
     sCtl.stickyLeft = 0;
+    sCtl.cruiseOn = 0;
+    sCtl.flipStep = 0;
 }
 
 static void Chaos_Lag(Input* input, int fresh)
@@ -224,6 +289,218 @@ static void Chaos_Tank(PlayState* play, Player* link, Input* input)
     input->cur.stick_y = input->rel.stick_y;
 }
 
+/* The stick that points Link the way he faces, turned by `turn` (Tank Controls' way) */
+static void Chaos_StickToward(PlayState* play, Player* link, Input* input, s16 turn, f32 amount)
+{
+    Camera* camera;
+    s16 angle;
+
+    camera = Play_GetCamera(play, play->activeCamId);
+    angle = link->actor.shape.rot.y + turn - (camera ? Camera_GetCamDirYaw(camera) : 0);
+    input->rel.stick_x = Chaos_ClampS8(-amount * Math_SinS(angle));
+    input->rel.stick_y = Chaos_ClampS8(amount * Math_CosS(angle));
+    input->cur.stick_x = input->rel.stick_x;
+    input->cur.stick_y = input->rel.stick_y;
+}
+
+static void Chaos_SetStick(Input* input, s8 x, s8 y)
+{
+    input->cur.stick_x = input->rel.stick_x = x;
+    input->cur.stick_y = input->rel.stick_y = y;
+}
+
+static void Chaos_Press(Input* input, u16 button)
+{
+    input->cur.button |= button;
+    input->press.button |= button;
+}
+
+/* No Ocarina and No Masks: the C buttons holding one do nothing */
+static int Chaos_IsMask(u8 item)
+{
+#if defined(GAME_OOT)
+    return (item >= ITEM_OOT_KEATON_MASK && item <= ITEM_OOT_MASK_OF_TRUTH) || (item >= ITEM_OOT_MASK_BLAST && item <= ITEM_OOT_MASK_KAMARO);
+#else
+    return (item >= ITEM_MM_MASK_TRUTH && item <= ITEM_MM_MASK_SCENTS) || (item >= ITEM_MM_MASK_GERUDO && item <= ITEM_MM_MASK_SPOOKY);
+#endif
+}
+
+static int Chaos_IsOcarina(u8 item)
+{
+#if defined(GAME_OOT)
+    return item == ITEM_OOT_OCARINA_FAIRY || item == ITEM_OOT_OCARINA_TIME;
+#else
+    return item == ITEM_MM_OCARINA_OF_TIME || item == ITEM_MM_OCARINA_FAIRY;
+#endif
+}
+
+static void Chaos_BlockItems(Input* input)
+{
+    static const u16 kC[3] = { L_CBUTTONS, D_CBUTTONS, R_CBUTTONS };
+    u8 item;
+
+    for (int c = 1; c <= 3; ++c)
+    {
+        item = ChaosWorld_CItem(c);
+        if ((ChaosFx_Running(CHAOS_NO_MASKS) && Chaos_IsMask(item)) || (ChaosFx_Running(CHAOS_NO_OCARINA) && Chaos_IsOcarina(item)))
+            Chaos_Buttons(input, kC[c - 1]);
+    }
+    /* The D-pad's ocarina is on down (down also turns its pages) */
+    if (ChaosFx_Running(CHAOS_NO_OCARINA))
+        Chaos_Buttons(input, D_JPAD);
+}
+
+/* Simon Says: the shown button, pressed on the pad itself, before any other
+ * effect changes the buttons. Not pressed in time: Link loses all his hearts */
+static void Chaos_Simon(u16 press)
+{
+    ChaosSlot* slot;
+
+    slot = ChaosFx_Slot(CHAOS_SIMON_SAYS);
+    if (!slot || sCtl.simonDone)
+        return;
+    if (press & kSimon[sCtl.simonButton].button)
+    {
+        sCtl.simonDone = 1;
+        PlaySound(SFX_CHIME);
+        ChaosFx_End(CHAOS_SIMON_SAYS);
+    }
+    else if (slot->left <= 1)
+    {
+        sCtl.simonDone = 1;
+        PlaySound(SFX_ERROR);
+        ChaosFx_SetHealth(0);
+    }
+}
+
+void ChaosCtl_DrawHud(PlayState* play, Gfx** dl)
+{
+    static const char* const kSays = "Simon says: press ";
+    const ChaosSimon* simon;
+    ChaosSlot* slot;
+    int width;
+    int x;
+
+    slot = ChaosFx_Slot(CHAOS_SIMON_SAYS);
+    if (!slot || sCtl.simonDone)
+        return;
+    simon = &kSimon[sCtl.simonButton];
+    width = (strlen(kSays) + strlen(simon->name)) * 7;
+    x = (SCREEN_W - width) / 2;
+
+    Draw_Init2D(dl);
+    gDPPipeSync((*dl)++);
+    gDPSetCombineMode((*dl)++, G_CC_PRIMITIVE, G_CC_PRIMITIVE);
+    gDPSetPrimColor((*dl)++, 0, 0, 0, 0, 0, 170);
+    gDPFillRectangle((*dl)++, x - 6, 100, x + width + 6, 122);
+    gDPSetPrimColor((*dl)++, 0, 0, 255, 80, 80, 230);
+    gDPFillRectangle((*dl)++, x - 6, 119, x - 6 + (width + 12) * slot->left / (slot->total ? slot->total : 1), 122);
+
+    FontCustom_Setup(dl);
+    gDPSetTextureFilter((*dl)++, G_TF_POINT);
+    gDPSetPrimColor((*dl)++, 0, 0, 255, 255, 255, 255);
+    FontCustom_DrawStr(dl, x, 103, kSays);
+    gDPSetPrimColor((*dl)++, 0, 0, simon->color >> 16, (simon->color >> 8) & 0xff, simon->color & 0xff, 255);
+    FontCustom_DrawStr(dl, x + strlen(kSays) * 7, 103, simon->name);
+}
+
+/* Link is on his own feet on the ground: the moves that press buttons for him */
+static int Chaos_OnFeet(Player* link)
+{
+    return (link->actor.bgCheckFlags & BGCHECKFLAG_GROUND) && !(link->stateFlags1 & (P1_NOT_FREE | P1_WATER)) && !link->heldActor;
+}
+
+/* Kickflip: Z held, then A with the stick back: a backflip */
+static void Chaos_Kickflip(PlayState* play, Player* link, Input* input)
+{
+    if (!sCtl.flipStep)
+    {
+        if (sCtl.flipLeft)
+        {
+            sCtl.flipLeft--;
+            return;
+        }
+        if (!Chaos_OnFeet(link))
+            return;
+        sCtl.flipStep = 1;
+    }
+    input->cur.button |= Z_TRIG;
+    input->rel.button &= ~Z_TRIG;
+    if (sCtl.flipStep == 1)
+        input->press.button |= Z_TRIG;
+    if (sCtl.flipStep >= 3)
+        Chaos_StickToward(play, link, input, (s16)0x8000, 80.f);
+    if (sCtl.flipStep == 3)
+        Chaos_Press(input, A_BUTTON);
+    if (++sCtl.flipStep > 5)
+    {
+        sCtl.flipStep = 0;
+        sCtl.flipLeft = 3 * FPS + ChaosFx_Rand(2 * FPS);
+    }
+}
+
+static void Chaos_Tired(Input* input)
+{
+    /* A roll wakes him up for two seconds */
+    if ((input->press.button & A_BUTTON) && !Chaos_StickIdle(input->rel.stick_x, input->rel.stick_y))
+    {
+        sCtl.awakeLeft = 2 * FPS;
+        sCtl.stopLeft = 0;
+    }
+    if (sCtl.awakeLeft)
+    {
+        sCtl.awakeLeft--;
+        return;
+    }
+    if (sCtl.stopLeft)
+    {
+        /* Stopped for a breather */
+        sCtl.stopLeft--;
+        Chaos_SetStick(input, 0, 0);
+        return;
+    }
+    if (sCtl.tiredLeft)
+        sCtl.tiredLeft--;
+    else
+    {
+        sCtl.stopLeft = FPS;
+        sCtl.tiredLeft = 2 * FPS + ChaosFx_Rand(2 * FPS);
+    }
+    /* Dragging his feet: a slow walk */
+    Chaos_Scale(&input->cur.stick_x, &input->cur.stick_y, 0.3f);
+    Chaos_Scale(&input->rel.stick_x, &input->rel.stick_y, 0.3f);
+}
+
+static void Chaos_Cruise(Player* link, Input* input)
+{
+    s8 x;
+    s8 y;
+
+    x = input->rel.stick_x;
+    y = input->rel.stick_y;
+    if (!Chaos_StickIdle(x, y))
+    {
+        /* Pointed somewhere: that is the new way, if he runs */
+        sCtl.cruiseOn = (x * x + y * y >= STICK_RUN * STICK_RUN);
+        sCtl.cruiseX[0] = input->cur.stick_x;
+        sCtl.cruiseY[0] = input->cur.stick_y;
+        sCtl.cruiseX[1] = x;
+        sCtl.cruiseY[1] = y;
+        return;
+    }
+    if (!sCtl.cruiseOn)
+        return;
+    if ((link->actor.bgCheckFlags & BGCHECKFLAG_WALL) || (link->stateFlags1 & P1_NOT_FREE))
+    {
+        sCtl.cruiseOn = 0;
+        return;
+    }
+    input->cur.stick_x = sCtl.cruiseX[0];
+    input->cur.stick_y = sCtl.cruiseY[0];
+    input->rel.stick_x = sCtl.cruiseX[1];
+    input->rel.stick_y = sCtl.cruiseY[1];
+}
+
 void ChaosCtl_Update(PlayState* play, Player* link)
 {
     static const u16 kPhantom[] = { A_BUTTON, B_BUTTON, R_TRIG, Z_TRIG };
@@ -242,10 +519,15 @@ void ChaosCtl_Update(PlayState* play, Player* link)
     {
         sCtl.zHeld = 0;
         sCtl.stickyLeft = 0;
+        sCtl.cruiseOn = 0;
+        sCtl.flipStep = 0;
     }
 
-    /* Fake Crash and Fake Game Over: the game seems to be gone */
-    if (ChaosFx_Running(CHAOS_FAKE_CRASH) || ChaosFx_Running(CHAOS_FAKE_GAME_OVER))
+    /* Simon Says reads the pad as the player pressed it */
+    Chaos_Simon(input->press.button);
+
+    /* Fake Crash, Fake Game Over, Fake Teleport and AFK: the game seems to be gone, or Link ignores it */
+    if (ChaosFx_Running(CHAOS_FAKE_CRASH) || ChaosFx_Running(CHAOS_FAKE_GAME_OVER) || ChaosFx_Running(CHAOS_FAKE_TELEPORT) || ChaosFx_Running(CHAOS_AFK))
     {
         bzero(&input->cur, sizeof(input->cur));
         bzero(&input->press, sizeof(input->press));
@@ -296,6 +578,19 @@ void ChaosCtl_Update(PlayState* play, Player* link)
             sCtl.rollLeft = 13;
         }
     }
+    if (ChaosFx_Running(CHAOS_ITCHY_TRIGGER))
+    {
+        /* C-Down, every 2 to 4 seconds */
+        if (sCtl.itchyLeft)
+            sCtl.itchyLeft--;
+        else
+        {
+            Chaos_Press(input, D_CBUTTONS);
+            sCtl.itchyLeft = 2 * FPS + ChaosFx_Rand(2 * FPS);
+        }
+    }
+    if (ChaosFx_Running(CHAOS_KICKFLIP))
+        Chaos_Kickflip(play, link, input);
 
     /* Buttons taken away */
     if (ChaosFx_Running(CHAOS_NO_A))
@@ -308,8 +603,41 @@ void ChaosCtl_Update(PlayState* play, Player* link)
         Chaos_Buttons(input, R_TRIG);
     if (ChaosFx_Running(CHAOS_NO_ITEMS))
         Chaos_Buttons(input, L_CBUTTONS | D_CBUTTONS | R_CBUTTONS | U_JPAD | D_JPAD | L_JPAD | R_JPAD);
+    if (ChaosFx_Running(CHAOS_NO_OCARINA) || ChaosFx_Running(CHAOS_NO_MASKS))
+        Chaos_BlockItems(input);
 
     /* The stick */
+    if (ChaosFx_Running(CHAOS_STUCK_DIRECTION))
+    {
+        /* One way of the stick (as the player holds it) does nothing */
+        s8* v[2];
+        int up;
+
+        v[0] = (sCtl.stuckDir < 2) ? &input->cur.stick_y : &input->cur.stick_x;
+        v[1] = (sCtl.stuckDir < 2) ? &input->rel.stick_y : &input->rel.stick_x;
+        up = (sCtl.stuckDir == 0 || sCtl.stuckDir == 3);
+        for (int i = 0; i < 2; ++i)
+        {
+            if (up ? (*v[i] > 0) : (*v[i] < 0))
+                *v[i] = 0;
+        }
+    }
+    if (ChaosFx_Running(CHAOS_AUTOPILOT))
+    {
+        /* A new way to walk every second and a half */
+        if (sCtl.autoLeft)
+            sCtl.autoLeft--;
+        else
+        {
+            s16 angle = (s16)Rand_Next();
+            sCtl.autoX = Chaos_ClampS8(Math_SinS(angle) * 70.f);
+            sCtl.autoY = Chaos_ClampS8(Math_CosS(angle) * 70.f);
+            sCtl.autoLeft = FPS + ChaosFx_Rand(FPS);
+        }
+        Chaos_SetStick(input, sCtl.autoX, sCtl.autoY);
+    }
+    if (ChaosFx_Running(CHAOS_CRUISE_CONTROL))
+        Chaos_Cruise(link, input);
     if (ChaosFx_Running(CHAOS_STICKY_STICK))
     {
         /* Let go, it keeps going for a second */
@@ -332,6 +660,8 @@ void ChaosCtl_Update(PlayState* play, Player* link)
     }
     if (ChaosFx_Running(CHAOS_TANK_CONTROLS))
         Chaos_Tank(play, link, input);
+    if (ChaosFx_Running(CHAOS_SO_TIRED))
+        Chaos_Tired(input);
     if (ChaosFx_Running(CHAOS_SNAIL_PACE))
     {
         /* Never more than about a third of the way: a walk */

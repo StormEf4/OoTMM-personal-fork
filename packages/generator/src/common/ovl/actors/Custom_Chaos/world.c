@@ -17,6 +17,7 @@
 #include "chaos_local.h"
 #include <combo/global.h>
 #include <combo/text.h>
+#include <combo/mask.h>
 
 #define DROP_GREEN      0x00
 #define DROP_BLUE       0x01
@@ -405,16 +406,32 @@ static void World_DoubleDamage(void)
 {
     s16 health;
     s16 hurt;
+    s16 extra;
     s16 floor;
 
     health = gSave.info.playerData.health;
-    if (!ChaosFx_Running(CHAOS_DOUBLE_DAMAGE) || health <= 0 || health >= gChaosState.health)
+    if (health <= 0 || health >= gChaosState.health)
         return;
 
-    /* The hit again, never down to 0: the game decides when Link dies */
+    /* One Hit KO: any hit takes everything (the game then decides whether
+     * a fairy saves him) */
+    if (ChaosFx_Running(CHAOS_ONE_HIT_KO))
+    {
+        ChaosFx_SetHealth(0);
+        return;
+    }
+
+    /* The hit again (Double Damage), or a quarter of it more for each of
+     * Wanted's stars, never down to 0: the game decides when Link dies */
     hurt = gChaosState.health - health;
+    if (ChaosFx_Running(CHAOS_DOUBLE_DAMAGE))
+        extra = hurt;
+    else
+        extra = (hurt * ChaosCrowd_WantedStars() + 3) / 4;
+    if (!extra)
+        return;
     floor = (health < QUARTER_HEART) ? health : QUARTER_HEART;
-    health -= hurt;
+    health -= extra;
     if (health < floor)
         health = floor;
     ChaosFx_SetHealth(health);
@@ -590,7 +607,7 @@ static void World_UpdateEnemies(PlayState* play)
         if (!ChaosFx_LiveEnemy(a))
             continue;
 
-        if (ChaosFx_Running(CHAOS_IRON_ENEMIES) && a->colChkInfo.damageTable != &sIronTable)
+        if ((ChaosFx_Running(CHAOS_IRON_ENEMIES) || ChaosFx_Running(CHAOS_PACIFIST)) && a->colChkInfo.damageTable != &sIronTable)
         {
             /* Its own table, or a new one the game gave it */
             for (i = 0; i < sWorld.ironCount; ++i)
@@ -719,6 +736,8 @@ static void World_UpdateText(PlayState* play, Player* link)
     World_WriteText(play);
 }
 
+static void World_NoMasks(Player* link);
+
 /*
  * Hooks (chaos_local.h)
  */
@@ -755,6 +774,7 @@ int ChaosWorld_CanPick(PlayState* play, int effect)
     case CHAOS_GIANT_ENEMIES:
     case CHAOS_TINY_ENEMIES:
     case CHAOS_IRON_ENEMIES:
+    case CHAOS_PACIFIST:
     case CHAOS_FREEZE_TAG:
         return ChaosFx_EnemyCount(play) > 0;
     case CHAOS_ENEMY_HEAL:
@@ -830,6 +850,7 @@ void ChaosWorld_End(PlayState* play, int effect)
         World_RestoreC(play);
         break;
     case CHAOS_IRON_ENEMIES:
+    case CHAOS_PACIFIST:
         World_IronRestore(play);
         break;
     }
@@ -991,6 +1012,8 @@ void ChaosWorld_Update(PlayState* play, Player* link)
         return;
     }
     World_UpdateC(play);
+    if (ChaosFx_Running(CHAOS_NO_MASKS))
+        World_NoMasks(link);
 
     if (ChaosFx_Running(CHAOS_NAVI_TIPS))
     {
@@ -1017,6 +1040,23 @@ void ChaosWorld_NewScene(void)
     sWorld.ironCount = 0;
     sWorld.clockSeen = 0;
     sWorld.textWait = 0;
+}
+
+u8 ChaosWorld_CItem(int c)
+{
+    return BTN_ITEM(c);
+}
+
+/* No Masks: a mask Link wears comes off (not the Giant's Mask or the forms) */
+static void World_NoMasks(Player* link)
+{
+#if defined(GAME_OOT)
+    if (LINK_MASK(link) >= MASK_KEATON && LINK_MASK(link) <= MASK_KAMARO)
+        LINK_MASK(link) = MASK_NONE;
+#else
+    if (LINK_MASK(link) >= MASK_TRUTH && LINK_MASK(link) <= MASK_SCENTS)
+        LINK_MASK(link) = MASK_NONE;
+#endif
 }
 
 int ChaosWorld_SwordHidden(void)

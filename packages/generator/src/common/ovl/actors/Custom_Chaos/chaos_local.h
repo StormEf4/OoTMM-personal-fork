@@ -11,8 +11,10 @@
  * screen.c    the picture: lights, camera, tints, shakes, what goes over it
  * world.c     items, health, rupees, enemies, things that appear, the clock,
  *             the fairy's texts
+ * combat.c    weapons: arrows, explosions, what happens when enemies are hit
+ * crowd.c     how enemies, people, animals and pots behave and look
  *
- * Each of the last four has the same hooks: CanPick (whether an effect can
+ * Each file after controls.c has the same hooks: CanPick (whether an effect can
  * be picked now), Start and End (a timed effect begins and ends), Fire (an
  * effect that happens once: 1 done, 0 try again next frame, -1 not mine),
  * Update (every frame, for the running effects) and NewScene.
@@ -75,6 +77,10 @@
 #define SFX_EARTHQUAKE  0x2898          /* NA_SE_EV_EARTHQUAKE */
 #define SFX_LIGHTNING   0x282e          /* NA_SE_EV_LIGHTNING */
 #if defined(GAME_MM)
+void Play_DisableMotionBlur(void);
+void EffectSsDust_Spawn(PlayState* play, u16 drawFlags, Vec3f* pos, Vec3f* velocity, Vec3f* accel, Color_RGBA8* primColor, Color_RGBA8* envColor, s16 scale, s16 scaleStep, s16 life, u8 updateMode);
+#endif
+#if defined(GAME_MM)
 # define SFX_MOON_CRY   0x28b5          /* NA_SE_EV_MOON_CRY */
 #endif
 
@@ -107,6 +113,14 @@ enum
     G_SPEED,
     G_FAKE,
     G_CHAOS_SPEED,
+    G_IRON,
+    G_KNOCK,
+    G_DAMAGE,
+    G_AMMO,
+    G_NPC,
+    G_ENEMY_DRAW,
+    G_POTS,
+    G_DURATION,
 };
 
 typedef struct
@@ -150,6 +164,7 @@ typedef struct
     s16         health;         /* Health as last seen, after this module's own changes (Double Damage) */
     u8          ctrl;           /* The player has control this frame */
     u8          lastEffect;     /* Encore: the effect picked last (0xff: none yet) */
+    u8          history[3];     /* Re-Invoke: the last three effects picked, newest first (0xff: none) */
     u16         suddenLeft;     /* Sudden Death: frames to its next effect */
 }
 ChaosState;
@@ -167,6 +182,7 @@ Actor*      ChaosFx_Enemies(PlayState* play); /* The first enemy (ACTORCAT_ENEMY
 int         ChaosFx_LiveEnemy(Actor* actor);
 
 /* controls.c */
+void ChaosCtl_DrawHud(PlayState* play, Gfx** dl);   /* Simon Says' button */
 int  ChaosCtl_CanPick(PlayState* play, int effect);
 void ChaosCtl_Start(PlayState* play, int effect);
 void ChaosCtl_End(PlayState* play, int effect);
@@ -182,6 +198,8 @@ void ChaosLink_Update(PlayState* play, Player* link);
 void ChaosLink_NewScene(void);
 void ChaosLink_PreDraw(PlayState* play);
 void ChaosLink_PostDraw(PlayState* play);
+void ChaosLink_Trip(PlayState* play, Player* link);         /* He falls flat, unhurt */
+void ChaosLink_Fling(s16 yaw, f32 speed, u8 frames);        /* A push for a few frames */
 
 /* screen.c */
 int  ChaosScreen_CanPick(PlayState* play, int effect);
@@ -195,6 +213,32 @@ void ChaosScreen_View(PlayState* play);
 void ChaosScreen_PostDraw(PlayState* play);
 void ChaosScreen_Flash(u8 frames);                    /* A white flash over everything */
 
+/* Player fields with other names in each game */
+#if defined(GAME_OOT)
+# define ARROW_WINDOW(l)    ((l)->unk_a73)      /* A shot arrow flies only while this is set (EnArrow_Shoot) */
+# define LINK_MASK(l)       ((l)->mask)
+#else
+# define ARROW_WINDOW(l)    ((l)->unk_D57)
+# define LINK_MASK(l)       ((l)->currentMask)
+#endif
+
+/* EnArrow's params, the same in both games where used here */
+#define ARROW_LIT           0               /* A normal arrow on fire: fire damage, no magic */
+#define ARROW_PLAIN         2
+#define ARROW_LIGHT         5
+#if defined(GAME_OOT)
+# define ARROW_SEEDS        9               /* ARROW_SEED, then ARROW_NUT */
+#else
+# define ARROW_SEEDS        6               /* ARROW_TYPE_SLINGSHOT, then the Deku bubble and nut */
+#endif
+
+/* chaos.c */
+void        ChaosFx_Explode(PlayState* play, const Vec3f* pos);     /* A bomb that goes off at once */
+void        ChaosFx_BombFuse(Actor* bomb, s16 frames);              /* A spawned bomb goes off in `frames` */
+Actor*      ChaosFx_Arrow(PlayState* play, const Vec3f* pos, s16 pitch, s16 yaw, s16 params);   /* An arrow already shot */
+void        ChaosFx_End(int effect);            /* A running timed effect ends next frame */
+int         ChaosFx_Npc(Actor* actor);          /* A person or an animal (ACTORCAT_NPC) still there */
+
 /* world.c */
 int  ChaosWorld_CanPick(PlayState* play, int effect);
 void ChaosWorld_Start(PlayState* play, int effect);
@@ -206,5 +250,27 @@ void ChaosWorld_NewScene(void);
 void ChaosWorld_PreDraw(PlayState* play);
 void ChaosWorld_PostDraw(PlayState* play);
 int  ChaosWorld_SwordHidden(void);
+u8   ChaosWorld_CItem(int c);                   /* The item on C button 1 to 3 */
+
+/* combat.c */
+int  ChaosCombat_CanPick(PlayState* play, int effect);
+void ChaosCombat_Start(PlayState* play, int effect);
+void ChaosCombat_End(PlayState* play, int effect);
+int  ChaosCombat_Fire(PlayState* play, Player* link, int effect);
+void ChaosCombat_Update(PlayState* play, Player* link);
+void ChaosCombat_NewScene(void);
+void ChaosCombat_Paused(PlayState* play);
+
+/* crowd.c */
+int  ChaosCrowd_CanPick(PlayState* play, int effect);
+void ChaosCrowd_Start(PlayState* play, int effect);
+void ChaosCrowd_End(PlayState* play, int effect);
+int  ChaosCrowd_Fire(PlayState* play, Player* link, int effect);
+void ChaosCrowd_Update(PlayState* play, Player* link);
+void ChaosCrowd_NewScene(void);
+void ChaosCrowd_PreDraw(PlayState* play);
+void ChaosCrowd_PostDraw(PlayState* play);
+int  ChaosCrowd_WantedStars(void);         /* Wanted: stars lit (0 to 5) */
+void ChaosCrowd_DrawHud(PlayState* play, Gfx** dl);
 
 #endif

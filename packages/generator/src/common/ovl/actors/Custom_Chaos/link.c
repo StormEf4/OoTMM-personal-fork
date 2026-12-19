@@ -13,11 +13,16 @@
  * and Big Head Mode move his sword's reach with what is drawn.
  */
 #include "chaos_local.h"
+#include <combo/effect.h>
 
 #define SCALE_NORMAL    0.01f
 #define REWIND_STEPS    20                      /* Positions kept for Rewind... */
 #define REWIND_EVERY    (5 * FPS / REWIND_STEPS) /* ...one every this many frames: 5 seconds */
 #define DAMAGE_SMALL    0x02                    /* PLAYER_HIT_RESPONSE_KNOCKBACK_SMALL */
+#define DAMAGE_LARGE    0x01                    /* PLAYER_HIT_RESPONSE_KNOCKBACK_LARGE: he falls flat */
+#define LAG_STEPS       (FPS / 2)               /* Lag: where Link was half a second ago */
+#define SKYFALL_HEIGHT  600.f
+#define LAUNCH_SPEED    24.f
 
 #if defined(GAME_OOT)
 /* Vanilla: the tunics' colors (Kokiri, Goron, Zora), read every time Link is drawn */
@@ -70,6 +75,33 @@ static struct
     u8          rewindIndex;
     u8          rewindCount;
     u8          rewindTick;
+
+    /* Launch and Skyfall: no fall damage until he lands (2: not off the ground yet) */
+    u8          safeFall;
+    u8          safeWait;
+
+    /* Sensitive Touch and Heavy Recoil: flying off */
+    s16         flyYaw;
+    u8          flyLeft;
+    f32         flySpeed;
+
+    /* Untied Shoes, Teleporter Malfunction, Lag */
+    u8          tripLeft;
+    u8          blinkLeft;
+    Vec3f       lagPos[LAG_STEPS];
+    s16         lagYaw[LAG_STEPS];
+    u8          lagIndex;
+    u8          lagCount;
+    u8          lagLeft;
+
+    /* Hyper Link: the animation speeds as last set */
+    f32         hyperSpeed[2];
+
+    /* Random Gravity: 0 floaty, 1 normal, 2 heavy */
+    u8          gravityMode;
+    u8          gravityLeft;
+
+    u8          smokeLeft;
 
     /* Drawing */
     ActorDrawFunc linkDraw;     /* The game's draw function of Link, while it is replaced */
@@ -220,6 +252,11 @@ static void Chaos_Pushes(PlayState* play, Player* link)
         sLink.stumbleLeft--;
         Chaos_Push(&vx, &vz, 4.f, sLink.stumbleYaw);
     }
+    if (sLink.flyLeft)
+    {
+        sLink.flyLeft--;
+        Chaos_Push(&vx, &vz, sLink.flySpeed, sLink.flyYaw);
+    }
     if (ChaosFx_Running(CHAOS_SUPER_SPEED) && ground && (link->actor.bgCheckFlags & BGCHECKFLAG_GROUND))
     {
         /* As much again as he moves by himself: twice as fast */
@@ -334,6 +371,183 @@ static void Chaos_Bonk(PlayState* play, Player* link)
     Quake_SetSpeed(quake, -32536);
     Quake_SetPerturbations(quake, 2, 0, 0, 0);
     Quake_SetDuration(quake, 8);
+}
+
+/* Untied Shoes and Ragdoll Everyone: he falls flat, without being hurt */
+void ChaosLink_Trip(PlayState* play, Player* link)
+{
+    link->actor.colChkInfo.damage = 0;
+    Player_ApplyDamage(play, link, DAMAGE_LARGE, 4.f, 4.f, link->actor.shape.rot.y + 0x8000, 15);
+}
+
+/* A push for a few frames (with the others, through his own "pushed" speed) */
+void ChaosLink_Fling(s16 yaw, f32 speed, u8 frames)
+{
+    sLink.flyYaw = yaw;
+    sLink.flySpeed = speed;
+    sLink.flyLeft = frames;
+}
+
+/* The two animations of Link (body and arms) */
+static SkelAnime* Chaos_Skel(Player* link, int i)
+{
+#if defined(GAME_OOT)
+    return i ? &link->upperSkelAnime : &link->skelAnime;
+#else
+    return i ? &link->skelAnimeUpper : &link->skelAnime;
+#endif
+}
+
+/* Hyper Link: each speed the game sets, twice as fast (a speed still as
+ * this module left it is already doubled) */
+static void Chaos_Hyper(Player* link)
+{
+    SkelAnime* skel;
+    f32 speed;
+
+    for (int i = 0; i < 2; ++i)
+    {
+        skel = Chaos_Skel(link, i);
+        if (skel->playSpeed == sLink.hyperSpeed[i])
+            continue;
+        speed = skel->playSpeed * 2.f;
+        if (speed > 3.f)
+            speed = 3.f;
+        if (speed < -3.f)
+            speed = -3.f;
+        skel->playSpeed = speed;
+        sLink.hyperSpeed[i] = speed;
+    }
+}
+
+static void Chaos_HyperEnd(Player* link)
+{
+    SkelAnime* skel;
+
+    for (int i = 0; i < 2; ++i)
+    {
+        skel = Chaos_Skel(link, i);
+        if (link && skel->playSpeed == sLink.hyperSpeed[i])
+            skel->playSpeed = sLink.hyperSpeed[i] * 0.5f;
+        sLink.hyperSpeed[i] = 0.f;
+    }
+}
+
+/* A spot `dist` away that Link can stand on: a floor not much higher or
+ * lower than his, and no wall on the way */
+static int Chaos_FreeSpot(PlayState* play, Player* link, s16 yaw, f32 dist, Vec3f* out)
+{
+    CollisionPoly* poly;
+    Vec3f from;
+    Vec3f to;
+    Vec3f hit;
+    s32 bgId;
+    f32 floor;
+
+    from = link->actor.world.pos;
+    from.y += 40.f;
+    to.x = from.x + dist * Math_SinS(yaw);
+    to.y = from.y;
+    to.z = from.z + dist * Math_CosS(yaw);
+    if (BgCheck_EntityLineTest1(&play->colCtx, &from, &to, &hit, &poly, 1, 0, 0, 1, &bgId))
+        return 0;
+    floor = BgCheck_EntityRaycastDown4(&play->colCtx, &poly, &bgId, &link->actor, &to);
+    if (floor < link->actor.world.pos.y - 80.f || floor > link->actor.world.pos.y + 50.f)
+        return 0;
+    out->x = to.x;
+    out->y = floor;
+    out->z = to.z;
+    return 1;
+}
+
+static void Chaos_MoveTo(Player* link, const Vec3f* pos, s16 yaw, int keepYaw)
+{
+    link->actor.world.pos = *pos;
+    link->actor.prevPos = *pos;
+    link->fallStartHeight = (s16)pos->y;
+    if (!keepYaw)
+        link->actor.shape.rot.y = link->actor.world.rot.y = LINK_YAW(link) = yaw;
+}
+
+/* Teleporter Malfunction: a few steps any way he can go */
+static void Chaos_Blink(PlayState* play, Player* link)
+{
+    Vec3f to;
+    s16 yaw;
+
+    for (int i = 0; i < 6; ++i)
+    {
+        yaw = (s16)Rand_Next();
+        if (Chaos_FreeSpot(play, link, yaw, ChaosFx_RandF(80.f, 160.f), &to))
+        {
+            Chaos_MoveTo(link, &to, 0, 1);
+            PlaySound(SFX_DEKU_NUT);
+            return;
+        }
+    }
+}
+
+/* Lag: where he was half a second ago, every frame on the ground */
+static void Chaos_LagRecord(Player* link)
+{
+    if (!(link->actor.bgCheckFlags & BGCHECKFLAG_GROUND) || (link->stateFlags1 & (P1_NOT_FREE | P1_WATER)))
+    {
+        sLink.lagCount = 0;
+        return;
+    }
+    sLink.lagPos[sLink.lagIndex] = link->actor.world.pos;
+    sLink.lagYaw[sLink.lagIndex] = link->actor.shape.rot.y;
+    sLink.lagIndex = (sLink.lagIndex + 1) % LAG_STEPS;
+    if (sLink.lagCount < LAG_STEPS)
+        sLink.lagCount++;
+}
+
+static void Chaos_LagBack(Player* link)
+{
+    int i;
+
+    if (sLink.lagCount < LAG_STEPS)
+        return;
+    i = sLink.lagIndex;
+    Chaos_MoveTo(link, &sLink.lagPos[i], sLink.lagYaw[i], 0);
+    sLink.lagCount = 0;
+}
+
+/* Launch and Skyfall: he can't be hurt by the fall. While he is in the air,
+ * his fall starts where he is now, so it is never a long one */
+static void Chaos_SafeFall(Player* link, int ground)
+{
+    if (!sLink.safeFall)
+        return;
+    if (!ground)
+    {
+        sLink.safeFall = 1;
+        link->fallStartHeight = (s16)link->actor.world.pos.y;
+        return;
+    }
+    if (sLink.safeFall == 1 || ++sLink.safeWait > 10)
+        sLink.safeFall = 0;
+}
+
+static void Chaos_Smoke(PlayState* play, Player* link)
+{
+    static Color_RGBA8 kPrim = { 200, 200, 200, 255 };
+    static Color_RGBA8 kEnv = { 90, 90, 90, 255 };
+    Vec3f pos;
+    Vec3f vel = { 0.f, 1.2f, 0.f };
+    Vec3f accel = { 0.f, 0.1f, 0.f };
+
+    if (sLink.smokeLeft)
+    {
+        sLink.smokeLeft--;
+        return;
+    }
+    sLink.smokeLeft = 2;
+    pos = link->actor.world.pos;
+    pos.x += ChaosFx_RandF(-8.f, 8.f);
+    pos.y += 10.f;
+    pos.z += ChaosFx_RandF(-8.f, 8.f);
+    EffectSsDust_Spawn(play, 0, &pos, &vel, &accel, &kPrim, &kEnv, 400, 30, 30, 0);
 }
 
 /*
@@ -469,6 +683,12 @@ int ChaosLink_CanPick(PlayState* play, int effect)
     return 1;
 }
 
+/* Link stands on his own feet, on the ground, out of the water */
+static int Chaos_Standing(Player* link)
+{
+    return (link->actor.bgCheckFlags & BGCHECKFLAG_GROUND) && !(link->stateFlags1 & (P1_NOT_FREE | P1_WATER));
+}
+
 void ChaosLink_Start(PlayState* play, int effect)
 {
     switch (effect)
@@ -487,7 +707,25 @@ void ChaosLink_Start(PlayState* play, int effect)
         sLink.bonkLeft = 2 * FPS;
         break;
     case CHAOS_SLOW_MOTION:
+    case CHAOS_BULLET_TIME:
         sLink.slowSkip = 0;
+        break;
+    case CHAOS_UNTIED_SHOES:
+        sLink.tripLeft = 2 * FPS;
+        break;
+    case CHAOS_TELEPORTER:
+        sLink.blinkLeft = FPS;
+        break;
+    case CHAOS_LAG:
+        sLink.lagCount = 0;
+        sLink.lagLeft = 2 * FPS;
+        break;
+    case CHAOS_HYPER_LINK:
+        sLink.hyperSpeed[0] = sLink.hyperSpeed[1] = 0.f;
+        break;
+    case CHAOS_RANDOM_GRAVITY:
+        sLink.gravityMode = 0;
+        sLink.gravityLeft = 3 * FPS;
         break;
     }
 }
@@ -503,6 +741,8 @@ void ChaosLink_End(PlayState* play, int effect)
         Chaos_SizeRestore(link);
         break;
     }
+    if (effect == CHAOS_HYPER_LINK && link)
+        Chaos_HyperEnd(link);
     if (link && Chaos_DrawEffects() == 0)
         Chaos_DrawHook(link);
 }
@@ -527,6 +767,45 @@ int ChaosLink_Fire(PlayState* play, Player* link, int effect)
         sLink.rewindCount = 0;
         PlaySound(SFX_CHIME);
         return 1;
+    case CHAOS_LAUNCH:
+        if (!Chaos_Standing(link))
+            return 0;
+        link->actor.velocity.y = LAUNCH_SPEED;
+        sLink.safeFall = 2;
+        sLink.safeWait = 0;
+        PlaySound(SFX_BODY_HIT);
+        return 1;
+    case CHAOS_SKYFALL:
+    {
+        CollisionPoly* poly;
+        Vec3f pos;
+        s32 bgId;
+        f32 ceiling;
+        f32 lift;
+
+        if (!Chaos_Standing(link))
+            return 0;
+        /* As high as the room allows, but at least three times his height */
+        pos = link->actor.world.pos;
+        lift = SKYFALL_HEIGHT;
+        if (BgCheck_EntityCheckCeiling(&play->colCtx, &ceiling, &pos, SKYFALL_HEIGHT + 60.f, &poly, &bgId, &link->actor))
+            lift = ceiling - pos.y - 60.f;
+        if (lift < 180.f)
+            return 1;
+        pos.y += lift;
+        Chaos_MoveTo(link, &pos, 0, 1);
+        link->actor.velocity.y = 0.f;
+        sLink.safeFall = 2;
+        sLink.safeWait = 0;
+        return 1;
+    }
+    case CHAOS_U_TURN:
+        if (link->stateFlags1 & P1_NOT_FREE)
+            return 0;
+        link->actor.shape.rot.y += 0x8000;
+        link->actor.world.rot.y += 0x8000;
+        LINK_YAW(link) += 0x8000;
+        return 1;
     }
     return -1;
 }
@@ -538,6 +817,9 @@ void ChaosLink_NewScene(void)
     sLink.iceOn = 0;
     sLink.stumbleLeft = 0;
     sLink.slowSkip = 0;
+    sLink.safeFall = 0;
+    sLink.flyLeft = 0;
+    sLink.lagCount = 0;
 }
 
 void ChaosLink_Update(PlayState* play, Player* link)
@@ -568,14 +850,25 @@ void ChaosLink_Update(PlayState* play, Player* link)
     /* Gravity: in the air only, this frame's fall speed gets part of the
      * gravity the game is about to add taken back (a third of it is
      * left), or added again (2.5 times as much) */
-    if ((ChaosFx_Running(CHAOS_MOON_GRAVITY) || ChaosFx_Running(CHAOS_HEAVY_GRAVITY))
-        && !ground && link->actor.gravity < 0.f && !(link->stateFlags1 & (P1_NOT_FREE | P1_WATER)))
+    if (ChaosFx_Running(CHAOS_RANDOM_GRAVITY))
     {
-        if (ChaosFx_Running(CHAOS_MOON_GRAVITY))
-            link->actor.velocity.y -= link->actor.gravity * 0.65f;
+        /* Floaty, normal or heavy, a new one every 3 to 5 seconds */
+        if (sLink.gravityLeft)
+            sLink.gravityLeft--;
         else
+        {
+            sLink.gravityMode = (sLink.gravityMode + 1 + ChaosFx_Rand(2)) % 3;
+            sLink.gravityLeft = 3 * FPS + ChaosFx_Rand(2 * FPS);
+        }
+    }
+    if (!ground && link->actor.gravity < 0.f && !(link->stateFlags1 & (P1_NOT_FREE | P1_WATER)))
+    {
+        if (ChaosFx_Running(CHAOS_MOON_GRAVITY) || (ChaosFx_Running(CHAOS_RANDOM_GRAVITY) && sLink.gravityMode == 0))
+            link->actor.velocity.y -= link->actor.gravity * 0.65f;
+        else if (ChaosFx_Running(CHAOS_HEAVY_GRAVITY) || (ChaosFx_Running(CHAOS_RANDOM_GRAVITY) && sLink.gravityMode == 2))
             link->actor.velocity.y += link->actor.gravity * 1.5f;
     }
+    Chaos_SafeFall(link, ground);
 
     /* Jumps: off a ledge (on the ground last frame, going up now) */
     if (ChaosFx_Running(CHAOS_SUPER_JUMP) && sLink.wasGround && !ground && link->actor.velocity.y > 0.f && !(link->stateFlags1 & (P1_NOT_FREE | P1_WATER)))
@@ -630,11 +923,24 @@ void ChaosLink_Update(PlayState* play, Player* link)
     }
 
     /* Hits: the game just set his knockback and started his invincibility */
-    if (ChaosFx_Running(CHAOS_FEATHERWEIGHT) && link->invincibilityTimer > 0 && sLink.lastInvincibility <= 0 && !(link->stateFlags1 & (P1_NOT_FREE | P1_WATER)))
+    if (link->invincibilityTimer > 0 && sLink.lastInvincibility <= 0 && !(link->stateFlags1 & (P1_NOT_FREE | P1_WATER)))
     {
-        LINK_SPEED(link) *= 3.f;
-        link->actor.speed *= 3.f;
-        link->actor.velocity.y *= 1.5f;
+        if (ChaosFx_Running(CHAOS_FEATHERWEIGHT))
+        {
+            LINK_SPEED(link) *= 3.f;
+            link->actor.speed *= 3.f;
+            link->actor.velocity.y *= 1.5f;
+        }
+        else if (ChaosFx_Running(CHAOS_SENSITIVE_TOUCH))
+        {
+            /* Away from the closest enemy (or backward), high and far */
+            Actor* enemy = Chaos_NearestEnemy(play, link, 400.f);
+
+            ChaosLink_Fling(enemy ? Math_Vec3f_Yaw(&enemy->world.pos, &link->actor.world.pos) : (s16)(link->actor.shape.rot.y + 0x8000), 12.f, 15);
+            link->actor.velocity.y = 12.f;
+            sLink.safeFall = 2;
+            sLink.safeWait = 0;
+        }
     }
 
     if (ChaosFx_Running(CHAOS_SPIN_CYCLE) && ground && !(link->stateFlags1 & (P1_NOT_FREE | P1_WATER)) && LINK_SPEED(link) < 0.5f && LINK_SPEED(link) > -0.5f)
@@ -654,8 +960,52 @@ void ChaosLink_Update(PlayState* play, Player* link)
     if (!(link->stateFlags1 & (P1_NOT_FREE)) && !Player_InCsMode(play))
         Chaos_Pushes(play, link);
 
-    if (ChaosFx_Running(CHAOS_SLOW_MOTION) && !(link->stateFlags1 & P1_NOT_FREE))
+    if ((ChaosFx_Running(CHAOS_SLOW_MOTION) || ChaosFx_Running(CHAOS_BULLET_TIME)) && !(link->stateFlags1 & P1_NOT_FREE))
         Chaos_SlowMotion(play, link);
+
+    if (ChaosFx_Running(CHAOS_HYPER_LINK))
+        Chaos_Hyper(link);
+
+    if (ChaosFx_Running(CHAOS_UNTIED_SHOES))
+    {
+        /* Every 3 to 6 seconds of running */
+        if (Chaos_Standing(link) && LINK_SPEED(link) > 4.f)
+        {
+            if (sLink.tripLeft)
+                sLink.tripLeft--;
+            else
+            {
+                ChaosLink_Trip(play, link);
+                sLink.tripLeft = 3 * FPS + ChaosFx_Rand(3 * FPS);
+            }
+        }
+    }
+
+    if (ChaosFx_Running(CHAOS_TELEPORTER))
+    {
+        if (sLink.blinkLeft)
+            sLink.blinkLeft--;
+        else if (Chaos_Standing(link))
+        {
+            Chaos_Blink(play, link);
+            sLink.blinkLeft = 3 * FPS + ChaosFx_Rand(3 * FPS);
+        }
+    }
+
+    if (ChaosFx_Running(CHAOS_LAG))
+    {
+        Chaos_LagRecord(link);
+        if (sLink.lagLeft)
+            sLink.lagLeft--;
+        else
+        {
+            Chaos_LagBack(link);
+            sLink.lagLeft = 2 * FPS + ChaosFx_Rand(3 * FPS);
+        }
+    }
+
+    if (ChaosFx_Running(CHAOS_SMOKE_TRAIL) && (LINK_SPEED(link) > 1.f || LINK_SPEED(link) < -1.f || !ground))
+        Chaos_Smoke(play, link);
 
     sLink.wasGround = ground;
     sLink.lastInvincibility = link->invincibilityTimer;

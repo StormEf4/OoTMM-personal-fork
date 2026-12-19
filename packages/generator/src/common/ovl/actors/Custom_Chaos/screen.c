@@ -17,6 +17,12 @@
 #define SCREEN_H        240
 #define LAG_CAMERA      FPS             /* Laggy Camera: a second late */
 #define P1_FIRST_PERSON (1 << 20)
+#define RAIN_DROPS      20              /* As many as the Song of Storms brings */
+#define SNOW_FLAKES     64
+#define CRACK_SPOTS     4               /* Shattered Screen: where the screen was hit... */
+#define CRACK_LINES     5               /* ...cracks from each... */
+#define CRACK_STEPS     12              /* ...each this many steps long */
+#define SFX_WARP        0x2826          /* NA_SE_EV_LINK_WARP */
 
 /* Vanilla: the color of the black and white filter, see-through when its alpha is 0 */
 #if defined(GAME_OOT)
@@ -31,6 +37,7 @@ typedef struct
     s16* light1;
     s16* fog;
     s16* fogNear;
+    s16* zFar;
 }
 ChaosEnv;
 
@@ -42,7 +49,23 @@ static struct
 
     /* The light effects' copy of the scene's own adjustments */
     u8          envSaved;
-    s16         envBase[10];
+    s16         envBase[11];
+
+    /* Stormy Weather and Doomsday */
+    u8          rainOn;
+    u8          strikeLeft;
+    u8          bombLeft;
+
+    /* No Sky: the scene's own setting */
+    u8          skySet;
+    u8          skyBase;
+
+    /* Lock Camera: where the camera stays */
+    u8          lockSet;
+    Vec3f       lockEye;
+
+    /* Shattered Screen: the cracks come from this seed */
+    u32         crackSeed;
 
     /* The view as the game left it, and as this module last set it */
     u8          viewSet;
@@ -97,11 +120,13 @@ static void Chaos_GetEnv(PlayState* play, ChaosEnv* env)
     env->light1 = play->envCtx.adjLight1Color;
     env->fog = play->envCtx.adjFogColor;
     env->fogNear = &play->envCtx.adjFogNear;
+    env->zFar = &play->envCtx.adjZFar;
 #else
     env->ambient = play->envCtx.adjLightSettings.ambientColor;
     env->light1 = play->envCtx.adjLightSettings.light1Color;
     env->fog = play->envCtx.adjLightSettings.fogColor;
     env->fogNear = &play->envCtx.adjLightSettings.fogNear;
+    env->zFar = &play->envCtx.adjLightSettings.zFar;
 #endif
 }
 
@@ -117,6 +142,7 @@ static void Chaos_EnvSave(PlayState* play)
         sScr.envBase[6 + i] = env.fog[i];
     }
     sScr.envBase[9] = *env.fogNear;
+    sScr.envBase[10] = *env.zFar;
     sScr.envSaved = 1;
 }
 
@@ -134,6 +160,7 @@ static void Chaos_EnvRestore(PlayState* play)
         env.fog[i] = sScr.envBase[6 + i];
     }
     *env.fogNear = sScr.envBase[9];
+    *env.zFar = sScr.envBase[10];
     sScr.envSaved = 0;
 }
 
@@ -155,6 +182,61 @@ static void Chaos_EnvApply(PlayState* play)
         env.fog[i] = sScr.envBase[6 + i];
     }
     *env.fogNear = sScr.envBase[9];
+    *env.zFar = sScr.envBase[10];
+
+    if (ChaosFx_Running(CHAOS_STORMY_WEATHER) || ChaosFx_Running(CHAOS_DOOMSDAY))
+    {
+        /* Dark and gray, a little red for the end of the world */
+        for (int i = 0; i < 3; ++i)
+        {
+            env.ambient[i] -= 70;
+            env.light1[i] -= 90;
+            env.fog[i] -= 60;
+        }
+        if (ChaosFx_Running(CHAOS_DOOMSDAY))
+        {
+            env.ambient[0] += 50;
+            env.fog[0] += 60;
+            *env.fogNear -= 150;
+        }
+    }
+    else if (ChaosFx_Running(CHAOS_SNOW))
+    {
+        /* Cold and white */
+        env.ambient[0] += 30;
+        env.ambient[1] += 40;
+        env.ambient[2] += 70;
+        for (int i = 0; i < 3; ++i)
+            env.fog[i] += 140;
+        *env.fogNear -= 250;
+    }
+    else if (ChaosFx_Running(CHAOS_HEAT_VISION))
+    {
+        /* The world goes dark blue; the warm bodies glow (crowd.c) */
+        env.ambient[0] -= 120;
+        env.ambient[1] -= 100;
+        env.ambient[2] += 30;
+        env.light1[0] -= 150;
+        env.light1[1] -= 130;
+        env.light1[2] -= 20;
+        env.fog[0] -= 120;
+        env.fog[1] -= 90;
+        env.fog[2] += 40;
+    }
+    else if (ChaosFx_Running(CHAOS_LOW_RENDER))
+    {
+        /* Black fog close by, and nothing drawn past it */
+        for (int i = 0; i < 3; ++i)
+            env.fog[i] -= 255;
+        *env.fogNear -= 700;
+        if (play->envCtx.lightSettings.zFar > 1800)
+            *env.zFar += 1800 - play->envCtx.lightSettings.zFar;
+    }
+    else if (ChaosFx_Running(CHAOS_FULLBRIGHT))
+    {
+        for (int i = 0; i < 3; ++i)
+            env.ambient[i] += 255;
+    }
 
     if (ChaosFx_Running(CHAOS_DISCO))
     {
@@ -262,6 +344,79 @@ static void Chaos_QuakeStop(void)
 }
 
 /*
+ * Weather: rain (the Song of Storms' own), lightning that strikes near Link,
+ * bombs from the sky
+ */
+static void Chaos_Rain(PlayState* play, int on)
+{
+    if (on)
+    {
+        if (play->envCtx.precipitation[PRECIP_SOS_MAX] < RAIN_DROPS)
+            play->envCtx.precipitation[PRECIP_SOS_MAX] = RAIN_DROPS;
+        sScr.rainOn = 1;
+    }
+    else if (sScr.rainOn)
+    {
+        play->envCtx.precipitation[PRECIP_SOS_MAX] = 0;
+        sScr.rainOn = 0;
+    }
+}
+
+static int Chaos_SpotNear(PlayState* play, Player* link, f32 minDist, f32 maxDist, Vec3f* out)
+{
+    CollisionPoly* poly;
+    s32 bgId;
+    s16 angle;
+    f32 dist;
+    f32 floor;
+
+    angle = (s16)Rand_Next();
+    dist = ChaosFx_RandF(minDist, maxDist);
+    out->x = link->actor.world.pos.x + dist * Math_SinS(angle);
+    out->y = link->actor.world.pos.y + 150.f;
+    out->z = link->actor.world.pos.z + dist * Math_CosS(angle);
+    floor = BgCheck_EntityRaycastDown4(&play->colCtx, &poly, &bgId, NULL, out);
+    if (floor < link->actor.world.pos.y - 300.f)
+        return 0;
+    out->y = floor;
+    return 1;
+}
+
+static void Chaos_Storm(PlayState* play, Player* link, int doomsday)
+{
+    Vec3f pos;
+
+    Chaos_Rain(play, 1);
+    if (sScr.strikeLeft)
+        sScr.strikeLeft--;
+    else
+    {
+        /* Lightning: a flash, thunder, and it strikes the ground nearby */
+        ChaosScreen_Flash(6);
+        PlaySound(SFX_LIGHTNING);
+        if (Chaos_SpotNear(play, link, 150.f, 320.f, &pos))
+            ChaosFx_Explode(play, &pos);
+        sScr.strikeLeft = (doomsday ? 2 : 4) * FPS + ChaosFx_Rand(3 * FPS);
+    }
+    if (!doomsday)
+        return;
+    Chaos_QuakeKeep(play, 6, 4, 22000);
+    if (sScr.bombLeft)
+        sScr.bombLeft--;
+    else
+    {
+        /* Bombs fall from the sky (a short fuse, so they go off as they land) */
+        if (Chaos_SpotNear(play, link, 40.f, 250.f, &pos))
+        {
+            Actor* bomb = Actor_Spawn(&play->actorCtx, play, ACTOR_EN_BOM, pos.x, pos.y + 200.f, pos.z, 0, 0, 0, 0);
+            if (bomb)
+                ChaosFx_BombFuse(bomb, 28);
+        }
+        sScr.bombLeft = FPS + ChaosFx_Rand(FPS);
+    }
+}
+
+/*
  * The view
  */
 static void Chaos_ViewCamera(PlayState* play, View* view)
@@ -309,6 +464,16 @@ static void Chaos_ViewCamera(PlayState* play, View* view)
         view->eye.x = view->at.x + d.x * c + d.z * s;
         view->eye.z = view->at.z - d.x * s + d.z * c;
     }
+    else if (ChaosFx_Running(CHAOS_LOCK_CAMERA))
+    {
+        /* The camera stays put and only turns. Far behind, it moves again */
+        if (!sScr.lockSet || Math_Vec3f_DistXYZ(&sScr.lockEye, &view->at) > 1500.f)
+        {
+            sScr.lockEye = view->eye;
+            sScr.lockSet = 1;
+        }
+        view->eye = sScr.lockEye;
+    }
     else if (ChaosFx_Running(CHAOS_LAGGY_CAMERA))
     {
         /* The view of a second ago. After a gap (a new scene), it starts
@@ -342,6 +507,7 @@ static void Chaos_ViewCamera(PlayState* play, View* view)
 static s16 Chaos_RollAngle(void)
 {
     ChaosSlot* slot;
+    s16 angle;
     int t;
 
     if (ChaosFx_Running(CHAOS_UPSIDE_DOWN))
@@ -350,6 +516,22 @@ static s16 Chaos_RollAngle(void)
         return (s16)(Math_SinS((s16)(gChaosState.ticks * 0x260)) * 0x1800);
     if (ChaosFx_Running(CHAOS_DUTCH_ANGLE))
         return 0x11c7;
+    slot = ChaosFx_Slot(CHAOS_AUTO_ROTATE);
+    if (slot)
+    {
+        /* Sideways for 3 seconds out of 6, a turn of a second each way,
+         * one way then the other */
+        t = slot->age % (6 * FPS);
+        if (t < FPS)
+            angle = (s16)(0x2000 - Math_CosS((s16)(t * 0x8000 / FPS)) * 0x2000);
+        else if (t < 3 * FPS)
+            angle = 0x4000;
+        else if (t < 4 * FPS)
+            angle = (s16)(0x2000 + Math_CosS((s16)((t - 3 * FPS) * 0x8000 / FPS)) * 0x2000);
+        else
+            angle = 0;
+        return ((slot->age / (6 * FPS)) & 1) ? -angle : angle;
+    }
     slot = ChaosFx_Slot(CHAOS_BARREL_ROLL);
     if (slot)
     {
@@ -412,9 +594,9 @@ void ChaosScreen_View(PlayState* play)
         sScr.viewSet = 0;
     }
 
-    camera = ChaosFx_Running(CHAOS_BIRDS_EYE) || ChaosFx_Running(CHAOS_FAR_CAMERA) || ChaosFx_Running(CHAOS_ORBIT_CAM) || ChaosFx_Running(CHAOS_LAGGY_CAMERA);
+    camera = ChaosFx_Running(CHAOS_BIRDS_EYE) || ChaosFx_Running(CHAOS_FAR_CAMERA) || ChaosFx_Running(CHAOS_ORBIT_CAM) || ChaosFx_Running(CHAOS_LAGGY_CAMERA) || ChaosFx_Running(CHAOS_LOCK_CAMERA);
     roll = Chaos_RollAngle();
-    if (!camera && !roll && !ChaosFx_Running(CHAOS_FISHEYE) && !ChaosFx_Running(CHAOS_TUNNEL_VISION) && !ChaosFx_Running(CHAOS_WOBBLE_VISION) && !ChaosFx_Running(CHAOS_DRUNK_CAMERA))
+    if (!camera && !roll && !ChaosFx_Running(CHAOS_FISHEYE) && !ChaosFx_Running(CHAOS_TUNNEL_VISION) && !ChaosFx_Running(CHAOS_WOBBLE_VISION) && !ChaosFx_Running(CHAOS_DRUNK_CAMERA) && !ChaosFx_Running(CHAOS_BINOCULARS))
         return;
 
     sScr.baseFovy = view->fovy;
@@ -431,6 +613,8 @@ void ChaosScreen_View(PlayState* play)
         view->fovy = view->fovy * 0.45f;
     else if (ChaosFx_Running(CHAOS_WOBBLE_VISION))
         view->fovy = view->fovy * (1.f + Math_SinS((s16)(gChaosState.ticks * 0x300)) * 0.35f);
+    else if (ChaosFx_Running(CHAOS_BINOCULARS))
+        view->fovy = view->fovy * 0.3f;
     if (ChaosFx_Running(CHAOS_DRUNK_CAMERA))
         view->fovy += Math_SinS((s16)(gChaosState.ticks * 0x500)) * 6.f;
     if (view->fovy > 150.f)
@@ -544,6 +728,238 @@ static void Chaos_DrawGameOver(Gfx** dl, ChaosSlot* slot)
     }
 }
 
+/* Snow: flakes drifting down, each at its own speed and sway */
+static void Chaos_DrawSnow(Gfx** dl)
+{
+    u32 t;
+    int x;
+    int y;
+    int size;
+
+    t = gChaosState.ticks;
+    Draw_Init2D(dl);
+    gDPPipeSync((*dl)++);
+    gDPSetCombineMode((*dl)++, G_CC_PRIMITIVE, G_CC_PRIMITIVE);
+    gDPSetPrimColor((*dl)++, 0, 0, 255, 255, 255, 220);
+    for (int i = 0; i < SNOW_FLAKES; ++i)
+    {
+        u32 h = (u32)i * 2654435761u;
+
+        size = 2 + (h >> 30);
+        y = (int)(((h >> 8) & 0xff) + t * (1 + ((h >> 4) & 3))) % 250 - 10;
+        x = (int)((h >> 16) % SCREEN_W) + (int)(Math_SinS((s16)(t * 0x300 + i * 0x1234)) * 10.f);
+        if (x < 0 || x + size > SCREEN_W || y < 0 || y + size > SCREEN_H)
+            continue;
+        gDPFillRectangle((*dl)++, x, y, x + size, y + size);
+    }
+}
+
+/* Static: a new snow of gray dots every frame, and a rolling band */
+static void Chaos_DrawStatic(Gfx** dl)
+{
+    u32 r;
+    u8 v;
+    int x;
+    int y;
+    int band;
+
+    Draw_Init2D(dl);
+    gDPPipeSync((*dl)++);
+    gDPSetCombineMode((*dl)++, G_CC_PRIMITIVE, G_CC_PRIMITIVE);
+    for (int i = 0; i < 140; ++i)
+    {
+        r = Rand_Next();
+        v = r & 0xff;
+        x = (r >> 8) % (SCREEN_W - 6);
+        y = (r >> 17) % (SCREEN_H - 3);
+        gDPSetPrimColor((*dl)++, 0, 0, v, v, v, 150);
+        gDPFillRectangle((*dl)++, x, y, x + 2 + ((r >> 28) & 3), y + 2);
+    }
+    band = (gChaosState.ticks * 3) % (SCREEN_H + 40) - 20;
+    Chaos_Rect(dl, 0, (band < 0) ? 0 : band, SCREEN_W, (band + 14 > SCREEN_H) ? SCREEN_H : band + 14, 200, 200, 200, 50);
+}
+
+/* Binoculars: black around two round lenses side by side */
+static void Chaos_DrawBinoculars(Gfx** dl)
+{
+    static const int kCx[2] = { 112, 208 };
+    const int r = 96;
+    int lo;
+    int hi;
+    int half[2];
+    int dy;
+
+    Draw_Init2D(dl);
+    for (int y = 0; y < SCREEN_H; y += 3)
+    {
+        dy = y + 1 - SCREEN_H / 2;
+        for (int i = 0; i < 2; ++i)
+            half[i] = (dy * dy < r * r) ? (int)sqrtf((f32)(r * r - dy * dy)) : -1;
+        if (half[0] < 0)
+        {
+            Chaos_Rect(dl, 0, y, SCREEN_W, y + 3, 0, 0, 0, 255);
+            continue;
+        }
+        lo = kCx[0] - half[0];
+        hi = kCx[1] + half[1];
+        Chaos_Rect(dl, 0, y, (lo < 0) ? 0 : lo, y + 3, 0, 0, 0, 255);
+        Chaos_Rect(dl, (hi > SCREEN_W) ? SCREEN_W : hi, y, SCREEN_W, y + 3, 0, 0, 0, 255);
+        /* Between the lenses, where they don't meet */
+        if (kCx[0] + half[0] < kCx[1] - half[1])
+            Chaos_Rect(dl, kCx[0] + half[0], y, kCx[1] - half[1], y + 3, 0, 0, 0, 255);
+    }
+}
+
+/* Roll Credits */
+static const char* const kCredits[] = {
+    "THE LEGEND OF CHAOS",
+    "",
+    "Directed by",
+    "The Timer Bar",
+    "",
+    "Hero",
+    "You, probably",
+    "",
+    "Damage Calculations",
+    "Double Damage",
+    "",
+    "Camera Work",
+    "A Very Drunk Lakitu",
+    "",
+    "Moral Support",
+#if defined(GAME_OOT)
+    "Navi (Hey! Listen!)",
+#else
+    "Tatl (reluctantly)",
+#endif
+    "",
+    "Stunt Cuccos",
+    "Every Cucco Ever",
+    "",
+    "Catering",
+    "Deku Nuts and Fish",
+    "",
+    "Quality Assurance",
+    "Nobody",
+    "",
+    "Special Thanks",
+    "Everyone who kept playing",
+    "",
+    "THE END?",
+};
+
+static void Chaos_DrawCredits(Gfx** dl, ChaosSlot* slot)
+{
+    const char* line;
+    int y;
+    int top;
+
+    top = SCREEN_H - (int)slot->age * 2 / 3;
+    for (int i = 0; i < ARRAY_COUNT(kCredits); ++i)
+    {
+        line = kCredits[i];
+        y = top + i * 16;
+        if (!line[0] || y < 8 || y > SCREEN_H - 20)
+            continue;
+        Chaos_TextCentered(dl, y, line, (i == 0 || (i > 0 && !kCredits[i - 1][0] && i + 1 < ARRAY_COUNT(kCredits) && kCredits[i + 1][0])) ? 0xffff50 : 0xffffff);
+    }
+}
+
+/* Shattered Screen: cracks from a few spots, longer as time goes on, and
+ * the glass turns milky until the game is barely seen */
+static u32 Chaos_CrackRand(u32* seed, u32 n)
+{
+    *seed = *seed * 1103515245u + 12345u;
+    return (*seed >> 16) % n;
+}
+
+static void Chaos_DrawCracks(Gfx** dl, ChaosSlot* slot)
+{
+    u32 seed;
+    int progress;
+    int shown;
+    int steps;
+    int x;
+    int y;
+    int nx;
+    int ny;
+    s16 dir;
+    u8 milk;
+
+    progress = slot->total ? (int)slot->age * 1000 / slot->total : 1000;
+    if (progress > 1000)
+        progress = 1000;
+
+    /* The milky glass: from 40% of the time to nearly opaque at the end */
+    Draw_Init2D(dl);
+    if (progress > 400)
+    {
+        milk = (u8)((progress - 400) * 225 / 600);
+        Chaos_Rect(dl, 0, 0, SCREEN_W, SCREEN_H, 190, 195, 205, milk);
+    }
+
+    /* Each step: across, then down (a jagged line) */
+    steps = CRACK_SPOTS * CRACK_LINES * CRACK_STEPS;
+    shown = steps * progress * 14 / 10000;
+    seed = sScr.crackSeed;
+    gDPPipeSync((*dl)++);
+    gDPSetCombineMode((*dl)++, G_CC_PRIMITIVE, G_CC_PRIMITIVE);
+    gDPSetPrimColor((*dl)++, 0, 0, 20, 20, 25, 230);
+    for (int s = 0; s < CRACK_SPOTS; ++s)
+    {
+        int cx = 30 + Chaos_CrackRand(&seed, SCREEN_W - 60);
+        int cy = 30 + Chaos_CrackRand(&seed, SCREEN_H - 60);
+
+        for (int l = 0; l < CRACK_LINES; ++l)
+        {
+            x = cx;
+            y = cy;
+            dir = (s16)(l * (0x10000 / CRACK_LINES) + Chaos_CrackRand(&seed, 0x2000));
+            for (int k = 0; k < CRACK_STEPS; ++k)
+            {
+                int len = 8 + Chaos_CrackRand(&seed, 10);
+                dir += (s16)(Chaos_CrackRand(&seed, 0x2000) - 0x1000);
+                nx = x + (int)(Math_SinS(dir) * len);
+                ny = y + (int)(Math_CosS(dir) * len);
+                if (shown-- > 0)
+                {
+                    int x0 = (x < nx) ? x : nx;
+                    int x1 = (x < nx) ? nx : x;
+                    int y0 = (y < ny) ? y : ny;
+                    int y1 = (y < ny) ? ny : y;
+
+                    if (x0 >= 0 && x1 < SCREEN_W && y0 >= 0 && y1 < SCREEN_H)
+                    {
+                        gDPFillRectangle((*dl)++, x0, y, x1 + 1, y + 1);
+                        gDPFillRectangle((*dl)++, nx, y0, nx + 1, y1 + 1);
+                    }
+                }
+                x = nx;
+                y = ny;
+            }
+        }
+    }
+}
+
+static void Chaos_DrawWarp(Gfx** dl, ChaosSlot* slot)
+{
+    int t;
+    int a;
+
+    /* White in, held, then out: as if Link warped, and he is still there */
+    t = slot->total ? (int)slot->age * 100 / slot->total : 100;
+    if (t < 30)
+        a = t * 255 / 30;
+    else if (t < 55)
+        a = 255;
+    else
+        a = (100 - t) * 255 / 45;
+    if (a < 0)
+        a = 0;
+    Draw_Init2D(dl);
+    Chaos_Rect(dl, 0, 0, SCREEN_W, SCREEN_H, 255, 255, 255, (u8)a);
+}
+
 void ChaosScreen_Flash(u8 frames)
 {
     sScr.flashLeft = sScr.flashTotal = frames;
@@ -552,8 +968,12 @@ void ChaosScreen_Flash(u8 frames)
 /* Under the HUD and the chaos bar (Chaos_DrawHud) */
 void ChaosScreen_PreDraw(PlayState* play, Gfx** dl)
 {
+    ChaosSlot* slot;
+
     if (ChaosFx_Running(CHAOS_NO_HUD))
         Chaos_HideHud(play);
+    if (ChaosFx_Running(CHAOS_NO_MINIMAP))
+        play->interfaceCtx.minimapAlpha = 0;
 
     /* The tint, for the frame about to be drawn */
     if (ChaosFx_Running(CHAOS_NIGHT_VISION) || ChaosFx_Running(CHAOS_SEPIA) || ChaosFx_Running(CHAOS_BLACK_AND_WHITE))
@@ -588,6 +1008,21 @@ void ChaosScreen_PreDraw(PlayState* play, Gfx** dl)
         Chaos_Rect(dl, 0, 0, SCREEN_W, 36, 0, 0, 0, 255);
         Chaos_Rect(dl, 0, SCREEN_H - 36, SCREEN_W, SCREEN_H, 0, 0, 0, 255);
     }
+    if (ChaosFx_Running(CHAOS_PORTRAIT_MODE))
+    {
+        Draw_Init2D(dl);
+        Chaos_Rect(dl, 0, 0, 100, SCREEN_H, 0, 0, 0, 255);
+        Chaos_Rect(dl, SCREEN_W - 100, 0, SCREEN_W, SCREEN_H, 0, 0, 0, 255);
+    }
+    if (ChaosFx_Running(CHAOS_BINOCULARS))
+        Chaos_DrawBinoculars(dl);
+    if (ChaosFx_Running(CHAOS_SNOW))
+        Chaos_DrawSnow(dl);
+    if (ChaosFx_Running(CHAOS_TV_STATIC))
+        Chaos_DrawStatic(dl);
+    slot = ChaosFx_Slot(CHAOS_ROLL_CREDITS);
+    if (slot)
+        Chaos_DrawCredits(dl, slot);
 }
 
 /* Over everything, HUD and text boxes included */
@@ -606,7 +1041,8 @@ void ChaosScreen_PostDraw(PlayState* play)
     }
 
     if (!sScr.flashLeft && !ChaosFx_Running(CHAOS_FLASHBANG) && !ChaosFx_Running(CHAOS_BLINK)
-        && !ChaosFx_Running(CHAOS_FAKE_CRASH) && !ChaosFx_Running(CHAOS_FAKE_GAME_OVER))
+        && !ChaosFx_Running(CHAOS_FAKE_CRASH) && !ChaosFx_Running(CHAOS_FAKE_GAME_OVER)
+        && !ChaosFx_Running(CHAOS_SHATTERED_SCREEN) && !ChaosFx_Running(CHAOS_FAKE_TELEPORT))
         return;
 
     OPEN_DISPS(play->state.gfxCtx);
@@ -623,6 +1059,14 @@ void ChaosScreen_PostDraw(PlayState* play)
         a = (t < 2) ? 140 : (t < 10) ? 255 : (t < 12) ? 140 : 0;
         Chaos_Rect(&dl, 0, 0, SCREEN_W, SCREEN_H, 0, 0, 0, a);
     }
+
+    slot = ChaosFx_Slot(CHAOS_SHATTERED_SCREEN);
+    if (slot)
+        Chaos_DrawCracks(&dl, slot);
+
+    slot = ChaosFx_Slot(CHAOS_FAKE_TELEPORT);
+    if (slot)
+        Chaos_DrawWarp(&dl, slot);
 
     slot = ChaosFx_Slot(CHAOS_FLASHBANG);
     if (slot)
@@ -676,6 +1120,21 @@ void ChaosScreen_Start(PlayState* play, int effect)
     case CHAOS_LAGGY_CAMERA:
         sScr.lagFilled = 0;
         break;
+    case CHAOS_LOCK_CAMERA:
+        sScr.lockSet = 0;
+        break;
+    case CHAOS_STORMY_WEATHER:
+    case CHAOS_DOOMSDAY:
+        sScr.strikeLeft = 2 * FPS;
+        sScr.bombLeft = FPS;
+        break;
+    case CHAOS_SHATTERED_SCREEN:
+        sScr.crackSeed = Rand_Next();
+        PlaySound(0x28c2);  /* NA_SE_EV_GRAVE_EXPLOSION: the TV breaks */
+        break;
+    case CHAOS_FAKE_TELEPORT:
+        PlaySound(SFX_WARP);
+        break;
     }
 }
 
@@ -691,6 +1150,25 @@ void ChaosScreen_End(PlayState* play, int effect)
         Chaos_QuakeStop();
         break;
     }
+    switch (effect)
+    {
+    case CHAOS_STORMY_WEATHER:
+    case CHAOS_DOOMSDAY:
+        Chaos_Rain(play, 0);
+        if (effect == CHAOS_DOOMSDAY)
+            Chaos_QuakeStop();
+        break;
+    case CHAOS_NO_SKY:
+        if (sScr.skySet)
+            play->envCtx.skyboxDisabled = sScr.skyBase;
+        sScr.skySet = 0;
+        break;
+#if defined(GAME_MM)
+    case CHAOS_NEED_GLASSES:
+        Play_DisableMotionBlur();
+        break;
+#endif
+    }
     /* The view is put back by ChaosScreen_View once nothing changes it */
 }
 
@@ -705,15 +1183,39 @@ void ChaosScreen_NewScene(void)
     sScr.viewSet = 0;
     sScr.quakeOn = 0;
     sScr.lagFilled = 0;
+    sScr.lockSet = 0;
+    sScr.skySet = 0;
+    sScr.rainOn = 0;
 }
 
 void ChaosScreen_Update(PlayState* play, Player* link)
 {
-    if (ChaosFx_Running(CHAOS_DISCO) || ChaosFx_Running(CHAOS_LIGHTS_OUT) || ChaosFx_Running(CHAOS_FOG) || ChaosFx_Running(CHAOS_BLOOD_MOON))
+    if (ChaosFx_Running(CHAOS_DISCO) || ChaosFx_Running(CHAOS_LIGHTS_OUT) || ChaosFx_Running(CHAOS_FOG) || ChaosFx_Running(CHAOS_BLOOD_MOON)
+        || ChaosFx_Running(CHAOS_STORMY_WEATHER) || ChaosFx_Running(CHAOS_DOOMSDAY) || ChaosFx_Running(CHAOS_SNOW)
+        || ChaosFx_Running(CHAOS_HEAT_VISION) || ChaosFx_Running(CHAOS_LOW_RENDER) || ChaosFx_Running(CHAOS_FULLBRIGHT))
         Chaos_EnvApply(play);
+
+    if (ChaosFx_Running(CHAOS_NO_SKY))
+    {
+        if (!sScr.skySet)
+        {
+            sScr.skyBase = play->envCtx.skyboxDisabled;
+            sScr.skySet = 1;
+        }
+        play->envCtx.skyboxDisabled = 1;
+    }
+#if defined(GAME_MM)
+    if (ChaosFx_Running(CHAOS_NEED_GLASSES))
+        Play_EnableMotionBlur(180);
+#endif
 
     if (!gChaosState.ctrl)
         return;
+
+    if (ChaosFx_Running(CHAOS_STORMY_WEATHER))
+        Chaos_Storm(play, link, 0);
+    else if (ChaosFx_Running(CHAOS_DOOMSDAY))
+        Chaos_Storm(play, link, 1);
 
     if (ChaosFx_Running(CHAOS_HEY_LISTEN))
         Chaos_Sounds(CHAOS_HEY_LISTEN);

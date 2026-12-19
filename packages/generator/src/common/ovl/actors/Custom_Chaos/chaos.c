@@ -106,7 +106,7 @@ const ChaosEffect kChaosEffects[CHAOS_MAX] = {
     [CHAOS_REPULSOR]            = { "Repulsor",           F_TIMED, G_NONE },
     [CHAOS_REWIND]              = { "Rewind",             F_SAFE,  G_NONE },
     [CHAOS_RANDOM_BONKS]        = { "Random Bonks",       F_TIMED, G_NONE },
-    [CHAOS_FEATHERWEIGHT]       = { "Featherweight",      F_TIMED, G_NONE },
+    [CHAOS_FEATHERWEIGHT]       = { "Featherweight",      F_TIMED, G_KNOCK },
     [CHAOS_SPIN_CYCLE]          = { "Spin Cycle",         F_TIMED, G_NONE },
     [CHAOS_INVISIBLE_LINK]      = { "Invisible Link",     F_TIMED, G_NONE },
     [CHAOS_BIG_HEAD]            = { "Big Head Mode",      F_TIMED, G_NONE },
@@ -135,7 +135,7 @@ const ChaosEffect kChaosEffects[CHAOS_MAX] = {
     [CHAOS_BLACK_AND_WHITE]     = { "Black and White",    F_TIMED, G_MONO },
     [CHAOS_HEART_DRAIN]         = { "Heart Drain",        F_TIMED, G_HEALTH },
     [CHAOS_REGENERATION]        = { "Regeneration",       F_TIMED, G_HEALTH },
-    [CHAOS_DOUBLE_DAMAGE]       = { "Double Damage",      F_TIMED, G_NONE },
+    [CHAOS_DOUBLE_DAMAGE]       = { "Double Damage",      F_TIMED, G_DAMAGE },
     [CHAOS_ONE_HEART]           = { "One Heart Wonder",   F_TIMED, G_NONE },
     [CHAOS_MAGIC_DRAIN]         = { "Magic Drain",        F_TIMED, G_NONE },
     [CHAOS_RUPEE_DRAIN]         = { "Rupee Drain",        F_TIMED, G_NONE },
@@ -151,7 +151,7 @@ const ChaosEffect kChaosEffects[CHAOS_MAX] = {
     [CHAOS_ARWING]              = { "Arwing Attack",      F_SAFE | F_OOT, G_NONE },
     [CHAOS_GIANT_ENEMIES]       = { "Giant Enemies",      F_TIMED, G_ENEMY_SIZE },
     [CHAOS_TINY_ENEMIES]        = { "Tiny Enemies",       F_TIMED, G_ENEMY_SIZE },
-    [CHAOS_IRON_ENEMIES]        = { "Iron Enemies",       F_TIMED, G_NONE },
+    [CHAOS_IRON_ENEMIES]        = { "Iron Enemies",       F_TIMED, G_IRON },
     [CHAOS_ENEMY_HEAL]          = { "Enemy Heal",         0,       G_NONE },
     [CHAOS_FREEZE_TAG]          = { "Freeze Tag",         F_TIMED, G_NONE },
     [CHAOS_LIKE_LIKE]           = { "Like Like Hug",      F_SAFE,  G_NONE },
@@ -174,6 +174,88 @@ const ChaosEffect kChaosEffects[CHAOS_MAX] = {
     [CHAOS_HIDDEN_CHAOS]        = { "Hidden Chaos",       F_TIMED, G_NONE },
     [CHAOS_REROLL]              = { "Reroll",             0,       G_NONE },
     [CHAOS_SUDDEN_DEATH]        = { "Sudden Death",       F_TIMED | F_TOP, G_NONE },
+    [CHAOS_PACIFIST]            = { "Pacifist",           F_TIMED, G_IRON },
+    [CHAOS_EXPLOSIVE_COMBAT]    = { "Explosive Combat",   F_TIMED, G_NONE },
+    [CHAOS_EXPLOSIVE_ARROWS]    = { "Explosive Arrows",   F_TIMED, G_NONE },
+    [CHAOS_FLAMETHROWER]        = { "Flamethrower",       F_TIMED, G_NONE },
+    [CHAOS_RAPID_FIRE]          = { "Rapid Fire",         F_TIMED, G_AMMO },
+    [CHAOS_ONE_BULLET]          = { "One Bullet",         F_TIMED, G_AMMO },
+    [CHAOS_AUTO_AIM]            = { "Auto-Aim",           F_TIMED, G_NONE },
+    [CHAOS_AIMBOT_ENEMIES]      = { "Aimbot Enemies",     F_TIMED, G_NONE },
+    [CHAOS_ITCHY_TRIGGER]       = { "Itchy Trigger Finger",F_TIMED, G_NONE },
+    [CHAOS_HEAVY_RECOIL]        = { "Heavy Recoil",       F_TIMED, G_NONE },
+    [CHAOS_ONE_HIT_KO]          = { "One Hit KO",         F_TIMED, G_DAMAGE },
+    [CHAOS_USE_THE_FORCE]       = { "Use the Force",      F_TIMED, G_NONE },
+    [CHAOS_IGNITE]              = { "Ignite",             F_SAFE,  G_NONE },
+    [CHAOS_SMART_BOMB]          = { "Smart Bomb",         F_SAFE,  G_NONE },
+    [CHAOS_EXPLOSIVE_KILLS]     = { "Explosive Kills",    F_TIMED, G_NONE },
+    [CHAOS_RAGDOLL]             = { "Ragdoll Everyone",   F_TIMED, G_NONE },
+    [CHAOS_CUCCO_CANNON]        = { "Cucco Cannon",       F_TIMED, G_NONE },
+    [CHAOS_RAINBOW_SWORD]       = { "Rainbow Sword",      F_TIMED, G_NONE },
+    [CHAOS_MIDAS_TOUCH]         = { "Midas Touch",        F_TIMED, G_NONE },
+    [CHAOS_STUCK_DIRECTION]     = { "Stuck Direction",    F_TIMED, G_NONE },
+    [CHAOS_LAUNCH]              = { "Launch",             F_SAFE,  G_NONE },
+    [CHAOS_U_TURN]              = { "U-Turn",             F_SAFE,  G_NONE },
+    [CHAOS_AUTOPILOT]           = { "Autopilot",          F_TIMED, G_STICK },
+    [CHAOS_AFK]                 = { "AFK",                F_TIMED, G_FAKE },
+    [CHAOS_SO_TIRED]            = { "I'm So Tired",       F_TIMED, G_NONE },
+    [CHAOS_UNTIED_SHOES]        = { "Untied Shoes",       F_TIMED, G_NONE },
+    [CHAOS_CRUISE_CONTROL]      = { "Cruise Control",     F_TIMED, G_NONE },
+    [CHAOS_KICKFLIP]            = { "Kickflip",           F_TIMED, G_NONE },
+    [CHAOS_SENSITIVE_TOUCH]     = { "Sensitive Touch",    F_TIMED, G_KNOCK },
+    [CHAOS_TELEPORTER]          = { "Teleporter Malfunction",F_TIMED, G_NONE },
+    [CHAOS_LAG]                 = { "Lag",                F_TIMED, G_NONE },
+    [CHAOS_HYPER_LINK]          = { "Hyper Link",         F_TIMED, G_SPEED },
+    [CHAOS_RANDOM_GRAVITY]      = { "Random Gravity",     F_TIMED, G_GRAVITY },
+    [CHAOS_SMOKE_TRAIL]         = { "Smoke Trail",        F_TIMED, G_NONE },
+    [CHAOS_BLACK_HOLE]          = { "Black Hole",         F_TIMED, G_NONE },
+    [CHAOS_SKYFALL]             = { "Skyfall",            F_SAFE,  G_NONE },
+    [CHAOS_NO_OCARINA]          = { "No Ocarina",         F_TIMED, G_NONE },
+    [CHAOS_NO_MASKS]            = { "No Masks",           F_TIMED, G_NONE },
+    [CHAOS_GHOST_TOWN]          = { "Ghost Town",         F_TIMED, G_NPC },
+    [CHAOS_RIOT]                = { "Riot",               F_TIMED, G_NONE },
+    [CHAOS_SCAREDY_CATS]        = { "Scaredy Cats",       F_TIMED, G_NONE },
+    [CHAOS_STOP_AND_STARE]      = { "Stop and Stare",     F_TIMED, G_NONE },
+    [CHAOS_WANTED]              = { "Wanted",             F_TIMED, G_NONE },
+    [CHAOS_SPINNING_ENEMIES]    = { "Spinning Enemies",   F_TIMED, G_NONE },
+    [CHAOS_JUMP_JUMP]           = { "Jump! Jump!",        F_TIMED, G_NONE },
+    [CHAOS_SLIDY_ENEMIES]       = { "Slidy Enemies",      F_TIMED, G_NONE },
+    [CHAOS_INVISIBLE_ENEMIES]   = { "Invisible Enemies",  F_TIMED, G_ENEMY_DRAW },
+    [CHAOS_PROP_HUNT]           = { "Prop Hunt",          F_TIMED, G_ENEMY_DRAW },
+    [CHAOS_DOGGO]               = { "Companion Doggo",    F_TIMED, G_NONE },
+    [CHAOS_DANCE_TROUPE]        = { "Dance Troupe",       F_TIMED, G_NONE },
+    [CHAOS_FAMOUS]              = { "You Are Famous",     F_TIMED, G_NPC },
+    [CHAOS_FISH_RAIN]           = { "Fish Rain",          F_SAFE,  G_NONE },
+    [CHAOS_STORMY_WEATHER]      = { "Stormy Weather",     F_TIMED, G_LIGHT },
+    [CHAOS_AIRSTRIKE]           = { "Airstrike",          F_SAFE,  G_NONE },
+    [CHAOS_FIREWORKS]           = { "Fireworks",          F_TIMED, G_NONE },
+    [CHAOS_BEES]                = { "Bees",               F_SAFE | F_MM, G_NONE },
+    [CHAOS_SNOW]                = { "Snow",               F_TIMED, G_LIGHT },
+    [CHAOS_JUMPY_POTS]          = { "Jumpy Pots",         F_TIMED, G_POTS },
+    [CHAOS_FLYING_POTS]         = { "Flying Pots",        F_TIMED, G_POTS },
+    [CHAOS_SIMON_SAYS]          = { "Simon Says",         F_TIMED, G_NONE },
+    [CHAOS_HEAT_VISION]         = { "Heat Vision",        F_TIMED, G_LIGHT },
+    [CHAOS_LOW_RENDER]          = { "Low Render Distance",F_TIMED, G_LIGHT },
+    [CHAOS_FULLBRIGHT]          = { "Fullbright",         F_TIMED, G_LIGHT },
+    [CHAOS_NO_SKY]              = { "No Sky",             F_TIMED, G_NONE },
+    [CHAOS_SHATTERED_SCREEN]    = { "Shattered Screen",   F_TIMED, G_NONE },
+    [CHAOS_TV_STATIC]           = { "Static",             F_TIMED, G_NONE },
+    [CHAOS_PORTRAIT_MODE]       = { "Portrait Mode",      F_TIMED, G_NONE },
+    [CHAOS_AUTO_ROTATE]         = { "Auto-Rotate",        F_TIMED, G_ROLL },
+    [CHAOS_BINOCULARS]          = { "Binoculars",         F_TIMED, G_FOV },
+    [CHAOS_LOCK_CAMERA]         = { "Lock Camera",        F_TIMED, G_CAMERA },
+    [CHAOS_NO_MINIMAP]          = { "No Minimap",         F_TIMED, G_NONE },
+    [CHAOS_NEED_GLASSES]        = { "I Need Glasses",     F_TIMED | F_MM, G_NONE },
+    [CHAOS_DVD_SCREENSAVER]     = { "DVD Screensaver",    F_TIMED, G_NONE },
+    [CHAOS_ROLL_CREDITS]        = { "Roll Credits",       F_TIMED, G_NONE },
+    [CHAOS_BULLET_TIME]         = { "Bullet Time",        F_TIMED, G_SPEED },
+    [CHAOS_FAKE_TELEPORT]       = { "Fake Teleport",      F_TIMED, G_FAKE },
+    [CHAOS_PAUSE]               = { "Pause",              F_SAFE,  G_NONE },
+    [CHAOS_NO_CHAOS]            = { "No Chaos",           F_TIMED, G_CHAOS_SPEED },
+    [CHAOS_HALF_DURATION]       = { "Half Duration",      F_TIMED, G_DURATION },
+    [CHAOS_DOUBLE_DURATION]     = { "Double Duration",    F_TIMED, G_DURATION },
+    [CHAOS_DOOMSDAY]            = { "Doomsday",           F_TIMED, G_LIGHT },
+    [CHAOS_RE_INVOKE]           = { "Re-Invoke",          0,       G_NONE },
 };
 
 ChaosState gChaosState;
@@ -245,6 +327,56 @@ int ChaosFx_EnemyCount(PlayState* play)
     return count;
 }
 
+/* Vanilla EnBom: the frames to its explosion */
+#if defined(GAME_OOT)
+# define BOMB_TIMER(a)  (*(s16*)((u8*)(a) + 0x1f8))
+#else
+# define BOMB_TIMER(a)  (*(s16*)((u8*)(a) + 0x1f0))
+#endif
+
+void ChaosFx_BombFuse(Actor* bomb, s16 frames)
+{
+    BOMB_TIMER(bomb) = frames;
+}
+
+void ChaosFx_Explode(PlayState* play, const Vec3f* pos)
+{
+    Actor* bomb;
+
+    bomb = Actor_Spawn(&play->actorCtx, play, ACTOR_EN_BOM, pos->x, pos->y, pos->z, 0, 0, 0, 0);
+    if (bomb)
+        ChaosFx_BombFuse(bomb, 1);
+}
+
+/* EnArrow flies off on its own only in the few frames after the player
+ * shoots one (ARROW_WINDOW): the player counts it down before the arrow's
+ * first update, so 2 lets this frame's arrows go */
+Actor* ChaosFx_Arrow(PlayState* play, const Vec3f* pos, s16 pitch, s16 yaw, s16 params)
+{
+    Player* link;
+
+    link = GET_PLAYER(play);
+    if (!link)
+        return NULL;
+    if (ARROW_WINDOW(link) < 2)
+        ARROW_WINDOW(link) = 2;
+    return Actor_Spawn(&play->actorCtx, play, ACTOR_EN_ARROW, pos->x, pos->y, pos->z, pitch, yaw, 0, params);
+}
+
+void ChaosFx_End(int effect)
+{
+    ChaosSlot* slot;
+
+    slot = ChaosFx_Slot(effect);
+    if (slot)
+        slot->left = 1;
+}
+
+int ChaosFx_Npc(Actor* actor)
+{
+    return actor->update != NULL && actor->category == ACTORCAT_NPC;
+}
+
 static void Chaos_Refresh(void)
 {
     for (int i = 0; i < CHAOS_WORDS; ++i)
@@ -295,6 +427,8 @@ static void Chaos_End(PlayState* play, ChaosSlot* slot)
     ChaosLink_End(play, effect);
     ChaosScreen_End(play, effect);
     ChaosWorld_End(play, effect);
+    ChaosCombat_End(play, effect);
+    ChaosCrowd_End(play, effect);
 }
 
 static int Chaos_Allowed(int effect)
@@ -327,12 +461,16 @@ static int Chaos_CanPick(PlayState* play, int effect, int nested)
     case CHAOS_CLEAN_SLATE:
     case CHAOS_REROLL:
         return Chaos_TimedCount() > 0;
+    case CHAOS_RE_INVOKE:
+        return gChaosState.history[0] < CHAOS_MAX;
     }
 
     return ChaosCtl_CanPick(play, effect)
         && ChaosLink_CanPick(play, effect)
         && ChaosScreen_CanPick(play, effect)
-        && ChaosWorld_CanPick(play, effect);
+        && ChaosWorld_CanPick(play, effect)
+        && ChaosCombat_CanPick(play, effect)
+        && ChaosCrowd_CanPick(play, effect);
 }
 
 static ChaosSlot* Chaos_FreeSlot(void)
@@ -357,8 +495,13 @@ static void Chaos_Start(PlayState* play, int effect, u16 frames)
 {
     ChaosSlot* slot;
 
-    if (effect != CHAOS_ENCORE)
+    if (effect != CHAOS_ENCORE && effect != CHAOS_RE_INVOKE)
+    {
         gChaosState.lastEffect = effect;
+        gChaosState.history[2] = gChaosState.history[1];
+        gChaosState.history[1] = gChaosState.history[0];
+        gChaosState.history[0] = effect;
+    }
 
     /* Already running (Encore): it starts over */
     slot = ChaosFx_Slot(effect);
@@ -400,6 +543,10 @@ static void Chaos_Start(PlayState* play, int effect, u16 frames)
             if (seconds > 600)
                 seconds = 600;
             frames = seconds * FPS;
+            if (ChaosFx_Running(CHAOS_HALF_DURATION) && effect != CHAOS_HALF_DURATION && effect != CHAOS_DOUBLE_DURATION)
+                frames = (frames + 1) / 2;
+            else if (ChaosFx_Running(CHAOS_DOUBLE_DURATION) && effect != CHAOS_HALF_DURATION && effect != CHAOS_DOUBLE_DURATION)
+                frames *= 2;
         }
         slot->state = SLOT_TIMED;
         slot->total = slot->left = frames;
@@ -409,6 +556,8 @@ static void Chaos_Start(PlayState* play, int effect, u16 frames)
         ChaosLink_Start(play, effect);
         ChaosScreen_Start(play, effect);
         ChaosWorld_Start(play, effect);
+        ChaosCombat_Start(play, effect);
+        ChaosCrowd_Start(play, effect);
     }
     else
     {
@@ -454,6 +603,25 @@ static int Chaos_Meta(PlayState* play, int effect)
     case CHAOS_ENCORE:
         if (gChaosState.lastEffect < CHAOS_MAX)
             Chaos_Start(play, gChaosState.lastEffect, 0);
+        return 1;
+    case CHAOS_RE_INVOKE:
+    {
+        u8 again[3];
+
+        /* Oldest first, so the list ends as it was */
+        for (int i = 0; i < 3; ++i)
+            again[i] = gChaosState.history[2 - i];
+        for (int i = 0; i < 3; ++i)
+        {
+            if (again[i] < CHAOS_MAX && again[i] != CHAOS_RE_INVOKE)
+                Chaos_Start(play, again[i], 0);
+        }
+        return 1;
+    }
+    case CHAOS_PAUSE:
+        /* As if Start was pressed: the game opens its pause menu */
+        play->state.input[0].press.button |= START_BUTTON;
+        play->state.input[0].cur.button |= START_BUTTON;
         return 1;
     case CHAOS_EXTEND:
         for (int i = 0; i < SLOTS; ++i)
@@ -502,6 +670,10 @@ static int Chaos_Fire(PlayState* play, Player* link, int effect)
         ret = ChaosScreen_Fire(play, link, effect);
     if (ret < 0)
         ret = ChaosWorld_Fire(play, link, effect);
+    if (ret < 0)
+        ret = ChaosCombat_Fire(play, link, effect);
+    if (ret < 0)
+        ret = ChaosCrowd_Fire(play, link, effect);
     return ret != 0;
 }
 
@@ -524,6 +696,8 @@ static void Chaos_LoadConfig(void)
     comboDmaLoadFilePartial(&gChaosState.config, CHAOS_CONFIG_VROM, 0, sizeof(gChaosState.config));
     gChaosState.configLoaded = 1;
     gChaosState.lastEffect = 0xff;
+    for (int i = 0; i < 3; ++i)
+        gChaosState.history[i] = 0xff;
 }
 
 static void Chaos_ModUpdate(PlayState* play)
@@ -539,6 +713,7 @@ static void Chaos_ModUpdate(PlayState* play)
     {
         /* The pause menu shows the items on the buttons, and can save */
         ChaosWorld_Paused(play);
+        ChaosCombat_Paused(play);
         return;
     }
 
@@ -549,6 +724,8 @@ static void Chaos_ModUpdate(PlayState* play)
         ChaosLink_NewScene();
         ChaosScreen_NewScene();
         ChaosWorld_NewScene();
+        ChaosCombat_NewScene();
+        ChaosCrowd_NewScene();
     }
     gChaosState.lastFrames = play->gameplayFrames;
 
@@ -566,6 +743,8 @@ static void Chaos_ModUpdate(PlayState* play)
             step = 2 * OVERDRIVE;
         else if (ChaosFx_Running(CHAOS_SLOWDOWN))
             step = 1;
+        else if (ChaosFx_Running(CHAOS_NO_CHAOS))
+            step = 0;
         gChaosState.timer += step;
         if (interval && gChaosState.timer >= interval)
         {
@@ -617,6 +796,8 @@ static void Chaos_ModUpdate(PlayState* play)
     ChaosCtl_Update(play, link);
     ChaosLink_Update(play, link);
     ChaosScreen_Update(play, link);
+    ChaosCombat_Update(play, link);
+    ChaosCrowd_Update(play, link);
     gChaosState.health = gSave.info.playerData.health;
 }
 
@@ -634,6 +815,28 @@ static void Chaos_Rect(Gfx** dl, int x0, int y0, int x1, int y1, u8 r, u8 g, u8 
     gDPFillRectangle((*dl)++, x0, y0, x1, y1);
 }
 
+/* DVD Screensaver: the list's top right corner bounces off the edges (at a
+ * width that fits the longest name) */
+static void Chaos_Bounce(int* x, int* y)
+{
+    static s16 sX = 200;
+    static s16 sY = 60;
+    static s8 sDx = 2;
+    static s8 sDy = 1;
+
+    if (gChaosState.ctrl)
+    {
+        sX += sDx;
+        sY += sDy;
+        if (sX >= SCREEN_W - 8 || sX <= 170)
+            sDx = -sDx;
+        if (sY >= 240 - 8 - LIST_LINES * 18 || sY <= 10)
+            sDy = -sDy;
+    }
+    *x = sX;
+    *y = sY;
+}
+
 static void Chaos_DrawList(Gfx** dlp)
 {
     Gfx* dl;
@@ -644,6 +847,7 @@ static void Chaos_DrawList(Gfx** dlp)
     int fill;
     int width;
     int lines;
+    int listX;
     int x;
     int y;
 
@@ -662,7 +866,10 @@ static void Chaos_DrawList(Gfx** dlp)
         Chaos_Rect(&dl, 0, 1, fill, 5, 170, 60, 255, 230);
 
     /* The effects: name on a dark box, and a bar of the time left */
+    listX = LIST_X;
     y = LIST_Y;
+    if (ChaosFx_Running(CHAOS_DVD_SCREENSAVER))
+        Chaos_Bounce(&listX, &y);
     lines = 0;
     for (int i = 0; i < SLOTS && lines < LIST_LINES; ++i)
     {
@@ -673,9 +880,9 @@ static void Chaos_DrawList(Gfx** dlp)
 
         name = kChaosEffects[slot->effect].name;
         width = strlen(name) * 7 + 1;
-        x = LIST_X - width;
+        x = listX - width;
         Draw_Init2D(&dl);
-        Chaos_Rect(&dl, x - 3, y, LIST_X + 3, y + 16, 0, 0, 0, 120);
+        Chaos_Rect(&dl, x - 3, y, listX + 3, y + 16, 0, 0, 0, 120);
         if (slot->state == SLOT_TIMED)
             Chaos_Rect(&dl, x, y + 13, x + (int)(width * slot->left / (slot->total ? slot->total : 1)), y + 15, 170, 60, 255, 230);
 
@@ -710,8 +917,13 @@ static void Chaos_DrawHud(PlayState* play, int hud)
     Draw_Init2D(&dl);
 
     ChaosScreen_PreDraw(play, &dl);
-    if (hud && !Player_InCsMode(play) && !ChaosFx_Running(CHAOS_HIDDEN_CHAOS))
-        Chaos_DrawList(&dl);
+    if (hud && !Player_InCsMode(play))
+    {
+        if (!ChaosFx_Running(CHAOS_HIDDEN_CHAOS))
+            Chaos_DrawList(&dl);
+        ChaosCrowd_DrawHud(play, &dl);
+        ChaosCtl_DrawHud(play, &dl);
+    }
 
     gDPPipeSync(dl++);
     gSPEndDisplayList(dl++);
@@ -730,6 +942,7 @@ static void Chaos_ModDraw(PlayState* play, int hud)
     ChaosScreen_View(play);
     ChaosLink_PreDraw(play);
     ChaosWorld_PreDraw(play);
+    ChaosCrowd_PreDraw(play);
 
     /* Listed effects that happened once go away after a while (counted here,
      * as they also go away during text boxes) */
@@ -753,6 +966,7 @@ static void Chaos_ModPostDraw(PlayState* play)
     /* What was changed only for the picture goes back, paused or not */
     ChaosLink_PostDraw(play);
     ChaosWorld_PostDraw(play);
+    ChaosCrowd_PostDraw(play);
     if (!play->pauseCtx.state)
         ChaosScreen_PostDraw(play);
 }
