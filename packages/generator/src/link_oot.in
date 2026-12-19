@@ -191,6 +191,7 @@ LoadObject = 0x800812f0;
 Object_GetSlot = 0x80081628;
 Object_IsLoaded = 0x80081688;
 BgCheck_EntityCheckCeiling = 0x80030224;
+BgCheck_EntityRaycastFloor1 = 0x8002f3a4;
 BgCheck_CameraLineTest1 = 0x8003079c;
 BgCheck_CameraRaycastDown2 = 0x8002f7b0;
 Camera_AddVecGeoToVec3f = 0x800359a8;

@@ -236,7 +236,84 @@ typedef struct PlayState PlayState;
 #define CHAOS_DOUBLE_DURATION     207
 #define CHAOS_DOOMSDAY            208
 #define CHAOS_RE_INVOKE           209
-#define CHAOS_MAX               210
+#define CHAOS_T_POSE                  210
+#define CHAOS_TINY_LEGS               211
+#define CHAOS_NOODLE_ARMS             212
+#define CHAOS_BOBBLEHEAD              213
+#define CHAOS_OWL_HEAD                214
+#define CHAOS_LONG_NECK               215
+#define CHAOS_PANCAKE_LANDING         216
+#define CHAOS_BALLOON_LINK            217
+#define CHAOS_HICCUPS                 218
+#define CHAOS_SNEEZES                 219
+#define CHAOS_DIZZY_ROLLS             220
+#define CHAOS_DRAMA_QUEEN             221
+#define CHAOS_VICTORY_POSE            222
+#define CHAOS_BREAKDANCE              223
+#define CHAOS_GLITCHY_LINK            224
+#define CHAOS_CARTOON_LEDGE           225
+#define CHAOS_PARTY_HATS              226
+#define CHAOS_GOOGLY_EYES             227
+#define CHAOS_MUSTACHE_DAY            228
+#define CHAOS_UPSIDE_DOWN_WORLD       229
+#define CHAOS_MOONWALKING_ENEMIES     230
+#define CHAOS_FLAT_ENEMIES            231
+#define CHAOS_NOODLE_ENEMIES          232
+#define CHAOS_JELLY_ENEMIES           233
+#define CHAOS_HOME_RUN                234
+#define CHAOS_PANCAKE_ENEMIES         235
+#define CHAOS_HUGE_NAVI               236
+#define CHAOS_CLINGY_FAIRY            237
+#define CHAOS_KAMIKAZE                238
+#define CHAOS_TINY_SWORD              239
+#define CHAOS_GIANT_SWORD             240
+#define CHAOS_SWORD_BEAM              241
+#define CHAOS_BALLOON_BOMBS           242
+#define CHAOS_BOUNCY_BOMBS            243
+#define CHAOS_GIANT_BOMBS             244
+#define CHAOS_TICKING_HEAD            245
+#define CHAOS_OCARINA_SOLO            246
+#define CHAOS_RUPEE_SPLASH            247
+#define CHAOS_SHY_ITEMS               248
+#define CHAOS_CONFETTI_SWORD          249
+#define CHAOS_PARTY_POPPERS           250
+#define CHAOS_EXPLOSIVE_LANDING       251
+#define CHAOS_ROCKET_JUMP             252
+#define CHAOS_EXPLODING_RUPEES        253
+#define CHAOS_ACHIEVEMENTS            254
+#define CHAOS_COMMENTATOR             255
+#define CHAOS_DAMAGE_NUMBERS          256
+#define CHAOS_POPUP_ADS               257
+#define CHAOS_FAKE_CHAT               258
+#define CHAOS_MEME_TEXT               259
+#define CHAOS_CENSORED                260
+#define CHAOS_RATE_ROOM               261
+#define CHAOS_TRANSLATION_ERROR       262
+#define CHAOS_SLOW_TALKER             263
+#define CHAOS_WINGDINGS               264
+#define CHAOS_LOADING_SCREEN          265
+#define CHAOS_BUFFERING               266
+#define CHAOS_EMOJI                   267
+#define CHAOS_CAPTCHA                 268
+#define CHAOS_SLOT_MACHINE            269
+#define CHAOS_COIN_FLIP               270
+#define CHAOS_ARE_YOU_SURE            271
+#define CHAOS_PINBALL                 272
+#define CHAOS_TRAMPOLINE_WALLS        273
+#define CHAOS_HELICOPTER              274
+#define CHAOS_JETPACK                 275
+#define CHAOS_TORNADO                 276
+#define CHAOS_BUBBLE_LINK             277
+#define CHAOS_RUBBER_LINK             278
+#define CHAOS_KILL_CAM                279
+#define CHAOS_HIT_STOP                280
+#define CHAOS_DRAMATIC_ZOOM           281
+#define CHAOS_SPEED_LINES             282
+#define CHAOS_CONFETTI_RAIN           283
+#define CHAOS_BUBBLES                 284
+#define CHAOS_GIANT_FOOTSTEPS         285
+#define CHAOS_SLIP_N_SLIDE            286
+#define CHAOS_MAX               287
 
 /* Words of ChaosConfig.effects: room for CHAOS_MAX effects, one bit each */
 #define CHAOS_WORDS             ((CHAOS_MAX + 31) / 32)
@@ -259,6 +336,7 @@ typedef struct
     void (*update)(PlayState* play);            /* Every frame of normal play, pause included (Multi_Update) */
     void (*draw)(PlayState* play, int hud);     /* After the frame's update, before its drawing. hud: draw the effect timer */
     void (*postDraw)(PlayState* play);          /* Right after the frame's drawing */
+    void (*limb)(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot);  /* A limb of Link, while ChaosInfo.limbHook is set */
 }
 ChaosApi;
 
@@ -270,7 +348,7 @@ typedef struct
     u32 vramStart;  /* The addresses it was linked for */
     u32 vramEnd;
     u32 api;        /* Its ChaosApi */
-    u8  bigHead;    /* Not from the generator: set by the module while it draws Link with "Big Head Mode" */
+    u8  limbHook;   /* Not from the generator: set by the module while it draws Link with an effect that changes his limbs (Big Head Mode, T-Pose...) */
     u8  unused[3];
 }
 ChaosInfo;
@@ -278,11 +356,33 @@ ChaosInfo;
 extern ChaosInfo        gChaosInfo;
 extern const ChaosApi*  gChaos;     /* NULL until the module is loaded (Chaos_Load) */
 
+/*
+ * Effect packs: more effects in modules of their own
+ * (src/common/ovl/actors/Custom_Chaos_<Name>/), which the Chaos module loads
+ * only while one of their effects is on, and frees again a little after.
+ * The generator fills gChaosPacks (CHAOS_PACKS_OOT, CHAOS_PACKS_MM): pack i
+ * is the overlay of type 0x12 whose id is i.
+ */
+#define CHAOS_PACKS             1
+#define CHAOS_PACK_FUN          0       /* Custom_Chaos_Fun: the effects from CHAOS_T_POSE to CHAOS_SLIP_N_SLIDE */
+
+typedef struct
+{
+    u32 vromStart;
+    u32 vromEnd;
+    u32 vramStart;
+    u32 vramEnd;
+    u32 api;        /* Its ChaosPackApi (Custom_Chaos/chaos_local.h) */
+}
+ChaosPackInfo;
+
+extern ChaosPackInfo    gChaosPacks[CHAOS_PACKS];
+
 /* src/common/chaos.c */
 const ChaosApi* Chaos_Load(void);
 void Chaos_Update(PlayState* play);     /* Multi_Update, after Pranks_Update */
 void Chaos_PreDraw(PlayState* play);    /* OoT: Play_Main's call of Play_Draw. MM: Play_DrawMainWrapper */
 void Chaos_PostDraw(PlayState* play);
-void Chaos_BigHead(Vec3f* pos);         /* Link's head limb is about to be drawn (the player's override limb hooks) */
+void Chaos_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot);  /* The end of the player's override limb hooks, while ChaosInfo.limbHook is set */
 
 #endif

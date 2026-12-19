@@ -19,6 +19,12 @@ import { bufWriteU16BE, bufWriteU32BE } from '../util/buffer';
 /* The module's overlay type (__meta in Custom_Chaos/chaos.c) */
 export const OVL_TYPE_CHAOS = 0x11;
 
+/* The effect packs' overlay type (__meta in Custom_Chaos_<Name>/), their id being their number */
+export const OVL_TYPE_CHAOS_PACK = 0x12;
+
+/* CHAOS_PACKS in include/combo/chaos.h: room for that many in the payload (gChaosPacks) */
+const CHAOS_PACKS = 1;
+
 /* CHAOS_CONFIG_VROM in include/combo/chaos.h */
 const CHAOS_CONFIG_VROM = 0xf1600000;
 
@@ -44,6 +50,22 @@ export function patchChaosModule(patchfile: Patchfile, game: Game, addrs: [numbe
   const info = new Uint8Array(20);
   addrs.forEach((x, i) => bufWriteU32BE(info, i * 4, x));
   patchfile.addSymbolPatch(`CHAOS_INFO_${game.toUpperCase()}`, info);
+}
+
+/* Where the effect packs are (gChaosPacks): for each, vromStart, vromEnd, vramStart, vramEnd and its ChaosPackApi */
+export function patchChaosPacks(patchfile: Patchfile, game: Game, packs: Map<number, [number, number, number, number, number]>) {
+  const info = new Uint8Array(20 * CHAOS_PACKS);
+  for (const [id, addrs] of packs) {
+    if (id >= CHAOS_PACKS)
+      throw new Error(`Chaos effect pack ${id} has no room in gChaosPacks (CHAOS_PACKS)`);
+    addrs.forEach((x, i) => bufWriteU32BE(info, id * 20 + i * 4, x));
+  }
+  /* A pack missing from the build would leave its effects doing nothing */
+  for (let id = 0; id < CHAOS_PACKS; ++id) {
+    if (!packs.has(id))
+      throw new Error(`Chaos effect pack ${id} is missing from the ${game} overlays`);
+  }
+  patchfile.addSymbolPatch(`CHAOS_PACKS_${game.toUpperCase()}`, info);
 }
 
 /* ChaosConfig: effects[CHAOS_WORDS], interval, length[CHAOS_MAX], padded to the struct's size */

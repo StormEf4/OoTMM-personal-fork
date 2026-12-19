@@ -7,7 +7,9 @@ across game switches (effects that were running end at the switch).
 
 It started with 36 effects. On 2026-12-19 Elijah marked a list of 140 pitched effects (98 Yes) and 92 of them were
 added, for 128. The same day he marked a second list of 106, based on the GTA V Chaos Mod (91 Yes, some reworded in
-his comments), and 82 of those were added, for 210 effects. The lists he marks are Claude Docs; which list each effect
+his comments), and 82 of those were added, for 210 effects. That evening he marked a third list of 110 funny effects
+(80 Yes, 14 reworded), and 77 of those were added, for 287: they live in an effect pack, a module of their own that is
+only loaded while one of them is on (see How it is built). The lists he marks are Claude Docs; which list each effect
 came from is in the change log.
 
 ## Inspirations
@@ -46,8 +48,8 @@ its cards are the `custom.chaos.*` groups in `CUSTOM_SECTIONS`. The app draws th
 
 The settings are in the spoiler log's settings like other customs, only while Chaos Mode is on. The generator
 (`lib/combo/randomizer/custom-chaos.ts`) writes them to a file of their own in the ROM, `custom/chaos` at vrom
-`0xf1600000` (`ChaosConfig` in `include/combo/chaos.h`: four u32 effect masks, u16 interval, a u16 length per effect,
-276 bytes), which the module reads the first time it runs.
+`0xf1600000` (`ChaosConfig` in `include/combo/chaos.h`: nine u32 effect masks, u16 interval, a u16 length per effect,
+612 bytes with 287 effects), which the module reads the first time it runs.
 
 ## How it plays
 
@@ -66,7 +68,7 @@ The settings are in the spoiler log's settings like other customs, only while Ch
 - Ocarina of Time only: Arwing Attack, Stalchild Rise, Day/Night Flip. Majora's Mask only: Moon Tremors, Time Skip.
   The other game never picks them (they still have their switch).
 
-### Effects (210)
+### Effects (287)
 
 Lengths are the defaults; each can be changed on the Chaos page.
 
@@ -110,7 +112,7 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Random Gravity | 30 s | Gravity switches between floaty, normal and heavy every few seconds. |
 | Black Hole | 15 s | A dark orb near Link pulls in enemies, pots, rupees and bombs, but not Link. |
 
-**Movement** (27)
+**Movement** (36)
 
 | Effect | Length | What it does |
 | --- | --- | --- |
@@ -141,8 +143,17 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Lag | 30 s | Now and then Link snaps back to where he was half a second ago. |
 | Hyper Link | 20 s | Link's moves play twice as fast: swings, rolls, climbing, items. |
 | Skyfall | once | Link is lifted high above where he stands and drops back down. No fall damage from it. Not under a low ceiling. |
+| Pinball | 30 s | Link bounces off enemies like a pinball, with points. |
+| Trampoline Walls | 30 s | Running into a wall bounces Link back hard. |
+| Helicopter | 30 s | Charging a spin attack lifts Link off the ground, spinning like a helicopter; letting go sends him up for real (no fall damage). |
+| Jetpack | 20 s | Holding A makes Link fly upward with a trail of smoke, a few seconds at a time (it refuels on the ground). |
+| Tornado | 30 s | Every spin attack whirls Link up into the air (no fall damage). |
+| Bubble Link | 15 s | Link floats inside a giant bubble: he falls very slowly and bounces off walls, drifting over gaps. |
+| Rubber Link | 30 s | Falls from a height bounce Link back up like a rubber ball, with no fall damage. |
+| Giant Footsteps | 30 s | Every step Link takes shakes the camera with a thud, like a giant walking. |
+| Slip 'n Slide | 30 s | Every slope becomes a slide: Link slips down and can't walk up. |
 
-**Link's Look** (9)
+**Link's Look** (16)
 
 | Effect | Length | What it does |
 | --- | --- | --- |
@@ -155,8 +166,15 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Shadow Link | 60 s | Link turns pitch black. |
 | Jelly Link | 45 s | Link wobbles like jelly. |
 | Smoke Trail | 30 s | Link leaves puffs of smoke wherever he goes. |
+| Tiny Legs | 30 s | Link's legs shrink to stubs and he waddles. |
+| Noodle Arms | 30 s | Link's arms stretch long and floppy. |
+| Bobblehead | 30 s | Link's big head wobbles on a spring as he moves. |
+| Owl Head | 20 s | Link's head slowly turns all the way around, again and again. |
+| Long Neck | 20 s | Link's neck stretches until his head floats high above his body. |
+| Tiny Sword | 30 s | Link's sword, and the hand holding it, are drawn tiny; its reach stays the same. |
+| Giant Sword | 30 s | Link's sword, and the hand holding it, are drawn huge; its reach stays the same. |
 
-**Screen and Sound** (30)
+**Screen and Sound** (33)
 
 | Effect | Length | What it does |
 | --- | --- | --- |
@@ -190,8 +208,11 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | No Minimap | 60 s | The minimap is gone. |
 | I Need Glasses | 20 s | The picture goes blurry. Majora's Mask only. |
 | Roll Credits | 30 s | Credits scroll over the screen while you keep playing. |
+| Speed Lines | 30 s | Anime speed lines streak across the screen while Link runs. |
+| Confetti Rain | 20 s | Confetti falls from the sky everywhere. |
+| Bubbles | 20 s | Soap bubbles float up all around Link. |
 
-**Camera** (12)
+**Camera** (14)
 
 | Effect | Length | What it does |
 | --- | --- | --- |
@@ -207,8 +228,10 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Auto-Rotate | 30 s | Every few seconds the screen turns sideways, like a phone, and back. |
 | Binoculars | 20 s | The view zooms in hard, inside a binocular frame. |
 | Lock Camera | 15 s | The camera stays where it is and only turns to follow Link. |
+| Kill Cam | 30 s | Every enemy defeat plays in slow motion with a dramatic zoom. |
+| Dramatic Zoom | 30 s | Now and then the camera zooms right into Link's face. |
 
-**Health, Magic and Items** (10)
+**Health, Magic and Items** (13)
 
 | Effect | Length | What it does |
 | --- | --- | --- |
@@ -222,8 +245,11 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Ammo Spill | once | Half of your bombs, Bombchus, arrows and seeds are gone. |
 | No Sword | 30 s | The sword on B can't be used. |
 | Item Roulette | 45 s | The C buttons get random items you own, new ones every 5 seconds. Yours are back when it ends, and whenever the game is paused. |
+| Rupee Splash | 30 s | Every hit knocks 5 to 10 rupees out of Link, which he can grab back. |
+| Shy Items | 30 s | Rupees and hearts slide away when Link gets close (they go back where they were when the effect ends). |
+| Exploding Rupees | 30 s | Picking up rupees sets off a small explosion (a quarter heart). |
 
-**Combat and Weapons** (18)
+**Combat and Weapons** (28)
 
 | Effect | Length | What it does |
 | --- | --- | --- |
@@ -245,6 +271,16 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Cucco Cannon | 20 s | Arrows and seeds turn into cuccos. Only where cuccos live. |
 | Rainbow Sword | 30 s | Sword swings leave a rainbow trail. |
 | Midas Touch | 30 s | Enemies Link hits sparkle gold and drop rupees. |
+| Sword Beam | 20 s | Every swing shoots a sword beam (a beam of light), like the first Zelda. |
+| Balloon Bombs | 30 s | Bombs float upward like balloons until they explode. |
+| Bouncy Bombs | 30 s | Bombs bounce around like rubber balls before they blow. |
+| Giant Bombs | 30 s | Bombs are drawn huge (the blast stays the same). |
+| Ticking Head | 15 s | A lit bomb sits on Link's head, ticking, and goes off with a small blast (half a heart) when the effect ends. |
+| Confetti Sword | 30 s | Every sword swing shoots out confetti. |
+| Party Poppers | 30 s | Enemies burst into confetti when they die. |
+| Explosive Landing | 30 s | Every landing from a jump or a fall sets off an explosion that hurts enemies but not Link. |
+| Rocket Jump | 30 s | Explosions near Link, and his Megaton Hammer, launch him high into the air without hurting him. |
+| Hit Stop | 30 s | Every hit freezes everything for half a second with a flash, anime style. |
 
 **Traps** (6)
 
@@ -284,7 +320,7 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Fish Rain | once | Fish fall from the sky and flop around. |
 | Bees | once | A swarm of bees chases Link. Majora's Mask only, where there are beehives. |
 
-**Enemies** (14)
+**Enemies** (21)
 
 | Effect | Length | What it does |
 | --- | --- | --- |
@@ -302,6 +338,13 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Slidy Enemies | 30 s | Enemies slide around as if on ice. |
 | Invisible Enemies | 20 s | Enemies are still there and still attack, but can't be seen. |
 | Prop Hunt | 20 s | Every enemy looks like a pot. Only where there are pots. |
+| Moonwalking Enemies | 30 s | Enemies are drawn facing backward while they chase Link. |
+| Flat Enemies | 30 s | Enemies are drawn flat as paper. |
+| Noodle Enemies | 30 s | Enemies are drawn stretched tall and thin. |
+| Jelly Enemies | 30 s | Enemies wobble like jelly. |
+| Home Run | 30 s | Every sword hit sends the enemy flying high into the air and far away (bosses stay put). |
+| Pancake Enemies | 30 s | Enemies are squashed flat like cartoon pancakes when hit, stay flat for a second, then pop back up. |
+| Kamikaze | 20 s | Enemies and people run straight at Link and explode when they reach him, then are sent back where they came from for a few seconds. |
 
 **People and Animals** (5)
 
@@ -331,7 +374,7 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Time Skip | once | Majora's Mask only. The clock jumps one hour ahead (never past 6:00 AM). |
 | Bullet Time | 15 s | Everything moves at half speed, Link included. |
 
-**Fake-Outs and Fairy Talk** (7)
+**Fake-Outs and Fairy Talk** (9)
 
 | Effect | Length | What it does |
 | --- | --- | --- |
@@ -342,6 +385,8 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Simon Says | 3 s | A button shows on screen: press it before its time runs out, or Link loses all his hearts. Its length is the time to press it. |
 | Fake Teleport | 4 s | The screen fades out as if Link is warping, then fades back in where he was. |
 | Pause | once | The game opens the pause menu by itself. |
+| Loading Screen | 3 s | A fake "Loading..." screen with a spinner and a useless tip. Everything stops while it shows. |
+| Buffering | 2 s | The game freezes under a spinning buffering wheel. |
 
 **Chaos Itself** (17)
 
@@ -364,6 +409,65 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Double Duration | 60 s | Effects that start while it runs last twice as long. |
 | Doomsday | 30 s | Storm, earthquake, darkness and falling bombs, all at once. |
 | Re-Invoke | once | The last three effects happen again. |
+
+**Link's Antics** (12)
+
+| Effect | Length | What it does |
+| --- | --- | --- |
+| T-Pose | 20 s | Link is stuck in a T-pose, arms out, but still slides wherever you steer him (his sword stays out where his arm is). |
+| Pancake Landing | 30 s | Every landing squashes Link flat for a second, then he pops back up. |
+| Balloon Link | 20 s | Link puffs up round and drifts slowly upward after every jump, then floats down (no fall damage). |
+| Hiccups | 30 s | Every few seconds Link hops by himself with a hiccup. |
+| Sneezes | 30 s | Now and then Link sneezes so hard he is pushed back a few steps. |
+| Dizzy Rolls | 30 s | After every roll Link staggers around for a second, stars circling his head. |
+| Drama Queen | 30 s | Every hit, even from a Keese, makes Link flop to the ground and roll around dramatically before he gets up. |
+| Victory Pose | 40 s | Every 10 seconds Link stops and strikes his item-get pose, to a chime and confetti (Goron, Zora and Deku Link hop instead). |
+| Breakdance | 30 s | Keep moving: standing still for two seconds (a warning counts down) makes Link spin on his head until the effect ends. |
+| Glitchy Link | 20 s | Link's arms, legs and head twitch in random directions, like a broken model (his sword twitches with his arm). |
+| Cartoon Ledge | 40 s | Walk off a ledge and Link hangs in midair for a second, looks down, then falls like in a cartoon. |
+| Ocarina Solo | 30 s | Every few seconds Link takes out the ocarina by himself and plays random notes very, very fast (never a song). Only with the ocarina on a C button. |
+
+**Dress-Up** (6)
+
+| Effect | Length | What it does |
+| --- | --- | --- |
+| Party Hats | 30 s | Every enemy and person wears a little party hat. |
+| Googly Eyes | 30 s | Big googly eyes are stuck on every enemy. |
+| Mustache Day | 30 s | Everyone, Link included, grows a big mustache. |
+| Upside-Down World | 20 s | Every enemy and person is drawn upside down. |
+| Huge Navi | 30 s | Navi (Tatl in Majora's Mask) is drawn ten times bigger. |
+| Clingy Fairy | 20 s | Navi (Tatl in Majora's Mask) hovers right in front of the camera. |
+
+**On-Screen Gags** (9)
+
+| Effect | Length | What it does |
+| --- | --- | --- |
+| Achievement Unlocked | 40 s | Silly achievements pop up for every little thing Link does: "Walked Forward", "Took Damage", "Opened a Door"... |
+| Sports Commentator | 40 s | Commentary pops up on hits, falls and kills: "What a swing!", "Oh, that's gotta hurt!" |
+| Damage Numbers | 30 s | Huge, wildly inflated numbers fly out of every hit: "9,999!", "CRIT!" |
+| Pop-Up Ads | 30 s | Fake ads pop up in boxes: "Deku Sticks, 50% off!", "Local Gorons want to roll with you!" |
+| Fake Chat | 40 s | A stream chat scrolls up the side of the screen, reacting to everything Link does. |
+| Top Text, Bottom Text | 15 s | Big white meme captions appear over the picture. |
+| Censored | 20 s | A black "CENSORED" bar covers Link. |
+| Rate This Room | 60 s | A star rating box pops up after every door or loading zone: "How was your stay?" |
+| Emoji Reactions | 30 s | Big cartoon faces pop over Link's head when he gets hit, defeats an enemy or falls. |
+
+**Text Boxes** (3)
+
+| Effect | Length | What it does |
+| --- | --- | --- |
+| Translation Error | 60 s | Every text box comes out garbled, as if badly translated: the letters of each word shuffled. |
+| Slow Talker | 60 s | Text boxes print one letter at a time, very slowly, and can't be skipped. |
+| Wingdings | 60 s | Every text box shows symbols instead of letters. |
+
+**Mini-Games** (4)
+
+| Effect | Length | What it does |
+| --- | --- | --- |
+| Captcha | 6 s | "Prove you're not a robot": press the buttons shown, in order, before time runs out. A wrong button or running out of time gives Link a big, painful zap. |
+| Slot Machine | 5 s | Three reels spin on screen: three of a kind wins a prize (or a penalty), two of a kind a few rupees. |
+| Coin Flip | 3 s | A coin flips on screen: heads heals Link two hearts, tails hurts him one. |
+| Are You Sure? | 30 s | Every few seconds a box asks "Are you sure?" and Link waits for an answer: A says Yes, B says No, either closes it (and does nothing else). |
 
 ### Not built yet
 
@@ -392,6 +496,14 @@ From the second list (Elijah's Yes picks), left for later:
 | Textureless | Taking the textures off means changing how every model is drawn; it needs a hook in the game's drawing |
 | Fake Fake Teleport | It ends with a real warp, the same scene change from the module as Random Warp |
 
+From the third list (Elijah's Yes picks), left for later:
+
+| Effect | Why it waits |
+| --- | --- |
+| Stick Fighter | Link drawn as a stick figure needs a model of its own for each age and form (the game has none to borrow) |
+| Shield Surfing | Riding the shield like a board, as in SM64, needs a board model and a surfing movement of its own in both games' player code |
+| Trivia Time | A wrong answer sends Link back to the title screen; the fork has no safe way to do that from the module (and in OoTMM Majora's Mask has no title screen of its own) |
+
 ## How it is built
 
 - **Payload** (about 600 bytes in each game): `src/common/chaos.c`. It loads the module, calls it, and holds the one
@@ -401,12 +513,15 @@ From the second list (Elijah's Yes picks), left for later:
     `PATCH_CALL(0x8009caf0, Chaos_PlayDraw)` (the call from `Play_Main` to `Play_Draw` 0x8009c0a8); MM two lines in
     `Play_DrawMainWrapper` (`src/mm/play/play.c`, upstream file). In MM the HUD is not drawn while the Pictograph Box
     takes a picture.
-  - `Chaos_BigHead` (Big Head Mode), called from each game's `Player.c` limb hook (`src/oot/actors/Player.c`
-    `Player_OverrideLimbDrawGameplayDefaultWrapper`, `src/mm/actors/Player.c` `Player_OverrideLimbWrapper`) on the head
-    limb while `gChaosInfo.bigHead` is set: scales the head 3 times and moves it back to its joint.
+  - `Chaos_Limb`, called at the end of each game's `Player.c` limb hook (`src/oot/actors/Player.c`
+    `Player_OverrideLimbDrawGameplayDefaultWrapper`, `src/mm/actors/Player.c` `Player_OverrideLimbWrapper`, after the
+    game's own changes) for every limb while `gChaosInfo.limbHook` is set, which the module sets only around Link's
+    drawing while an effect changes his limbs. It calls the module's `ChaosApi.limb` (`ChaosLink_Limb`: Big Head Mode,
+    then each loaded pack's limb hook).
+  - `gChaosPacks` (`CHAOS_PACKS_OOT` / `CHAOS_PACKS_MM`): where each effect pack is, written by the generator.
   - In MM, `sTunicColors` in `src/mm/actors/Player.c` is no longer `static`: Rainbow Tunic changes it while Link is
     drawn (OoT's table is the vanilla one at 0x800f7ad8).
-- **The Chaos module** (`src/common/ovl/actors/Custom_Chaos/`): everything else, about 68 KB in each game. Built like
+- **The Chaos module** (`src/common/ovl/actors/Custom_Chaos/`): everything else, about 72 KB in each game. Built like
   an actor overlay but not an actor: `.meta` type 0x11 (`OVL_TYPE_CHAOS`), its `__meta` points at `kChaosApi` (update,
   draw, postDraw). The generator (`patchChaosModule` in `lib/combo/randomizer/custom-chaos.ts`, called from
   `lib/combo/patch-build/index.ts`) puts it in every seed and writes its ROM and link addresses and the address of its
@@ -442,6 +557,40 @@ From the second list (Elijah's Yes picks), left for later:
     people of Ghost Town and Famous, Doggo, Dance Troupe, Black Hole and Prop Hunt.
   - Each of the last six has the same hooks, called by `chaos.c` for every effect: `CanPick`, `Start`, `End`, `Fire`
     (an effect that happens once: 1 done, 0 try again next frame, -1 not mine), `Update`, `NewScene`.
+- **Effect packs** (third list on): more effects in modules of their own, `src/common/ovl/actors/Custom_Chaos_<Name>/`,
+  `.meta` type 0x12 (`OVL_TYPE_CHAOS_PACK`) with the pack's number as its id. The generator writes each one's ROM and
+  link addresses and its `ChaosPackApi` to `gChaosPacks` (`patchChaosPacks`, which fails the seed if one is missing).
+  The Chaos module loads a pack (`malloc` in the fork's heap, keeping 32 KB free, then `Overlay_Load`) when one of its
+  effects starts, and frees it 2 seconds after the last one ends: with none of them on, a pack takes no memory. If
+  there isn't room the effect is skipped. Pack 0, **Fun** (`Custom_Chaos_Fun`), holds the 77 effects of the third list,
+  `CHAOS_T_POSE` to `CHAOS_SLIP_N_SLIDE` (about 54 KB; the module is now about 72 KB).
+  - A pack is loaded wherever there is room, so it can't use the module's functions or data by name (those names
+    point where the module was linked, not where it was loaded). What it needs comes through `ChaosCore` (the state,
+    `ChaosLink_Fling`, `ChaosLink_SafeFall`, `ChaosScreen_Flash`); `fun_local.h` gives them their usual names and turns
+    the names it must not use into ones that don't link. Check after a build: `nm -u` of `<game>_ovl_Custom_Chaos_Fun.o`
+    shares no symbol with `nm --defined-only` of `<game>_ovl_Custom_Chaos.o`.
+  - The module calls it through its `ChaosPackApi`: `canPick`, `start`, `end`, `update` (after the module's effects),
+    `paused`, `newScene`, `preDraw` / `postDraw` (inside the module's, so what it changes for the picture is put back
+    first), `drawHud` (after the effect list), and for Link `wantsLink`, `linkMatrix` and `limb`.
+  - `Custom_Chaos_Fun`: `fun.c` (entry points; what happened this frame: hits, jumps, landings, rolls, swings, kills,
+    rupees, rooms, text boxes; confetti, stars, notes and bubbles; drawing helpers), `body.c` (Link's limbs and
+    antics), `props.c` (enemies, people, the fairy, swords, bombs, rupees), `gags.c` (on-screen gags, text boxes, fake
+    screens, mini-games), `moves.c` (movement and camera).
+  - Link's limbs (both games, both ages): 1 root, 2 waist, 3 lower body, 4-6 right leg, 7-9 left leg, 10 upper body,
+    11 head, 12 hat, 13 collar, 14-16 left arm, 17-19 right arm, 20 sheath, 21 torso. A limb's length runs along its
+    own X axis. T-Pose's rotations were worked out from Link's skeleton and standing animation in both ROMs (forward
+    kinematics); they are the same in both games.
+  - Drawn only, never changing what Link hits: Tiny and Giant Sword draw the hand holding the sword themselves at
+    another size and leave the game's matrix alone (the game works out where the sword hits from it), and Noodle Arms
+    draws each arm along a stretched matrix of its own. T-Pose and Glitchy Link do change the limbs, so the sword goes
+    where the arm is.
+  - Text boxes: Translation Error and Wingdings change the decoded text (OoT `msgBufDecoded`, MM `decodedBuffer`) while
+    it is shown, letters only (a control code's bytes are skipped); Slow Talker holds back how far it is drawn
+    (`textDrawPos`, MM `unk_11fee`) and takes A and B away while it prints.
+  - Ocarina Solo presses the ocarina's C button, waits for the ocarina (state flag 2 bit 27), fills a song slot the
+    player never plays (OoT 13, the Lost Woods memory game; MM 23) with 19 random notes and plays it back with the
+    game's `AudioOcarina_SetPlaybackSong`, three times, then presses B; the slot's notes are put back. Free play reads
+    the pad, not the playback, so no song can come out of it.
 - **Timer and list on screen**: drawn into `POLY_OPA` with `Gfx_Open`/`Gfx_Close` and called from `OVERLAY` (as
   `multi_pos.c` does), because OoT's overlay buffer is small. Uses the fork's `FontCustom` text.
 
@@ -465,7 +614,11 @@ the MM decomp. Fixed in the fork (with `Quake_GetTimeLeft` 0x8012a940 added). Up
   page, which only shows while Chaos Mode is on; the settings file's layout matches on both sides.
 - The first 36 effects: the update and pick code compiled natively with sanitizers (stubbed game structs) and run
   36,000 frames in 4 setups; the Chaos page in the app with Playwright.
-- **Not played in game.** The 92 effects of the first list and the 82 of the second are the least tested: the ones
+- Third list: both games build clean; the Fun pack uses nothing of the module by name (the `nm` check above); MM
+  payload 4,552 bytes free (the limb hook and `gChaosPacks` took 48 bytes). A seed with 8 effects off and 7 lengths
+  changed (2 from the third list): the settings file, now 612 bytes, is in the ROM exactly as expected, once, and the
+  pack is found in both games.
+- **Not played in game.** The 92 effects of the first list, the 82 of the second and the 77 of the third are the least tested: the ones
   that change Link's drawing, the camera, the C buttons, the clock, enemies' drawing, ammo and the shots are the
   likeliest to need a fix after a first play.
 
@@ -482,8 +635,19 @@ the MM decomp. Fixed in the fork (with `Quake_GetTimeLeft` 0x8012a940 added). Up
   - Simon Says: its length on the Chaos page is the time to press the button (3 s by default, as asked).
   - Midas Touch: enemies sparkle gold rather than turning gold, since recoloring every enemy's model isn't possible
     from outside its code.
+- Third-list choices made while building (Elijah can change any of them):
+  - Victory Pose: Goron, Zora and Deku Link hop with the chime instead (the item-get animation is the human one).
+  - Kamikaze: enemies are also sent back where they came from after they blow up, so the same one can't blow up next
+    to Link every frame; the blast hurts Link as a bomb does.
+  - Rupee Splash: 5 to 10 rupees a hit. Shy Items: only rupees and hearts move (never keys or Pieces of Heart), at most
+    70 units, and they go back where they were when the effect ends.
+  - Captcha: four buttons; the zap is a shock of a heart and a half. Slot Machine: three rupees +50, three hearts full
+    health, three bombs a real explosion, three skulls a shock of two hearts, three stars +100; a pair +5.
+  - Helicopter: Link rises (drawn) while charging; letting go of the spin sends him up for real.
+  - Exploding Rupees: once a second at most, since the rupee counter goes up one at a time.
+  - Ticking Head goes off when the effect ends for any reason (half a heart).
 - Ideas for later: a Versus version where effects hit the rival (through the Sabotage Shop's path), a Twitch-style
-  vote. The third list of pitches (110 funny effects) waits for Elijah's marks.
+  vote. The fourth list of pitches (110 effects) waits for Elijah's marks.
 
 ## Adding an effect
 
@@ -491,12 +655,17 @@ Elijah's rule (2026-12-19): every new effect also goes on the Chaos page, with i
 The row in step 3 does that; the test fails without it.
 
 1. Add `CHAOS_<NAME>` before `CHAOS_MAX` in `include/combo/chaos.h` and raise `CHAOS_MAX` by one (it is the number
-   of effects, 210 now; the test checks it). It must stay under 255 because slots keep the effect in a u8.
+   of effects, 287 now; the test checks it). Slots keep the effect in a u16 (0xffff, `CHAOS_NONE`, meaning none).
    `CHAOS_WORDS` and the settings file grow with it; the generator pads it the same way.
 2. Add it to `kChaosEffects` in the module's `chaos.c` (name, `F_TIMED` or `F_SAFE`, `F_OOT`/`F_MM` for one game only,
    `F_TOP` if another effect must never pick it, group) and do its work in the file of its kind (`controls.c`,
    `link.c`, `screen.c`, `world.c`, `combat.c`, `crowd.c`): `Start`/`End`/`Update` for a timed effect, `Fire` for one that happens once, and a
-   `CanPick` rule if it can't always do something.
+   `CanPick` rule if it can't always do something. New effects should rather go in an effect pack, to keep the
+   module's memory down (packs only take effects that last: no `Fire`). Every number from `kPackFirst[i]` up to the
+   next pack's first belongs to pack i, so an effect added at the end goes to the last pack (Fun) unless a new pack
+   starts there: for a new pack, raise `CHAOS_PACKS` in `chaos.h` and in `custom-chaos.ts`, add its first effect to
+   `kPackFirst` in `chaos.c`, and make `src/common/ovl/actors/Custom_Chaos_<Name>/` with `__meta` type 0x12 and its
+   number (as `Custom_Chaos_Fun/fun.c` does).
 3. Add its row at the end of `CHAOS_EFFECTS` in `packages/core/src/settings/custom.ts`: same name as in `kChaosEffects`
    (`FAIRY_NAME` counts as "Navi"), a group of the Chaos page (`custom.chaos.*`, or a new group in `CUSTOM_SECTIONS`),
    a description, and `length` (its default in seconds) exactly when it is `F_TIMED`. That adds its switch and length

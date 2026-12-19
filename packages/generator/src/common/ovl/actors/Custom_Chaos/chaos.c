@@ -8,6 +8,10 @@
  * Crowd Control effects for OoT (Link's size, gravity, wind, reversed
  * controls, no HUD...).
  *
+ * Effects past the first 210 are in effect packs (see Chaos_PackLoad): this
+ * module only knows their names and kinds, and loads their pack while one of
+ * them is on.
+ *
  * The module is not an actor: it is built like an actor overlay so it stays
  * out of the payload, and src/common/chaos.c loads it once per boot, in seeds
  * with Chaos Mode on, and calls it through kChaosApi at the end of this file.
@@ -255,12 +259,183 @@ const ChaosEffect kChaosEffects[CHAOS_MAX] = {
     [CHAOS_HALF_DURATION]       = { "Half Duration",      F_TIMED, G_DURATION },
     [CHAOS_DOUBLE_DURATION]     = { "Double Duration",    F_TIMED, G_DURATION },
     [CHAOS_DOOMSDAY]            = { "Doomsday",           F_TIMED, G_LIGHT },
-    [CHAOS_RE_INVOKE]           = { "Re-Invoke",          0,       G_NONE },
+    [CHAOS_RE_INVOKE]           = { "Re-Invoke",          0,       G_NONE },    /* The effect pack Custom_Chaos_Fun (CHAOS_PACK_FUN) */
+    [CHAOS_T_POSE]              = { "T-Pose",              F_TIMED, G_BODY },
+    [CHAOS_TINY_LEGS]           = { "Tiny Legs",           F_TIMED, G_NONE },
+    [CHAOS_NOODLE_ARMS]         = { "Noodle Arms",         F_TIMED, G_NONE },
+    [CHAOS_BOBBLEHEAD]          = { "Bobblehead",          F_TIMED, G_HEAD },
+    [CHAOS_OWL_HEAD]            = { "Owl Head",            F_TIMED, G_HEAD },
+    [CHAOS_LONG_NECK]           = { "Long Neck",           F_TIMED, G_HEAD },
+    [CHAOS_PANCAKE_LANDING]     = { "Pancake Landing",     F_TIMED, G_NONE },
+    [CHAOS_BALLOON_LINK]        = { "Balloon Link",        F_TIMED, G_GRAVITY },
+    [CHAOS_HICCUPS]             = { "Hiccups",             F_TIMED, G_NONE },
+    [CHAOS_SNEEZES]             = { "Sneezes",             F_TIMED, G_NONE },
+    [CHAOS_DIZZY_ROLLS]         = { "Dizzy Rolls",         F_TIMED, G_NONE },
+    [CHAOS_DRAMA_QUEEN]         = { "Drama Queen",         F_TIMED, G_NONE },
+    [CHAOS_VICTORY_POSE]        = { "Victory Pose",        F_TIMED, G_BODY },
+    [CHAOS_BREAKDANCE]          = { "Breakdance",          F_TIMED, G_POSE },
+    [CHAOS_GLITCHY_LINK]        = { "Glitchy Link",        F_TIMED, G_BODY },
+    [CHAOS_CARTOON_LEDGE]       = { "Cartoon Ledge",       F_TIMED, G_NONE },
+    [CHAOS_PARTY_HATS]          = { "Party Hats",          F_TIMED, G_NONE },
+    [CHAOS_GOOGLY_EYES]         = { "Googly Eyes",         F_TIMED, G_NONE },
+    [CHAOS_MUSTACHE_DAY]        = { "Mustache Day",        F_TIMED, G_NONE },
+    [CHAOS_UPSIDE_DOWN_WORLD]   = { "Upside-Down World",   F_TIMED, G_ENEMY_DRAW },
+    [CHAOS_MOONWALKING_ENEMIES] = { "Moonwalking Enemies", F_TIMED, G_ENEMY_DRAW },
+    [CHAOS_FLAT_ENEMIES]        = { "Flat Enemies",        F_TIMED, G_ENEMY_SCALE },
+    [CHAOS_NOODLE_ENEMIES]      = { "Noodle Enemies",      F_TIMED, G_ENEMY_SCALE },
+    [CHAOS_JELLY_ENEMIES]       = { "Jelly Enemies",       F_TIMED, G_ENEMY_SCALE },
+    [CHAOS_HOME_RUN]            = { "Home Run",            F_TIMED, G_NONE },
+    [CHAOS_PANCAKE_ENEMIES]     = { "Pancake Enemies",     F_TIMED, G_NONE },
+    [CHAOS_HUGE_NAVI]           = { "Huge " FAIRY_NAME,    F_TIMED, G_NONE },
+    [CHAOS_CLINGY_FAIRY]        = { "Clingy Fairy",        F_TIMED, G_NONE },
+    [CHAOS_KAMIKAZE]            = { "Kamikaze",            F_TIMED, G_NONE },
+    [CHAOS_TINY_SWORD]          = { "Tiny Sword",          F_TIMED, G_SWORD },
+    [CHAOS_GIANT_SWORD]         = { "Giant Sword",         F_TIMED, G_SWORD },
+    [CHAOS_SWORD_BEAM]          = { "Sword Beam",          F_TIMED, G_NONE },
+    [CHAOS_BALLOON_BOMBS]       = { "Balloon Bombs",       F_TIMED, G_BOMBS },
+    [CHAOS_BOUNCY_BOMBS]        = { "Bouncy Bombs",        F_TIMED, G_BOMBS },
+    [CHAOS_GIANT_BOMBS]         = { "Giant Bombs",         F_TIMED, G_NONE },
+    [CHAOS_TICKING_HEAD]        = { "Ticking Head",        F_TIMED, G_NONE },
+    [CHAOS_OCARINA_SOLO]        = { "Ocarina Solo",        F_TIMED, G_NONE },
+    [CHAOS_RUPEE_SPLASH]        = { "Rupee Splash",        F_TIMED, G_NONE },
+    [CHAOS_SHY_ITEMS]           = { "Shy Items",           F_TIMED, G_NONE },
+    [CHAOS_CONFETTI_SWORD]      = { "Confetti Sword",      F_TIMED, G_NONE },
+    [CHAOS_PARTY_POPPERS]       = { "Party Poppers",       F_TIMED, G_NONE },
+    [CHAOS_EXPLOSIVE_LANDING]   = { "Explosive Landing",   F_TIMED, G_NONE },
+    [CHAOS_ROCKET_JUMP]         = { "Rocket Jump",         F_TIMED, G_NONE },
+    [CHAOS_EXPLODING_RUPEES]    = { "Exploding Rupees",    F_TIMED, G_NONE },
+    [CHAOS_ACHIEVEMENTS]        = { "Achievement Unlocked", F_TIMED, G_NONE },
+    [CHAOS_COMMENTATOR]         = { "Sports Commentator",  F_TIMED, G_NONE },
+    [CHAOS_DAMAGE_NUMBERS]      = { "Damage Numbers",      F_TIMED, G_NONE },
+    [CHAOS_POPUP_ADS]           = { "Pop-Up Ads",          F_TIMED, G_NONE },
+    [CHAOS_FAKE_CHAT]           = { "Fake Chat",           F_TIMED, G_NONE },
+    [CHAOS_MEME_TEXT]           = { "Top Text, Bottom Text", F_TIMED, G_NONE },
+    [CHAOS_CENSORED]            = { "Censored",            F_TIMED, G_NONE },
+    [CHAOS_RATE_ROOM]           = { "Rate This Room",      F_TIMED, G_NONE },
+    [CHAOS_TRANSLATION_ERROR]   = { "Translation Error",   F_TIMED, G_TEXT },
+    [CHAOS_SLOW_TALKER]         = { "Slow Talker",         F_TIMED, G_NONE },
+    [CHAOS_WINGDINGS]           = { "Wingdings",           F_TIMED, G_TEXT },
+    [CHAOS_LOADING_SCREEN]      = { "Loading Screen",      F_TIMED, G_FAKE },
+    [CHAOS_BUFFERING]           = { "Buffering",           F_TIMED, G_FAKE },
+    [CHAOS_EMOJI]               = { "Emoji Reactions",     F_TIMED, G_NONE },
+    [CHAOS_CAPTCHA]             = { "Captcha",             F_TIMED, G_GAME },
+    [CHAOS_SLOT_MACHINE]        = { "Slot Machine",        F_TIMED, G_GAME },
+    [CHAOS_COIN_FLIP]           = { "Coin Flip",           F_TIMED, G_GAME },
+    [CHAOS_ARE_YOU_SURE]        = { "Are You Sure?",       F_TIMED, G_GAME },
+    [CHAOS_PINBALL]             = { "Pinball",             F_TIMED, G_NONE },
+    [CHAOS_TRAMPOLINE_WALLS]    = { "Trampoline Walls",    F_TIMED, G_NONE },
+    [CHAOS_HELICOPTER]          = { "Helicopter",          F_TIMED, G_NONE },
+    [CHAOS_JETPACK]             = { "Jetpack",             F_TIMED, G_NONE },
+    [CHAOS_TORNADO]             = { "Tornado",             F_TIMED, G_NONE },
+    [CHAOS_BUBBLE_LINK]         = { "Bubble Link",         F_TIMED, G_GRAVITY },
+    [CHAOS_RUBBER_LINK]         = { "Rubber Link",         F_TIMED, G_NONE },
+    [CHAOS_KILL_CAM]            = { "Kill Cam",            F_TIMED, G_NONE },
+    [CHAOS_HIT_STOP]            = { "Hit Stop",            F_TIMED, G_NONE },
+    [CHAOS_DRAMATIC_ZOOM]       = { "Dramatic Zoom",       F_TIMED, G_CAMERA },
+    [CHAOS_SPEED_LINES]         = { "Speed Lines",         F_TIMED, G_NONE },
+    [CHAOS_CONFETTI_RAIN]       = { "Confetti Rain",       F_TIMED, G_NONE },
+    [CHAOS_BUBBLES]             = { "Bubbles",             F_TIMED, G_NONE },
+    [CHAOS_GIANT_FOOTSTEPS]     = { "Giant Footsteps",     F_TIMED, G_NONE },
+    [CHAOS_SLIP_N_SLIDE]        = { "Slip 'n Slide",       F_TIMED, G_NONE },
 };
 
 ChaosState gChaosState;
 
 static void Chaos_Pick(PlayState* play, int nested, u16 frames);
+
+/*
+ * Effect packs: each one is loaded, into the custom heap, only while one of
+ * its effects is on (or waiting), and freed a little after the last one
+ * ends. Its effects are the numbers from kPackFirst[i] to kPackFirst[i + 1].
+ */
+#define PACK_IDLE_FRAMES    (2 * FPS)
+#define PACK_RESERVE        0x8000
+
+static const u16 kPackFirst[CHAOS_PACKS + 1] = { CHAOS_T_POSE, CHAOS_MAX };
+
+static struct
+{
+    void*               ram;
+    const ChaosPackApi* api;
+    u8                  idle;   /* Frames with none of its effects on */
+}
+sPacks[CHAOS_PACKS];
+
+static const ChaosCore kChaosCore = {
+    &gChaosState,
+    ChaosLink_Fling,
+    ChaosLink_SafeFall,
+    ChaosScreen_Flash,
+};
+
+static int Chaos_PackOf(int effect)
+{
+    for (int i = 0; i < CHAOS_PACKS; ++i)
+    {
+        if (effect >= kPackFirst[i] && effect < kPackFirst[i + 1])
+            return i;
+    }
+    return -1;
+}
+
+const ChaosPackApi* ChaosFx_Pack(int pack)
+{
+    return sPacks[pack].api;
+}
+
+/* The effect's pack is loaded (or it needs none) */
+static int Chaos_PackLoad(int effect)
+{
+    ChaosPackInfo* info;
+    int i;
+
+    i = Chaos_PackOf(effect);
+    if (i < 0 || sPacks[i].api)
+        return 1;
+    info = &gChaosPacks[i];
+    if (!info->vramStart)
+        return 0;
+    /* Nothing is lost if there's no room: another effect is picked. It
+     * leaves room for what the game itself loads there (the enemy
+     * randomizer's memory, the other game's items) */
+    sPacks[i].ram = mallocWithReserve(info->vramEnd - info->vramStart, PACK_RESERVE);
+    if (!sPacks[i].ram)
+        return 0;
+    Overlay_Load(info->vromStart, info->vromEnd, info->vramStart, info->vramEnd, sPacks[i].ram);
+    sPacks[i].api = (const ChaosPackApi*)((u32)sPacks[i].ram + (info->api - info->vramStart));
+    sPacks[i].idle = 0;
+    sPacks[i].api->init(&kChaosCore);
+    return 1;
+}
+
+/* Packs none of whose effects is on go away after a while */
+static void Chaos_PackIdle(void)
+{
+    int busy;
+
+    for (int i = 0; i < CHAOS_PACKS; ++i)
+    {
+        if (!sPacks[i].api)
+            continue;
+        busy = 0;
+        for (int j = 0; j < SLOTS; ++j)
+        {
+            ChaosSlot* s = &gChaosState.slots[j];
+            if ((s->state == SLOT_TIMED || s->state == SLOT_WAIT) && Chaos_PackOf(s->effect) == i)
+                busy = 1;
+        }
+        if (busy)
+        {
+            sPacks[i].idle = 0;
+            continue;
+        }
+        if (++sPacks[i].idle < PACK_IDLE_FRAMES)
+            continue;
+        sPacks[i].api = NULL;
+        free(sPacks[i].ram);
+        sPacks[i].ram = NULL;
+    }
+}
 
 /*
  * Helpers for the other files
@@ -429,6 +604,11 @@ static void Chaos_End(PlayState* play, ChaosSlot* slot)
     ChaosWorld_End(play, effect);
     ChaosCombat_End(play, effect);
     ChaosCrowd_End(play, effect);
+    for (int i = 0; i < CHAOS_PACKS; ++i)
+    {
+        if (sPacks[i].api)
+            sPacks[i].api->end(play, effect);
+    }
 }
 
 static int Chaos_Allowed(int effect)
@@ -494,6 +674,12 @@ static ChaosSlot* Chaos_FreeSlot(void)
 static void Chaos_Start(PlayState* play, int effect, u16 frames)
 {
     ChaosSlot* slot;
+    int pack;
+
+    /* An effect of a pack there's no room for doesn't happen */
+    if (!Chaos_PackLoad(effect))
+        return;
+    pack = Chaos_PackOf(effect);
 
     if (effect != CHAOS_ENCORE && effect != CHAOS_RE_INVOKE)
     {
@@ -558,6 +744,8 @@ static void Chaos_Start(PlayState* play, int effect, u16 frames)
         ChaosWorld_Start(play, effect);
         ChaosCombat_Start(play, effect);
         ChaosCrowd_Start(play, effect);
+        if (pack >= 0)
+            sPacks[pack].api->start(play, effect);
     }
     else
     {
@@ -566,19 +754,40 @@ static void Chaos_Start(PlayState* play, int effect, u16 frames)
     }
 }
 
+/* The pack's own check, with the pack loaded (it stays loaded a while if the
+ * effect can't be picked after all) */
+static int Chaos_PackCanPick(PlayState* play, int effect)
+{
+    int pack;
+
+    pack = Chaos_PackOf(effect);
+    if (pack < 0)
+        return 1;
+    return Chaos_PackLoad(effect) && sPacks[pack].api->canPick(play, effect);
+}
+
 static void Chaos_Pick(PlayState* play, int nested, u16 frames)
 {
-    u8 list[CHAOS_MAX];
+    static u16 sList[CHAOS_MAX];
     int count;
+    int i;
 
     count = 0;
-    for (int i = 0; i < CHAOS_MAX; ++i)
+    for (i = 0; i < CHAOS_MAX; ++i)
     {
         if (Chaos_CanPick(play, i, nested))
-            list[count++] = i;
+            sList[count++] = i;
     }
-    if (count)
-        Chaos_Start(play, list[ChaosFx_Rand(count)], frames);
+    while (count)
+    {
+        i = ChaosFx_Rand(count);
+        if (Chaos_PackCanPick(play, sList[i]))
+        {
+            Chaos_Start(play, sList[i], frames);
+            return;
+        }
+        sList[i] = sList[--count];
+    }
 }
 
 /*
@@ -606,7 +815,7 @@ static int Chaos_Meta(PlayState* play, int effect)
         return 1;
     case CHAOS_RE_INVOKE:
     {
-        u8 again[3];
+        u16 again[3];
 
         /* Oldest first, so the list ends as it was */
         for (int i = 0; i < 3; ++i)
@@ -695,9 +904,9 @@ static void Chaos_LoadConfig(void)
         return;
     comboDmaLoadFilePartial(&gChaosState.config, CHAOS_CONFIG_VROM, 0, sizeof(gChaosState.config));
     gChaosState.configLoaded = 1;
-    gChaosState.lastEffect = 0xff;
+    gChaosState.lastEffect = CHAOS_NONE;
     for (int i = 0; i < 3; ++i)
-        gChaosState.history[i] = 0xff;
+        gChaosState.history[i] = CHAOS_NONE;
 }
 
 static void Chaos_ModUpdate(PlayState* play)
@@ -714,6 +923,11 @@ static void Chaos_ModUpdate(PlayState* play)
         /* The pause menu shows the items on the buttons, and can save */
         ChaosWorld_Paused(play);
         ChaosCombat_Paused(play);
+        for (int i = 0; i < CHAOS_PACKS; ++i)
+        {
+            if (sPacks[i].api)
+                sPacks[i].api->paused(play);
+        }
         return;
     }
 
@@ -726,6 +940,11 @@ static void Chaos_ModUpdate(PlayState* play)
         ChaosWorld_NewScene();
         ChaosCombat_NewScene();
         ChaosCrowd_NewScene();
+        for (int i = 0; i < CHAOS_PACKS; ++i)
+        {
+            if (sPacks[i].api)
+                sPacks[i].api->newScene();
+        }
     }
     gChaosState.lastFrames = play->gameplayFrames;
 
@@ -798,7 +1017,13 @@ static void Chaos_ModUpdate(PlayState* play)
     ChaosScreen_Update(play, link);
     ChaosCombat_Update(play, link);
     ChaosCrowd_Update(play, link);
+    for (int i = 0; i < CHAOS_PACKS; ++i)
+    {
+        if (sPacks[i].api)
+            sPacks[i].api->update(play, link);
+    }
     gChaosState.health = gSave.info.playerData.health;
+    Chaos_PackIdle();
 }
 
 /*
@@ -923,6 +1148,11 @@ static void Chaos_DrawHud(PlayState* play, int hud)
             Chaos_DrawList(&dl);
         ChaosCrowd_DrawHud(play, &dl);
         ChaosCtl_DrawHud(play, &dl);
+        for (int i = 0; i < CHAOS_PACKS; ++i)
+        {
+            if (sPacks[i].api)
+                sPacks[i].api->drawHud(play, &dl);
+        }
     }
 
     gDPPipeSync(dl++);
@@ -943,6 +1173,11 @@ static void Chaos_ModDraw(PlayState* play, int hud)
     ChaosLink_PreDraw(play);
     ChaosWorld_PreDraw(play);
     ChaosCrowd_PreDraw(play);
+    for (int i = 0; i < CHAOS_PACKS; ++i)
+    {
+        if (sPacks[i].api)
+            sPacks[i].api->preDraw(play);
+    }
 
     /* Listed effects that happened once go away after a while (counted here,
      * as they also go away during text boxes) */
@@ -963,7 +1198,13 @@ static void Chaos_ModDraw(PlayState* play, int hud)
 
 static void Chaos_ModPostDraw(PlayState* play)
 {
-    /* What was changed only for the picture goes back, paused or not */
+    /* What was changed only for the picture goes back, paused or not (the
+     * packs first: they changed things after this module) */
+    for (int i = 0; i < CHAOS_PACKS; ++i)
+    {
+        if (sPacks[i].api)
+            sPacks[i].api->postDraw(play);
+    }
     ChaosLink_PostDraw(play);
     ChaosWorld_PostDraw(play);
     ChaosCrowd_PostDraw(play);
@@ -975,6 +1216,7 @@ static const ChaosApi kChaosApi = {
     Chaos_ModUpdate,
     Chaos_ModDraw,
     Chaos_ModPostDraw,
+    ChaosLink_Limb,
 };
 
 /* Type 0x11: the Chaos module for src/common/chaos.c, not an actor (lib/combo/patch-build/index.ts) */

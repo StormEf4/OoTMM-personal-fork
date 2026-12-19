@@ -121,6 +121,14 @@ enum
     G_ENEMY_DRAW,
     G_POTS,
     G_DURATION,
+    /* The effect pack Custom_Chaos_Fun */
+    G_BODY,         /* Link's whole pose */
+    G_HEAD,
+    G_SWORD,
+    G_BOMBS,        /* How bombs move */
+    G_ENEMY_SCALE,  /* How enemies are drawn stretched */
+    G_TEXT,         /* What text boxes say */
+    G_GAME,         /* A mini-game in the middle of the screen */
 };
 
 typedef struct
@@ -145,7 +153,7 @@ enum
 typedef struct
 {
     u8  state;
-    u8  effect;
+    u16 effect;
     u16 left;
     u16 total;
     u16 age;        /* Frames since it was picked */
@@ -163,13 +171,53 @@ typedef struct
     u32         ticks;          /* Frames of free play, for the effects that move */
     s16         health;         /* Health as last seen, after this module's own changes (Double Damage) */
     u8          ctrl;           /* The player has control this frame */
-    u8          lastEffect;     /* Encore: the effect picked last (0xff: none yet) */
-    u8          history[3];     /* Re-Invoke: the last three effects picked, newest first (0xff: none) */
+    u16         lastEffect;     /* Encore: the effect picked last (CHAOS_NONE: none yet) */
+    u16         history[3];     /* Re-Invoke: the last three effects picked, newest first (CHAOS_NONE: none) */
     u16         suddenLeft;     /* Sudden Death: frames to its next effect */
 }
 ChaosState;
 
 extern ChaosState gChaosState;
+
+#define CHAOS_NONE      0xffff
+
+/*
+ * Effect packs (gChaosPacks in combo/chaos.h): more effects in modules of
+ * their own, loaded only while one of their effects is on. A pack is loaded
+ * wherever there is room, so it can't call this module's functions or use its
+ * data by name (those names point where this module was linked, not where it
+ * was loaded): it gets what it needs through ChaosCore, and this module calls
+ * it through its ChaosPackApi.
+ */
+typedef struct
+{
+    ChaosState* state;
+    void        (*fling)(s16 yaw, f32 speed, u8 frames);    /* ChaosLink_Fling */
+    void        (*safeFall)(void);                          /* ChaosLink_SafeFall */
+    void        (*flash)(u8 frames);                        /* ChaosScreen_Flash */
+}
+ChaosCore;
+
+typedef struct
+{
+    void (*init)(const ChaosCore* core);            /* Right after it is loaded */
+    int  (*canPick)(PlayState* play, int effect);
+    void (*start)(PlayState* play, int effect);     /* Its effects are all timed */
+    void (*end)(PlayState* play, int effect);
+    void (*update)(PlayState* play, Player* link);  /* Every frame, after this module's effects */
+    void (*paused)(PlayState* play);
+    void (*newScene)(void);
+    void (*preDraw)(PlayState* play);               /* After this module's */
+    void (*postDraw)(PlayState* play);              /* Before this module's */
+    void (*drawHud)(PlayState* play, Gfx** dl);     /* After the effect list */
+    int  (*wantsLink)(void);                        /* Link is to be drawn through this module (linkMatrix and limb) */
+    void (*linkMatrix)(Actor* link, PlayState* play);   /* Right before Link is drawn */
+    void (*limb)(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot);
+}
+ChaosPackApi;
+
+/* Vanilla: loads an overlay file and relocates it for where it was loaded */
+u32 Overlay_Load(u32 vromStart, u32 vromEnd, u32 vramStart, u32 vramEnd, void* dst);
 
 /* chaos.c */
 int         ChaosFx_Running(int effect);
@@ -180,6 +228,7 @@ void        ChaosFx_SetHealth(s16 health);  /* Health changed by an effect: not 
 int         ChaosFx_EnemyCount(PlayState* play);
 Actor*      ChaosFx_Enemies(PlayState* play); /* The first enemy (ACTORCAT_ENEMY), then ->next */
 int         ChaosFx_LiveEnemy(Actor* actor);
+const ChaosPackApi* ChaosFx_Pack(int pack); /* A loaded pack, or NULL */
 
 /* controls.c */
 void ChaosCtl_DrawHud(PlayState* play, Gfx** dl);   /* Simon Says' button */
@@ -200,6 +249,8 @@ void ChaosLink_PreDraw(PlayState* play);
 void ChaosLink_PostDraw(PlayState* play);
 void ChaosLink_Trip(PlayState* play, Player* link);         /* He falls flat, unhurt */
 void ChaosLink_Fling(s16 yaw, f32 speed, u8 frames);        /* A push for a few frames */
+void ChaosLink_SafeFall(void);                              /* No fall damage until he lands */
+void ChaosLink_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot);
 
 /* screen.c */
 int  ChaosScreen_CanPick(PlayState* play, int effect);

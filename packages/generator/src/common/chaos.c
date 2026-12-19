@@ -8,8 +8,11 @@
  * frame's update and its drawing (Chaos_PreDraw: camera effects, the effect
  * timer) and right after the drawing (Chaos_PostDraw: what goes over the
  * whole picture, and putting back what was changed only for the picture).
- * The settings are a file in the ROM that the module reads itself, and Big
- * Head Mode is the one effect that needs a hook of its own (Chaos_BigHead).
+ * The settings are a file in the ROM that the module reads itself. The
+ * effects that change Link's limbs (Big Head Mode, T-Pose...) need one hook
+ * of their own, at the end of the player's override limb hooks
+ * (Chaos_Limb). Effect packs, more effects in modules of their own, are
+ * loaded by the module itself: only where they are (gChaosPacks) is here.
  *
  * Notes: docs/custom/chaos-mode.md.
  */
@@ -29,6 +32,14 @@ EXPORT_SYMBOL(CHAOS_INFO_MM, gChaosInfo);
 #endif
 
 const ChaosApi* gChaos;
+
+/* Set by the generator: the effect packs */
+ChaosPackInfo gChaosPacks[CHAOS_PACKS];
+#if defined(GAME_OOT)
+EXPORT_SYMBOL(CHAOS_PACKS_OOT, gChaosPacks);
+#else
+EXPORT_SYMBOL(CHAOS_PACKS_MM, gChaosPacks);
+#endif
 
 #if defined(GAME_MM)
 int Picto_IsCapturing(void);
@@ -81,17 +92,14 @@ void Chaos_PostDraw(PlayState* play)
 {
     if (Chaos_On() && gChaos)
         gChaos->postDraw(play);
-    gChaosInfo.bigHead = 0;
+    gChaosInfo.limbHook = 0;
 }
 
-/* Link's head is drawn three times as big, around its joint: scaling first,
- * then moving to the joint by a third of the way, puts it where it was */
-void Chaos_BigHead(Vec3f* pos)
+/* A limb of Link, after the game's own changes to it */
+void Chaos_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot)
 {
-    Matrix_Scale(3.f, 3.f, 3.f, MTXMODE_APPLY);
-    pos->x *= (1.f / 3.f);
-    pos->y *= (1.f / 3.f);
-    pos->z *= (1.f / 3.f);
+    if (gChaosInfo.limbHook && gChaos && gChaos->limb)
+        gChaos->limb(play, limbIndex, dList, pos, rot);
 }
 
 #if defined(GAME_OOT)

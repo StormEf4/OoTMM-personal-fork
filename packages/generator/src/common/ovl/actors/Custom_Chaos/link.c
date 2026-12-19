@@ -10,7 +10,8 @@
  * this module's (Chaos_LinkDraw), which changes the picture around the
  * game's own. His colliders and the spots the game measures on his body are
  * still worked out by the game's own drawing, so only Headstand, Moonwalk
- * and Big Head Mode move his sword's reach with what is drawn.
+ * and Big Head Mode move his sword's reach with what is drawn. The effect
+ * packs draw Link through here too (their linkMatrix and limb hooks).
  */
 #include "chaos_local.h"
 #include <combo/effect.h>
@@ -515,6 +516,12 @@ static void Chaos_LagBack(Player* link)
 
 /* Launch and Skyfall: he can't be hurt by the fall. While he is in the air,
  * his fall starts where he is now, so it is never a long one */
+void ChaosLink_SafeFall(void)
+{
+    sLink.safeFall = 2;
+    sLink.safeWait = 0;
+}
+
 static void Chaos_SafeFall(Player* link, int ground)
 {
     if (!sLink.safeFall)
@@ -553,11 +560,51 @@ static void Chaos_Smoke(PlayState* play, Player* link)
 /*
  * Drawing
  */
+static int Chaos_PackWantsLink(void)
+{
+    const ChaosPackApi* pack;
+
+    for (int i = 0; i < CHAOS_PACKS; ++i)
+    {
+        pack = ChaosFx_Pack(i);
+        if (pack && pack->wantsLink())
+            return 1;
+    }
+    return 0;
+}
+
 static int Chaos_DrawEffects(void)
 {
     return ChaosFx_Running(CHAOS_INVISIBLE_LINK) || ChaosFx_Running(CHAOS_BIG_HEAD)
         || ChaosFx_Running(CHAOS_HEADSTAND) || ChaosFx_Running(CHAOS_MOONWALK)
-        || ChaosFx_Running(CHAOS_SHADOW_LINK) || ChaosFx_Running(CHAOS_JELLY_LINK);
+        || ChaosFx_Running(CHAOS_SHADOW_LINK) || ChaosFx_Running(CHAOS_JELLY_LINK)
+        || Chaos_PackWantsLink();
+}
+
+/* Link's head is drawn three times as big, around its joint: scaling first,
+ * then moving to the joint by a third of the way, puts it where it was */
+static void Chaos_BigHead(Vec3f* pos)
+{
+    Matrix_Scale(3.f, 3.f, 3.f, MTXMODE_APPLY);
+    pos->x *= (1.f / 3.f);
+    pos->y *= (1.f / 3.f);
+    pos->z *= (1.f / 3.f);
+}
+
+/* A limb of Link, after the game's own changes (src/common/chaos.c), while
+ * he is drawn through Chaos_LinkDraw */
+void ChaosLink_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot)
+{
+    const ChaosPackApi* pack;
+
+    if (limbIndex == PLAYER_LIMB_HEAD && ChaosFx_Running(CHAOS_BIG_HEAD))
+        Chaos_BigHead(pos);
+    for (int i = 0; i < CHAOS_PACKS; ++i)
+    {
+        pack = ChaosFx_Pack(i);
+        if (pack)
+            pack->limb(play, limbIndex, dList, pos, rot);
+    }
 }
 
 static void Chaos_LinkDraw(Actor* actor, PlayState* play)
@@ -598,11 +645,17 @@ static void Chaos_LinkDraw(Actor* actor, PlayState* play)
         gSPSetLights1(POLY_OPA_DISP++, kChaosBlackLights);
         gSPSetLights1(POLY_XLU_DISP++, kChaosBlackLights);
     }
-    gChaosInfo.bigHead = ChaosFx_Running(CHAOS_BIG_HEAD);
+    for (int i = 0; i < CHAOS_PACKS; ++i)
+    {
+        const ChaosPackApi* pack = ChaosFx_Pack(i);
+        if (pack && pack->wantsLink())
+            pack->linkMatrix(actor, play);
+    }
+    gChaosInfo.limbHook = 1;
 
     sLink.linkDraw(actor, play);
 
-    gChaosInfo.bigHead = 0;
+    gChaosInfo.limbHook = 0;
     if (invisible)
     {
         /* Everything he drew is dropped; his shadow is drawn after him */

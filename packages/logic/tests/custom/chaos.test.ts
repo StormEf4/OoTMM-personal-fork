@@ -16,7 +16,8 @@ function headerEffects() {
   const header = read('include/combo/chaos.h');
   const defines = [...header.matchAll(/^#define CHAOS_([A-Z_]+)\s+(\d+)\s*$/gm)].map(m => ({ name: m[1], value: Number(m[2]) }));
   const max = defines.find(d => d.name === 'MAX')!.value;
-  const effects = defines.filter(d => d.name !== 'MAX').sort((a, b) => a.value - b.value);
+  /* Not effects: CHAOS_MAX, and the effect packs' count and numbers */
+  const effects = defines.filter(d => !/^(MAX|PACKS|PACK_.*)$/.test(d.name)).sort((a, b) => a.value - b.value);
   return { max, effects };
 }
 
@@ -31,7 +32,7 @@ function moduleEffects() {
 test('The app and the game number the chaos effects the same way', () => {
   const { max, effects } = headerEffects();
   expect(effects.map(e => e.value)).toEqual([...Array(max).keys()]);
-  expect(max, 'ChaosSlot.effect and lastEffect are a u8, 0xff meaning none').toBeLessThan(255);
+  expect(max, 'ChaosSlot.effect, lastEffect and history are a u16, 0xffff (CHAOS_NONE) meaning none').toBeLessThan(0xffff);
   expect(CHAOS_EFFECTS.map(e => snake(e.key)), 'CHAOS_EFFECTS in core/src/settings/custom.ts must list every CHAOS_* of chaos.h, in its order').toEqual(effects.map(e => e.name));
   expect(read('lib/combo/randomizer/custom-chaos.ts')).toMatch(/import \{[^}]*CHAOS_EFFECTS[^}]*\} from '@ootmm\/core'/);
 });
@@ -114,4 +115,19 @@ test('ChaosConfig in the game fits what the generator writes', () => {
   const meta = /__meta = \{ \{ (0x[0-9a-f]+) \}/.exec(read('src/common/ovl/actors/Custom_Chaos/chaos.c'))![1];
   expect(generator).toContain(`export const OVL_TYPE_CHAOS = ${meta};`);
   expect(read('src/common/chaos.c')).toMatch(/EXPORT_SYMBOL\(CHAOS_INFO_OOT, gChaosInfo\)[\s\S]*EXPORT_SYMBOL\(CHAOS_INFO_MM, gChaosInfo\)/);
+});
+
+test('The generator, the Chaos module and each effect pack agree on the packs', () => {
+  const packs = Number(read('include/combo/chaos.h').match(/^#define CHAOS_PACKS\s+(\d+)/m)![1]);
+  const generator = read('lib/combo/randomizer/custom-chaos.ts');
+  expect(generator, 'CHAOS_PACKS in custom-chaos.ts is the one in chaos.h').toMatch(new RegExp(`const CHAOS_PACKS = ${packs};`));
+  expect(generator).toMatch(/OVL_TYPE_CHAOS_PACK = 0x12;/);
+
+  /* Each pack's effects: from kPackFirst[i] to kPackFirst[i + 1], the last one ending at CHAOS_MAX */
+  const first = read('src/common/ovl/actors/Custom_Chaos/chaos.c').match(/kPackFirst\[CHAOS_PACKS \+ 1\] = \{([^}]*)\}/)![1].split(',').map(s => s.trim());
+  expect(first).toHaveLength(packs + 1);
+  expect(first[packs]).toBe('CHAOS_MAX');
+
+  /* The pack's overlay: type 0x12, its number as its id */
+  expect(read('src/common/ovl/actors/Custom_Chaos_Fun/fun.c')).toMatch(/OvlInfoMetaActor __meta = \{ \{ 0x12 \}, CHAOS_PACK_FUN, /);
 });
