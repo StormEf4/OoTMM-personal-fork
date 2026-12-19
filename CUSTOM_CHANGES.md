@@ -4,6 +4,14 @@ Every change made in this fork, newest first. Each entry says where the change s
 
 <!-- new entries go below this line -->
 
+## 2026-12-19: Chaos Mode
+
+- Where in the app: Custom > General > Chaos Mode (a card with its own on/off switch, Chaos Interval, Chaos Effect Duration and Chaos Effects)
+- What it does: a chaos mod like GTA V's Chaos Mod, Super Mario 64 Chaos Edition and Ship of Harkinian's Crowd Control effects. A bar at the top of the screen fills up (30 seconds by default) and then a random effect hits Link, in both games, solo (no multiplayer client). Timed effects (45 seconds by default) are listed on the right with the time they have left. 36 effects: Reverse, Mirror and Drunk Controls, No B Button, No Z-Targeting, Phantom Buttons, Moon and Heavy Gravity, Gale Force Winds, Giant, Tiny and Paper Link, Invincible, Disco Fever, Lights Out, Pea Soup Fog, Fisheye, Tunnel Vision, Upside Down, Drunk Camera, No HUD, Hey! Listen!, Low Health Panic, Chaos Overdrive (the bar fills 3 times faster), Ice Trap, Shocking!, On Fire!, Knockback, Anti-Magic, Bomb Rain, Ambush!, Rupee Rain, Rupee Tax, Full Heal, Ouch! and Double Trouble (two at once). The timer only runs while Link is free (not paused, in a cutscene, a text box or a scene change). Effects of the same kind replace each other, and every change is undone when its effect ends; a reset or a game switch ends them all. Only health, rupees, magic and the traps touch the save, as they can in play
+- Checked: both games build with the app's compiler (MM payload 5,096 bytes free, 160 less; OoT 177,776); typecheck and tests; seeds generated with the ROMs (all effects; 3 effects with Host Pranks and the Sabotage Shop) with the settings found in both games' payloads; the timer and picking code run natively with sanitizers for 36,000 frames in 4 setups (pauses, cutscenes, text boxes, scene changes), with no errors and everything back to normal after each effect. Not played in game
+- For later additions: the code is in the Versus module (about 8 KB more there), with a hook between a frame's update and its drawing in each game. How to add an effect: `docs/custom/chaos-mode.md`
+- Files: `packages/core/src/settings/custom.ts`, `packages/generator/lib/combo/randomizer/custom-chaos.ts` (new), `lib/combo/randomizer/index.ts`, `include/combo/chaos.h` (new), `include/combo/pranks.h`, `src/common/chaos.c` (new), `src/common/pranks.c`, `src/common/ovl/actors/Custom_Pranks/chaos.c` (new), `src/common/ovl/actors/Custom_Pranks/pranks.c`, `src/mm/play/play.c`, `src/link_oot.in`, `packages/logic/tests/custom/chaos.test.ts` (new), `docs/custom/chaos-mode.md` (new), `docs/custom/pranks.md`, `docs/custom/code-space.md`, `CUSTOMIZING.md`
+
 ## 2026-12-18: More MM code space, with no change in game
 
 - Where in the app: nowhere (no setting: it is how the game code is compiled, and nothing in the game changes)
