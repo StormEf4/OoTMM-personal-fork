@@ -382,7 +382,7 @@ for (let i = 0; i < CONFVARS.length; ++i) {
 }
 
 /* Custom fork settings: each boolean and enum value gets its own flag (CFG_CUSTOM_...), unless it has
- * `confvar: false` (the Chaos page's switches, which the game reads from CHAOS_CONFIG instead) */
+ * `confvar: false` (the Chaos page's switches, which the game reads from the ChaosConfig file instead) */
 function customConfvarName(...parts: string[]) {
   return ['CUSTOM', ...parts].map(p => p.replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/[^A-Za-z0-9]+/g, '_').toUpperCase()).join('_');
 }

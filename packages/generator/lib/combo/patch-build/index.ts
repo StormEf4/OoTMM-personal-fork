@@ -18,6 +18,7 @@ import { bufReadU16BE, bufReadU32BE, bufWriteU32BE } from '../util/buffer';
 import { FileResolver } from '../file-resolver';
 import { archiveEnemyPort } from '../enemies/overlay';
 import { OVL_TYPE_PRANKS, patchPranksModule, patchPrankSkies } from '../pranks';
+import { OVL_TYPE_CHAOS, patchChaosModule } from '../randomizer/custom-chaos';
 
 export type BuildPatchfileIn = {
   patch: Patchfile;
@@ -217,6 +218,10 @@ export async function buildPatchfiles(args: BuildPatchfileIn): Promise<Patchfile
         /* Fork: the Versus module (Host Pranks, Rupee Sabotage Shop, Fairy Companion) is in every seed: the Fairy Companion is a cosmetic */
         if (type === OVL_TYPE_PRANKS) {
           patchPranksModule(p, game, args.settings, [vromStart, vromEnd, vramStart, vramEnd, bufReadU32BE(header, 0x08)], args.prankSkies?.length ?? 0);
+        }
+        /* Fork: the Chaos Mode module, in every seed (the payload only loads it with Chaos Mode on) */
+        if (type === OVL_TYPE_CHAOS) {
+          patchChaosModule(p, game, [vromStart, vromEnd, vramStart, vramEnd, bufReadU32BE(header, 0x08)]);
         }
         if (type === 0x05) {
           const profile = bufReadU32BE(header, 8) - vramStart;

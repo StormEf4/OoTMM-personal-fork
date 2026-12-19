@@ -20,16 +20,18 @@ function headerEffects() {
   return { max, effects };
 }
 
-/* The effects' names and kinds in the module (kEffects in Custom_Pranks/chaos.c) */
+/* The effects' names and kinds in the module (kChaosEffects in Custom_Chaos/chaos.c). A name
+ * can use FAIRY_NAME, "Navi" in Ocarina of Time ("Tatl" in Majora's Mask): the app says Navi */
 function moduleEffects() {
-  const module = read('src/common/ovl/actors/Custom_Pranks/chaos.c');
-  return new Map([...module.matchAll(/\[CHAOS_([A-Z_]+)\]\s*=\s*\{\s*"([^"]*)",\s*([^,]+),/g)].map(m => [m[1], { name: m[2], timed: m[3].includes('F_TIMED') }]));
+  const module = read('src/common/ovl/actors/Custom_Chaos/chaos.c');
+  const name = (expr: string) => [...expr.matchAll(/"([^"]*)"|FAIRY_NAME/g)].map(m => m[1] ?? 'Navi').join('');
+  return new Map([...module.matchAll(/\[CHAOS_([A-Z_]+)\]\s*=\s*\{\s*((?:"[^"]*"|FAIRY_NAME|\s)+),\s*([^,]+),/g)].map(m => [m[1], { name: name(m[2]), timed: m[3].includes('F_TIMED') }]));
 }
 
 test('The app and the game number the chaos effects the same way', () => {
   const { max, effects } = headerEffects();
   expect(effects.map(e => e.value)).toEqual([...Array(max).keys()]);
-  expect(max).toBeLessThanOrEqual(64);
+  expect(max, 'ChaosSlot.effect and lastEffect are a u8, 0xff meaning none').toBeLessThan(255);
   expect(CHAOS_EFFECTS.map(e => snake(e.key)), 'CHAOS_EFFECTS in core/src/settings/custom.ts must list every CHAOS_* of chaos.h, in its order').toEqual(effects.map(e => e.name));
   expect(read('lib/combo/randomizer/custom-chaos.ts')).toMatch(/import \{[^}]*CHAOS_EFFECTS[^}]*\} from '@ootmm\/core'/);
 });
@@ -99,5 +101,17 @@ test('Chaos Mode is off by default, every effect on, with its own default length
 
 test('ChaosConfig in the game fits what the generator writes', () => {
   const header = read('include/combo/chaos.h');
-  expect(header).toMatch(/u32 effects\[2\];\s*\/\*[^*]*\*\/\s*u16 interval;\s*\/\*[^*]*\*\/\s*u16 length\[CHAOS_MAX\];/);
+  expect(header).toMatch(/u32 effects\[CHAOS_WORDS\];\s*\/\*[^*]*\*\/\s*u16 interval;\s*\/\*[^*]*\*\/\s*u16 length\[CHAOS_MAX\];/);
+  expect(header).toMatch(/#define CHAOS_WORDS\s+\(\(CHAOS_MAX \+ 31\) \/ 32\)/);
+
+  /* The settings file: where the generator puts it and where the module reads it */
+  const generator = read('lib/combo/randomizer/custom-chaos.ts');
+  const vrom = /#define CHAOS_CONFIG_VROM\s+(0x[0-9a-f]+)/.exec(header)![1];
+  expect(generator).toContain(`const CHAOS_CONFIG_VROM = ${vrom};`);
+  expect(generator).toContain('const CHAOS_WORDS = Math.ceil(CHAOS_EFFECTS.length / 32);');
+
+  /* The module's overlay type, which tells the generator where it is (CHAOS_INFO_OOT, CHAOS_INFO_MM) */
+  const meta = /__meta = \{ \{ (0x[0-9a-f]+) \}/.exec(read('src/common/ovl/actors/Custom_Chaos/chaos.c'))![1];
+  expect(generator).toContain(`export const OVL_TYPE_CHAOS = ${meta};`);
+  expect(read('src/common/chaos.c')).toMatch(/EXPORT_SYMBOL\(CHAOS_INFO_OOT, gChaosInfo\)[\s\S]*EXPORT_SYMBOL\(CHAOS_INFO_MM, gChaosInfo\)/);
 });
