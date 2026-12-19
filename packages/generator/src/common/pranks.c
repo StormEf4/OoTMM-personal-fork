@@ -3,9 +3,8 @@
  * Versus module.
  *
  * MM's payload is nearly full, so the pranks, the Rupee Sabotage Shop and the
- * Fairy Companion cosmetic (and Chaos Mode, src/common/chaos.c) live in a
- * module that is built like an actor overlay but loaded here, once per boot,
- * into the custom heap
+ * Fairy Companion cosmetic live in a module that is built like an actor
+ * overlay but loaded here, once per boot, into the custom heap
  * (src/common/ovl/actors/Custom_Pranks/). Every seed has it: the Fairy
  * Companion is a cosmetic, picked after the seed was made. It is only loaded
  * when one of them is on. Only this loader, the routing in multi.c and
@@ -57,6 +56,6 @@ const PranksApi* Pranks_Load(void)
 /* Every frame of normal play, pause included (Multi_Update) */
 void Pranks_Update(PlayState* play)
 {
-    if ((Config_Flag(CFG_CUSTOM_PRANKS) || Config_Flag(CFG_CUSTOM_SABOTAGE_SHOP) || Config_Flag(CFG_CUSTOM_CHAOS_MODE)) && Pranks_Load())
+    if ((Config_Flag(CFG_CUSTOM_PRANKS) || Config_Flag(CFG_CUSTOM_SABOTAGE_SHOP)) && Pranks_Load())
         gPranks->update(play);
 }

@@ -55,7 +55,6 @@ typedef struct
     void (*menuUpdate)(PlayState* play); /* The Versus page in g.menuScreen (MENU_SABOTAGE or MENU_PRANKS) */
     void (*menuDraw)(PlayState* play);
     void (*fairyInit)(Actor_EnElf* fairy, PlayState* play); /* Fairy Companion cosmetic: Navi or Tatl was just spawned */
-    void (*chaosDraw)(PlayState* play, int hud); /* Chaos Mode, after the frame's update and before its drawing (src/common/chaos.c). hud: draw the effect timer */
 }
 PranksApi;
 

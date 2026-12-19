@@ -800,6 +800,7 @@ void Play_DrawMainWrapper(PlayState* play)
     Chaos_PreDraw(play); /* Fork: Chaos Mode, camera effects and its timer on screen */
 
     Play_DrawMain(play);
+    Chaos_PostDraw(play); /* Fork: Chaos Mode, over the whole picture */
 }
 
 PATCH_CALL(0x80168f48, Play_DrawMainWrapper);

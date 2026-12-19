@@ -7,9 +7,9 @@
  * once per boot and calls it through kPranksApi, at the end of this file.
  * Being an overlay, it can't hold asm patches or exported symbols: those stay
  * in the payload. It also holds the Rupee Sabotage Shop (sabotage.c) and the
- * Fairy Companion cosmetic (fairy_companion.c) and Chaos Mode (chaos.c), so
- * every seed has it, and it is loaded when any of them is on: everything here
- * checks its own setting.
+ * Fairy Companion cosmetic (fairy_companion.c), so every seed has it, and it
+ * is loaded when any of the three is on: everything here checks its own
+ * setting.
  *
  * The host: entering the host code (any time in normal play) sets a save flag,
  * which adds a "Host Pranks" page to the pause menu's info screens (Map page,
@@ -24,7 +24,6 @@
  */
 #include <combo.h>
 #include <combo/actor_ovl.h>
-#include <combo/chaos.h>
 #include <combo/config.h>
 #include <combo/context.h>
 #include <combo/fairy_companion.h>
@@ -1331,8 +1330,6 @@ static void Versus_Update(PlayState* play)
     if (Config_Flag(CFG_CUSTOM_PRANKS))
         Pranks_Tick(play);
     Sabotage_Update(play);
-    if (Config_Flag(CFG_CUSTOM_CHAOS_MODE))
-        Chaos_Update(play);
 }
 
 static int Versus_Receive(u8 to, u8 op, u16 gi, u16 flags, u32 key, u8 from, const u8* name)
@@ -1368,7 +1365,6 @@ static const PranksApi kPranksApi = {
     Versus_MenuUpdate,
     Versus_MenuDraw,
     FairyCompanion_Attach,
-    Chaos_Draw,
 };
 
 /* Type 0x10: the Versus module for src/common/pranks.c, not an actor (lib/combo/patch-build/index.ts) */
