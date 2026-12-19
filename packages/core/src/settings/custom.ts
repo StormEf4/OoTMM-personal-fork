@@ -24,11 +24,16 @@ const hasOoTMM = (x: any) => x.games === 'ootmm';
 /* Avoid unused warnings when no setting uses a helper yet */
 void hasOoT; void hasMM; void hasOoTMM;
 
-/* A page of the Custom tab. `description` is a line shown at the top of the page */
+/*
+ * A page of the Custom tab. `description` is a line shown at the top of the
+ * page. With `cond`, the page is only in the tab while it is true (like the
+ * Chaos page, shown while Chaos Mode is on).
+ */
 export type CustomCategory = {
   key: string;
   name: string;
   description?: string;
+  cond?: (settings: any) => boolean;
 };
 
 /*
@@ -55,6 +60,12 @@ export const CUSTOM_CATEGORIES: ReadonlyArray<CustomCategory> = [
     key: 'custom.versus',
     name: 'Versus',
     description: 'Ways for players to mess with each other, made for 1v1 races. Everything here works through the OoTMM multiplayer client: every player needs Project64-EM and the client connected, like for Multiworld.',
+  },
+  {
+    key: 'custom.chaos',
+    name: 'Chaos',
+    description: 'Every effect Chaos Mode can pick (General > Chaos Mode). Switch each one on or off, and set how long the ones that last a while stay on. The effects in "Traps" and "Bombs, Enemies and Rupees" happen once, so they have no length.',
+    cond: (s: any) => !!s.chaosMode,
   },
 ];
 
@@ -93,8 +104,15 @@ export const CUSTOM_SECTIONS: ReadonlyArray<CustomSection> = [
     parent: 'custom.general',
     name: 'Chaos Mode',
     toggle: 'chaosMode',
-    description: 'A random effect hits you every few seconds, like the chaos mods of other games. A bar at the top of the screen fills up to the next one.',
+    description: 'A random effect hits you every few seconds, like the chaos mods of other games. A bar at the top of the screen fills up to the next one. Pick the effects and how long each lasts on the Chaos page, shown while this is on.',
   },
+  /* The Chaos page: one group per kind of effect (CHAOS_EFFECTS below) */
+  { key: 'custom.chaos.controls', parent: 'custom.chaos', name: 'Controls' },
+  { key: 'custom.chaos.link', parent: 'custom.chaos', name: 'Link and Gravity' },
+  { key: 'custom.chaos.screen', parent: 'custom.chaos', name: 'Screen and Sound' },
+  { key: 'custom.chaos.traps', parent: 'custom.chaos', name: 'Traps', description: 'These happen once.' },
+  { key: 'custom.chaos.world', parent: 'custom.chaos', name: 'Bombs, Enemies and Rupees', description: 'These happen once, as soon as Link is free to get an item.' },
+  { key: 'custom.chaos.meta', parent: 'custom.chaos', name: 'Chaos Itself' },
 ];
 
 /* Settings with `spoiler: false` are left out of the spoiler log, its settings string included */
@@ -102,6 +120,130 @@ export const customSpoilerHidden = (): string[] => (CUSTOM_SETTINGS as ReadonlyA
 
 /* How many sky images the "Custom Sky" prank can hold (cosmetics `prankSky1`...) */
 export const PRANK_SKY_MAX = 4;
+
+/*
+ * Chaos Mode's effects (docs/custom/chaos-mode.md). Each one gets two settings
+ * on the Chaos page, in the group `section`: an on/off switch
+ * `chaos<Key>` (on by default) and, for an effect that lasts a while, its
+ * length in seconds `chaos<Key>Length` (default `length`). An effect without
+ * `length` happens once.
+ *
+ * The order is the game's: entry i is CHAOS_* number i in
+ * packages/generator/include/combo/chaos.h. Only add at the end, and give
+ * every new effect a row here (packages/logic/tests/custom/chaos.test.ts
+ * checks that the app, the generator and the game agree).
+ */
+export type ChaosEffect = {
+  readonly key: string;
+  readonly name: string;
+  readonly section: string;
+  readonly description: string;
+  readonly length?: number;
+};
+
+export const CHAOS_EFFECTS = [
+  { key: 'reverseControls', name: 'Reverse Controls', section: 'custom.chaos.controls', length: 30, description: 'The control stick is reversed.' },
+  { key: 'mirrorControls', name: 'Mirror Controls', section: 'custom.chaos.controls', length: 30, description: 'Left and right on the control stick are swapped.' },
+  { key: 'drunkControls', name: 'Drunk Controls', section: 'custom.chaos.controls', length: 45, description: 'The control stick slowly turns one way, then the other.' },
+  { key: 'noB', name: 'No B Button', section: 'custom.chaos.controls', length: 30, description: 'The B button does nothing: no sword.' },
+  { key: 'noZ', name: 'No Z-Targeting', section: 'custom.chaos.controls', length: 45, description: 'The Z button does nothing.' },
+  { key: 'phantomButtons', name: 'Phantom Buttons', section: 'custom.chaos.controls', length: 30, description: 'Every second or two, A, B, R or Z presses itself.' },
+  { key: 'moonGravity', name: 'Moon Gravity', section: 'custom.chaos.link', length: 45, description: 'Link falls three times slower: higher, longer jumps.' },
+  { key: 'heavyGravity', name: 'Heavy Gravity', section: 'custom.chaos.link', length: 45, description: 'Link falls two and a half times faster.' },
+  { key: 'galeForce', name: 'Gale Force Winds', section: 'custom.chaos.link', length: 30, description: 'A wind pushes Link, from a new direction every 4 seconds.' },
+  { key: 'giantLink', name: 'Giant Link', section: 'custom.chaos.link', length: 60, description: 'Link is drawn twice as big (his reach and hitbox stay the same).' },
+  { key: 'tinyLink', name: 'Tiny Link', section: 'custom.chaos.link', length: 60, description: 'Link is drawn tiny.' },
+  { key: 'paperLink', name: 'Paper Link', section: 'custom.chaos.link', length: 60, description: 'Link is flat as paper.' },
+  { key: 'invincible', name: 'Invincible', section: 'custom.chaos.link', length: 30, description: 'Nothing can hurt Link.' },
+  { key: 'disco', name: 'Disco Fever', section: 'custom.chaos.screen', length: 60, description: 'The lights cycle through the colors of the rainbow.' },
+  { key: 'lightsOut', name: 'Lights Out', section: 'custom.chaos.screen', length: 30, description: 'Everything gets much darker.' },
+  { key: 'fog', name: 'Pea Soup Fog', section: 'custom.chaos.screen', length: 45, description: 'A thick, pale fog rolls in.' },
+  { key: 'fisheye', name: 'Fisheye', section: 'custom.chaos.screen', length: 45, description: 'A very wide camera angle.' },
+  { key: 'tunnelVision', name: 'Tunnel Vision', section: 'custom.chaos.screen', length: 30, description: 'A very narrow, zoomed-in camera angle.' },
+  { key: 'upsideDown', name: 'Upside Down', section: 'custom.chaos.screen', length: 20, description: 'The camera is upside down.' },
+  { key: 'drunkCamera', name: 'Drunk Camera', section: 'custom.chaos.screen', length: 30, description: 'The camera sways from side to side.' },
+  { key: 'noHud', name: 'No HUD', section: 'custom.chaos.screen', length: 60, description: 'Hearts, buttons, rupees and the map are hidden.' },
+  { key: 'heyListen', name: 'Hey! Listen!', section: 'custom.chaos.screen', length: 30, description: 'Navi (Tatl in Majora\'s Mask) keeps calling.' },
+  { key: 'lowHealthAlarm', name: 'Low Health Panic', section: 'custom.chaos.screen', length: 20, description: 'The low health alarm beeps, whatever your health.' },
+  { key: 'overdrive', name: 'Chaos Overdrive', section: 'custom.chaos.meta', length: 30, description: 'The chaos timer runs three times faster.' },
+  { key: 'iceTrap', name: 'Ice Trap', section: 'custom.chaos.traps', description: 'Link is frozen in ice.' },
+  { key: 'shock', name: 'Shocking!', section: 'custom.chaos.traps', description: 'Link is electrocuted (no damage).' },
+  { key: 'fire', name: 'On Fire!', section: 'custom.chaos.traps', description: 'Link catches fire (the Goron Tunic protects).' },
+  { key: 'knockback', name: 'Knockback', section: 'custom.chaos.traps', description: 'Link is knocked over.' },
+  { key: 'antiMagic', name: 'Anti-Magic', section: 'custom.chaos.traps', description: 'The magic meter is emptied.' },
+  { key: 'bombRain', name: 'Bomb Rain', section: 'custom.chaos.world', description: 'Five lit bombs fall around Link.' },
+  { key: 'ambush', name: 'Ambush!', section: 'custom.chaos.world', description: 'Three Keese or a Wallmaster attack. Where those can\'t appear (cleared rooms, missing enemy souls, or in Majora\'s Mask a place without them), it is a Bomb Rain instead.' },
+  { key: 'rupeeRain', name: 'Rupee Rain', section: 'custom.chaos.world', description: 'Twelve rupees pop out around Link.' },
+  { key: 'rupeeTax', name: 'Rupee Tax', section: 'custom.chaos.world', description: 'A quarter of your rupees are gone.' },
+  { key: 'fullHeal', name: 'Full Heal', section: 'custom.chaos.world', description: 'Health is refilled.' },
+  { key: 'ouch', name: 'Ouch!', section: 'custom.chaos.traps', description: 'Link loses one and a half hearts, never below a quarter heart, and is knocked over.' },
+  { key: 'doubleTrouble', name: 'Double Trouble', section: 'custom.chaos.meta', description: 'Two more effects at once.' },
+] as const satisfies ReadonlyArray<ChaosEffect>;
+
+const capitalize = <K extends string>(key: K) => (key.charAt(0).toUpperCase() + key.slice(1)) as Capitalize<K>;
+
+/* The settings of an effect: its switch, and its length when it lasts a while */
+export const chaosToggleKey = <K extends string>(key: K) => `chaos${capitalize(key)}` as const;
+export const chaosLengthKey = <K extends string>(key: K) => `chaos${capitalize(key)}Length` as const;
+
+/* Literal keys, names and categories, as for the settings written out (a plain `string` would swallow every other setting's in the app's types) */
+type ChaosToggleSetting<E> = E extends { readonly key: infer K extends string; readonly name: infer N extends string; readonly section: infer S extends string } ? {
+  readonly key: `chaos${Capitalize<K>}`;
+  readonly name: N;
+  readonly category: S;
+  readonly type: 'boolean';
+  readonly description: string;
+  readonly default: boolean;
+  readonly confvar: false;
+  readonly cond: (s: any) => boolean;
+} : never;
+
+type ChaosLengthSetting<E> = E extends { readonly key: infer K extends string; readonly name: infer N extends string; readonly section: infer S extends string; readonly length: number } ? {
+  readonly key: `chaos${Capitalize<K>}Length`;
+  readonly name: `${N} Length (seconds)`;
+  readonly category: S;
+  readonly type: 'number';
+  readonly description: string;
+  readonly default: number;
+  readonly min: number;
+  readonly max: number;
+  readonly cond: (s: any) => boolean;
+} : never;
+
+/*
+ * The switches don't become C flags (`confvar: false`): the game reads the
+ * effects from CHAOS_CONFIG (lib/combo/randomizer/custom-chaos.ts), and the
+ * config block only has room for 512 flags.
+ */
+function chaosEffectSettings<const T extends ReadonlyArray<ChaosEffect>>(effects: T): ReadonlyArray<ChaosToggleSetting<T[number]> | ChaosLengthSetting<T[number]>> {
+  return effects.flatMap((e): any[] => {
+    const toggle = chaosToggleKey(e.key);
+    const settings: any[] = [{
+      key: toggle,
+      name: e.name,
+      category: e.section,
+      type: 'boolean',
+      description: e.description,
+      default: true,
+      confvar: false,
+      cond: (s: any) => !!s.chaosMode,
+    }];
+    if (e.length !== undefined) {
+      settings.push({
+        key: chaosLengthKey(e.key),
+        name: `${e.name} Length (seconds)`,
+        category: e.section,
+        type: 'number',
+        description: `How long ${e.name} lasts, in seconds.`,
+        default: e.length,
+        min: 1,
+        max: 600,
+        cond: (s: any) => !!s.chaosMode && !!s[toggle],
+      });
+    }
+    return settings;
+  }) as any;
+}
 
 export const CUSTOM_SETTINGS = [
   {
@@ -340,7 +482,7 @@ export const CUSTOM_SETTINGS = [
     name: 'Chaos Mode',
     category: 'custom.general.chaos',
     type: 'boolean',
-    description: 'Every few seconds a random effect hits Link, in both games, like GTA V\'s Chaos Mod or Super Mario 64 Chaos Edition: reversed controls, moon gravity, a giant or tiny Link, an upside-down camera, disco lights, ice traps, falling bombs, rupee rain and more (pick them in "Chaos Effects"). A bar at the top of the screen fills up to the next effect, and the effects in play are listed on the right with the time they have left. The timer only runs while you have control of Link: not on the pause screen, in cutscenes or text boxes. Effects never touch the save beyond what can happen in play (health, rupees, magic), and the rest is undone when they end; a reset or a switch to the other game ends them all. Works on its own, no multiplayer client needed.',
+    description: 'Every few seconds a random effect hits Link, in both games, like GTA V\'s Chaos Mod or Super Mario 64 Chaos Edition: reversed controls, moon gravity, a giant or tiny Link, an upside-down camera, disco lights, ice traps, falling bombs, rupee rain and more (pick them and how long each lasts on the Chaos page, shown while this is on). A bar at the top of the screen fills up to the next effect, and the effects in play are listed on the right with the time they have left. The timer only runs while you have control of Link: not on the pause screen, in cutscenes or text boxes. Effects never touch the save beyond what can happen in play (health, rupees, magic), and the rest is undone when they end; a reset or a switch to the other game ends them all. Works on its own, no multiplayer client needed.',
     default: false,
   },
   {
@@ -354,63 +496,7 @@ export const CUSTOM_SETTINGS = [
     max: 600,
     cond: (s: any) => s.chaosMode,
   },
-  {
-    key: 'chaosDuration',
-    name: 'Chaos Effect Duration (seconds)',
-    category: 'custom.general.chaos',
-    type: 'number',
-    description: 'How long an effect that lasts a while (controls, gravity, size, camera, lights, sounds) stays on. When it is longer than the interval, effects pile up.',
-    default: 45,
-    min: 5,
-    max: 600,
-    cond: (s: any) => s.chaosMode,
-  },
-  {
-    key: 'chaosEffects',
-    name: 'Chaos Effects',
-    category: 'custom.general.chaos',
-    type: 'set',
-    description: 'Which effects Chaos Mode can pick. Effects that change the same thing (two kinds of gravity, two sizes of Link) never run at the same time.',
-    values: [
-      { value: 'reverseControls', name: 'Reverse Controls', description: 'The control stick is reversed.' },
-      { value: 'mirrorControls', name: 'Mirror Controls', description: 'Left and right on the control stick are swapped.' },
-      { value: 'drunkControls', name: 'Drunk Controls', description: 'The control stick slowly turns one way, then the other.' },
-      { value: 'noB', name: 'No B Button', description: 'The B button does nothing: no sword.' },
-      { value: 'noZ', name: 'No Z-Targeting', description: 'The Z button does nothing.' },
-      { value: 'phantomButtons', name: 'Phantom Buttons', description: 'Every second or two, A, B, R or Z presses itself.' },
-      { value: 'moonGravity', name: 'Moon Gravity', description: 'Link falls three times slower: higher, longer jumps.' },
-      { value: 'heavyGravity', name: 'Heavy Gravity', description: 'Link falls two and a half times faster.' },
-      { value: 'galeForce', name: 'Gale Force Winds', description: 'A wind pushes Link, from a new direction every 4 seconds.' },
-      { value: 'giantLink', name: 'Giant Link', description: 'Link is drawn twice as big (his reach and hitbox stay the same).' },
-      { value: 'tinyLink', name: 'Tiny Link', description: 'Link is drawn tiny.' },
-      { value: 'paperLink', name: 'Paper Link', description: 'Link is flat as paper.' },
-      { value: 'invincible', name: 'Invincible', description: 'Nothing can hurt Link.' },
-      { value: 'disco', name: 'Disco Fever', description: 'The lights cycle through the colors of the rainbow.' },
-      { value: 'lightsOut', name: 'Lights Out', description: 'Everything gets much darker.' },
-      { value: 'fog', name: 'Pea Soup Fog', description: 'A thick, pale fog rolls in.' },
-      { value: 'fisheye', name: 'Fisheye', description: 'A very wide camera angle.' },
-      { value: 'tunnelVision', name: 'Tunnel Vision', description: 'A very narrow, zoomed-in camera angle.' },
-      { value: 'upsideDown', name: 'Upside Down', description: 'The camera is upside down.' },
-      { value: 'drunkCamera', name: 'Drunk Camera', description: 'The camera sways from side to side.' },
-      { value: 'noHud', name: 'No HUD', description: 'Hearts, buttons, rupees and the map are hidden.' },
-      { value: 'heyListen', name: 'Hey! Listen!', description: 'Navi (Tatl in Majora\'s Mask) keeps calling.' },
-      { value: 'lowHealthAlarm', name: 'Low Health Panic', description: 'The low health alarm beeps, whatever your health.' },
-      { value: 'overdrive', name: 'Chaos Overdrive', description: 'The chaos timer runs three times faster.' },
-      { value: 'iceTrap', name: 'Ice Trap', description: 'Link is frozen in ice.' },
-      { value: 'shock', name: 'Shocking!', description: 'Link is electrocuted (no damage).' },
-      { value: 'fire', name: 'On Fire!', description: 'Link catches fire (the Goron Tunic protects).' },
-      { value: 'knockback', name: 'Knockback', description: 'Link is knocked over.' },
-      { value: 'antiMagic', name: 'Anti-Magic', description: 'The magic meter is emptied.' },
-      { value: 'bombRain', name: 'Bomb Rain', description: 'Five lit bombs fall around Link.' },
-      { value: 'ambush', name: 'Ambush!', description: 'Three Keese or a Wallmaster attack. Where those can\'t appear (cleared rooms, missing enemy souls, or in Majora\'s Mask a place without them), it is a Bomb Rain instead.' },
-      { value: 'rupeeRain', name: 'Rupee Rain', description: 'Twelve rupees pop out around Link.' },
-      { value: 'rupeeTax', name: 'Rupee Tax', description: 'A quarter of your rupees are gone.' },
-      { value: 'fullHeal', name: 'Full Heal', description: 'Health is refilled.' },
-      { value: 'ouch', name: 'Ouch!', description: 'Link loses one and a half hearts, never below a quarter heart, and is knocked over.' },
-      { value: 'doubleTrouble', name: 'Double Trouble', description: 'Two more effects at once.' },
-    ],
-    default: 'all',
-    cond: (s: any) => s.chaosMode,
-  },
+  /* The Chaos page: a switch and a length for each effect */
+  ...chaosEffectSettings(CHAOS_EFFECTS),
   // @custom-settings-end
 ] as const;

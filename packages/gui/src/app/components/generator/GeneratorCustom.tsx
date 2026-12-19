@@ -2,13 +2,15 @@ import type { ComponentChildren } from 'preact';
 import type { CustomSection } from '@ootmm/core';
 import type { TabViewRoute } from '../nav';
 
-import { LuWrench, LuSword, LuDrama, LuSwords, LuScrollText } from 'react-icons/lu';
+import { LuWrench, LuSword, LuDrama, LuSwords, LuTornado, LuScrollText } from 'react-icons/lu';
 import { CUSTOM_CATEGORIES, CUSTOM_SECTIONS, CUSTOM_SETTINGS } from '@ootmm/core';
 
+import { useStore } from '@/app/store';
 import { TabView } from '../nav';
 import { Setting, SettingsPanel } from '../settings';
 import { Card } from '../ui';
 import { PrankSkyPictures } from '../custom/PrankSkyPictures';
+import { ChaosEffectList, ChaosPageTools } from '../custom/ChaosEffects';
 import changeLog from '../../../../../../CUSTOM_CHANGES.md?raw';
 
 const ICONS: { [k: string]: TabViewRoute['icon'] } = {
@@ -16,11 +18,22 @@ const ICONS: { [k: string]: TabViewRoute['icon'] } = {
   'custom.oot': LuSword,
   'custom.mm': LuDrama,
   'custom.versus': LuSwords,
+  'custom.chaos': LuTornado,
 };
 
 /* Extra content a group shows below its settings */
 const SECTION_EXTRAS: { [k: string]: () => ComponentChildren } = {
   'custom.versus.pranks.comedy': () => <PrankSkyPictures/>,
+};
+
+/* Groups drawn their own way instead of a grid of settings: the Chaos page's effects, a row each (switch and length) */
+const SECTION_BODIES: { [k: string]: () => ComponentChildren } = Object.fromEntries(
+  CUSTOM_SECTIONS.filter(s => s.parent === 'custom.chaos').map(s => [s.key, () => <ChaosEffectList section={s.key}/>]),
+);
+
+/* Extra content a page shows above its groups */
+const PAGE_EXTRAS: { [k: string]: () => ComponentChildren } = {
+  'custom.chaos': () => <ChaosPageTools/>,
 };
 
 /*
@@ -37,6 +50,10 @@ const sectionsIn = (parent: string) => CUSTOM_SECTIONS.filter(s => s.parent === 
 function SectionBody({ section }: { section: CustomSection }) {
   const settings = settingsIn(section.key).filter(s => s.key !== section.toggle);
   const Extra = SECTION_EXTRAS[section.key];
+  const Body = SECTION_BODIES[section.key];
+
+  if (Body)
+    return <Body/>;
 
   return <>
     {settings.length > 0 &&
@@ -86,10 +103,12 @@ function CustomCategory({ category }: { category: string }) {
   const description = CUSTOM_CATEGORIES.find(c => c.key === category)?.description;
   const hasSettings = settingsIn(category).length > 0;
   const sections = sectionsIn(category);
+  const Extra = PAGE_EXTRAS[category];
 
   return (
     <main className="p-8 flex flex-col gap-6">
       {description && <p className="max-w-4xl opacity-70 text-pretty">{description}</p>}
+      {Extra && <Extra/>}
       {hasSettings && <SettingsPanel category={category}/>}
       {!hasSettings && sections.length === 0 && <p className="opacity-70">No custom settings here yet. Run <code>pnpm custom:add</code> to add one.</p>}
       {sections.map(s => <Section key={s.key} section={s}/>)}
@@ -119,15 +138,21 @@ function ChangeLog() {
   );
 }
 
-const ROUTES: TabViewRoute[] = [
-  ...CUSTOM_CATEGORIES.map(c => ({
+/* The pages, made once so that a page keeps its state; a page with a `cond` (the Chaos page) is only shown while it is true */
+const PAGES = CUSTOM_CATEGORIES.map(c => ({
+  cond: c.cond,
+  route: {
     name: c.name,
     icon: ICONS[c.key],
     component: () => <CustomCategory category={c.key}/>,
-  })),
-  { name: 'Change Log', icon: LuScrollText, component: ChangeLog },
-];
+  } as TabViewRoute,
+}));
+
+const CHANGE_LOG: TabViewRoute = { name: 'Change Log', icon: LuScrollText, component: ChangeLog };
 
 export function GeneratorCustom() {
-  return <TabView routes={ROUTES}/>;
+  const settings = useStore(state => state.settings);
+  const routes = [...PAGES.filter(p => !p.cond || p.cond(settings)).map(p => p.route), CHANGE_LOG];
+
+  return <TabView routes={routes}/>;
 }

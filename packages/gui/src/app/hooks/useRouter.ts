@@ -8,7 +8,9 @@ export type Router<T> = {
 };
 
 export function useRouter<T>(routes: T[]): Router<T> {
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const [index, setCurrentIndex] = useState(0);
+  /* Fork: a page can go away (Custom > Chaos when Chaos Mode is turned off) */
+  const currentIndex = Math.min(index, routes.length - 1);
   const currentRoute = routes[currentIndex];
 
   const navigate = useCallback((index: number) => {

@@ -12,8 +12,8 @@
  * Every frame before Play_Main (Chaos_Update) the timer runs while the player
  * has control: not paused, no cutscene, no text box, no scene change, not
  * dying. When it fills, an effect the settings allow is picked. Timed effects
- * last gChaosConfig.duration seconds of that same time; the others happen
- * once, when it is safe. Effects that change the picture (camera, HUD) and
+ * last their own length (gChaosConfig.length, set on the app's Chaos page) of
+ * that same time; the others happen once, when it is safe. Effects that change the picture (camera, HUD) and
  * the timer on screen are done between the frame's update and its drawing
  * (Chaos_Draw, called by src/common/chaos.c).
  *
@@ -69,7 +69,7 @@
 #define ITEM00_RED      0x02
 
 /* An effect's kind */
-#define F_TIMED         0x01            /* Lasts gChaosConfig.duration */
+#define F_TIMED         0x01            /* Lasts gChaosConfig.length[effect] seconds */
 #define F_SAFE          0x02            /* Happens once, when Link is free to get an item (like the Sabotage Shop's bombs) */
 
 /* Effects of one group change the same thing: picking one ends the others */
@@ -754,8 +754,15 @@ static void Chaos_Pick(PlayState* play, int nested)
     slot->age = 0;
     if (kEffects[effect].flags & F_TIMED)
     {
+        u16 seconds = gChaosConfig.length[effect];
+
+        /* The app allows 1 to 600 seconds (600 * FPS still fits in a u16) */
+        if (seconds < 1)
+            seconds = 1;
+        if (seconds > 600)
+            seconds = 600;
         slot->state = SLOT_TIMED;
-        slot->total = slot->left = gChaosConfig.duration * FPS;
+        slot->total = slot->left = seconds * FPS;
     }
     else
     {
