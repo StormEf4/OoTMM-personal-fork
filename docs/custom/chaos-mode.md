@@ -9,8 +9,24 @@ It started with 36 effects. On 2026-12-19 Elijah marked a list of 140 pitched ef
 added, for 128. The same day he marked a second list of 106, based on the GTA V Chaos Mod (91 Yes, some reworded in
 his comments), and 82 of those were added, for 210 effects. That evening he marked a third list of 110 funny effects
 (80 Yes, 14 reworded), and 77 of those were added, for 287: they live in an effect pack, a module of their own that is
-only loaded while one of them is on (see How it is built). The lists he marks are Claude Docs; which list each effect
-came from is in the change log.
+only loaded while one of them is on (see How it is built). On 2026-12-20 he marked a fourth list of 110 (Zelda's
+items, places and weather, effects borrowed from other games, challenges, lucky breaks; 86 Yes, 3 reworded), and 85 of
+those were added, for 372, in a second effect pack (Plus). Later that day he marked a fifth list of 110 (memes,
+effects borrowed from other games, moves, enemies and people, items, the screen, dares and punishments, lucky breaks;
+82 Yes, 15 reworded), and all 82 were added, for 454, in two more effect packs (Meme and Dare). That night he marked
+the sixth and last list of 110 (memes, effects borrowed from other games, fake cutscenes, enemies and people, items,
+the screen, dares, Link's body; 79 Yes, none reworded), and all 79 were added, for 533, in two more effect packs (Show
+and Brawl). No more lists come after it: the work now turns to fixing and polishing every effect (Elijah, 2026-12-20:
+"after 6th list we will bug fix and refine everything added"). The lists he marks are Claude Docs; which list each
+effect came from is in the change log.
+
+Polish, first round (2026-12-20): Elijah asked to "make them as stated not simple", for the effects that had been
+built simpler than pitched. Things the pitches put in the world are now real 3D objects drawn in the scene (a small
+kit of shapes, see How it is built) instead of flat drawings on the screen; gold and orange tints really color the
+enemies; Link sits down when AFK; Victory Pose works in every form; Helicopter really lifts him; Din's Fire Hiccups,
+Invasion and Stuck Mask work in both games; Sword Toss throws Link's own sword; FINISH HIM! tears the enemy in two
+halves. Trivia Time (third list), skipped at first, is built too, for 534 effects. The list of what changed is the
+Claude Doc "Chaos Mode: effects not built or changed".
 
 ## Inspirations
 
@@ -30,6 +46,25 @@ On Custom > General, the **Chaos Mode** card:
 | --- | --- | --- | --- |
 | Chaos Mode | `chaosMode` | off | Turns it on. The card's title toggle. Also shows the Chaos page |
 | Chaos Interval (seconds) | `chaosInterval` | 30 s (5 to 600) | How long the bar takes to fill |
+| Chaos Test Mode | `chaosTestMode` | off | For trying effects one at a time: the timer never picks one, and holding L in game opens a picker of every effect (below) |
+
+**Chaos Test Mode** (Elijah's ask, 2026-12-20: "an easy way for me to use each effect individually for testing in a
+dev type mode"). While it is on, the bar never fills (Instant Chaos still fills it, so it can be tried too) and
+"CHAOS TEST: hold L" shows under it. Holding L while Link is free opens a list of every effect, numbered from 1 in the
+Chaos page's order (the "Chaos Mode: every effect" doc uses the same numbers), the chosen one in the middle in yellow,
+one switched off on the Chaos page in gray:
+
+| Button (L held) | Does |
+| --- | --- |
+| D-pad up / down | One effect back / on |
+| D-pad left / right | Ten effects back / on (held, it scrolls; past the end it wraps around) |
+| A | Runs the chosen effect at its length on the Chaos page, even if it is switched off there. It still has to be able to do something here and now (its rule: enemies around, a cucco in the scene...); if not, "Can't run here now" shows. One that happens once waits for Link to be free, as in a real run |
+| B | Ends every effect in play (one waiting to happen never does) |
+
+While L is held, L, A, B and the D-pad only work the list (so L doesn't toggle the minimap and the D-pad items wait).
+Text boxes, cutscenes and the pause screen never open it. It is a config flag (`CFG_CUSTOM_CHAOS_TEST_MODE`), not
+part of `ChaosConfig`; the code is "Test Mode" in the module's `chaos.c` (`Chaos_TestUpdate` runs before the effects
+read the pad, `Chaos_TestDraw` after the packs' HUD). Turn it off for a real run.
 
 On Custom > **Chaos** (Elijah's ask, 2026-12-19: a page only there while Chaos Mode is on, with every effect, a switch
 for each and its length): one card per kind of effect, one row per effect with its switch (on by default) and, for an
@@ -48,8 +83,8 @@ its cards are the `custom.chaos.*` groups in `CUSTOM_SECTIONS`. The app draws th
 
 The settings are in the spoiler log's settings like other customs, only while Chaos Mode is on. The generator
 (`lib/combo/randomizer/custom-chaos.ts`) writes them to a file of their own in the ROM, `custom/chaos` at vrom
-`0xf1600000` (`ChaosConfig` in `include/combo/chaos.h`: nine u32 effect masks, u16 interval, a u16 length per effect,
-612 bytes with 287 effects), which the module reads the first time it runs.
+`0xf1600000` (`ChaosConfig` in `include/combo/chaos.h`: a u32 effect mask per 32 effects, u16 interval, a u16 length
+per effect, 1,140 bytes with 534 effects), which the module reads the first time it runs.
 
 ## How it plays
 
@@ -65,10 +100,13 @@ The settings are in the spoiler log's settings like other customs, only while Ch
 - An effect that can't do anything is not picked: Anti-Magic without magic, Rupee Tax under 4 rupees, Full Heal at full
   health, an enemy effect with no enemies around, a cucco storm where there is no cucco, Carousel with fewer than 2
   items on the C buttons, and so on (each effect's `CanPick` rule in its file).
-- Ocarina of Time only: Arwing Attack, Stalchild Rise, Day/Night Flip. Majora's Mask only: Moon Tremors, Time Skip.
-  The other game never picks them (they still have their switch).
+- Every effect works in both games (since 2026-12-20; before, 9 were one game's only). Where one game has nothing of
+  its own for an effect, it is built for it: Majora's Mask's Arwing Attack is a fighter ship of our own design and
+  Ocarina of Time's Bees a swarm of our own (`Custom_Chaos_Dare/crossover.c`); Ocarina of Time's blur (I Need Glasses,
+  Motion Blur) draws the last frame over the new one; Moon Tremors in Ocarina of Time has Ganon roar in place of the
+  moon. Ocarina of Time's clock effects (Time Skip, Rewind Hour, Day/Night Flip) only happen where time goes by.
 
-### Effects (287)
+### Effects (534)
 
 Lengths are the defaults; each can be changed on the Chaos page.
 
@@ -94,7 +132,7 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Itchy Trigger Finger | 30 s | C-Down presses itself every few seconds. |
 | Stuck Direction | 30 s | One direction of the control stick (up, down, left or right) stops working. |
 | Autopilot | 8 s | Link walks by himself toward random spots. |
-| AFK | 6 s | Link ignores the controller. |
+| AFK | 6 s | Link ignores the controller, and sits down on the ground while he waits. |
 | No Ocarina | 30 s | The ocarina can't be played, from a C button or D-pad down. |
 | No Masks | 30 s | Masks can't be put on, and a worn mask comes off (one put on from the D-pad comes right back off). Transformation masks are left alone. |
 
@@ -112,7 +150,7 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Random Gravity | 30 s | Gravity switches between floaty, normal and heavy every few seconds. |
 | Black Hole | 15 s | A dark orb near Link pulls in enemies, pots, rupees and bombs, but not Link. |
 
-**Movement** (36)
+**Movement** (52)
 
 | Effect | Length | What it does |
 | --- | --- | --- |
@@ -145,15 +183,31 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Skyfall | once | Link is lifted high above where he stands and drops back down. No fall damage from it. Not under a low ceiling. |
 | Pinball | 30 s | Link bounces off enemies like a pinball, with points. |
 | Trampoline Walls | 30 s | Running into a wall bounces Link back hard. |
-| Helicopter | 30 s | Charging a spin attack lifts Link off the ground, spinning like a helicopter; letting go sends him up for real (no fall damage). |
+| Helicopter | 30 s | Charging a spin attack lifts Link off the ground, spinning like a helicopter; letting go sends him higher (no fall damage). |
 | Jetpack | 20 s | Holding A makes Link fly upward with a trail of smoke, a few seconds at a time (it refuels on the ground). |
 | Tornado | 30 s | Every spin attack whirls Link up into the air (no fall damage). |
 | Bubble Link | 15 s | Link floats inside a giant bubble: he falls very slowly and bounces off walls, drifting over gaps. |
 | Rubber Link | 30 s | Falls from a height bounce Link back up like a rubber ball, with no fall damage. |
 | Giant Footsteps | 30 s | Every step Link takes shakes the camera with a thud, like a giant walking. |
 | Slip 'n Slide | 30 s | Every slope becomes a slide: Link slips down and can't walk up. |
+| Swap Places | 30 s | Every few seconds Link swaps places with a random enemy standing on the ground. |
+| Grid Walk | 30 s | Link only walks in eight directions and snaps from one to the next. |
+| Orbit | 20 s | Link circles the nearest enemy, whatever the stick says (the stick only picks the way round). |
+| Rolling Stone | 30 s | Once Link rolls, he keeps rolling until he hits something. |
+| Lunge | 30 s | Every sword swing throws Link a few steps forward. |
+| Belly Flop | 30 s | Every jump ends in a belly flop that knocks back the enemies nearby. |
+| Slippery Grip | 30 s | Link slides back down ladders and vines and lets go of ledges after a moment. |
+| Sticky Walls | 30 s | Running into a wall sticks Link to it for a second. |
+| Human Cannonball | 20 s | Every few seconds Link is fired forward like a cannonball, with no fall damage. |
+| Glued Feet | 30 s | Link's feet stick to the floor: no jumping, and he won't walk off ledges. |
+| Double Jump | 45 s | In the air, pressing A gives Link a second jump, once each time he leaves the ground. |
+| Backwards Long Jump | 30 s | Backing up while Z-targeting builds more and more speed, like the famous Super Mario 64 glitch. |
+| Momentum | 45 s | Link speeds up the longer he runs straight, up to triple speed, and trips if he turns sharply. |
+| Wide Turns | 30 s | Link turns slowly, like someone steering a shopping cart. |
+| Crab Walk | 20 s | Link only moves sideways: left and right sidestep, up and down only turn him. |
+| Sidehops | 30 s | Link side-hops everywhere instead of running. |
 
-**Link's Look** (16)
+**Link's Look** (17)
 
 | Effect | Length | What it does |
 | --- | --- | --- |
@@ -173,8 +227,9 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Long Neck | 20 s | Link's neck stretches until his head floats high above his body. |
 | Tiny Sword | 30 s | Link's sword, and the hand holding it, are drawn tiny; its reach stays the same. |
 | Giant Sword | 30 s | Link's sword, and the hand holding it, are drawn huge; its reach stays the same. |
+| Stop Motion | 30 s | Link is drawn at a few frames a second, like clay animation, while the world runs smoothly (his sword still hits where it really is). |
 
-**Screen and Sound** (33)
+**Screen and Sound** (55)
 
 | Effect | Length | What it does |
 | --- | --- | --- |
@@ -198,7 +253,7 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Stormy Weather | 45 s | Dark clouds, rain and thunder, with lightning that strikes near Link. |
 | Fireworks | 20 s | Colorful sparkles burst in the air around Link. |
 | Snow | 45 s | Snow falls everywhere and the world turns cold and white. |
-| Heat Vision | 20 s | The world goes dark blue while Link and enemies glow red. |
+| Heat Vision | 20 s | The world goes dark blue while Link and enemies glow orange. |
 | Low Render Distance | 30 s | Anything a short way off fades into darkness. |
 | Fullbright | 30 s | Lighting is off: everything is drawn at full brightness. |
 | No Sky | 30 s | The sky is gone. |
@@ -206,13 +261,35 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Static | 20 s | TV static flickers over the picture. |
 | Portrait Mode | 30 s | Black bars on the left and right squeeze the view into a tall strip. |
 | No Minimap | 60 s | The minimap is gone. |
-| I Need Glasses | 20 s | The picture goes blurry. Majora's Mask only. |
+| I Need Glasses | 20 s | The picture goes blurry. In Ocarina of Time some emulators may not show the blur. |
 | Roll Credits | 30 s | Credits scroll over the screen while you keep playing. |
 | Speed Lines | 30 s | Anime speed lines streak across the screen while Link runs. |
 | Confetti Rain | 20 s | Confetti falls from the sky everywhere. |
 | Bubbles | 20 s | Soap bubbles float up all around Link. |
+| CRT Scanlines | 45 s | Dark lines run across the picture, like an old TV. |
+| Silent Film | 30 s | Black and white with film flicker and dust, plus title cards like "Link rolls!" |
+| Mouse Cursor | 30 s | A computer mouse cursor wanders over the screen and "clicks" on things. |
+| Ink Splats | 45 s | Every hit splats ink over part of the screen, which slowly drips away. |
+| Raindrops on the Lens | 30 s | Water drops run down the screen, as if the camera were out in the rain. |
+| Deal With It | 15 s | Pixel sunglasses drop onto Link's face. Then an obnoxious, over-the-top classic MLG edit of Link plays for a few seconds and can't be skipped. |
+| Heartbeat | 30 s | The view pulses like a heartbeat, faster as Link's hearts run low. |
+| Comic Book | 45 s | "POW!", "BAM!" and "ZAP!" burst onto the screen with every hit, given or taken. |
+| Digital Rain | 30 s | Green characters rain down over the screen. |
+| Camcorder | 45 s | A blinking REC dot, a battery, a timestamp and viewfinder corners frame the screen. |
+| Shrinking Screen | 30 s | The picture slowly shrinks into a small box in the middle, then grows back. |
+| Giant HUD | 30 s | Hearts, rupees, magic and buttons are drawn three times bigger and cover much of the screen. |
+| Speeding Ticket | 45 s | A speedometer shows Link's speed; going over the limit flashes "SPEEDING" and fines him 10 rupees and a quarter heart every 2 seconds. |
+| Commercial Break | once | Everything stops for a fake commercial: "We'll be right back", then an ad for a made-up product from the world of Zelda. |
+| Motion Blur | 30 s | Everything leaves a blurry smear behind it as it moves. In Ocarina of Time some emulators may not show the blur. |
+| Flashlight | 30 s | Everything is dark except a beam of light in front of Link. |
+| News Ticker | 45 s | A news ticker scrolls along the bottom with headlines about what Link is doing: "LOCAL HERO ROLLS INTO WALL". |
+| Game Boy | 30 s | The picture turns shades of green, smaller, inside a chunky handheld's frame. |
+| Photo Filters | 30 s | Photo-app filters change every few seconds, each with its name (Valencia, Clarendon, Juno...). |
+| Streamer Mode | 45 s | A streamer overlay frames the screen: a facecam of Link reacting, viewers, followers, chat and donation alerts ("Ganon donated 5 rupees: get good"). |
+| Helpful Assistant | 45 s | A paperclip assistant pops up with useless help ("It looks like you're trying to fight an enemy..."). Closing it with A only brings it back a few seconds later. |
+| Film Noir | 45 s | Black and white, with blind shadows across the screen and a detective's narration in captions ("The rain fell like bad news."). |
 
-**Camera** (14)
+**Camera** (23)
 
 | Effect | Length | What it does |
 | --- | --- | --- |
@@ -230,6 +307,15 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Lock Camera | 15 s | The camera stays where it is and only turns to follow Link. |
 | Kill Cam | 30 s | Every enemy defeat plays in slow motion with a dramatic zoom. |
 | Dramatic Zoom | 30 s | Now and then the camera zooms right into Link's face. |
+| Enemy Cam | 20 s | The camera follows the nearest enemy instead of Link. |
+| Survival Horror | 30 s | The camera sits in fixed spots around the room and cuts between them as Link moves. |
+| Selfie Cam | 20 s | The camera looks at Link's face from the front while he runs. |
+| Ankle Cam | 30 s | The camera sits down at Link's ankles. |
+| Side-Scroller | 30 s | The camera locks to Link's side, like a 2D game. |
+| Dolly Zoom | 20 s | The background stretches away and rushes back while Link stays the same size, the dizzy movie shot. |
+| Over the Shoulder | 45 s | The camera sits close behind Link's shoulder, like a modern third-person game. |
+| Jump Cuts | 30 s | The camera cuts to a new dramatic angle every 2 seconds. |
+| Helmet Cam | 30 s | The camera is strapped to Link's head, just behind his eyes, and bobs with every step. |
 
 **Health, Magic and Items** (13)
 
@@ -270,7 +356,7 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Ragdoll Everyone | 5 s | Every enemy falls over and can't move. Link trips and falls over too when it starts. |
 | Cucco Cannon | 20 s | Arrows and seeds turn into cuccos. Only where cuccos live. |
 | Rainbow Sword | 30 s | Sword swings leave a rainbow trail. |
-| Midas Touch | 30 s | Enemies Link hits sparkle gold and drop rupees. |
+| Midas Touch | 30 s | Enemies Link hits turn to gold (and stay gold while it lasts), sparkle and drop rupees. |
 | Sword Beam | 20 s | Every swing shoots a sword beam (a beam of light), like the first Zelda. |
 | Balloon Bombs | 30 s | Bombs float upward like balloons until they explode. |
 | Bouncy Bombs | 30 s | Bombs bounce around like rubber balls before they blow. |
@@ -313,14 +399,14 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Free Fairy | once | A healing fairy appears. |
 | Bombchu Panic | once | Three lit Bombchus scurry off around Link. |
 | Cucco Storm | once | Six angry cuccos swoop in. Only where the scene has a cucco. |
-| Arwing Attack | once | Ocarina of Time only. An Arwing, Ocarina of Time's hidden Star Fox ship, flies in and shoots at Link. |
+| Arwing Attack | once | In Ocarina of Time, its hidden Arwing flies in and shoots at Link. Majora's Mask has none: there a red and cream fighter ship of our own design makes strafing runs and fires twin lasers (half a heart a hit), outdoors only. Two hits from an arrow, the hookshot or the sword bring it down; after 20 seconds it flies off. |
 | Like Like Hug | once | A Like Like appears in front of Link. Only where the scene has Like Likes. |
 | ReDead Stare | once | A ReDead appears behind Link. Only where the scene has ReDeads or Gibdos. |
-| Stalchild Rise | once | Ocarina of Time only. Three Stalchildren rise around Link. Only where they already appear (Hyrule Field at night). |
+| Stalchild Rise | once | Three Stalchildren rise around Link. Only where they already appear (Hyrule Field at night in Ocarina of Time, Ikana Graveyard in Majora's Mask). |
 | Fish Rain | once | Fish fall from the sky and flop around. |
-| Bees | once | A swarm of bees chases Link. Majora's Mask only, where there are beehives. |
+| Bees | once | A swarm of bees chases Link and stings. In Majora's Mask the beehives' own bees, where there are beehives; Ocarina of Time has no bees, so five of our own chase him for 12 seconds (a quarter heart a sting; a sword swing or anything he shoots swats them). |
 
-**Enemies** (21)
+**Enemies** (53)
 
 | Effect | Length | What it does |
 | --- | --- | --- |
@@ -337,7 +423,7 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Jump! Jump! | 20 s | Every enemy hops up and down nonstop. |
 | Slidy Enemies | 30 s | Enemies slide around as if on ice. |
 | Invisible Enemies | 20 s | Enemies are still there and still attack, but can't be seen. |
-| Prop Hunt | 20 s | Every enemy looks like a pot. Only where there are pots. |
+| Prop Hunt | 20 s | Every enemy looks like a pot: the area's own pot where there is one, a pot of Chaos Mode's own elsewhere. |
 | Moonwalking Enemies | 30 s | Enemies are drawn facing backward while they chase Link. |
 | Flat Enemies | 30 s | Enemies are drawn flat as paper. |
 | Noodle Enemies | 30 s | Enemies are drawn stretched tall and thin. |
@@ -345,8 +431,40 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Home Run | 30 s | Every sword hit sends the enemy flying high into the air and far away (bosses stay put). |
 | Pancake Enemies | 30 s | Enemies are squashed flat like cartoon pancakes when hit, stay flat for a second, then pop back up. |
 | Kamikaze | 20 s | Enemies and people run straight at Link and explode when they reach him, then are sent back where they came from for a few seconds. |
+| Nothing Personal | 30 s | An enemy teleports right behind Link every few seconds (the "teleports behind you" meme). |
+| Health Bars | 60 s | Every enemy shows a health bar over its head. |
+| Elite Enemy | 60 s | One enemy nearby turns huge and gold, and gets triple health and a big health bar at the bottom of the screen. Defeating it leaves a reward. |
+| Boo Rules | 30 s | Enemies freeze while Link looks at them and creep closer when he turns away. |
+| Shrinking Enemies | 45 s | Every hit shrinks an enemy, and the very small ones pop. |
+| Growing Enemies | 45 s | Enemies are drawn bigger the longer they stay alive. |
+| Enemy Pinata | 60 s | Defeated enemies burst into a shower of rupees and hearts. |
+| Enemy Swap | 30 s | Enemies swap places with each other every few seconds. |
+| Drop In | once | Every enemy nearby is lifted high above Link and falls toward him (the ones that fly stay up there a while). |
+| Respectful Enemies | 30 s | Enemies bow deeply every time Link swings his sword. |
+| Clumsy Enemies | 30 s | Enemies trip and fall flat every few seconds. |
+| Hydra | 60 s | Every defeated enemy splits into two smaller copies of itself, once (only enemies the game can safely copy). |
+| Bullet Hell | 30 s | Enemies fire slow rings of shots every few seconds; each shot that touches Link costs a quarter heart. |
+| Pickpockets | 60 s | An enemy that hits Link steals some rupees and runs off; defeating it gives them back. |
+| Trash Talk | 45 s | Enemies show taunting speech bubbles like "Is that all?" and "My grandma hits harder." |
+| Tiny Army | once | Ten tiny copies of the nearest enemy swarm Link; one hit beats each (only enemies the game can safely copy). |
+| Floating Enemies | 30 s | Enemies drift up off the ground and bob in the air like balloons, still attacking. |
+| Magnetic Enemies | 30 s | Enemies are pulled toward each other and bump together into a pile. |
+| Lovestruck | 30 s | Hearts pop over enemies and they follow Link without attacking, until he hits one: then they all turn angry and fast. |
+| Enemy Shields | 45 s | A spinning barrier orbits every enemy and blocks the first hit it takes. |
+| Twins | 30 s | Every enemy gets a shadow twin that copies its every move from the other side of Link. Hitting a twin hurts the real one. |
+| Hungry Enemies | 45 s | Enemies race Link to dropped rupees and hearts, and grow bigger and tougher with every one they eat. |
+| Sore Losers | 45 s | Every defeated enemy bursts into three angry cuccos that peck at Link. A sword swing shoos one away. |
+| Bounty Target | 60 s | One enemy gets a "WANTED" poster over its head: it is faster and tougher, and defeating it pays 100 rupees. |
+| Pack Tactics | 45 s | Enemies stop one by one and wait until they are all ready, then rush Link together. |
+| Grudge Holder | 120 s | The first enemy Link hits follows him through every door and loading zone until he defeats it (where its kind can appear). |
+| Healers | 45 s | One enemy glows green and heals the others; none of them can die while it stands. |
+| Adaptive Enemies | 45 s | Every hit Link lands on an enemy makes that enemy faster and harder hitting. |
+| Revenge | 45 s | When Link defeats an enemy, the nearest other one yells "You killed my brother!" and grows bigger and faster. |
+| Hit and Run | 45 s | Enemies dash in one at a time, hit Link once and run far away before he can strike back. |
+| Front Armor | 45 s | Enemies take no damage from the front; only hits from the side or behind count. |
+| Elemental Enemies | 45 s | Every enemy is on fire or covered in ice: touching one sets Link on fire or freezes him solid. |
 
-**People and Animals** (5)
+**People and Animals** (9)
 
 | Effect | Length | What it does |
 | --- | --- | --- |
@@ -355,6 +473,10 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Companion Doggo | 60 s | A dog follows Link around. Only where dogs live. |
 | Dance Troupe | 20 s | A ring of cuccos dances around Link. Only where cuccos live. |
 | You Are Famous | 20 s | Every person in the area comes over and follows Link around. They go back when it ends. |
+| Price Surge | 60 s | Shop prices jump up and down every few seconds (from half to three times the price). |
+| Panic Mode | 30 s | Every person runs around in circles with "AAAH!" over their head. |
+| Giant NPCs | 45 s | Every person is drawn three times bigger. |
+| Hecklers | 45 s | People throw rocks at Link as he walks by (a quarter heart a hit) and laugh at him in speech bubbles. |
 
 **Pots and Crates** (2)
 
@@ -363,16 +485,17 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Jumpy Pots | 20 s | Pots, crates and rocks hop around. |
 | Flying Pots | 20 s | Pots, crates and rocks float up into the air. |
 
-**Time** (6)
+**Time** (7)
 
 | Effect | Length | What it does |
 | --- | --- | --- |
 | Fast Clock | 30 s | Time runs ten times faster in Ocarina of Time, four times in Majora's Mask (never past 6:00 AM there). Only where time goes by. |
 | Frozen Clock | 60 s | Time stops. |
-| Day/Night Flip | once | Ocarina of Time only. Day becomes night, or night becomes day. Only where time goes by. |
-| Moon Tremors | 30 s | Majora's Mask only. Every few seconds the ground shakes and the moon cries out. |
-| Time Skip | once | Majora's Mask only. The clock jumps one hour ahead (never past 6:00 AM). |
+| Day/Night Flip | once | Day becomes night, or night becomes day. In Ocarina of Time only where time goes by. In Majora's Mask the clock jumps to just before the next 6 PM or 6 AM, like the Song of Double Time, and never on the final night. |
+| Moon Tremors | 30 s | Every few seconds the ground shakes and the moon cries out. Ocarina of Time has no moon to fall: Ganon roars instead. |
+| Time Skip | once | The clock jumps one hour ahead. In Majora's Mask never past 6:00 AM; in Ocarina of Time only where time goes by. |
 | Bullet Time | 15 s | Everything moves at half speed, Link included. |
+| Rewind Hour | once | The clock goes back one hour (never back over 6 AM or 6 PM, so never into the day before). In Ocarina of Time only where time goes by. |
 
 **Fake-Outs and Fairy Talk** (9)
 
@@ -410,7 +533,7 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Doomsday | 30 s | Storm, earthquake, darkness and falling bombs, all at once. |
 | Re-Invoke | once | The last three effects happen again. |
 
-**Link's Antics** (12)
+**Link's Antics** (18)
 
 | Effect | Length | What it does |
 | --- | --- | --- |
@@ -421,11 +544,17 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Sneezes | 30 s | Now and then Link sneezes so hard he is pushed back a few steps. |
 | Dizzy Rolls | 30 s | After every roll Link staggers around for a second, stars circling his head. |
 | Drama Queen | 30 s | Every hit, even from a Keese, makes Link flop to the ground and roll around dramatically before he gets up. |
-| Victory Pose | 40 s | Every 10 seconds Link stops and strikes his item-get pose, to a chime and confetti (Goron, Zora and Deku Link hop instead). |
+| Victory Pose | 40 s | Every 10 seconds Link stops and strikes his item-get pose, to a chime and confetti (in every form). |
 | Breakdance | 30 s | Keep moving: standing still for two seconds (a warning counts down) makes Link spin on his head until the effect ends. |
 | Glitchy Link | 20 s | Link's arms, legs and head twitch in random directions, like a broken model (his sword twitches with his arm). |
 | Cartoon Ledge | 40 s | Walk off a ledge and Link hangs in midair for a second, looks down, then falls like in a cartoon. |
 | Ocarina Solo | 30 s | Every few seconds Link takes out the ocarina by himself and plays random notes very, very fast (never a song). Only with the ocarina on a C button. |
+| Muscle Link | 30 s | Link's arms and chest bulk up enormously, and his sword hits knock enemies far away. |
+| Puppet Strings | 30 s | Link hangs from visible strings and moves jerkily, like a marionette. |
+| Cucco Head | 30 s | Link has a cucco's head, and clucks now and then. |
+| Anime Run | 30 s | Link runs leaning forward with his arms straight back, a little faster than usual. |
+| Sweaty Link | 30 s | Sweat drops fly off Link nonstop, more and more when enemies are near. |
+| Clown Shoes | 30 s | Link's boots are huge, every step puffs dust, and now and then he trips over them. |
 
 **Dress-Up** (6)
 
@@ -452,15 +581,16 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Rate This Room | 60 s | A star rating box pops up after every door or loading zone: "How was your stay?" |
 | Emoji Reactions | 30 s | Big cartoon faces pop over Link's head when he gets hit, defeats an enemy or falls. |
 
-**Text Boxes** (3)
+**Text Boxes** (4)
 
 | Effect | Length | What it does |
 | --- | --- | --- |
 | Translation Error | 60 s | Every text box comes out garbled, as if badly translated: the letters of each word shuffled. |
 | Slow Talker | 60 s | Text boxes print one letter at a time, very slowly, and can't be skipped. |
 | Wingdings | 60 s | Every text box shows symbols instead of letters. |
+| Wrong Lines | 60 s | People say famous lines from elsewhere in both games instead of their own. |
 
-**Mini-Games** (4)
+**Mini-Games** (10)
 
 | Effect | Length | What it does |
 | --- | --- | --- |
@@ -468,6 +598,206 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Slot Machine | 5 s | Three reels spin on screen: three of a kind wins a prize (or a penalty), two of a kind a few rupees. |
 | Coin Flip | 3 s | A coin flips on screen: heads heals Link two hearts, tails hurts him one. |
 | Are You Sure? | 30 s | Every few seconds a box asks "Are you sure?" and Link waits for an answer: A says Yes, B says No, either closes it (and does nothing else). |
+| Button Mash | 10 s | Mash A to fill a bar before the time runs out, or Link takes a hit. |
+| Balance Beam | 15 s | Link keeps tipping to one side; push the stick against it or he falls over (a heart each time). |
+| Quick Draw | 10 s | "DRAW!" flashes after a random wait: press B first or take a hit. Pressing too early hurts too. |
+| Bomb Defuse | 15 s | A bomb ticks on screen with an 8-button code on it; enter the code before it goes off. A wrong button starts the code over. |
+| Staring Contest | 8 s | A face appears and stares: press nothing for 5 seconds or go back to where Link came into the area. |
+| Trivia Time | 15 s | The game stops for a question about Ocarina of Time or Majora's Mask, with an answer on each of C-left, C-down and C-right. Right: 50 rupees. Wrong, or out of time (the effect's length): the game resets to the file select screen (unsaved progress is lost). |
+
+**Zelda's Items and Magic** (31)
+
+| Effect | Length | What it does |
+| --- | --- | --- |
+| Fire Trail | 30 s | Link leaves a trail of small flames that burn enemies but not him. |
+| Frost Touch | 30 s | Every sword hit freezes the enemy in a block of ice for a few seconds. |
+| Din's Fire Hiccups | 30 s | Din's Fire bursts out of Link every few seconds, with no magic used (in Majora's Mask, a dome of fire of the same kind). |
+| Lens Lock | 30 s | The Lens of Truth turns on by itself, uses no magic, and can't be turned off. |
+| Hookshot Yank | 30 s | Every few seconds Link is yanked toward the nearest wall, as if hookshotted. |
+| Megaton Steps | 30 s | Every few steps Link pounds the ground like the Megaton Hammer, stunning enemies nearby. |
+| Spin to Win | 30 s | Every B press with a sword is a full spin attack, with no charging and no magic (the game's quick spin: Link's stick spins for him for a moment first). |
+| Jump Attack Only | 30 s | Every B press with a sword is a jump attack (pressed for him as Z and A). |
+| Leaky Bomb Bag | 30 s | A lit bomb drops out of Link's pocket every few seconds. It costs no bombs. |
+| Arrow Rain | 20 s | Arrows fall from the sky all around Link and hit the enemies below. |
+| Owl Advice | once | A wise owl's text box gives useless advice, then asks "Do you want to hear what I said again?" Yes repeats it. |
+| Statue Link | 8 s | Link turns to stone: he can't move, but nothing hurts him. |
+| Spread Shot | 45 s | Arrows and seeds fire three at a time in a fan. |
+| Negative Rupees | 30 s | Every rupee Link picks up takes that many rupees away instead. |
+| Sword Toss | 30 s | Pressing B throws Link's own sword, which spins out of his hand and comes back like a boomerang, hitting enemies on the way. |
+| Blood Magic | 45 s | Spells, magic arrows and spin attacks cost hearts instead of magic (never Link's last quarter heart). |
+| Rusty Sword | 30 s | Link's sword does half damage and throws sparks on every hit. |
+| Bombchu Swap | 45 s | Bombs turn into Bombchus once Link lets go of them, and Bombchus into bombs. |
+| Longest Hookshot | 45 s | The hookshot flies on until it hits something. |
+| Stuck Mask | 60 s | Whatever mask or form Link has on stays on until the effect ends. |
+| Mega Arrows | 45 s | Arrows and seeds turn into huge bolts that fly through every enemy in a line. |
+| Sticky Bombs | 45 s | Bombs stick to whatever they touch: enemies, walls, or Link. |
+| Homing Bombchus | 45 s | Bombchus fly straight at the nearest enemy, over walls and ceilings. |
+| Boomerang Throws | 45 s | Everything Link throws (bombs, pots, rocks) comes back to him like a boomerang, live bombs included. |
+| Heavy Sword | 45 s | Sword swings are half as fast but do triple damage and knock enemies across the room. |
+| Mystery Arrows | 45 s | Every arrow or seed is a surprise: fire, ice, light, a bomb, or a cucco. |
+| Item Cooldown | 45 s | Each C-button item can only be used once every 10 seconds, with a cooldown over its icon. |
+| Loot Boxes | 60 s | Every rupee Link picks up is a loot box: a reel spins and lands on Common (1 rupee), Rare (20) or Legendary (200). |
+| Pay to Win | 45 s | Every sword swing costs a rupee. With no rupees, the sword does nothing. |
+| DLC Items | 60 s | Some C-button items are "DLC": pressing one asks "Buy for 50 rupees?" before it works, every time. |
+| Triple Bombs | 45 s | Bombs and Bombchus come out three at a time. |
+
+**Places and Weather** (8)
+
+| Effect | Length | What it does |
+| --- | --- | --- |
+| Personal Storm Cloud | 30 s | A little rain cloud follows Link and rains only on him, with the odd lightning zap (a quarter heart). |
+| Heat Wave | 40 s | A 15-second hot-room countdown starts wherever Link is; at zero he catches fire, and it starts over. A Goron Tunic or the Goron form keeps him safe, and water cools him off. |
+| Quicksand | 30 s | Standing still makes Link slowly sink into the floor and slows him down; walking pulls him back out. |
+| Northern Lights | 45 s | The sky and fog slowly cycle through aurora colors. |
+| Eclipse | 30 s | The light fades to a dim orange glow, as if the sun went out, then slowly comes back. |
+| Haunted Room | 30 s | The lights flicker, a cold fog rolls in, ghosts laugh and every pot in the room trembles. |
+| Hailstorm | 30 s | Hail pours down; standing in the open costs a quarter heart now and then, unless Link holds up his shield. Only outdoors. |
+| Meteor Shower | 30 s | Shooting stars streak across the sky; every so often one lands nearby with a harmless boom and leaves rupees. Only outdoors. |
+
+**Borrowed from Other Games** (37)
+
+| Effect | Length | What it does |
+| --- | --- | --- |
+| Sneaky Bomb | once | A lit bomb quietly appears right behind Link (Minecraft's creepers). |
+| Falling Crate | once | A crate drops onto Link's head and squashes him flat for a second (cartoon anvils). It doesn't hurt. |
+| Shadow Hand | 30 s | A dark shadow grows under Link; if he stands still for 4 seconds, he is grabbed back to where he came into the area (Zelda's Wallmasters). |
+| YOU DIED | 30 s | A huge red "YOU DIED" fills the screen after every hit, though Link is fine (Dark Souls). |
+| Stamina Bar | 45 s | Running, rolling and swinging drain a stamina bar; when it runs out, Link stops to catch his breath (Dark Souls, Breath of the Wild). |
+| Dodge Master | 30 s | Link takes no damage while rolling, and double damage the rest of the time (Dark Souls' dodge rolls). |
+| Glass Ankles | 45 s | Even small drops hurt Link, like long falls do (Super Mario 64's fall damage). |
+| Jump Button | 30 s | A makes Link hop in place like a platformer hero, whenever A has nothing else to do (Super Mario 64). |
+| Goomba Stomp | 45 s | Landing on an enemy defeats it and bounces Link back up (Super Mario Bros.). Enemies that arrows can't hurt shrug it off. |
+| Star Power | 15 s | Link flashes rainbow colors, runs fast, can't be hurt and defeats any enemy he touches (Super Mario's Starman). |
+| Lightning Bolt | 10 s | A flash of lightning shrinks every enemy for a while and stuns them for the first few seconds (Mario Kart). |
+| Storm Circle | 45 s | A glowing ring closes in around the spot Link stood on; outside it, he loses a quarter heart every second (battle royale games). |
+| Hunger | 60 s | A hunger bar empties over time; any health Link gets refills it, and an empty bar costs a quarter heart every few seconds (Minecraft). |
+| Blue Shell | once | A spiked blue shell flies in, chases Link down and explodes on him. |
+| Banana Peels | 45 s | Banana peels litter the ground around Link; stepping on one sends him spinning and sliding. |
+| Bullet Bill | 30 s | Every few seconds a giant bullet flies across the area; it knocks Link flat if it hits him. |
+| Katamari | 30 s | Pots, rocks, bushes, bombs and small enemies that Link touches stick to him and roll around him until it ends. |
+| FINISH HIM! | 60 s | When an enemy is nearly beaten, "FINISH HIM!" flashes and time slows; Link's next hit on it tears it in two halves, with blood. |
+| Smash Percent | 45 s | Hits cost no hearts; they raise a damage percent instead, and the higher it is, the further hits launch Link. |
+| Spin Dash | 45 s | Holding R and tapping A revs Link up; letting go of R blasts him forward in a spinning ball that hurts enemies. |
+| Cardboard Box | 45 s | Standing still hides Link under a cardboard box, and nearby enemies stand there puzzled until he moves. |
+| Wild Encounter | 60 s | Walking on grass now and then flashes the screen and drops a wild enemy next to Link (a copy of one around, else a bomb). |
+| Invasion | 60 s | "Dark Link has invaded!": a dark copy of Link (of his form in Majora's Mask) hunts him until one of them wins or time runs out. Three sword hits beat him. |
+| Honk | 300 s | A cucco steals one of Link's C-button items and runs off; catch it to get the item back, or it comes back when the effect ends. |
+| Creeper | 40 s | A blocky green creature walks toward Link, then flashes, swells and explodes when it gets close. A sword hit gets rid of it. |
+| Tetris Blocks | 40 s | Tetris pieces fall from the top of the screen and stack at the bottom, hiding more and more of the picture. A full row clears. |
+| Weapon Durability | 60 s | "Your sword is badly damaged" after 15 sword hits; at 20 it breaks, and Link can't swing it until the effect ends. |
+| Doom Face | 45 s | A status bar with Link's face sits at the bottom of the screen: the face gets bloodier as he loses hearts and grins when he defeats an enemy. |
+| Grunt Birthday Party | 60 s | Every defeated enemy bursts into confetti with a "YAY!". |
+| Hotline Mode | 30 s | Neon pink and teal colors, the camera rocks side to side, and everything dies in one hit: enemies, and Link too. |
+| Kirby Inhale | 40 s | Holding B sucks in small enemies and pots in front of Link; pressing B again spits them out as a star that hits what it touches. |
+| Battle Screen | 60 s | Touching an enemy flashes into a turn-based battle: Fight hits it, Run ends the battle, and the enemy hits back on its turn. |
+| Ring Loss | 45 s | A hit costs no hearts; instead Link's rupees burst out around him to grab again. A hit with no rupees takes all his hearts. |
+| Smash Ball | 45 s | A glowing ball floats around Link. Hitting it three times with the sword unleashes a Final Smash on every enemy in sight. |
+| Nook Loan | 120 s | Link owes 500 rupees on his house loan: every rupee he picks up goes to paying it off, with the debt on screen. |
+| Getting Over It | 30 s | The stick only turns Link. He can only move by swinging his sword, each swing dragging him a step the way he faces. |
+| QWOP Legs | 30 s | The stick only turns Link: L steps with his left leg, R with his right. Alternate them to walk; the same leg twice, or mashing, and he falls over. |
+
+**Pots, Grass and Bushes** (3)
+
+| Effect | Length | What it does |
+| --- | --- | --- |
+| Exploding Pots | 45 s | Pots and crates blow up when they break or Link picks them up. |
+| Grass Bombs | 45 s | Cutting a bush or a tuft of grass sets off a bomb (Majora's Mask's big fields of grass too). |
+| Living Bushes | 30 s | Bushes and tufts of grass slowly shuffle toward Link. |
+
+**Challenges** (2)
+
+| Effect | Length | What it does |
+| --- | --- | --- |
+| Red Light, Green Light | 30 s | When the light turns red, any movement costs a heart. |
+| Searchlight | 30 s | A spotlight sweeps the area; each time it catches Link, he loses a heart. |
+
+**Memes** (20)
+
+| Effect | Length | What it does |
+| --- | --- | --- |
+| To Be Continued | 60 s | Every 15 to 25 seconds the game freezes for 5 seconds in sepia while a "To Be Continued" arrow slides in. |
+| Much Wow | 30 s | Phrases like "such hero", "very sword" and "wow" float up all over the screen in bright colors. |
+| Emergency Meeting | once | Everything freezes, everyone around gathers in a circle around Link and votes: one enemy, or now and then Link himself, is ejected into the sky. |
+| Wide Link | 30 s | Link is drawn very wide and sways from side to side as he walks. |
+| Stonks | 30 s | Link's rupees go up and down every second like a stock, with a chart in the corner; it ends on a random gain or loss. |
+| Wait, That's Illegal | 30 s | Every roll or jump shows "WAIT, THAT'S ILLEGAL" and puts Link back where it started. |
+| Over 9000 | 45 s | Standing still charges an aura and a power level; past 9000, Link's next sword hit sends the enemy flying across the room with a flash, a quake and a blast. |
+| Directed By | once | The game freezes and zooms slowly on Link's face, cuts to black with "Directed by Navi", then rolls a cheesy 80s sitcom opening with a cast from both games. |
+| Deep Fried | 30 s | Colors are cranked up, lens flares pop up everywhere, the picture gets crusty and Link's eyes glow red. |
+| Touch Grass | 30 s | Standing on grass heals Link; anywhere else "touch grass" shows and he slowly loses hearts (never his last quarter). |
+| Unskippable Cutscene | once | A fake 10-second cutscene: black bars, the camera circles Link, no button does anything, and something small but weird happens, different each time. |
+| Press F | 45 s | Whenever an enemy dies, everything freezes and "Press F to pay respects" shows with a button: nothing moves until Link presses it. |
+| Sus | 45 s | One nearby enemy or person is marked "SUS" and follows Link around. Whenever he looks away, it sneaks up and stabs him. |
+| Ight Imma Head Out | 30 s | Every enemy and person around gives up, turns around and walks off out of sight. Enemies wander back when it ends. |
+| UNO Reverse | 60 s | The next hit Link takes doesn't hurt him: it goes back at the enemy nearest him, with a giant UNO Reverse card on screen. Then it ends. |
+| Only in Ohio | 45 s | Weird things keep happening around Link: a pot floats away, someone walks backward, an enemy flips upside down, and a caption reads "Only in Ohio". |
+| POV | once | A caption says "POV: you're about to..." and names something bad (a bomb, a slip, a lightning strike, losing your rupees); two seconds later it happens. |
+| Clickbait | 30 s | Red arrows and circles point at random things around, with "YOU WON'T BELIEVE THIS" and a shocked face in the corner. |
+| Yeet | 45 s | Thrown pots, rocks, bushes and bombs fly five times farther with a "YEET!" and explode where they land. |
+| Gigachad | 30 s | The picture turns high-contrast black and white, Link gets huge shoulders and a big square jaw, walks in slow motion, and his hits do double damage. |
+
+**Dares and Punishments** (24)
+
+| Effect | Length | What it does |
+| --- | --- | --- |
+| Hot Potato | 30 s | A lit bomb hangs over Link's head; hitting an enemy passes it on, and it blows on whoever has it when the fuse runs out. |
+| Electric Walls | 30 s | Touching any wall shocks Link for a quarter heart. |
+| Don't Stop Moving | 30 s | If Link stands still for more than a second, he loses a quarter heart, and again every second after. |
+| Bloodlust | 45 s | Link loses a quarter heart every 5 seconds until he defeats an enemy, which resets the clock. |
+| Glass Cannon | 30 s | Link does triple damage and takes five times the damage (never down to 0 at once). |
+| Sniper Dot | 45 s | A red laser dot follows Link; if it stays on him for 3 seconds, he gets shot for a heart. |
+| Get Out | 30 s | Link has until the effect ends to leave the room or area, or the game resets to the file select screen (unsaved progress is lost). Never picked in a boss room. |
+| No Healing | 45 s | Hearts, potions and the like heal nothing while it lasts (a fairy still saves Link from dying). |
+| Hold It | 30 s | A button is shown (L, R or Z); Link loses a quarter heart for every second it isn't held down. A new button every 10 seconds. |
+| Cursed Trail | 30 s | The ground Link walks on turns purple for a few seconds, and stepping on purple ground hurts. |
+| Mine Field | 45 s | Hidden mines are buried around Link; a "!" flashes when he steps near one, just before it blows. |
+| Forbidden Button | 45 s | One random button costs Link a heart and a half every time it's pressed, and nothing says which one. |
+| Medusa | 45 s | Facing an enemy for more than a second turns Link to stone for 2 seconds. |
+| Stalker | 45 s | A slow ghost follows Link everywhere, through walls; it can't be hurt, and touching it costs two hearts. |
+| Jumpscare | 60 s | At random moments a ReDead's face fills the whole screen for half a second, with its scream. |
+| Mirror Damage | 30 s | Link takes the same damage he deals (never his last quarter heart). |
+| Exploding Doors | 60 s | Opening a door makes it blow up in Link's face. |
+| Laser Grid | 40 s | Red laser beams sweep across the area; touching one hurts and knocks Link back. |
+| Back to Square One | 45 s | Any hit sends Link back to where he came into the area. |
+| Vampire | 60 s | Daylight burns: outdoors in the day Link loses a quarter heart every few seconds (never his last); indoors or at night he slowly heals. |
+| No Pause | 30 s | START does nothing: no pause menu while it lasts. |
+| Cursed Blade | 45 s | Every sword swing costs a quarter heart (never his last), but every hit that lands heals half a heart. |
+| Overheat | 45 s | A heat meter fills with every swing. When it maxes out, the sword locks for 5 seconds. |
+| Ankle Weights | 30 s | Link can't roll or jump: trying makes him trip and fall flat. |
+
+**Fake Cutscenes** (11)
+
+| Effect | Length | What it does |
+| --- | --- | --- |
+| Flashback | once | The picture goes wavy and sepia with "Earlier that day...", and Link is sent back to where he came into the area. |
+| Plot Twist | once | Lightning flashes, the screen shakes, and a dramatic text box reveals a twist ("The Deku Tree was the villain all along!"). Nothing else happens. |
+| Live Studio Audience | 45 s | "LAUGHTER" lights up whenever Link gets hit, falls hard or swings at nothing, and "APPLAUSE" when he defeats an enemy. |
+| Previously On | once | "Previously on The Legend of Zelda...": the camera cuts between dramatic angles of the area, with captions summing up what Link did lately. Then play goes on. |
+| Dramatic Death | 60 s | Each enemy's death becomes a slow-motion scene, with black bars and its last words in a speech bubble. |
+| Dream Sequence | 20 s | Everything turns soft, pink and wobbly. When it ends, "...it was all a dream": Link wakes up where he was when it started (if he's still in that room), with the hearts he had then. |
+| Villain Monologue | 45 s | Every enemy that spots Link stops and gives a long, slow villain speech in a text box; everything, Link too, waits until it's over. |
+| Cliffhanger | once | The screen cuts to black with "Will Link survive? Find out next time!" for 5 seconds. When it comes back, the enemies around have moved right next to him. |
+| Behind the Scenes | 45 s | A clapperboard shows "TAKE 1". Every time Link gets hit, a director yells "CUT!", the take number goes up, and Link is put back a few steps. |
+| Opening Credits | 45 s | Movie credits play over the action, one card every few seconds: "Starring LINK", "and Pot as Itself"... |
+| Cool Guys Walk Away | 60 s | After each enemy Link defeats, he puts on sunglasses and walks away in slow motion as a big explosion goes off behind him. |
+
+**Lucky Breaks** (13)
+
+| Effect | Length | What it does |
+| --- | --- | --- |
+| Thick Skin | 30 s | Link takes half damage. |
+| Golden Hour | 45 s | Every rupee Link picks up is worth double. |
+| Ammo Crate | once | Bombs, Bombchus, arrows, seeds and Deku Nuts Link has refill to full. |
+| Magic Refill | once | Magic refills to full (once Link has magic). |
+| Sharp Sword | 30 s | Link's sword does double damage. |
+| Free Shopping | 60 s | Everything on shop shelves is free while it lasts. |
+| Bodyguard Fairy | 30 s | A fairy circles Link and zaps any enemy that comes close. |
+| Rupee Armor | 45 s | Hits cost rupees instead of hearts (10 rupees a quarter heart) while Link has rupees, like Twilight Princess's Magic Armor. |
+| Bomb Proof | 45 s | Explosions never hurt Link. |
+| Big Hearts | 60 s | Every heart Link picks up heals five hearts. |
+| Three-Hit Shield | 60 s | A glowing barrier blocks the next three hits. |
+| Slow Enemies | 30 s | Enemies move at half speed. |
+| Unshakable | 45 s | Hits and shoves don't move Link: no knockback, no being pushed around. |
 
 ### Not built yet
 
@@ -502,7 +832,15 @@ From the third list (Elijah's Yes picks), left for later:
 | --- | --- |
 | Stick Fighter | Link drawn as a stick figure needs a model of its own for each age and form (the game has none to borrow) |
 | Shield Surfing | Riding the shield like a board, as in SM64, needs a board model and a surfing movement of its own in both games' player code |
-| Trivia Time | A wrong answer sends Link back to the title screen; the fork has no safe way to do that from the module (and in OoTMM Majora's Mask has no title screen of its own) |
+
+From the fourth list (Elijah's Yes picks), left for later:
+
+| Effect | Why it waits |
+| --- | --- |
+| Air Swimming | Swimming is the player's own water code (it starts from the water's surface under Link); swimming through the air needs a hook in both games' player code |
+
+From the fifth list, all 82 of Elijah's Yes picks were built (some drawn more simply than pitched: see Fifth-list
+choices below). From the sixth list, all 79 were built too (see Sixth-list choices below).
 
 ## How it is built
 
@@ -532,7 +870,7 @@ From the third list (Elijah's Yes picks), left for later:
   enemies can be left with fewer of them. If that shows up in play, the module can be split so only the running
   effects' code takes memory.
   - `chaos.c`: the timer, picking, starting and ending effects (`kChaosEffects`: name, kind, group), the effects about
-    chaos itself, and the bar and list on screen.
+    chaos itself, the bar and list on screen, and Chaos Test Mode's picker.
   - `controls.c`: the pad (`play->state.input[0]`: cur, press, rel), changed before the game reads it. In order: Input
     Lag replays the pad of half a second ago, then buttons are swapped, held or pressed, then taken away, then the stick
     is changed.
@@ -563,15 +901,42 @@ From the third list (Elijah's Yes picks), left for later:
   The Chaos module loads a pack (`malloc` in the fork's heap, keeping 32 KB free, then `Overlay_Load`) when one of its
   effects starts, and frees it 2 seconds after the last one ends: with none of them on, a pack takes no memory. If
   there isn't room the effect is skipped. Pack 0, **Fun** (`Custom_Chaos_Fun`), holds the 77 effects of the third list,
-  `CHAOS_T_POSE` to `CHAOS_SLIP_N_SLIDE` (about 54 KB; the module is now about 72 KB).
+  `CHAOS_T_POSE` to `CHAOS_SLIP_N_SLIDE` (about 55 KB). Pack 1, **Plus** (`Custom_Chaos_Plus`), holds the 85 effects
+  of the fourth list, `CHAOS_FIRE_TRAIL` to `CHAOS_BODYGUARD_FAIRY` (about 80 KB). Pack 2, **Meme**
+  (`Custom_Chaos_Meme`), holds the fifth list's 36 memes, effects borrowed from other games and screen effects,
+  `CHAOS_TO_BE_CONTINUED` to `CHAOS_GAME_BOY` (about 76 KB). Pack 3, **Dare** (`Custom_Chaos_Dare`), holds its other 46
+  (moves, enemies and people, gear, dares and punishments, lucky breaks), `CHAOS_DOUBLE_JUMP` to `CHAOS_UNSHAKABLE`,
+  and two of the module's own effects in the game that has nothing of its own for them: Bees in Ocarina of Time and
+  Arwing Attack in Majora's Mask (`PACK_BORROWED` in `chaos.c`: `Chaos_PackOf` sends that one effect to the Dare
+  pack, in that game only) (about 56 KB in OoT, 58 KB in MM). Pack 4, **Show** (`Custom_Chaos_Show`), holds the sixth list's 38 memes, effects borrowed from other
+  games, fake cutscenes and screen effects, `CHAOS_PRESS_F` to `CHAOS_JUMPSCARE` (about 76 KB). Pack 5, **Brawl**
+  (`Custom_Chaos_Brawl`), holds its other 41 (enemies and people, items, dares, Link's body), `CHAOS_GIGACHAD` to
+  `CHAOS_CLOWN_SHOES`, and Trivia Time, built later (`CHAOS_TRIVIA_TIME`, the last number) (about 68 KB). The module
+  itself is about 83 KB (the polish round's 3D objects and tints added about 4 KB to it and 4 to 12 KB to each pack).
+  - Memory: the fork's heap is 1 MB in OoT, where everything fits. In MM it is 256 KB, shared with the enemy
+    randomizer's arena, and a pack is only loaded with 32 KB left over: the module and all six packs would take about
+    481 KB, so in MM about two packs fit at once (module, Plus and Meme alone take about 235 KB, more than the 224 KB
+    a pack may use). Each pack is only
+    there while one of its effects runs (and 2 s after), and an effect whose pack doesn't fit is simply skipped (the
+    bar picks another). So in MM, with many effects running at once or the enemy randomizer on, pack effects come up
+    less often.
   - A pack is loaded wherever there is room, so it can't use the module's functions or data by name (those names
     point where the module was linked, not where it was loaded). What it needs comes through `ChaosCore` (the state,
-    `ChaosLink_Fling`, `ChaosLink_SafeFall`, `ChaosScreen_Flash`); `fun_local.h` gives them their usual names and turns
-    the names it must not use into ones that don't link. Check after a build: `nm -u` of `<game>_ovl_Custom_Chaos_Fun.o`
-    shares no symbol with `nm --defined-only` of `<game>_ovl_Custom_Chaos.o`.
-  - The module calls it through its `ChaosPackApi`: `canPick`, `start`, `end`, `update` (after the module's effects),
-    `paused`, `newScene`, `preDraw` / `postDraw` (inside the module's, so what it changes for the picture is put back
-    first), `drawHud` (after the effect list), and for Link `wantsLink`, `linkMatrix` and `limb`.
+    `ChaosLink_Fling`, `ChaosLink_SafeFall`, `ChaosScreen_Flash`); `Custom_Chaos/chaos_pack.h`, which every pack
+    includes, gives them their usual names and turns the names it must not use into ones that don't link. Check after
+    a build: `nm -u` of each `<game>_ovl_Custom_Chaos_<Name>.o` shares no symbol with `nm --defined-only` of
+    `<game>_ovl_Custom_Chaos.o`.
+  - What every pack shares (drawing rectangles, circles and text on the screen, confetti, what happened this frame:
+    hits, jumps, kills, rupees...) is in `Custom_Chaos/chaos_pack.inc`, which each pack's main file includes, so each
+    pack has its own copy. All overlays are linked into the game together, so two packs can't have the same global
+    names: a pack defines `PACK_NAME` before it includes `chaos_pack.h`, and the shared names get it in front
+    (`Pack_Rect` is `FunPack_Rect` in Fun and `PlusPack_Rect` in Plus).
+  - The module calls it through its `ChaosPackApi`: `canPick`, `start`, `end`, `fire` (an effect that happens once:
+    1 done, 0 try again next frame, -1 not mine), `busy` (still busy with one, such as a falling crate: keep the pack
+    loaded), `update` (after the module's effects), `paused`, `newScene`, `preDraw` / `postDraw` (inside the module's,
+    so what it changes for the picture is put back first), `drawHud` (after the effect list), and for Link
+    `wantsLink`, `linkMatrix` and `limb`, and `drawWorld` (3D objects in the world, called right after Link is
+    drawn while the pack's `wantsLink` says yes).
   - `Custom_Chaos_Fun`: `fun.c` (entry points; what happened this frame: hits, jumps, landings, rolls, swings, kills,
     rupees, rooms, text boxes; confetti, stars, notes and bubbles; drawing helpers), `body.c` (Link's limbs and
     antics), `props.c` (enemies, people, the fairy, swords, bombs, rupees), `gags.c` (on-screen gags, text boxes, fake
@@ -587,10 +952,53 @@ From the third list (Elijah's Yes picks), left for later:
   - Text boxes: Translation Error and Wingdings change the decoded text (OoT `msgBufDecoded`, MM `decodedBuffer`) while
     it is shown, letters only (a control code's bytes are skipped); Slow Talker holds back how far it is drawn
     (`textDrawPos`, MM `unk_11fee`) and takes A and B away while it prints.
+  - `Custom_Chaos_Plus`: `plus.c` (entry points, which call each file's `PlusPart` in turn; enemies held still,
+    arrows, the stick pointed a way in the world, sending Link back to where he came in, a byte of the pack's own
+    tied to an actor), `gear.c` (Zelda's items and magic, lucky breaks), `sky.c` (places and weather), `arcade.c`
+    (borrowed from other games), `foes.c` (enemies, pots, grass and bushes), `motion.c` (how Link moves), `view.c`
+    (the picture and the camera), `trials.c` (challenges and mini-games).
   - Ocarina Solo presses the ocarina's C button, waits for the ocarina (state flag 2 bit 27), fills a song slot the
     player never plays (OoT 13, the Lost Woods memory game; MM 23) with 19 random notes and plays it back with the
     game's `AudioOcarina_SetPlaybackSong`, three times, then presses B; the slot's notes are put back. Free play reads
     the pad, not the playback, so no song can come out of it.
+  - `Custom_Chaos_Meme`: `meme.c` (entry points; what its files share: the view, the black and white filter and the
+    picture's box changed for one frame, enemies held still, the stick, drawing), `jokes.c` (the memes), `games.c`
+    (borrowed from other games), `tv.c` (the picture, the HUD and the camera). Shrinking Screen and Game Boy draw the
+    game into a smaller box (the view's viewport) with black around it; Game Boy wins when both run. Giant HUD hides
+    the game's own HUD and draws its own (the item icons are the game's, from the interface's icon segment).
+  - `Custom_Chaos_Dare`: `dare.c` (entry points; what its files share: the stick and buttons, enemies held still or
+    copied, Link's colors, a banner, drawing), `moves.c` (how Link moves), `mobs.c` (enemies and people), `items.c`
+    (gear), `dares.c` (dares and punishments), `luck.c` (lucky breaks), `crossover.c` (Bees in Ocarina of Time, a
+    swarm of five drawn with the 3D kit; Arwing Attack in Majora's Mask, a fighter ship of our own with the 3D kit,
+    its lasers `K3_Beam`s that hurt when one reaches Link's chest).
+  - `Custom_Chaos_Show`: `show.c` (entry points; what its files share: the view and the black and white filter
+    changed for one frame, the stick and buttons, enemies held still, a banner, text boxes of its own, drawing),
+    `memes.c`, `games.c` (borrowed from other games), `scenes.c` (the fake cutscenes), `screen.c` (the picture and the
+    camera).
+  - `Custom_Chaos_Brawl`: `brawl.c` (entry points; what its files share: enemies held still or knocked away, arrows
+    and bombs of its own, Link's push, a banner, drawing a cucco), `foes.c` (enemies and people), `gear.c` (items),
+    `dares.c` (dares), `body.c` (Link's body: a limb drawn bigger gets a matrix of its own, `Brawl_ScaleLimb`, so the
+    limbs below it and where his sword and shield hit stay as they were), `trivia.c` (Trivia Time: the questions, the
+    box and the reset to the file select screen).
+  - **3D objects** (polish round, 2026-12-20): `Custom_Chaos/chaos_3d.h` + `chaos_3d.inc`, a small kit of shapes 100
+    units across (cube, ball, star, cone, cylinder, pot) with their shading baked into the vertex colors, drawn unlit
+    in the scene's fog with the scene's camera, so they sit in the world like any model. `K3_Frame` makes a frame
+    (place, turn, size) and `K3_Part` draws a shape in it, colored, at a spot and size of its own; models (the creeper,
+    the cucco, the Blue Shell, the jaw, the sunglasses...) are a few dozen parts. A pack includes the `.inc` in its main
+    file; the module and the biggest packs define `K3_SOME` and only the shapes they use (`K3_WITH_POT`,
+    `K3_WITH_BALL`, `K3_WITH_AT`...) to stay small. Parts on Link's head or hands use the frame of that limb, saved
+    from his limb hook as he is drawn (the head's frame: +X forward, -Y up).
+  - **Tints** (Midas Touch, Elite Enemy, Heat Vision): the enemy's draw function is swapped for one that sets the fog
+    to gold or orange and close (as the game's damage flash does), calls the real one, and puts the scene's fog back;
+    the draw is swapped in `preDraw` and put back in `postDraw`, so only the picture changes.
+  - Sword Toss draws Link's own sword's model (the fork's sword objects, by his equipped sword and its health) and
+    swaps his left hand for the game's closed hand while it flies. Stop Motion's second, hidden drawing of Link puts
+    back what it wrote to the frame's display lists, so only the sword's hit position comes from it.
+  - Twins draws each enemy a second time, mirrored across Link, from the pack's `linkMatrix` hook (just before Link
+    is drawn, with the enemy's object as segment 6 and dark lights), then puts Link's segment 6 and lights back.
+  - Copying an enemy (Hydra, Tiny Army) only copies enemies from a list known to be safe to spawn again
+    (`kClones` in `dare.c`), next to one already there, so its object is loaded; Hydra's copies never split again.
+  - In Majora's Mask the C buttons' items are the human's in every form (`buttonItems[0]`); B is the form's own.
 - **Timer and list on screen**: drawn into `POLY_OPA` with `Gfx_Open`/`Gfx_Close` and called from `OVERLAY` (as
   `multi_pos.c` does), because OoT's overlay buffer is small. Uses the fork's `FontCustom` text.
 
@@ -618,7 +1026,37 @@ the MM decomp. Fixed in the fork (with `Quake_GetTimeLeft` 0x8012a940 added). Up
   payload 4,552 bytes free (the limb hook and `gChaosPacks` took 48 bytes). A seed with 8 effects off and 7 lengths
   changed (2 from the third list): the settings file, now 612 bytes, is in the ROM exactly as expected, once, and the
   pack is found in both games.
-- **Not played in game.** The 92 effects of the first list, the 82 of the second and the 77 of the third are the least tested: the ones
+- Fourth list: both games build clean, the app too (`NODE_ENV=production pnpm build`); neither pack uses anything of
+  the module by name (the `nm` check above); MM payload 4,536 bytes free (`gChaosPacks` has a second entry). A seed with
+  effects off and lengths changed (some from the fourth list): the settings file, now 796 bytes, is in the ROM exactly
+  as expected, once, and both packs are found in both games. `pnpm typecheck`, `pnpm test` (262 tests).
+- Fifth list: both games build clean, the app too; none of the four packs uses anything of the module by name (the
+  `nm` check above); MM payload 4,504 bytes free (`gChaosPacks` has four entries). A seed with 11 effects off and 6
+  lengths changed (2 of each from the fifth list): the settings file, now 972 bytes, is in the ROM exactly as
+  expected, once. `pnpm typecheck`, `pnpm test` (262 tests).
+- Sixth list: both games build clean, the app too; none of the six packs uses anything of the module by name, and no
+  two packs share a global name (the `nm` checks above); MM payload 4,456 bytes free (`gChaosPacks` has six entries).
+  A seed with 12 effects off and 12 lengths changed (one of each from the sixth list): the settings file, now 1,136
+  bytes, is in the ROM exactly as expected, once, and all six packs are found in both games. `pnpm typecheck`,
+  `pnpm test` (262 tests; the test now tells the pack numbers from effects by their `Custom_Chaos_` comment, since an
+  effect is called `CHAOS_PACK_TACTICS`).
+- Polish round (2026-12-20): both games build clean, the app too (the full link is the check that a pack defines
+  every kit function it calls: a pack built with `K3_SOME` that calls a shape or helper it left out only fails
+  there); no pack uses anything of the module by name and no two share a global name; MM payload still 4,456 bytes
+  free (all the work is in the module and packs). A seed with Chaos Mode on and some effects off and lengths changed:
+  the settings file, now 1,140 bytes with 534 effects, is in the ROM exactly as expected, once. `pnpm typecheck`,
+  `pnpm test` (262 tests).
+- Both games for every effect (2026-12-20): both games build clean, the app too (forced past the build cache); no pack
+  uses anything of the module by name and no two share a global name; MM payload still 4,456 bytes free; the Dare
+  pack is about 56 KB in OoT and 58 KB in MM. A seed with Chaos Mode on: the settings file (1,140 bytes) is in the ROM
+  exactly as expected, once. `pnpm typecheck`, `pnpm test` (262 tests). Ocarina of Time's blur is the technique
+  upstream's form masks use for their transformation, so on an emulator that doesn't keep the last frame in memory it
+  may not show.
+- Chaos Test Mode (2026-12-20): both games build clean, the app too; the module is now about 86 KB; MM payload still
+  4,456 bytes free. A seed with Chaos Mode and Chaos Test Mode on: `chaosTestMode: true` in the spoiler's settings, the
+  settings file in the ROM exactly as expected, once. `pnpm typecheck`, `pnpm test` (262 tests). Not played in game.
+- **Not played in game.** The 92 effects of the first list, the 82 of the second, the 77 of the third, the 85 of the
+  fourth, the 82 of the fifth and the 79 of the sixth are the least tested: the ones
   that change Link's drawing, the camera, the C buttons, the clock, enemies' drawing, ammo and the shots are the
   likeliest to need a fix after a first play.
 
@@ -628,26 +1066,118 @@ the MM decomp. Fixed in the fork (with `Quake_GetTimeLeft` 0x8012a940 added). Up
 - Things that appear spawn regular actors: rooms with many actors may spawn fewer.
 - Second-list choices made while building (Elijah can change any of them):
   - Pacifist works like Iron Enemies (enemies take no damage), so the two never run together.
-  - AFK leaves out "Link sits down": Link just stands still and ignores the controller.
-  - Prop Hunt only happens where the room has pots (it draws enemies with that room's pot model).
+  - AFK: once Link stands still on the ground (not in water, holding nothing), he sits down: the module lowers him and
+    bends his hips and knees (the angles come from the games' own crouch animations), and he stands back up when it
+    ends.
+  - Prop Hunt draws enemies with the room's own pot model where the room has one, and as a pot of Chaos Mode's own (a
+    3D shape) elsewhere.
   - No Ocarina also blocks D-pad down, and No Masks takes a mask put on from the D-pad right back off.
-  - Heat Vision makes the bodies glow red (the game's own damage tint), not orange.
+  - Heat Vision makes Link and the enemies glow orange: their models alone are drawn in an orange fog, the way the
+    game draws its damage flash.
   - Simon Says: its length on the Chaos page is the time to press the button (3 s by default, as asked).
-  - Midas Touch: enemies sparkle gold rather than turning gold, since recoloring every enemy's model isn't possible
-    from outside its code.
+  - Midas Touch: an enemy Link hits is drawn gold (the same fog trick as Heat Vision) until the effect ends, up to 24
+    at once, and still sparkles.
 - Third-list choices made while building (Elijah can change any of them):
-  - Victory Pose: Goron, Zora and Deku Link hop with the chime instead (the item-get animation is the human one).
+  - Victory Pose: every form strikes the human item-get pose (the forms' skeletons take the same animation).
   - Kamikaze: enemies are also sent back where they came from after they blow up, so the same one can't blow up next
     to Link every frame; the blast hurts Link as a bomb does.
   - Rupee Splash: 5 to 10 rupees a hit. Shy Items: only rupees and hearts move (never keys or Pieces of Heart), at most
     70 units, and they go back where they were when the effect ends.
   - Captcha: four buttons; the zap is a shock of a heart and a half. Slot Machine: three rupees +50, three hearts full
     health, three bombs a real explosion, three skulls a shock of two hearts, three stars +100; a pair +5.
-  - Helicopter: Link rises (drawn) while charging; letting go of the spin sends him up for real.
+  - Helicopter: while charging, Link really rises, up to 60 units over the floor (the game is told he still stands,
+    so the charge goes on); letting go higher than 20 units sends him up further, with no fall damage.
   - Exploding Rupees: once a second at most, since the rupee counter goes up one at a time.
   - Ticking Head goes off when the effect ends for any reason (half a heart).
+- Fourth-list choices made while building (Elijah can change any of them):
+  - Hailstorm and Meteor Shower only happen outdoors (where the scene has a sky).
+  - Elite Enemy: the elite is drawn gold, as with Midas Touch.
+  - Grass Bombs and Living Bushes also work on Majora's Mask's big fields of grass (one actor holds a whole field):
+    a cut tuft sets off a bomb (at most 3 at a time), and tufts near Link slide toward him, at most 120 units from
+    where they grew.
+  - Rewind Hour never goes back over 6 AM or 6 PM, so it can't undo a day or a night.
+  - Heat Wave: a Goron Tunic or Goron Link keeps it off, and water resets its timer.
+  - Stop Motion also holds Link's pose while he swings his sword: the held pose is drawn without the swing, then he
+    is drawn again at his real pose with nothing of it kept on screen, so the sword hits where it really is.
+  - Jump Button: A only jumps when it has nothing else to do.
+  - Storm Circle costs a quarter heart a second outside the circle. Hunger is fed by any health Link gains.
+  - Mouse Cursor is only in the way: clicking does nothing.
+  - Deal With It: there is no airhorn sound in either game, so the edit uses explosions and the games' hit and
+    "found it" sounds, with hit markers, flashing colors, shakes and a zoom on Link. The glasses take 1.5 s to fall,
+    the edit lasts 6 s with everything (START too) blocked, and the glasses stay on for the rest of the effect.
+  - Survival Horror only picks camera spots that can see Link. Silent Film shows a title card at most every 4 s.
+  - Din's Fire Hiccups in Majora's Mask (which has no Din's Fire): a dome of fire of Chaos Mode's own grows around
+    Link for about a second, burns along its edge and hits enemies inside with fire.
+- Fifth-list choices made while building (Elijah can change any of them):
+  - Emergency Meeting: Link and the enemies around him vote; either an enemy is ejected (defeated) or Link is (sent
+    flying up, landing safely).
+  - Directed By: the sitcom's cast are cards with names (OoT and MM characters and who plays them) over the frozen
+    picture, not the characters' models.
+  - FINISH HIM!: the enemy is drawn twice, each copy cut at its middle, and the two halves tear apart, turn away and
+    drop, red inside, with blood splats on the ground (3D shapes) and red particles.
+  - Invasion, in both games: the invader is a dark copy of Link (of his current form in Majora's Mask) without a
+    sword; it walks at him and hurts on touch, and a few sword hits beat it.
+  - Honk's cucco, the Blue Shell, the Bullet Bill, the banana peels and the Cardboard Box are 3D models in the world.
+  - Katamari: small enemies (4 health or less), bombs, pots, grass and rocks stick to Link and circle him, held still
+    (a stuck bomb doesn't go off) until the effect ends.
+  - Motion Blur uses Majora's Mask's own blur; Ocarina of Time has none, so there the module draws it (see "How it is
+    built", `screen.c`).
+  - Get Out: if Link is still in the room when the time runs out, he is sent to the file select screen (what wasn't
+    saved is lost). It is never picked in a room with a boss in it.
+  - Wrong Lines: canned lines replace what people say (not enemies, signs or the fairy).
+  - Stuck Mask, in both games, blocks the C buttons that hold masks (and Ocarina of Time's form masks) and the D-pad.
+  - Crab Walk and Sidehops hold Z for Link (the game's own sidestep and sidehop).
+  - Sword Toss: the thrown sword is Link's own sword model, spinning, and his hand shows empty while it flies; it hits
+    with an invisible arrow.
+  - Giant HUD hides the game's HUD while it runs. Flashlight and Commercial Break cover the effect list too.
+  - Floating Enemies really lift them (they can float out of reach). Lovestruck enemies are held still between steps
+    toward Link and don't attack until he hits one.
+  - Pickpockets: rupees not won back before the effect ends are gone.
+  - Panic Mode and Giant NPCs only change how people are drawn.
+  - Bombchu Swap: the Bombchus start where Link is (the game sends them from him).
+  - Speeding Ticket: running counts as speeding, walking doesn't.
+  - Unshakable stops Link from being moved; he still takes the damage.
+- Sixth-list choices made while building (Elijah can change any of them):
+  - Press F asks for a random button (A, B, Z, R or a C button), shown on screen.
+  - Sus: the marked one stabs for half a heart when Link looks away, then backs off.
+  - Creeper, Cucco Head's cucco head, Puppet Strings' strings and cross, the Sore Losers' cuccos, the Hecklers' rocks,
+    Enemy Shields, Front Armor, Mega Arrows' bolts, the Smash Ball, Kirby's star, the Cool Guys' sunglasses and
+    Gigachad's jaw are 3D models in the world. Tetris Blocks, Doom Face, Clickbait's arrows, the UNO card, the
+    paperclip and the streamer overlay stay on the screen (they are gags about the screen).
+  - Hotline Mode and Ring Loss with no rupees: a hit on Link is lethal, as pitched (the game's own game over).
+  - Battle Screen: Fight takes 2 of the enemy's health; the enemy's turn costs Link half a heart.
+  - Back to Square One and Flashback send Link back the way falling into a pit does.
+  - Dream Sequence only puts Link back if he is still in the room it started in; his hearts come back either way.
+  - Villain Monologue: at most 16 speeches per effect, with 2 s between them.
+  - Mirror Damage: each point of damage Link deals costs him a quarter heart, never his last. Cursed Blade, Vampire and
+    Overheat don't knock him back.
+  - Exploding Doors: the first try at a door blows up in his face (a heart, and he is thrown back); the second try
+    within 3 s opens it.
+  - Laser Grid: two beams sweep around where the effect started, following Link to a new spot if he goes more than
+    600 units away; the beams are 3D; one costs half a heart (a shock) and can be jumped over.
+  - Vampire burns where the scene has a sky in the day, a quarter heart every 3 s; elsewhere it heals a quarter heart
+    every 4 s.
+  - Overheat: 20 heat a swing, it cools 10 a second; locked, B does nothing for 5 s (when the sword is on B).
+  - Ankle Weights trips him at the start of a roll or a jump (also jumping off a ledge).
+  - Gigachad: the picture goes fully black and white, Link moves at half speed; the jaw is a big square 3D jaw on his
+    head.
+  - Muscle Link, Gigachad and Clown Shoes draw the limbs bigger without moving the ones below them; Anime Run's pose
+    only shows while he runs (not holding anything, shielding or aiming).
+  - Grudge Holder: the enemy is spawned behind Link again in a new room only where its object is loaded (at most 3
+    tries a room).
+  - Item Cooldown starts a C button's 10 s when it is pressed with an item on it; DLC Items marks 1 or 2 C buttons.
+- Polish choices (2026-12-20, "make them as stated not simple"):
+  - Trivia Time: 25 questions about both games; the answers are on C-left, C-down and C-right in a random order;
+    everything waits while it is shown. Right: +50 rupees. Wrong, or the effect's time running out: after 1.5 s the
+    game resets to the file select screen, as Get Out does (what wasn't saved is lost).
+  - Jumpscare stays a drawing (no ReDead model can be loaded everywhere), made much scarier: a white flash, a gaunt
+    face that lunges and shakes, flickering red eyes, bloody tears, a gaping mouth with crooked teeth and torn bands
+    across the screen.
+  - None of the rebuilt effects has been played in a game yet: the parts on Link's head and hands, the sitting pose,
+    FINISH HIM!'s halves, Victory Pose on the forms, Helicopter and Stop Motion are the likeliest to need a fix.
 - Ideas for later: a Versus version where effects hit the rival (through the Sabotage Shop's path), a Twitch-style
-  vote. The fourth list of pitches (110 effects) waits for Elijah's marks.
+  vote. The sixth list was the last one (Elijah, 2026-12-20: "after 6th list we will bug fix and refine everything
+  added"): next is fixing and polishing every effect.
 
 ## Adding an effect
 
@@ -655,17 +1185,19 @@ Elijah's rule (2026-12-19): every new effect also goes on the Chaos page, with i
 The row in step 3 does that; the test fails without it.
 
 1. Add `CHAOS_<NAME>` before `CHAOS_MAX` in `include/combo/chaos.h` and raise `CHAOS_MAX` by one (it is the number
-   of effects, 287 now; the test checks it). Slots keep the effect in a u16 (0xffff, `CHAOS_NONE`, meaning none).
+   of effects, 534 now; the test checks it). Slots keep the effect in a u16 (0xffff, `CHAOS_NONE`, meaning none).
    `CHAOS_WORDS` and the settings file grow with it; the generator pads it the same way.
 2. Add it to `kChaosEffects` in the module's `chaos.c` (name, `F_TIMED` or `F_SAFE`, `F_OOT`/`F_MM` for one game only,
    `F_TOP` if another effect must never pick it, group) and do its work in the file of its kind (`controls.c`,
    `link.c`, `screen.c`, `world.c`, `combat.c`, `crowd.c`): `Start`/`End`/`Update` for a timed effect, `Fire` for one that happens once, and a
    `CanPick` rule if it can't always do something. New effects should rather go in an effect pack, to keep the
-   module's memory down (packs only take effects that last: no `Fire`). Every number from `kPackFirst[i]` up to the
-   next pack's first belongs to pack i, so an effect added at the end goes to the last pack (Fun) unless a new pack
-   starts there: for a new pack, raise `CHAOS_PACKS` in `chaos.h` and in `custom-chaos.ts`, add its first effect to
-   `kPackFirst` in `chaos.c`, and make `src/common/ovl/actors/Custom_Chaos_<Name>/` with `__meta` type 0x12 and its
-   number (as `Custom_Chaos_Fun/fun.c` does).
+   module's memory down. Every number from `kPackFirst[i]` up to the next pack's first belongs to pack i, so an
+   effect added at the end goes to the last pack (Brawl) unless a new pack starts there: for a new pack, raise
+   `CHAOS_PACKS` in `chaos.h` and in `custom-chaos.ts`, add its first effect to `kPackFirst` in `chaos.c`, and make
+   `src/common/ovl/actors/Custom_Chaos_<Name>/` with `__meta` type 0x12 and its number, a `<name>_local.h` that
+   defines `PACK_NAME` before it includes `../Custom_Chaos/chaos_pack.h`, and a main file that includes
+   `chaos_pack.inc` (as `Custom_Chaos_Plus/plus.c` does). A pack is at most what fits beside the others in MM's heap:
+   keep each under about 80 KB.
 3. Add its row at the end of `CHAOS_EFFECTS` in `packages/core/src/settings/custom.ts`: same name as in `kChaosEffects`
    (`FAIRY_NAME` counts as "Navi"), a group of the Chaos page (`custom.chaos.*`, or a new group in `CUSTOM_SECTIONS`),
    a description, and `length` (its default in seconds) exactly when it is `F_TIMED`. That adds its switch and length

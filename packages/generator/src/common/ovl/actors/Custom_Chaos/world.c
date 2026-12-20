@@ -26,13 +26,16 @@
 #define DROP_HUGE       0x13            /* 200 Rupees, in both games */
 
 #define FAIRY_HEAL_TIMED    2           /* EnElf: heals Link when he touches it, then flies off */
-#define ARWING_ATTACK       1           /* OoT EnClearTag: an Arwing that shoots at Link */
+#define ARWING_ATTACK       1           /* OoT EnClearTag: an Arwing that shoots at Link (MM has none: Custom_Chaos_Dare/crossover.c) */
+#define STALCHILD_RISE      0           /* EnSkb: rises from the ground and attacks (both games) */
 #define NIW_PARAMS          0           /* EnAttackNiw has no params */
 
 #define QUARTER_HEART   4
 #define ONE_HEART       16
 #define DAWN            0x4000          /* 6:00 */
+#define DUSK            0xc000          /* 18:00 */
 #define HOUR            0xaab           /* One hour on the clock */
+#define FLIP_EARLY      0x20            /* MM Day/Night Flip: this much before 18:00 or 6:00 (about half a second) */
 
 #define MAX_ENEMIES     48
 #define TEXT_QUEUE      2
@@ -738,6 +741,14 @@ static void World_UpdateText(PlayState* play, Player* link)
 
 static void World_NoMasks(Player* link);
 
+#if defined(GAME_MM)
+/* 18:00 to 6:00 */
+static int World_Night(void)
+{
+    return gSave.time >= DUSK || gSave.time < DAWN;
+}
+#endif
+
 /*
  * Hooks (chaos_local.h)
  */
@@ -785,12 +796,14 @@ int ChaosWorld_CanPick(PlayState* play, int effect)
         return World_ObjectLoaded(play, OBJECT_RR);
     case CHAOS_REDEAD:
         return World_ObjectLoaded(play, OBJECT_RD);
-#if defined(GAME_OOT)
     case CHAOS_STALCHILD:
+        /* Only where they appear (OoT: Hyrule Field at night; MM: Ikana Graveyard) */
         return World_ObjectLoaded(play, OBJECT_SKB);
+#if defined(GAME_OOT)
     case CHAOS_FAST_CLOCK:
     case CHAOS_FROZEN_CLOCK:
     case CHAOS_DAY_NIGHT_FLIP:
+    case CHAOS_TIME_SKIP:
         /* Only where time goes by: not indoors or in dungeons */
         return gTimeSpeed != 0;
 #else
@@ -798,6 +811,9 @@ int ChaosWorld_CanPick(PlayState* play, int effect)
         return (u16)(DAWN - CLOCK) > 2 * HOUR;
     case CHAOS_TIME_SKIP:
         return (u16)(DAWN - CLOCK) > HOUR + 0x400;
+    case CHAOS_DAY_NIGHT_FLIP:
+        /* Night turns into the next day: never on the final night (the moon) */
+        return !World_Night() || gSave.day < 3;
 #endif
     case CHAOS_NAVI_TIPS:
     case CHAOS_RUDE_NAVI:
@@ -959,11 +975,11 @@ int ChaosWorld_Fire(PlayState* play, Player* link, int effect)
     case CHAOS_ARWING:
         World_SpawnNear(play, link, ACTOR_EN_CLEAR_TAG, ARWING_ATTACK, 400.f, 0, 200.f);
         return 1;
+#endif
     case CHAOS_STALCHILD:
         if (World_ObjectLoaded(play, OBJECT_SKB))
-            World_SpawnAround(play, link, ACTOR_EN_SKB, 0, 3, 120.f, 0.f);
+            World_SpawnAround(play, link, ACTOR_EN_SKB, STALCHILD_RISE, 3, 120.f, 0.f);
         return 1;
-#endif
     case CHAOS_LIKE_LIKE:
         if (World_ObjectLoaded(play, OBJECT_RR))
             World_SpawnNear(play, link, ACTOR_EN_RR, 0, 70.f, 0, 0.f);
@@ -982,7 +998,29 @@ int ChaosWorld_Fire(PlayState* play, Player* link, int effect)
         gSaveContext.skyboxTime = gSave.dayTime;
         sWorld.lastClock = gSave.dayTime;
         return 1;
+    case CHAOS_TIME_SKIP:
+        gSave.dayTime += HOUR;
+        gSaveContext.skyboxTime = gSave.dayTime;
+        sWorld.lastClock = gSave.dayTime;
+        PlaySound(SFX_CHIME);
+        return 1;
 #else
+    case CHAOS_DAY_NIGHT_FLIP:
+        /* The clock jumps to just before 18:00, or the next 6:00, and the
+         * game's own night or new day follows a moment later (its title
+         * card, the new day's people), as if Link had waited there */
+        if (World_Night())
+        {
+            if (gSave.day >= 3)
+                return 1;
+            if ((u16)(DAWN - gSave.time) > FLIP_EARLY)
+                gSave.time = DAWN - FLIP_EARLY;
+        }
+        else if ((u16)(DUSK - gSave.time) > FLIP_EARLY)
+            gSave.time = DUSK - FLIP_EARLY;
+        gSaveContext.skyboxTime = gSave.time;
+        sWorld.lastClock = gSave.time;
+        return 1;
     case CHAOS_TIME_SKIP:
         gSave.time += HOUR;
         sWorld.lastClock = gSave.time;

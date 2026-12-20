@@ -24,7 +24,6 @@ static struct
     /* Helicopter and Tornado */
     s16     spin;
     f32     lift;
-    u8      takeOff;
     u8      tornado;
     /* Jetpack */
     u8      holdA;
@@ -74,9 +73,9 @@ static void Moves_Pinball(PlayState* play, Player* link)
         sMoves.pinballWait--;
         return;
     }
-    for (Actor* a = Fun_Enemies(play); a; a = a->next)
+    for (Actor* a = Pack_Enemies(play); a; a = a->next)
     {
-        if (!Fun_LiveEnemy(a) || !a->draw)
+        if (!Pack_LiveEnemy(a) || !a->draw)
             continue;
         if (Math_Vec3f_DistXZ(&a->world.pos, &link->actor.world.pos) > 50.f || fabsf(a->world.pos.y - link->actor.world.pos.y) > 60.f)
             continue;
@@ -86,11 +85,11 @@ static void Moves_Pinball(PlayState* play, Player* link)
         link->actor.velocity.y = 6.f;
         link->invincibilityTimer = -8;
         ChaosLink_SafeFall();
-        sMoves.score += 100 * (1 + Fun_Rand(5));
+        sMoves.score += 100 * (1 + Pack_Rand(5));
         PlaySound(SFX_BOUND);
         pos = a->focus.pos;
         pos.y += 10.f;
-        Fun_FloatText(&pos, "+100", 0xffe040ff, 0);
+        Pack_FloatText(&pos, "+100", 0xffe040ff, 0);
         sMoves.pinballWait = 10;
         return;
     }
@@ -103,7 +102,7 @@ static void Moves_Jetpack(PlayState* play, Player* link)
     Vec3f vel;
 
     input = &play->state.input[0];
-    if (gFunEv.ground)
+    if (gPackEv.ground)
     {
         if (sMoves.fuel < JETPACK_FUEL)
             sMoves.fuel++;
@@ -131,11 +130,11 @@ static void Moves_Jetpack(PlayState* play, Player* link)
         pos.y += 25.f;
         pos.x -= Math_SinS(link->actor.shape.rot.y) * 10.f;
         pos.z -= Math_CosS(link->actor.shape.rot.y) * 10.f;
-        vel.x = Fun_RandF(-0.5f, 0.5f);
+        vel.x = Pack_RandF(-0.5f, 0.5f);
         vel.y = -3.f;
-        vel.z = Fun_RandF(-0.5f, 0.5f);
-        Fun_Particle(&pos, &vel, PART_SMOKE, 15, 0xd0d0d0c0);
-        Fun_Particle(&pos, &vel, PART_STAR, 6, 0xffa020ff);
+        vel.z = Pack_RandF(-0.5f, 0.5f);
+        Pack_Particle(&pos, &vel, PART_SMOKE, 15, 0xd0d0d0c0);
+        Pack_Particle(&pos, &vel, PART_STAR, 6, 0xffa020ff);
     }
 }
 
@@ -144,7 +143,7 @@ static void Moves_Bubble(Player* link)
     if (link->stateFlags1 & (P1_NOT_FREE | P1_WATER))
         return;
     ChaosLink_SafeFall();
-    if (gFunEv.ground)
+    if (gPackEv.ground)
         return;
     /* Floats down slowly, and bounces off walls */
     if (link->actor.velocity.y < -1.2f)
@@ -161,17 +160,17 @@ static void Moves_Rubber(Player* link)
 {
     if (link->stateFlags1 & (P1_NOT_FREE | P1_WATER))
         return;
-    if (!gFunEv.ground)
+    if (!gPackEv.ground)
     {
         ChaosLink_SafeFall();
         return;
     }
-    if (!gFunEv.landed)
+    if (!gPackEv.landed)
         return;
     /* Back up, a little less high each time */
-    if (gFunEv.drop > 80.f)
+    if (gPackEv.drop > 80.f)
     {
-        f32 up = sqrtf(gFunEv.drop * 1.4f);
+        f32 up = sqrtf(gPackEv.drop * 1.4f);
         if (up > 20.f)
             up = 20.f;
         link->actor.velocity.y = up;
@@ -192,7 +191,7 @@ static void Moves_Slide(Player* link)
     f32 speed;
 
     poly = link->actor.floorPoly;
-    if (!poly || !Fun_Standing(link))
+    if (!poly || !Pack_Standing(link))
         return;
     ny = poly->normal.y * (1.f / 32767.f);
     if (ny >= 0.97f || ny < 0.4f)
@@ -211,7 +210,7 @@ static void Moves_Footsteps(PlayState* play, Player* link)
 {
     f32 d;
 
-    if (!Fun_Standing(link))
+    if (!Pack_Standing(link))
     {
         sMoves.lastPos = link->actor.world.pos;
         return;
@@ -236,13 +235,13 @@ static void Moves_Confetti(Player* link)
     for (int i = 0; i < 2; ++i)
     {
         pos = link->actor.world.pos;
-        pos.x += Fun_RandF(-280.f, 280.f);
-        pos.y += Fun_RandF(120.f, 220.f);
-        pos.z += Fun_RandF(-280.f, 280.f);
-        vel.x = Fun_RandF(-0.5f, 0.5f);
+        pos.x += Pack_RandF(-280.f, 280.f);
+        pos.y += Pack_RandF(120.f, 220.f);
+        pos.z += Pack_RandF(-280.f, 280.f);
+        vel.x = Pack_RandF(-0.5f, 0.5f);
         vel.y = -1.f;
-        vel.z = Fun_RandF(-0.5f, 0.5f);
-        Fun_Particle(&pos, &vel, PART_CONFETTI, 90, kFunColors[Fun_Rand(7)]);
+        vel.z = Pack_RandF(-0.5f, 0.5f);
+        Pack_Particle(&pos, &vel, PART_CONFETTI, 90, kPackColors[Pack_Rand(7)]);
     }
 }
 
@@ -254,13 +253,13 @@ static void Moves_Bubbles(Player* link)
     if (gChaosState.ticks % 3)
         return;
     pos = link->actor.world.pos;
-    pos.x += Fun_RandF(-120.f, 120.f);
-    pos.y += Fun_RandF(0.f, 40.f);
-    pos.z += Fun_RandF(-120.f, 120.f);
-    vel.x = Fun_RandF(-0.3f, 0.3f);
-    vel.y = Fun_RandF(0.6f, 1.4f);
-    vel.z = Fun_RandF(-0.3f, 0.3f);
-    Fun_Particle(&pos, &vel, PART_BUBBLE, 70, 0xc0e8ffd0);
+    pos.x += Pack_RandF(-120.f, 120.f);
+    pos.y += Pack_RandF(0.f, 40.f);
+    pos.z += Pack_RandF(-120.f, 120.f);
+    vel.x = Pack_RandF(-0.3f, 0.3f);
+    vel.y = Pack_RandF(0.6f, 1.4f);
+    vel.z = Pack_RandF(-0.3f, 0.3f);
+    Pack_Particle(&pos, &vel, PART_BUBBLE, 70, 0xc0e8ffd0);
 }
 
 void FunMoves_Update(PlayState* play, Player* link)
@@ -275,11 +274,11 @@ void FunMoves_Update(PlayState* play, Player* link)
     if (sMoves.hitStopWait)
         sMoves.hitStopWait--;
 
-    if (Fun_Running(CHAOS_PINBALL))
+    if (Pack_Running(CHAOS_PINBALL))
         Moves_Pinball(play, link);
 
     /* Trampoline Walls: running into a wall bounces him back */
-    if (Fun_Running(CHAOS_TRAMPOLINE_WALLS) && (link->actor.bgCheckFlags & BGCHECKFLAG_WALL) && !sMoves.wallWait
+    if (Pack_Running(CHAOS_TRAMPOLINE_WALLS) && (link->actor.bgCheckFlags & BGCHECKFLAG_WALL) && !sMoves.wallWait
         && LINK_SPEED(link) > 3.f && !(link->stateFlags1 & (P1_NOT_FREE | P1_WATER)))
     {
         ChaosLink_Fling(link->actor.wallYaw, 15.f, 10);
@@ -289,39 +288,37 @@ void FunMoves_Update(PlayState* play, Player* link)
         sMoves.wallWait = 12;
     }
 
-    /* Helicopter: up off the ground while charging (drawn), and off for real at the spin */
-    if (Fun_Running(CHAOS_HELICOPTER))
+    /* Helicopter: charging lifts him off the ground for real, spinning (the
+     * game is told he still stands, so the charge goes on); letting go sends
+     * him up */
+    if (Pack_Running(CHAOS_HELICOPTER))
     {
-        if ((link->stateFlags1 & P1_CHARGING) && !(link->stateFlags1 & P1_WATER))
+        if ((link->stateFlags1 & P1_CHARGING) && !(link->stateFlags1 & P1_WATER) && link->actor.floorHeight > BGCHECK_Y_MIN)
         {
             if (sMoves.lift < 60.f)
-                sMoves.lift += 3.f;
+                sMoves.lift += 2.f;
             sMoves.spin += 0x2000;
+            link->actor.world.pos.y = link->actor.floorHeight + sMoves.lift;
+            link->actor.velocity.y = 0.f;
+            link->actor.bgCheckFlags |= BGCHECKFLAG_GROUND;
+            ChaosLink_SafeFall();
             if ((gChaosState.ticks & 3) == 0)
                 PlaySound(SFX_SWING);
         }
         else
         {
-            /* Let go: the spin that follows (within a few frames) takes off */
             if (sMoves.lift > 20.f)
-                sMoves.takeOff = 5;
-            sMoves.lift = 0.f;
-            if (sMoves.takeOff)
             {
-                sMoves.takeOff--;
-                if (gFunEv.spin)
-                {
-                    link->actor.velocity.y = 10.f;
-                    ChaosLink_SafeFall();
-                    sMoves.tornado = FPS;
-                    sMoves.takeOff = 0;
-                }
+                link->actor.velocity.y = 10.f;
+                ChaosLink_SafeFall();
+                sMoves.tornado = FPS;
             }
+            sMoves.lift = 0.f;
         }
     }
 
     /* Tornado: every spin attack whirls him up */
-    if (Fun_Running(CHAOS_TORNADO) && gFunEv.spin && !(link->stateFlags1 & (P1_NOT_FREE | P1_WATER)))
+    if (Pack_Running(CHAOS_TORNADO) && gPackEv.spin && !(link->stateFlags1 & (P1_NOT_FREE | P1_WATER)))
     {
         link->actor.velocity.y = 14.f;
         ChaosLink_SafeFall();
@@ -333,50 +330,50 @@ void FunMoves_Update(PlayState* play, Player* link)
         sMoves.spin += 0x2400;
     }
 
-    if (Fun_Running(CHAOS_JETPACK))
+    if (Pack_Running(CHAOS_JETPACK))
         Moves_Jetpack(play, link);
     else
         sMoves.thrusting = 0;
-    if (Fun_Running(CHAOS_BUBBLE_LINK))
+    if (Pack_Running(CHAOS_BUBBLE_LINK))
         Moves_Bubble(link);
-    if (Fun_Running(CHAOS_RUBBER_LINK))
+    if (Pack_Running(CHAOS_RUBBER_LINK))
         Moves_Rubber(link);
-    if (Fun_Running(CHAOS_SLIP_N_SLIDE))
+    if (Pack_Running(CHAOS_SLIP_N_SLIDE))
         Moves_Slide(link);
-    if (Fun_Running(CHAOS_GIANT_FOOTSTEPS))
+    if (Pack_Running(CHAOS_GIANT_FOOTSTEPS))
         Moves_Footsteps(play, link);
-    if (Fun_Running(CHAOS_CONFETTI_RAIN))
+    if (Pack_Running(CHAOS_CONFETTI_RAIN))
         Moves_Confetti(link);
-    if (Fun_Running(CHAOS_BUBBLES))
+    if (Pack_Running(CHAOS_BUBBLES))
         Moves_Bubbles(link);
 
     /* Kill Cam: slow motion, the camera on the enemy */
-    if (Fun_Running(CHAOS_KILL_CAM))
+    if (Pack_Running(CHAOS_KILL_CAM))
     {
-        if (gFunEv.kills && !sMoves.killCam)
+        if (gPackEv.kills && !sMoves.killCam)
         {
             sMoves.killCam = KILL_CAM_FRAMES;
-            sMoves.killPos = gFunEv.killPos[0];
+            sMoves.killPos = gPackEv.killPos[0];
             PlaySound(SFX_ZOOM);
         }
         if (sMoves.killCam)
         {
             sMoves.killCam--;
             if (sMoves.killCam & 1)
-                Fun_FreezeAll(play, 2, 1);
+                Pack_FreezeAll(play, 2, 1);
         }
     }
 
     /* Hit Stop: everything stops for a moment, with a flash */
-    if (Fun_Running(CHAOS_HIT_STOP) && (gFunEv.hit || gFunEv.enemyHits) && !sMoves.hitStopWait)
+    if (Pack_Running(CHAOS_HIT_STOP) && (gPackEv.hit || gPackEv.enemyHits) && !sMoves.hitStopWait)
     {
-        Fun_FreezeAll(play, 10, 1);
+        Pack_FreezeAll(play, 10, 1);
         ChaosScreen_Flash(3);
         sMoves.hitStopWait = FPS;
     }
 
     /* Dramatic Zoom */
-    if (Fun_Running(CHAOS_DRAMATIC_ZOOM))
+    if (Pack_Running(CHAOS_DRAMATIC_ZOOM))
     {
         if (sMoves.zoom)
             sMoves.zoom--;
@@ -385,7 +382,7 @@ void FunMoves_Update(PlayState* play, Player* link)
         else
         {
             sMoves.zoom = ZOOM_FRAMES;
-            sMoves.zoomWait = 6 * FPS + Fun_Rand(3 * FPS);
+            sMoves.zoomWait = 6 * FPS + Pack_Rand(3 * FPS);
             PlaySound(SFX_ZOOM);
         }
     }
@@ -406,7 +403,7 @@ void FunMoves_PreDraw(PlayState* play)
     link = GET_PLAYER(play);
     if (!link)
         return;
-    if (!(Fun_Running(CHAOS_KILL_CAM) && sMoves.killCam) && !(Fun_Running(CHAOS_DRAMATIC_ZOOM) && sMoves.zoom))
+    if (!(Pack_Running(CHAOS_KILL_CAM) && sMoves.killCam) && !(Pack_Running(CHAOS_DRAMATIC_ZOOM) && sMoves.zoom))
         return;
 
     view = &play->view;
@@ -415,7 +412,7 @@ void FunMoves_PreDraw(PlayState* play)
     sMoves.fovy = view->fovy;
     sMoves.viewSaved = 1;
 
-    if (Fun_Running(CHAOS_DRAMATIC_ZOOM) && sMoves.zoom)
+    if (Pack_Running(CHAOS_DRAMATIC_ZOOM) && sMoves.zoom)
     {
         /* Right in front of his face */
         face = link->actor.focus.pos;
@@ -451,17 +448,12 @@ void FunMoves_PostDraw(PlayState* play)
 
 int FunMoves_WantsLink(void)
 {
-    return (Fun_Running(CHAOS_HELICOPTER) && sMoves.lift > 0.f) || sMoves.tornado;
+    return (Pack_Running(CHAOS_HELICOPTER) && sMoves.lift > 0.f) || sMoves.tornado;
 }
 
 void FunMoves_LinkMatrix(Actor* link, PlayState* play)
 {
-    if (Fun_Running(CHAOS_HELICOPTER) && sMoves.lift > 0.f)
-    {
-        Matrix_Translate(0.f, sMoves.lift / (link->scale.y ? link->scale.y : 0.01f), 0.f, MTXMODE_APPLY);
-        Matrix_RotateYF(sMoves.spin * (M_PI / 0x8000), MTXMODE_APPLY);
-    }
-    else if (sMoves.tornado)
+    if ((Pack_Running(CHAOS_HELICOPTER) && sMoves.lift > 0.f) || sMoves.tornado)
         Matrix_RotateYF(sMoves.spin * (M_PI / 0x8000), MTXMODE_APPLY);
 }
 
@@ -482,7 +474,7 @@ void FunMoves_DrawHud(PlayState* play, Gfx** dl)
         return;
 
     /* Speed Lines: streaks from the edges toward the middle */
-    if (Fun_Running(CHAOS_SPEED_LINES))
+    if (Pack_Running(CHAOS_SPEED_LINES))
     {
         speed = LINK_SPEED(link);
         if (speed < 0.f)
@@ -492,24 +484,24 @@ void FunMoves_DrawHud(PlayState* play, Gfx** dl)
             for (int i = 0; i < 18; ++i)
             {
                 a = (s16)Rand_Next();
-                r = 110 + Fun_Rand(30);
-                n = 3 + Fun_Rand(4);
+                r = 110 + Pack_Rand(30);
+                n = 3 + Pack_Rand(4);
                 for (int k = 0; k < n; ++k)
                 {
                     x = 160.f + Math_SinS(a) * (r + k * 7) * 1.4f;
                     y = 120.f + Math_CosS(a) * (r + k * 7);
-                    Fun_Rect(dl, (int)x, (int)y, (int)x + 2, (int)y + 2, 0xffffffb0);
+                    Pack_Rect(dl, (int)x, (int)y, (int)x + 2, (int)y + 2, 0xffffffb0);
                 }
             }
         }
     }
 
     /* Bubble Link: the bubble around him */
-    if (Fun_Running(CHAOS_BUBBLE_LINK))
+    if (Pack_Running(CHAOS_BUBBLE_LINK))
     {
         Vec3f mid = link->actor.world.pos;
         mid.y += (link->actor.focus.pos.y - link->actor.world.pos.y) * 0.55f;
-        if (Fun_Project(play, &mid, &x, &y, &w))
+        if (Pack_Project(play, &mid, &x, &y, &w))
         {
             r = (int)(4200.f / w);
             if (r > 4 && r < 160)
@@ -520,22 +512,22 @@ void FunMoves_DrawHud(PlayState* play, Gfx** dl)
                     a = (s16)(i * 0x800 + gChaosState.ticks * 0x80);
                     n = (int)x + (int)(Math_SinS(a) * r);
                     w = y + Math_CosS(a) * r;
-                    Fun_Rect(dl, n - 1, (int)w - 1, n + 2, (int)w + 2, 0xa0e0ffc0);
+                    Pack_Rect(dl, n - 1, (int)w - 1, n + 2, (int)w + 2, 0xa0e0ffc0);
                 }
-                Fun_Rect(dl, (int)x - r / 2, (int)y - r / 2, (int)x - r / 2 + 4, (int)y - r / 2 + 4, 0xffffffd0);
+                Pack_Rect(dl, (int)x - r / 2, (int)y - r / 2, (int)x - r / 2 + 4, (int)y - r / 2 + 4, 0xffffffd0);
             }
         }
     }
 
     /* Jetpack: its fuel */
-    if (Fun_Running(CHAOS_JETPACK) && (sMoves.thrusting || sMoves.fuel < JETPACK_FUEL))
+    if (Pack_Running(CHAOS_JETPACK) && (sMoves.thrusting || sMoves.fuel < JETPACK_FUEL))
     {
-        Fun_Box(dl, 120, 214, 200, 222, 0x000000a0, 0xffffffff);
-        Fun_Rect(dl, 121, 215, 121 + 78 * sMoves.fuel / JETPACK_FUEL, 221, sMoves.fuel < FPS / 2 ? 0xff4040ff : 0xffa020ff);
+        Pack_Box(dl, 120, 214, 200, 222, 0x000000a0, 0xffffffff);
+        Pack_Rect(dl, 121, 215, 121 + 78 * sMoves.fuel / JETPACK_FUEL, 221, sMoves.fuel < FPS / 2 ? 0xff4040ff : 0xffa020ff);
     }
 
     /* Pinball: the score */
-    if (Fun_Running(CHAOS_PINBALL) && sMoves.score)
+    if (Pack_Running(CHAOS_PINBALL) && sMoves.score)
     {
         n = 0;
         buf[n++] = 'S'; buf[n++] = 'C'; buf[n++] = 'O'; buf[n++] = 'R'; buf[n++] = 'E'; buf[n++] = ' ';
@@ -553,7 +545,7 @@ void FunMoves_DrawHud(PlayState* play, Gfx** dl)
                 buf[n++] = digits[--d];
         }
         buf[n] = 0;
-        Fun_TextBig(dl, 160 - Fun_TextWidth(buf), 196, buf, 0xff60e0ff, 2);
+        Pack_TextBig(dl, 160 - Pack_TextWidth(buf), 196, buf, 0xff60e0ff, 2);
     }
 }
 
@@ -566,7 +558,7 @@ int FunMoves_CanPick(PlayState* play, int effect)
     {
     case CHAOS_PINBALL:
     case CHAOS_KILL_CAM:
-        return Fun_EnemyCount(play) > 0;
+        return Pack_EnemyCount(play) > 0;
     }
     return 1;
 }

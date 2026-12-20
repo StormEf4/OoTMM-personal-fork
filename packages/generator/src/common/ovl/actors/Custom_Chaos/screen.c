@@ -93,6 +93,9 @@ static struct
     u8          quakeOn;
     u16         tremorLeft;
     u8          tremorCount;
+#if defined(GAME_OOT)
+    u16*        lastFrame;      /* The frame buffer drawn last frame (I Need Glasses, Motion Blur) */
+#endif
 
     /* Over the picture */
     u8          flashLeft;
@@ -965,10 +968,62 @@ void ChaosScreen_Flash(u8 frames)
     sScr.flashLeft = sScr.flashTotal = frames;
 }
 
+#if defined(GAME_OOT)
+/*
+ * I Need Glasses and Motion Blur (Custom_Chaos_Meme) in Ocarina of Time,
+ * which has no motion blur of its own: the last frame, still in the other
+ * frame buffer, is laid over this one, see-through, before the HUD is drawn
+ * (Majora's Mask's blur does the same; upstream's Form_Transform_Fx too)
+ */
+#define BLUR_ALPHA      180             /* The last frame's share, as MM's Play_EnableMotionBlur(180) */
+
+static void Chaos_Blur(PlayState* play, Gfx** dlp)
+{
+    u16* cur;
+    u16* last;
+    Gfx* dl;
+
+    cur = play->state.gfxCtx->curFrameBuffer;
+    last = sScr.lastFrame;
+    sScr.lastFrame = cur;
+    if (!ChaosFx_Running(CHAOS_NEED_GLASSES) && !ChaosFx_Running(CHAOS_MOTION_BLUR))
+        return;
+    if (!cur || !last || last == cur)
+        return;
+
+    dl = *dlp;
+    gDPPipeSync(dl++);
+    gDPSetOtherMode(dl++,
+        G_AD_NOISE | G_CD_NOISE | G_CK_NONE | G_TC_FILT | G_TF_POINT | G_TT_NONE | G_TL_TILE |
+        G_TD_CLAMP | G_TP_NONE | G_CYC_1CYCLE | G_PM_NPRIMITIVE,
+        G_AC_NONE | G_ZS_PRIM | G_RM_CLD_SURF | G_RM_CLD_SURF2);
+    gDPSetEnvColor(dl++, 255, 255, 255, BLUR_ALPHA);
+    gDPSetCombineLERP(dl++, TEXEL0, 0, ENVIRONMENT, 0, 0, 0, 0, ENVIRONMENT,
+                            TEXEL0, 0, ENVIRONMENT, 0, 0, 0, 0, ENVIRONMENT);
+    gDPSetColorImage(dl++, G_IM_FMT_RGBA, G_IM_SIZ_16b, SCREEN_W, cur);
+    gDPSetScissor(dl++, G_SC_NON_INTERLACE, 0, 0, SCREEN_W, SCREEN_H);
+    /* Six lines at a time: 3,840 bytes of the 4 KB texture memory */
+    for (int y = 0; y < SCREEN_H; y += 6)
+    {
+        gDPLoadTextureTile(dl++, last, G_IM_FMT_RGBA, G_IM_SIZ_16b, SCREEN_W, SCREEN_H, 0, y, SCREEN_W - 1, y + 5,
+            0, G_TX_CLAMP, G_TX_CLAMP, 0, 0, 0, 0);
+        gSPTextureRectangle(dl++, 0, y << 2, SCREEN_W << 2, (y + 6) << 2, G_TX_RENDERTILE, 0, y << 5, 1 << 10, 1 << 10);
+    }
+    gDPPipeSync(dl++);
+    *dlp = dl;
+    /* What is drawn after it expects the 2D setup */
+    Draw_Init2D(dlp);
+}
+#endif
+
 /* Under the HUD and the chaos bar (Chaos_DrawHud) */
 void ChaosScreen_PreDraw(PlayState* play, Gfx** dl)
 {
     ChaosSlot* slot;
+
+#if defined(GAME_OOT)
+    Chaos_Blur(play, dl);
+#endif
 
     if (ChaosFx_Running(CHAOS_NO_HUD))
         Chaos_HideHud(play);
@@ -1230,7 +1285,6 @@ void ChaosScreen_Update(PlayState* play, Player* link)
         if (!(gChaosState.ticks % (2 * FPS)))
             PlaySound(SFX_EARTHQUAKE);
     }
-#if defined(GAME_MM)
     else if (ChaosFx_Running(CHAOS_MOON_TREMORS))
     {
         /* Like the last hours: a strong shake now and then, and the moon's roar */
@@ -1245,5 +1299,4 @@ void ChaosScreen_Update(PlayState* play, Player* link)
             sScr.tremorLeft = 5 * FPS + ChaosFx_Rand(4 * FPS);
         }
     }
-#endif
 }

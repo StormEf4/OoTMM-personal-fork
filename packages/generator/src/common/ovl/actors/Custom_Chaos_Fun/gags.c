@@ -174,7 +174,7 @@ static const u32 kChatColors[] = { 0xff6060ff, 0x60c0ffff, 0x80ff80ff, 0xffc040f
  */
 static const char* Gags_Pick(const char* const* list, int count)
 {
-    return list[Fun_Rand(count)];
+    return list[Pack_Rand(count)];
 }
 
 static void Gags_Toast(int ach)
@@ -212,7 +212,7 @@ static void Gags_ChatAdd(const char* msg)
 
     for (i = 0; i < CHAT_LINES - 1; ++i)
         sGags.chat[i] = sGags.chat[i + 1];
-    name = kChatNames[Fun_Rand(ARRAY_COUNT(kChatNames))];
+    name = kChatNames[Pack_Rand(ARRAY_COUNT(kChatNames))];
     n = 0;
     for (i = 0; name[i] && n < CHAT_LEN - 2; ++i)
         sGags.chat[CHAT_LINES - 1].text[n++] = name[i];
@@ -221,7 +221,7 @@ static void Gags_ChatAdd(const char* msg)
     for (i = 0; msg[i] && n < CHAT_LEN; ++i)
         sGags.chat[CHAT_LINES - 1].text[n++] = msg[i];
     sGags.chat[CHAT_LINES - 1].text[n] = 0;
-    sGags.chat[CHAT_LINES - 1].color = Fun_Rand(ARRAY_COUNT(kChatColors));
+    sGags.chat[CHAT_LINES - 1].color = Pack_Rand(ARRAY_COUNT(kChatColors));
 }
 
 static void Gags_Emoji(int face)
@@ -295,13 +295,13 @@ static void Gags_Scramble(u8* word, int len)
     {
         for (int i = len - 2; i > 1; --i)
         {
-            j = 1 + Fun_Rand(i);
+            j = 1 + Pack_Rand(i);
             t = word[i];
             word[i] = word[j];
             word[j] = t;
         }
     }
-    else if (len >= 2 && Fun_Rand(3) == 0)
+    else if (len >= 2 && Pack_Rand(3) == 0)
     {
         t = word[0];
         word[0] = word[1];
@@ -312,9 +312,9 @@ static void Gags_Scramble(u8* word, int len)
     {
         for (int v = 0; v < 5; ++v)
         {
-            if (word[i] == kVowels[v] && Fun_Rand(5) == 0)
+            if (word[i] == kVowels[v] && Pack_Rand(5) == 0)
             {
-                word[i] = kVowels[Fun_Rand(5)];
+                word[i] = kVowels[Pack_Rand(5)];
                 break;
             }
         }
@@ -373,13 +373,13 @@ static void Gags_Text(PlayState* play)
     if (len > MSG_MAX)
         len = MSG_MAX;
 
-    if ((Fun_Running(CHAOS_TRANSLATION_ERROR) || Fun_Running(CHAOS_WINGDINGS)) && sGags.garbled < len)
+    if ((Pack_Running(CHAOS_TRANSLATION_ERROR) || Pack_Running(CHAOS_WINGDINGS)) && sGags.garbled < len)
     {
-        Gags_Garble(MSG_BUF(msg), sGags.garbled, len, Fun_Running(CHAOS_WINGDINGS));
+        Gags_Garble(MSG_BUF(msg), sGags.garbled, len, Pack_Running(CHAOS_WINGDINGS));
         sGags.garbled = len;
     }
 
-    if (Fun_Running(CHAOS_SLOW_TALKER))
+    if (Pack_Running(CHAOS_SLOW_TALKER))
     {
         /* One letter every few frames, and no skipping */
         if (MSG_DRAW_POS(msg) + 1 < sGags.slowPos)
@@ -422,12 +422,12 @@ static void Gags_Captcha(PlayState* play, Player* link)
 {
     u16 press;
 
-    Fun_FreezeAll(play, 2, 1);
+    Pack_FreezeAll(play, 2, 1);
     press = Gags_TakeButtons(play);
     if (sGags.gameState != GAME_PLAYING)
     {
         if (++sGags.gameFrames > FPS)
-            Fun_End(CHAOS_CAPTCHA);
+            Pack_End(CHAOS_CAPTCHA);
         return;
     }
     if (!press)
@@ -446,7 +446,7 @@ static void Gags_Captcha(PlayState* play, Player* link)
     }
     /* Wrong: a robot after all */
     PlaySound(SFX_ERROR);
-    Fun_Hurt(play, link, 24, 1);
+    Pack_Hurt(play, link, 24, 1);
     sGags.gameState = GAME_RESULT;
     sGags.gameResult = 0;
     sGags.gameFrames = 0;
@@ -470,23 +470,23 @@ static void Gags_SlotSpin(void)
     int b;
 
     /* The result first: a third three of a kind, a third a pair */
-    kind = Fun_Rand(3);
-    a = Fun_Rand(REEL_MAX);
+    kind = Pack_Rand(3);
+    a = Pack_Rand(REEL_MAX);
     if (kind == 0)
         sGags.reels[0] = sGags.reels[1] = sGags.reels[2] = a;
     else if (kind == 1)
     {
-        b = (a + 1 + Fun_Rand(REEL_MAX - 1)) % REEL_MAX;
+        b = (a + 1 + Pack_Rand(REEL_MAX - 1)) % REEL_MAX;
         sGags.reels[0] = a;
         sGags.reels[1] = a;
         sGags.reels[2] = b;
         /* The odd one out anywhere */
-        if (Fun_Rand(3) == 0)
+        if (Pack_Rand(3) == 0)
         {
             sGags.reels[0] = b;
             sGags.reels[2] = a;
         }
-        else if (Fun_Rand(2) == 0)
+        else if (Pack_Rand(2) == 0)
         {
             sGags.reels[1] = b;
             sGags.reels[2] = a;
@@ -495,8 +495,8 @@ static void Gags_SlotSpin(void)
     else
     {
         sGags.reels[0] = a;
-        sGags.reels[1] = (a + 1 + Fun_Rand(2)) % REEL_MAX;
-        sGags.reels[2] = (a + 3 + Fun_Rand(2)) % REEL_MAX;
+        sGags.reels[1] = (a + 1 + Pack_Rand(2)) % REEL_MAX;
+        sGags.reels[2] = (a + 3 + Pack_Rand(2)) % REEL_MAX;
     }
 }
 
@@ -511,17 +511,17 @@ static void Gags_SlotPrize(PlayState* play, Player* link)
             PlaySound(SFX_FIVE);
             break;
         case REEL_HEART:
-            Fun_Heal(gSave.info.playerData.healthCapacity);
+            Pack_Heal(gSave.info.playerData.healthCapacity);
             break;
         case REEL_BOMB:
-            Fun_Explode(play, &link->actor.world.pos);
+            Pack_Explode(play, &link->actor.world.pos);
             break;
         case REEL_SKULL:
-            Fun_Hurt(play, link, 32, 1);
+            Pack_Hurt(play, link, 32, 1);
             break;
         case REEL_STAR:
             AddRupees(100);
-            Fun_Confetti(&link->actor.focus.pos, 40, 6.f);
+            Pack_Confetti(&link->actor.focus.pos, 40, 6.f);
             PlaySound(SFX_FIVE);
             break;
         }
@@ -544,7 +544,7 @@ static void Gags_SlotPrize(PlayState* play, Player* link)
 
 static void Gags_SlotMachine(PlayState* play, Player* link)
 {
-    Fun_FreezeAll(play, 2, 1);
+    Pack_FreezeAll(play, 2, 1);
     Gags_TakeButtons(play);
     sGags.gameFrames++;
     for (int i = 0; i < 3; ++i)
@@ -558,27 +558,27 @@ static void Gags_SlotMachine(PlayState* play, Player* link)
         sGags.gameState = GAME_RESULT;
     }
     if (sGags.gameFrames >= REEL_STOP(2) + 2 * FPS)
-        Fun_End(CHAOS_SLOT_MACHINE);
+        Pack_End(CHAOS_SLOT_MACHINE);
 }
 
 static void Gags_CoinFlip(PlayState* play, Player* link)
 {
-    Fun_FreezeAll(play, 2, 1);
+    Pack_FreezeAll(play, 2, 1);
     Gags_TakeButtons(play);
     sGags.gameFrames++;
     if (sGags.gameState == GAME_PLAYING && sGags.gameFrames >= FPS * 3 / 2)
     {
         sGags.gameState = GAME_RESULT;
         if (sGags.gameResult)
-            Fun_Heal(32);
+            Pack_Heal(32);
         else
         {
             PlaySound(SFX_ERROR);
-            Fun_Hurt(play, link, 16, 0);
+            Pack_Hurt(play, link, 16, 0);
         }
     }
     if (sGags.gameFrames >= FPS * 3)
-        Fun_End(CHAOS_COIN_FLIP);
+        Pack_End(CHAOS_COIN_FLIP);
 }
 
 static void Gags_AreYouSure(PlayState* play, Player* link)
@@ -590,7 +590,7 @@ static void Gags_AreYouSure(PlayState* play, Player* link)
     {
         if (sGags.sureWait)
             sGags.sureWait--;
-        else if (Fun_Free(link) && !Message_GetState(&play->msgCtx))
+        else if (Pack_Free(link) && !Message_GetState(&play->msgCtx))
         {
             sGags.sureOpen = 1;
             PlaySound(SFX_POP);
@@ -604,7 +604,7 @@ static void Gags_AreYouSure(PlayState* play, Player* link)
     {
         PlaySound((press & A_BUTTON) ? SFX_DECIDE : SFX_CURSOR);
         sGags.sureOpen = 0;
-        sGags.sureWait = 4 * FPS + Fun_Rand(2 * FPS);
+        sGags.sureWait = 4 * FPS + Pack_Rand(2 * FPS);
     }
 }
 
@@ -616,30 +616,30 @@ static void Gags_Events(PlayState* play, Player* link)
     int ach;
 
     /* Achievement Unlocked: something for everything */
-    if (Fun_Running(CHAOS_ACHIEVEMENTS))
+    if (Pack_Running(CHAOS_ACHIEVEMENTS))
     {
         ach = -1;
-        if (gFunEv.hit)
+        if (gPackEv.hit)
             ach = ACH_HURT;
-        else if (gFunEv.kills)
+        else if (gPackEv.kills)
             ach = ACH_KILL;
-        else if (gFunEv.spin)
+        else if (gPackEv.spin)
             ach = ACH_SPIN;
-        else if (gFunEv.swung)
+        else if (gPackEv.swung)
             ach = ACH_SWING;
-        else if (gFunEv.rolled)
+        else if (gPackEv.rolled)
             ach = ACH_ROLL;
-        else if (gFunEv.jumped)
+        else if (gPackEv.jumped)
             ach = ACH_JUMP;
-        else if (gFunEv.landed && gFunEv.airFrames > 4)
+        else if (gPackEv.landed && gPackEv.airFrames > 4)
             ach = ACH_LAND;
-        else if (gFunEv.rupees)
+        else if (gPackEv.rupees)
             ach = ACH_RUPEES;
-        else if (gFunEv.room)
+        else if (gPackEv.room)
             ach = ACH_DOOR;
-        else if (gFunEv.talked)
+        else if (gPackEv.talked)
             ach = ACH_TALK;
-        else if (gFunEv.used)
+        else if (gPackEv.used)
             ach = ACH_BUTTON;
         if (LINK_SPEED(link) > 2.f)
         {
@@ -659,7 +659,7 @@ static void Gags_Events(PlayState* play, Player* link)
             if (sGags.stillFrames == 3 * FPS && ach < 0)
                 ach = ACH_STILL;
             if (sGags.stillFrames == 6 * FPS && ach < 0)
-                ach = Fun_Rand(2) ? ACH_BREATHE : ACH_EXIST;
+                ach = Pack_Rand(2) ? ACH_BREATHE : ACH_EXIST;
         }
         if (ach >= 0)
         {
@@ -668,81 +668,81 @@ static void Gags_Events(PlayState* play, Player* link)
         }
     }
 
-    if (Fun_Running(CHAOS_COMMENTATOR))
+    if (Pack_Running(CHAOS_COMMENTATOR))
     {
-        if (gFunEv.kills)
+        if (gPackEv.kills)
             Gags_Caption(kCommentKill, ARRAY_COUNT(kCommentKill));
-        else if (gFunEv.hit)
+        else if (gPackEv.hit)
             Gags_Caption(kCommentHit, ARRAY_COUNT(kCommentHit));
-        else if (gFunEv.landed && gFunEv.drop > 80.f)
+        else if (gPackEv.landed && gPackEv.drop > 80.f)
             Gags_Caption(kCommentLand, ARRAY_COUNT(kCommentLand));
-        else if (gFunEv.rolled)
+        else if (gPackEv.rolled)
             Gags_Caption(kCommentRoll, ARRAY_COUNT(kCommentRoll));
-        else if (gFunEv.swung && Fun_Rand(2))
+        else if (gPackEv.swung && Pack_Rand(2))
             Gags_Caption(kCommentSwing, ARRAY_COUNT(kCommentSwing));
     }
 
-    if (Fun_Running(CHAOS_DAMAGE_NUMBERS))
+    if (Pack_Running(CHAOS_DAMAGE_NUMBERS))
     {
         char buf[16];
         Vec3f pos;
 
-        for (int i = 0; i < gFunEv.enemyHits; ++i)
+        for (int i = 0; i < gPackEv.enemyHits; ++i)
         {
-            pos = gFunEv.hitEnemy[i]->focus.pos;
+            pos = gPackEv.hitEnemy[i]->focus.pos;
             pos.y += 10.f;
-            if (Fun_Rand(5) == 0)
-                Fun_FloatText(&pos, "CRIT!", 0xff4040ff, 1);
+            if (Pack_Rand(5) == 0)
+                Pack_FloatText(&pos, "CRIT!", 0xff4040ff, 1);
             else
             {
-                Gags_Number(buf, 1000 + (u32)Fun_Rand(999000));
-                Fun_FloatText(&pos, buf, 0xffe040ff, 1);
+                Gags_Number(buf, 1000 + (u32)Pack_Rand(999000));
+                Pack_FloatText(&pos, buf, 0xffe040ff, 1);
             }
         }
-        if (gFunEv.hit)
+        if (gPackEv.hit)
         {
             pos = link->actor.focus.pos;
             pos.y += 10.f;
-            Gags_Number(buf, 100 + (u32)Fun_Rand(99900));
-            Fun_FloatText(&pos, buf, 0xff6060ff, 1);
+            Gags_Number(buf, 100 + (u32)Pack_Rand(99900));
+            Pack_FloatText(&pos, buf, 0xff6060ff, 1);
         }
     }
 
-    if (Fun_Running(CHAOS_FAKE_CHAT))
+    if (Pack_Running(CHAOS_FAKE_CHAT))
     {
-        if (gFunEv.kills)
+        if (gPackEv.kills)
             Gags_ChatAdd(Gags_Pick(kChatKill, ARRAY_COUNT(kChatKill)));
-        else if (gFunEv.hit)
+        else if (gPackEv.hit)
             Gags_ChatAdd(Gags_Pick(kChatHit, ARRAY_COUNT(kChatHit)));
-        else if (gFunEv.landed && gFunEv.drop > 80.f)
+        else if (gPackEv.landed && gPackEv.drop > 80.f)
             Gags_ChatAdd(Gags_Pick(kChatFall, ARRAY_COUNT(kChatFall)));
         if (sGags.chatWait)
             sGags.chatWait--;
         else
         {
             Gags_ChatAdd(Gags_Pick(kChatIdle, ARRAY_COUNT(kChatIdle)));
-            sGags.chatWait = FPS / 2 + Fun_Rand(FPS * 3 / 2);
+            sGags.chatWait = FPS / 2 + Pack_Rand(FPS * 3 / 2);
         }
     }
 
-    if (Fun_Running(CHAOS_EMOJI))
+    if (Pack_Running(CHAOS_EMOJI))
     {
-        if (gFunEv.hit)
+        if (gPackEv.hit)
             Gags_Emoji(0);
-        else if (gFunEv.kills)
+        else if (gPackEv.kills)
             Gags_Emoji(1);
-        else if (gFunEv.landed && gFunEv.drop > 100.f)
+        else if (gPackEv.landed && gPackEv.drop > 100.f)
             Gags_Emoji(2);
     }
 
-    if (Fun_Running(CHAOS_RATE_ROOM))
+    if (Pack_Running(CHAOS_RATE_ROOM))
     {
-        if (gFunEv.room)
+        if (gPackEv.room)
             sGags.rateWait = FPS;
         else if (sGags.rateWait && !--sGags.rateWait)
         {
             sGags.rateLeft = 4 * FPS;
-            sGags.rateStars = 1 + Fun_Rand(5);
+            sGags.rateStars = 1 + Pack_Rand(5);
             PlaySound(SFX_POP);
         }
     }
@@ -764,7 +764,7 @@ static void Gags_Timers(void)
     if (sGags.rateLeft)
         sGags.rateLeft--;
 
-    if (Fun_Running(CHAOS_POPUP_ADS))
+    if (Pack_Running(CHAOS_POPUP_ADS))
     {
         for (int i = 0; i < MAX_ADS; ++i)
         {
@@ -779,10 +779,10 @@ static void Gags_Timers(void)
             {
                 if (!sGags.ads[i].left)
                 {
-                    sGags.ads[i].ad = Fun_Rand(ARRAY_COUNT(kAds));
-                    sGags.ads[i].left = 4 * FPS + Fun_Rand(2 * FPS);
-                    sGags.ads[i].x = 20 + Fun_Rand(150);
-                    sGags.ads[i].y = 30 + Fun_Rand(130);
+                    sGags.ads[i].ad = Pack_Rand(ARRAY_COUNT(kAds));
+                    sGags.ads[i].left = 4 * FPS + Pack_Rand(2 * FPS);
+                    sGags.ads[i].x = 20 + Pack_Rand(150);
+                    sGags.ads[i].y = 30 + Pack_Rand(130);
                     PlaySound(SFX_POP);
                     break;
                 }
@@ -791,13 +791,13 @@ static void Gags_Timers(void)
         }
     }
 
-    if (Fun_Running(CHAOS_MEME_TEXT))
+    if (Pack_Running(CHAOS_MEME_TEXT))
     {
         if (sGags.memeLeft)
             sGags.memeLeft--;
         else
         {
-            sGags.meme = Fun_Rand(ARRAY_COUNT(kMemes));
+            sGags.meme = Pack_Rand(ARRAY_COUNT(kMemes));
             sGags.memeLeft = 5 * FPS;
         }
     }
@@ -813,18 +813,18 @@ void FunGags_Update(PlayState* play, Player* link)
     Gags_Timers();
 
     /* Everything waits under these */
-    if (Fun_Running(CHAOS_LOADING_SCREEN) || Fun_Running(CHAOS_BUFFERING))
+    if (Pack_Running(CHAOS_LOADING_SCREEN) || Pack_Running(CHAOS_BUFFERING))
     {
-        Fun_FreezeAll(play, 2, 1);
+        Pack_FreezeAll(play, 2, 1);
         Gags_TakeButtons(play);
     }
-    if (Fun_Running(CHAOS_CAPTCHA))
+    if (Pack_Running(CHAOS_CAPTCHA))
         Gags_Captcha(play, link);
-    else if (Fun_Running(CHAOS_SLOT_MACHINE))
+    else if (Pack_Running(CHAOS_SLOT_MACHINE))
         Gags_SlotMachine(play, link);
-    else if (Fun_Running(CHAOS_COIN_FLIP))
+    else if (Pack_Running(CHAOS_COIN_FLIP))
         Gags_CoinFlip(play, link);
-    else if (Fun_Running(CHAOS_ARE_YOU_SURE))
+    else if (Pack_Running(CHAOS_ARE_YOU_SURE))
         Gags_AreYouSure(play, link);
 }
 
@@ -837,9 +837,9 @@ static void Gags_DrawButton(Gfx** dl, int x, int y, int b, int state)
     u32 color;
 
     color = (state == 1) ? 0x606060ff : kColors[b];
-    Fun_Circle(dl, x, y, 11, (state == 2) ? 0xffffffff : 0x202020ff);
-    Fun_Circle(dl, x, y, 9, color);
-    Fun_TextCentered(dl, x, y - 6, kButtonNames[b], 0xffffffff);
+    Pack_Circle(dl, x, y, 11, (state == 2) ? 0xffffffff : 0x202020ff);
+    Pack_Circle(dl, x, y, 9, color);
+    Pack_TextCentered(dl, x, y - 6, kButtonNames[b], 0xffffffff);
 }
 
 static void Gags_DrawReel(Gfx** dl, int x, int y, int sym)
@@ -847,30 +847,30 @@ static void Gags_DrawReel(Gfx** dl, int x, int y, int sym)
     switch (sym)
     {
     case REEL_RUPEE:
-        Fun_Rect(dl, x - 5, y - 10, x + 5, y + 10, 0x30d050ff);
-        Fun_Rect(dl, x - 2, y - 7, x + 2, y + 7, 0xa0ffb0ff);
+        Pack_Rect(dl, x - 5, y - 10, x + 5, y + 10, 0x30d050ff);
+        Pack_Rect(dl, x - 2, y - 7, x + 2, y + 7, 0xa0ffb0ff);
         break;
     case REEL_HEART:
-        Fun_Circle(dl, x - 5, y - 3, 6, 0xff3040ff);
-        Fun_Circle(dl, x + 5, y - 3, 6, 0xff3040ff);
+        Pack_Circle(dl, x - 5, y - 3, 6, 0xff3040ff);
+        Pack_Circle(dl, x + 5, y - 3, 6, 0xff3040ff);
         for (int i = 0; i < 10; i += 2)
-            Fun_Rect(dl, x - 10 + i, y + i - 2, x + 10 - i, y + i, 0xff3040ff);
+            Pack_Rect(dl, x - 10 + i, y + i - 2, x + 10 - i, y + i, 0xff3040ff);
         break;
     case REEL_BOMB:
-        Fun_Circle(dl, x, y + 2, 9, 0x2030a0ff);
-        Fun_Rect(dl, x - 1, y - 11, x + 1, y - 6, 0xc0a080ff);
-        Fun_Circle(dl, x, y - 12, 2, 0xffc040ff);
+        Pack_Circle(dl, x, y + 2, 9, 0x2030a0ff);
+        Pack_Rect(dl, x - 1, y - 11, x + 1, y - 6, 0xc0a080ff);
+        Pack_Circle(dl, x, y - 12, 2, 0xffc040ff);
         break;
     case REEL_SKULL:
-        Fun_Circle(dl, x, y - 1, 9, 0xf0f0e0ff);
-        Fun_Circle(dl, x - 4, y - 2, 2, 0x202020ff);
-        Fun_Circle(dl, x + 4, y - 2, 2, 0x202020ff);
-        Fun_Rect(dl, x - 4, y + 6, x + 4, y + 10, 0xf0f0e0ff);
+        Pack_Circle(dl, x, y - 1, 9, 0xf0f0e0ff);
+        Pack_Circle(dl, x - 4, y - 2, 2, 0x202020ff);
+        Pack_Circle(dl, x + 4, y - 2, 2, 0x202020ff);
+        Pack_Rect(dl, x - 4, y + 6, x + 4, y + 10, 0xf0f0e0ff);
         break;
     case REEL_STAR:
-        Fun_Rect(dl, x - 10, y - 2, x + 10, y + 2, 0xffe040ff);
-        Fun_Rect(dl, x - 2, y - 10, x + 2, y + 10, 0xffe040ff);
-        Fun_Circle(dl, x, y, 5, 0xffe040ff);
+        Pack_Rect(dl, x - 10, y - 2, x + 10, y + 2, 0xffe040ff);
+        Pack_Rect(dl, x - 2, y - 10, x + 2, y + 10, 0xffe040ff);
+        Pack_Circle(dl, x, y, 5, 0xffe040ff);
         break;
     }
 }
@@ -883,30 +883,30 @@ static void Gags_DrawGame(PlayState* play, Gfx** dl)
     int sym;
     int spin;
 
-    if (Fun_Running(CHAOS_CAPTCHA))
+    if (Pack_Running(CHAOS_CAPTCHA))
     {
-        Fun_Box(dl, 60, 70, 260, 170, 0xf8f8f8f0, 0x4060c0ff);
-        Fun_Rect(dl, 60, 70, 260, 86, 0x4060c0ff);
-        Fun_TextCentered(dl, 160, 72, "Prove you're not a robot", 0xffffffff);
-        Fun_TextCentered(dl, 160, 92, "Press, in order:", 0x202020ff);
+        Pack_Box(dl, 60, 70, 260, 170, 0xf8f8f8f0, 0x4060c0ff);
+        Pack_Rect(dl, 60, 70, 260, 86, 0x4060c0ff);
+        Pack_TextCentered(dl, 160, 72, "Prove you're not a robot", 0xffffffff);
+        Pack_TextCentered(dl, 160, 92, "Press, in order:", 0x202020ff);
         for (int i = 0; i < 4; ++i)
             Gags_DrawButton(dl, 106 + i * 36, 125, sGags.seq[i], (i < sGags.seqDone) ? 1 : (i == sGags.seqDone) ? 2 : 0);
-        slot = Fun_Slot(CHAOS_CAPTCHA);
+        slot = Pack_Slot(CHAOS_CAPTCHA);
         if (slot && slot->total && sGags.gameState == GAME_PLAYING)
-            Fun_Rect(dl, 70, 160, 70 + 180 * slot->left / slot->total, 164, 0x4060c0ff);
+            Pack_Rect(dl, 70, 160, 70 + 180 * slot->left / slot->total, 164, 0x4060c0ff);
         if (sGags.gameState == GAME_RESULT)
-            Fun_TextCentered(dl, 160, 146, sGags.gameResult ? "Verified. Welcome, human!" : "ROBOT DETECTED", sGags.gameResult ? 0x20a020ff : 0xe02020ff);
+            Pack_TextCentered(dl, 160, 146, sGags.gameResult ? "Verified. Welcome, human!" : "ROBOT DETECTED", sGags.gameResult ? 0x20a020ff : 0xe02020ff);
         return;
     }
 
-    if (Fun_Running(CHAOS_SLOT_MACHINE))
+    if (Pack_Running(CHAOS_SLOT_MACHINE))
     {
-        Fun_Box(dl, 80, 60, 240, 170, 0x801010f0, 0xffd030ff);
-        Fun_TextCentered(dl, 160, 66, "* SLOTS *", 0xffd030ff);
+        Pack_Box(dl, 80, 60, 240, 170, 0x801010f0, 0xffd030ff);
+        Pack_TextCentered(dl, 160, 66, "* SLOTS *", 0xffd030ff);
         for (int i = 0; i < 3; ++i)
         {
             x = 112 + i * 48;
-            Fun_Box(dl, x - 20, 86, x + 20, 136, 0xf8f8f8ff, 0x202020ff);
+            Pack_Box(dl, x - 20, 86, x + 20, 136, 0xf8f8f8ff, 0x202020ff);
             if (sGags.gameFrames < REEL_STOP(i))
             {
                 /* Spinning: the symbols roll by */
@@ -921,69 +921,69 @@ static void Gags_DrawGame(PlayState* play, Gfx** dl)
         {
             static const char* const kResult[] = { "No luck!", "A pair: +5", "JACKPOT!" };
             static const char* const kTriple[] = { "+50 Rupees!", "Full health!", "KABOOM!", "Cursed!", "+100 Rupees!" };
-            Fun_TextCentered(dl, 160, 146, (sGags.gameResult == 2) ? kTriple[sGags.reels[0]] : kResult[sGags.gameResult], 0xffffffff);
+            Pack_TextCentered(dl, 160, 146, (sGags.gameResult == 2) ? kTriple[sGags.reels[0]] : kResult[sGags.gameResult], 0xffffffff);
         }
         return;
     }
 
-    if (Fun_Running(CHAOS_COIN_FLIP))
+    if (Pack_Running(CHAOS_COIN_FLIP))
     {
-        Fun_Box(dl, 110, 70, 210, 170, 0x202040e0, 0xffffffff);
-        Fun_TextCentered(dl, 160, 76, "Heads or tails?", 0xffffffff);
+        Pack_Box(dl, 110, 70, 210, 170, 0x202040e0, 0xffffffff);
+        Pack_TextCentered(dl, 160, 76, "Heads or tails?", 0xffffffff);
         if (sGags.gameState == GAME_PLAYING)
         {
             w = (int)(Math_SinS((s16)(sGags.gameFrames * 0x2800)) * 22.f);
             if (w < 0)
                 w = -w;
-            Fun_Rect(dl, 160 - w - 1, 102, 160 + w + 1, 148, 0xffd030ff);
+            Pack_Rect(dl, 160 - w - 1, 102, 160 + w + 1, 148, 0xffd030ff);
         }
         else
         {
-            Fun_Circle(dl, 160, 125, 22, 0xffd030ff);
-            Fun_Circle(dl, 160, 125, 18, 0xe0b020ff);
-            Fun_TextBig(dl, 153, 114, sGags.gameResult ? "H" : "T", 0xffffffff, 2);
-            Fun_TextCentered(dl, 160, 152, sGags.gameResult ? "Heads! +2 hearts" : "Tails! Ouch.", 0xffffffff);
+            Pack_Circle(dl, 160, 125, 22, 0xffd030ff);
+            Pack_Circle(dl, 160, 125, 18, 0xe0b020ff);
+            Pack_TextBig(dl, 153, 114, sGags.gameResult ? "H" : "T", 0xffffffff, 2);
+            Pack_TextCentered(dl, 160, 152, sGags.gameResult ? "Heads! +2 hearts" : "Tails! Ouch.", 0xffffffff);
         }
         return;
     }
 
-    if (Fun_Running(CHAOS_ARE_YOU_SURE) && sGags.sureOpen)
+    if (Pack_Running(CHAOS_ARE_YOU_SURE) && sGags.sureOpen)
     {
-        Fun_Box(dl, 90, 90, 230, 150, 0xf0f0f0f8, 0x202020ff);
-        Fun_Rect(dl, 90, 90, 230, 104, 0x3050a0ff);
-        Fun_Text(dl, 94, 91, "Confirm", 0xffffffff);
-        Fun_TextCentered(dl, 160, 110, "Are you sure?", 0x202020ff);
-        Fun_TextCentered(dl, 160, 132, "A: Yes    B: No", 0x3050a0ff);
+        Pack_Box(dl, 90, 90, 230, 150, 0xf0f0f0f8, 0x202020ff);
+        Pack_Rect(dl, 90, 90, 230, 104, 0x3050a0ff);
+        Pack_Text(dl, 94, 91, "Confirm", 0xffffffff);
+        Pack_TextCentered(dl, 160, 110, "Are you sure?", 0x202020ff);
+        Pack_TextCentered(dl, 160, 132, "A: Yes    B: No", 0x3050a0ff);
     }
 }
 
 static void Gags_DrawFace(Gfx** dl, int x, int y, int face)
 {
-    Fun_Circle(dl, x, y, 14, 0x202020ff);
-    Fun_Circle(dl, x, y, 13, 0xffd030ff);
+    Pack_Circle(dl, x, y, 14, 0x202020ff);
+    Pack_Circle(dl, x, y, 13, 0xffd030ff);
     switch (face)
     {
     case 0:
         /* Shocked */
-        Fun_Circle(dl, x - 5, y - 4, 2, 0x202020ff);
-        Fun_Circle(dl, x + 5, y - 4, 2, 0x202020ff);
-        Fun_Circle(dl, x, y + 5, 4, 0x202020ff);
+        Pack_Circle(dl, x - 5, y - 4, 2, 0x202020ff);
+        Pack_Circle(dl, x + 5, y - 4, 2, 0x202020ff);
+        Pack_Circle(dl, x, y + 5, 4, 0x202020ff);
         break;
     case 1:
         /* Cool: sunglasses, a grin */
-        Fun_Rect(dl, x - 10, y - 6, x - 1, y - 1, 0x101010ff);
-        Fun_Rect(dl, x + 1, y - 6, x + 10, y - 1, 0x101010ff);
-        Fun_Rect(dl, x - 11, y - 6, x + 11, y - 4, 0x101010ff);
-        Fun_Rect(dl, x - 6, y + 5, x + 6, y + 7, 0x202020ff);
-        Fun_Rect(dl, x + 4, y + 3, x + 7, y + 6, 0x202020ff);
+        Pack_Rect(dl, x - 10, y - 6, x - 1, y - 1, 0x101010ff);
+        Pack_Rect(dl, x + 1, y - 6, x + 10, y - 1, 0x101010ff);
+        Pack_Rect(dl, x - 11, y - 6, x + 11, y - 4, 0x101010ff);
+        Pack_Rect(dl, x - 6, y + 5, x + 6, y + 7, 0x202020ff);
+        Pack_Rect(dl, x + 4, y + 3, x + 7, y + 6, 0x202020ff);
         break;
     case 2:
         /* Crying */
-        Fun_Rect(dl, x - 7, y - 4, x - 2, y - 2, 0x202020ff);
-        Fun_Rect(dl, x + 2, y - 4, x + 7, y - 2, 0x202020ff);
-        Fun_Rect(dl, x - 6, y - 2, x - 3, y + 9, 0x60a0ffff);
-        Fun_Rect(dl, x + 3, y - 2, x + 6, y + 9, 0x60a0ffff);
-        Fun_Rect(dl, x - 4, y + 6, x + 4, y + 8, 0x202020ff);
+        Pack_Rect(dl, x - 7, y - 4, x - 2, y - 2, 0x202020ff);
+        Pack_Rect(dl, x + 2, y - 4, x + 7, y - 2, 0x202020ff);
+        Pack_Rect(dl, x - 6, y - 2, x - 3, y + 9, 0x60a0ffff);
+        Pack_Rect(dl, x + 3, y - 2, x + 6, y + 9, 0x60a0ffff);
+        Pack_Rect(dl, x - 4, y + 6, x + 4, y + 8, 0x202020ff);
         break;
     }
 }
@@ -1009,7 +1009,7 @@ void FunGags_DrawHud(PlayState* play, Gfx** dl)
         return;
 
     /* Censored: a black bar across Link */
-    if (Fun_Running(CHAOS_CENSORED) && Fun_Project(play, &link->actor.world.pos, &x, &y, &w) && Fun_Project(play, &link->actor.focus.pos, &fx, &fy, &w))
+    if (Pack_Running(CHAOS_CENSORED) && Pack_Project(play, &link->actor.world.pos, &x, &y, &w) && Pack_Project(play, &link->actor.focus.pos, &fx, &fy, &w))
     {
         h = (int)(y - fy);
         if (h < 10)
@@ -1018,89 +1018,89 @@ void FunGags_DrawHud(PlayState* play, Gfx** dl)
             h = 160;
         sx = (int)x;
         sy = (int)(y - h * 0.55f);
-        Fun_Rect(dl, sx - h / 2 - 8, sy - h / 5 - 2, sx + h / 2 + 8, sy + h / 5 + 2, 0x000000ff);
+        Pack_Rect(dl, sx - h / 2 - 8, sy - h / 5 - 2, sx + h / 2 + 8, sy + h / 5 + 2, 0x000000ff);
         if (h > 40)
-            Fun_TextCentered(dl, sx, sy - 6, "CENSORED", 0xffffffff);
+            Pack_TextCentered(dl, sx, sy - 6, "CENSORED", 0xffffffff);
     }
 
     /* Emoji Reactions: a face over his head */
-    if (Fun_Running(CHAOS_EMOJI) && sGags.emojiLeft && Fun_Project(play, &link->actor.focus.pos, &x, &y, &w))
+    if (Pack_Running(CHAOS_EMOJI) && sGags.emojiLeft && Pack_Project(play, &link->actor.focus.pos, &x, &y, &w))
         Gags_DrawFace(dl, (int)x, (int)y - 30 - (FPS * 3 / 2 - sGags.emojiLeft), sGags.emoji);
 
     /* Meme Text */
-    if (Fun_Running(CHAOS_MEME_TEXT))
+    if (Pack_Running(CHAOS_MEME_TEXT))
     {
         for (int i = 0; i < 2; ++i)
         {
             const char* line = kMemes[sGags.meme][i];
-            Fun_TextBig(dl, 160 - Fun_TextWidth(line), i ? 196 : 18, line, 0xffffffff, 2);
+            Pack_TextBig(dl, 160 - Pack_TextWidth(line), i ? 196 : 18, line, 0xffffffff, 2);
         }
     }
 
     /* Sports Commentator: a caption at the bottom */
-    if (Fun_Running(CHAOS_COMMENTATOR) && sGags.captionLeft && sGags.caption)
+    if (Pack_Running(CHAOS_COMMENTATOR) && sGags.captionLeft && sGags.caption)
     {
-        n = Fun_TextWidth(sGags.caption);
-        Fun_Rect(dl, 160 - n / 2 - 6, 200, 160 + n / 2 + 6, 216, 0x000000c0);
-        Fun_TextCentered(dl, 160, 202, sGags.caption, 0xffff80ff);
+        n = Pack_TextWidth(sGags.caption);
+        Pack_Rect(dl, 160 - n / 2 - 6, 200, 160 + n / 2 + 6, 216, 0x000000c0);
+        Pack_TextCentered(dl, 160, 202, sGags.caption, 0xffff80ff);
     }
 
     /* Fake Chat, down the left */
-    if (Fun_Running(CHAOS_FAKE_CHAT))
+    if (Pack_Running(CHAOS_FAKE_CHAT))
     {
-        Fun_Rect(dl, 4, 60, 160, 60 + CHAT_LINES * 13 + 4, 0x00000080);
+        Pack_Rect(dl, 4, 60, 160, 60 + CHAT_LINES * 13 + 4, 0x00000080);
         for (int i = 0; i < CHAT_LINES; ++i)
         {
             if (sGags.chat[i].text[0])
-                Fun_Text(dl, 8, 62 + i * 13, sGags.chat[i].text, kChatColors[sGags.chat[i].color]);
+                Pack_Text(dl, 8, 62 + i * 13, sGags.chat[i].text, kChatColors[sGags.chat[i].color]);
         }
     }
 
     /* Pop-Up Ads */
-    if (Fun_Running(CHAOS_POPUP_ADS))
+    if (Pack_Running(CHAOS_POPUP_ADS))
     {
         for (int i = 0; i < MAX_ADS; ++i)
         {
             GagAd* ad = &sGags.ads[i];
             if (!ad->left)
                 continue;
-            Fun_Box(dl, ad->x, ad->y, ad->x + 140, ad->y + 50, 0xfffff0ff, 0x202020ff);
-            Fun_Rect(dl, ad->x, ad->y, ad->x + 140, ad->y + 12, 0xe03030ff);
-            Fun_Text(dl, ad->x + 3, ad->y, "AD", 0xffffffff);
-            Fun_Text(dl, ad->x + 126, ad->y, "X", 0xffffffff);
-            Fun_Text(dl, ad->x + 4, ad->y + 16, kAds[ad->ad][0], 0x202020ff);
-            Fun_Text(dl, ad->x + 4, ad->y + 30, kAds[ad->ad][1], 0xd02020ff);
+            Pack_Box(dl, ad->x, ad->y, ad->x + 140, ad->y + 50, 0xfffff0ff, 0x202020ff);
+            Pack_Rect(dl, ad->x, ad->y, ad->x + 140, ad->y + 12, 0xe03030ff);
+            Pack_Text(dl, ad->x + 3, ad->y, "AD", 0xffffffff);
+            Pack_Text(dl, ad->x + 126, ad->y, "X", 0xffffffff);
+            Pack_Text(dl, ad->x + 4, ad->y + 16, kAds[ad->ad][0], 0x202020ff);
+            Pack_Text(dl, ad->x + 4, ad->y + 30, kAds[ad->ad][1], 0xd02020ff);
         }
     }
 
     /* Rate This Room */
-    if (Fun_Running(CHAOS_RATE_ROOM) && sGags.rateLeft)
+    if (Pack_Running(CHAOS_RATE_ROOM) && sGags.rateLeft)
     {
-        Fun_Box(dl, 90, 150, 230, 200, 0x202040e0, 0xffffffff);
-        Fun_TextCentered(dl, 160, 154, "How was your stay?", 0xffffffff);
+        Pack_Box(dl, 90, 150, 230, 200, 0x202040e0, 0xffffffff);
+        Pack_TextCentered(dl, 160, 154, "How was your stay?", 0xffffffff);
         for (int i = 0; i < 5; ++i)
         {
             sx = 120 + i * 20;
             sy = 182;
-            Fun_Rect(dl, sx - 6, sy - 1, sx + 7, sy + 2, (i < sGags.rateStars) ? 0xffd030ff : 0x606060ff);
-            Fun_Rect(dl, sx - 1, sy - 6, sx + 2, sy + 7, (i < sGags.rateStars) ? 0xffd030ff : 0x606060ff);
-            Fun_Circle(dl, sx, sy, 3, (i < sGags.rateStars) ? 0xffd030ff : 0x606060ff);
+            Pack_Rect(dl, sx - 6, sy - 1, sx + 7, sy + 2, (i < sGags.rateStars) ? 0xffd030ff : 0x606060ff);
+            Pack_Rect(dl, sx - 1, sy - 6, sx + 2, sy + 7, (i < sGags.rateStars) ? 0xffd030ff : 0x606060ff);
+            Pack_Circle(dl, sx, sy, 3, (i < sGags.rateStars) ? 0xffd030ff : 0x606060ff);
         }
     }
 
     /* Achievement Unlocked: toasts at the bottom */
-    if (Fun_Running(CHAOS_ACHIEVEMENTS))
+    if (Pack_Running(CHAOS_ACHIEVEMENTS))
     {
         ty = 186;
         for (int i = 0; i < MAX_TOASTS; ++i)
         {
             if (!sGags.toasts[i].left || sGags.toasts[i].left > 2 * FPS)
                 continue;
-            Fun_Box(dl, 70, ty, 250, ty + 28, 0x202020e8, 0x40c040ff);
-            Fun_Circle(dl, 84, ty + 14, 9, 0x40c040ff);
-            Fun_Text(dl, 81, ty + 8, "G", 0xffffffff);
-            Fun_Text(dl, 98, ty + 2, "Achievement Unlocked", 0xa0ffa0ff);
-            Fun_Text(dl, 98, ty + 14, sGags.toasts[i].name, 0xffffffff);
+            Pack_Box(dl, 70, ty, 250, ty + 28, 0x202020e8, 0x40c040ff);
+            Pack_Circle(dl, 84, ty + 14, 9, 0x40c040ff);
+            Pack_Text(dl, 81, ty + 8, "G", 0xffffffff);
+            Pack_Text(dl, 98, ty + 2, "Achievement Unlocked", 0xa0ffa0ff);
+            Pack_Text(dl, 98, ty + 14, sGags.toasts[i].name, 0xffffffff);
             ty -= 32;
         }
     }
@@ -1109,26 +1109,26 @@ void FunGags_DrawHud(PlayState* play, Gfx** dl)
     Gags_DrawGame(play, dl);
 
     /* Fake screens over everything */
-    if (Fun_Running(CHAOS_BUFFERING))
+    if (Pack_Running(CHAOS_BUFFERING))
     {
-        Fun_Rect(dl, 0, 0, SCREEN_W, SCREEN_H, 0x00000070);
+        Pack_Rect(dl, 0, 0, SCREEN_W, SCREEN_H, 0x00000070);
         for (int i = 0; i < 8; ++i)
         {
             a = (s16)(i * 0x2000);
             n = ((gChaosState.ticks / 2) - i) & 7;
-            Fun_Circle(dl, 160 + (int)(Math_SinS(a) * 18.f), 120 - (int)(Math_CosS(a) * 18.f), 3, 0xffffff00 | (0xff - n * 28));
+            Pack_Circle(dl, 160 + (int)(Math_SinS(a) * 18.f), 120 - (int)(Math_CosS(a) * 18.f), 3, 0xffffff00 | (0xff - n * 28));
         }
     }
-    if (Fun_Running(CHAOS_LOADING_SCREEN))
+    if (Pack_Running(CHAOS_LOADING_SCREEN))
     {
-        Fun_Rect(dl, 0, 0, SCREEN_W, SCREEN_H, 0x000000ff);
-        Fun_TextBig(dl, 20, 196, "Loading...", 0xffffffff, 2);
-        Fun_Text(dl, 20, 172, kTips[sGags.tip % ARRAY_COUNT(kTips)], 0xc0c0c0ff);
+        Pack_Rect(dl, 0, 0, SCREEN_W, SCREEN_H, 0x000000ff);
+        Pack_TextBig(dl, 20, 196, "Loading...", 0xffffffff, 2);
+        Pack_Text(dl, 20, 172, kTips[sGags.tip % ARRAY_COUNT(kTips)], 0xc0c0c0ff);
         a = (s16)(gChaosState.ticks * 0x1400);
-        Fun_Circle(dl, 280 + (int)(Math_SinS(a) * 12.f), 206 - (int)(Math_CosS(a) * 12.f), 4, 0xffd030ff);
-        slot = Fun_Slot(CHAOS_LOADING_SCREEN);
+        Pack_Circle(dl, 280 + (int)(Math_SinS(a) * 12.f), 206 - (int)(Math_CosS(a) * 12.f), 4, 0xffd030ff);
+        slot = Pack_Slot(CHAOS_LOADING_SCREEN);
         if (slot && slot->total)
-            Fun_Rect(dl, 20, 224, 20 + 280 * (slot->total - slot->left) / slot->total, 228, 0x40c0ffff);
+            Pack_Rect(dl, 20, 224, 20 + 280 * (slot->total - slot->left) / slot->total, 228, 0x40c0ffff);
     }
 }
 
@@ -1146,7 +1146,7 @@ int FunGags_CanPick(PlayState* play, int effect)
     case CHAOS_COIN_FLIP:
         /* Not in the middle of a text box or a cutscene */
         link = GET_PLAYER(play);
-        return link && Fun_Free(link) && !Message_GetState(&play->msgCtx);
+        return link && Pack_Free(link) && !Message_GetState(&play->msgCtx);
     }
     return 1;
 }
@@ -1186,11 +1186,11 @@ void FunGags_Start(PlayState* play, int effect)
         sGags.emojiLeft = 0;
         break;
     case CHAOS_LOADING_SCREEN:
-        sGags.tip = Fun_Rand(ARRAY_COUNT(kTips));
+        sGags.tip = Pack_Rand(ARRAY_COUNT(kTips));
         break;
     case CHAOS_CAPTCHA:
         for (int i = 0; i < 4; ++i)
-            sGags.seq[i] = Fun_Rand(ARRAY_COUNT(kButtonMasks));
+            sGags.seq[i] = Pack_Rand(ARRAY_COUNT(kButtonMasks));
         sGags.seqDone = 0;
         sGags.gameState = GAME_PLAYING;
         sGags.gameFrames = 0;
@@ -1207,7 +1207,7 @@ void FunGags_Start(PlayState* play, int effect)
     case CHAOS_COIN_FLIP:
         sGags.gameState = GAME_PLAYING;
         sGags.gameFrames = 0;
-        sGags.gameResult = Fun_Rand(2);
+        sGags.gameResult = Pack_Rand(2);
         PlaySound(SFX_RUPEE);
         break;
     case CHAOS_ARE_YOU_SURE:
@@ -1229,7 +1229,7 @@ void FunGags_End(PlayState* play, int effect)
         if (sGags.gameState == GAME_PLAYING && link)
         {
             PlaySound(SFX_ERROR);
-            Fun_Hurt(play, link, 24, 1);
+            Pack_Hurt(play, link, 24, 1);
         }
         sGags.gameState = GAME_DONE;
         break;
@@ -1242,9 +1242,9 @@ void FunGags_End(PlayState* play, int effect)
         if (sGags.gameState == GAME_PLAYING)
         {
             if (sGags.gameResult)
-                Fun_Heal(32);
+                Pack_Heal(32);
             else if (link)
-                Fun_Hurt(play, link, 16, 0);
+                Pack_Hurt(play, link, 16, 0);
         }
         sGags.gameState = GAME_DONE;
         break;

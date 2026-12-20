@@ -16,8 +16,10 @@ function headerEffects() {
   const header = read('include/combo/chaos.h');
   const defines = [...header.matchAll(/^#define CHAOS_([A-Z_]+)\s+(\d+)\s*$/gm)].map(m => ({ name: m[1], value: Number(m[2]) }));
   const max = defines.find(d => d.name === 'MAX')!.value;
-  /* Not effects: CHAOS_MAX, and the effect packs' count and numbers */
-  const effects = defines.filter(d => !/^(MAX|PACKS|PACK_.*)$/.test(d.name)).sort((a, b) => a.value - b.value);
+  /* Not effects: CHAOS_MAX, and the effect packs' count and numbers (each says which
+   * Custom_Chaos_ module it is; an effect may still be named PACK_..., like Pack Tactics) */
+  const packs = new Set([...header.matchAll(/^#define CHAOS_(PACK_[A-Z_]+)\s+\d+\s*\/\*\s*Custom_Chaos_/gm)].map(m => m[1]));
+  const effects = defines.filter(d => !/^(MAX|PACKS)$/.test(d.name) && !packs.has(d.name)).sort((a, b) => a.value - b.value);
   return { max, effects };
 }
 

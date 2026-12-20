@@ -188,8 +188,8 @@ static void Body_SoloNotes(void)
     notes = sOcarinaSongNotes[SOLO_SLOT];
     for (i = 0; i < SOLO_NOTES; ++i)
     {
-        notes[i].pitch = kPitches[Fun_Rand(ARRAY_COUNT(kPitches))];
-        notes[i].length = 3 + Fun_Rand(2);
+        notes[i].pitch = kPitches[Pack_Rand(ARRAY_COUNT(kPitches))];
+        notes[i].length = 3 + Pack_Rand(2);
         notes[i].volume = 0x58;
         notes[i].vibrato = 0;
         notes[i].bend = 0;
@@ -218,7 +218,7 @@ static void Body_Solo(PlayState* play, Player* link)
             break;
         }
         button = Body_OcarinaButton();
-        if (!button || !Fun_Standing(link) || link->heldActor || (link->stateFlags1 & P1_Z_TARGET) || Message_GetState(&play->msgCtx))
+        if (!button || !Pack_Standing(link) || link->heldActor || (link->stateFlags1 & P1_Z_TARGET) || Message_GetState(&play->msgCtx))
         {
             sBody.soloWait = FPS / 2;
             break;
@@ -261,10 +261,10 @@ static void Body_Solo(PlayState* play, Player* link)
         {
             pos = link->actor.focus.pos;
             pos.y += 10.f;
-            vel.x = Fun_RandF(-1.5f, 1.5f);
-            vel.y = Fun_RandF(1.f, 2.5f);
-            vel.z = Fun_RandF(-1.5f, 1.5f);
-            Fun_Particle(&pos, &vel, PART_NOTE, 25, kFunColors[Fun_Rand(7)]);
+            vel.x = Pack_RandF(-1.5f, 1.5f);
+            vel.y = Pack_RandF(1.f, 2.5f);
+            vel.z = Pack_RandF(-1.5f, 1.5f);
+            Pack_Particle(&pos, &vel, PART_NOTE, 25, kPackColors[Pack_Rand(7)]);
         }
         if (++sBody.soloFrames < SOLO_NOTES + 6)
             break;
@@ -283,7 +283,7 @@ static void Body_Solo(PlayState* play, Player* link)
         if (!(link->stateFlags2 & P2_OCARINA) || ++sBody.soloFrames > 40)
         {
             sBody.solo = SOLO_WAIT;
-            sBody.soloWait = 6 * FPS + Fun_Rand(3 * FPS);
+            sBody.soloWait = 6 * FPS + Pack_Rand(3 * FPS);
             break;
         }
         if ((sBody.soloFrames % 4) == 1)
@@ -300,9 +300,9 @@ static void* Body_VictoryAnim(Player* link)
 #if defined(GAME_OOT)
     return (gSave.age == AGE_CHILD) ? ANIM_ITEM_CHILD : ANIM_ITEM_ADULT;
 #else
-    if (link->transformation == MM_PLAYER_FORM_HUMAN)
-        return ANIM_ITEM_HUMAN;
-    return NULL;
+    /* Every form has the same limbs: Goron, Zora, Deku and Fierce Deity Link
+     * strike the same pose */
+    return ANIM_ITEM_HUMAN;
 #endif
 }
 
@@ -322,7 +322,7 @@ static void Body_VictoryStart(PlayState* play, Player* link)
     else
         link->actor.velocity.y = 6.f;
     PlaySound(SFX_CHIME);
-    Fun_Confetti(&link->actor.focus.pos, 16, 4.f);
+    Pack_Confetti(&link->actor.focus.pos, 16, 4.f);
 }
 
 static void Body_Victory(PlayState* play, Player* link)
@@ -339,7 +339,7 @@ static void Body_Victory(PlayState* play, Player* link)
             sBody.victoryWait--;
             break;
         }
-        if (!Fun_Standing(link) || link->heldActor || (link->stateFlags2 & P2_OCARINA) || Message_GetState(&play->msgCtx))
+        if (!Pack_Standing(link) || link->heldActor || (link->stateFlags2 & P2_OCARINA) || Message_GetState(&play->msgCtx))
         {
             sBody.victoryWait = FPS / 2;
             break;
@@ -349,7 +349,7 @@ static void Body_Victory(PlayState* play, Player* link)
         /* Fallthrough */
     case VICTORY_STOP:
         Body_Hold(play);
-        if (!Fun_Standing(link) || ++sBody.victoryFrames > 15)
+        if (!Pack_Standing(link) || ++sBody.victoryFrames > 15)
         {
             sBody.victory = VICTORY_WAIT;
             sBody.victoryWait = 2 * FPS;
@@ -370,7 +370,7 @@ static void Body_Victory(PlayState* play, Player* link)
             skel->curFrame = skel->endFrame - 3.f;
             skel->playSpeed = 0.f;
         }
-        if (++sBody.victoryFrames >= 2 * FPS || (anim && skel->animation != anim) || !Fun_Free(link))
+        if (++sBody.victoryFrames >= 2 * FPS || (anim && skel->animation != anim) || !Pack_Free(link))
         {
             if (anim && skel->animation == anim)
                 skel->playSpeed = 1.f;
@@ -394,7 +394,7 @@ static void Body_Bobble(Player* link)
     /* A spring, pushed by his speeding up and his turns */
     sBody.bobVel[0] += (speed - sBody.lastSpeed) * 0.06f - sBody.bob[0] * 0.25f;
     sBody.bobVel[1] += (f32)turn * 0.00008f - sBody.bob[1] * 0.25f;
-    if (link->actor.velocity.y < -2.f || gFunEv.landed)
+    if (link->actor.velocity.y < -2.f || gPackEv.landed)
         sBody.bobVel[0] += 0.15f;
     for (int i = 0; i < 2; ++i)
     {
@@ -421,10 +421,10 @@ static void Body_Glitch(void)
         sBody.glitch[i].x = sBody.glitch[i].y = sBody.glitch[i].z = 0;
     for (int i = 0; i < 5; ++i)
     {
-        Vec3s* g = &sBody.glitch[2 + Fun_Rand(LIMB_MAX - 2)];
-        g->x = (s16)Fun_Rand(0x4000) - 0x2000;
-        g->y = (s16)Fun_Rand(0x4000) - 0x2000;
-        g->z = (s16)Fun_Rand(0x4000) - 0x2000;
+        Vec3s* g = &sBody.glitch[2 + Pack_Rand(LIMB_MAX - 2)];
+        g->x = (s16)Pack_Rand(0x4000) - 0x2000;
+        g->y = (s16)Pack_Rand(0x4000) - 0x2000;
+        g->z = (s16)Pack_Rand(0x4000) - 0x2000;
     }
 }
 
@@ -438,24 +438,24 @@ static void Body_Sneeze(PlayState* play, Player* link)
     pos = link->actor.focus.pos;
     pos.y += 15.f;
     if (sBody.sneezeWait == FPS)
-        Fun_FloatText(&pos, "Ah...", 0xffffffff, 0);
+        Pack_FloatText(&pos, "Ah...", 0xffffffff, 0);
     else if (sBody.sneezeWait == FPS / 2)
-        Fun_FloatText(&pos, "Ah...!", 0xffffffff, 0);
+        Pack_FloatText(&pos, "Ah...!", 0xffffffff, 0);
     if (sBody.sneezeWait)
         return;
-    if (!Fun_Free(link))
+    if (!Pack_Free(link))
     {
         sBody.sneezeWait = 1;
         return;
     }
-    Fun_FloatText(&pos, "CHOO!", 0xffe040ff, 1);
-    Fun_Voice(link, VOICE_SNEEZE);
+    Pack_FloatText(&pos, "CHOO!", 0xffe040ff, 1);
+    Pack_Voice(link, VOICE_SNEEZE);
     ChaosLink_Fling(link->actor.shape.rot.y + 0x8000, 9.f, 6);
     quake = Quake_Request(Play_GetCamera(play, CAM_ID_MAIN), QUAKE_TYPE_3);
     Quake_SetSpeed(quake, -32536);
     Quake_SetPerturbations(quake, 3, 0, 0, 0);
     Quake_SetDuration(quake, 6);
-    sBody.sneezeWait = 4 * FPS + Fun_Rand(3 * FPS);
+    sBody.sneezeWait = 4 * FPS + Pack_Rand(3 * FPS);
 }
 
 static void Body_Ledge(PlayState* play, Player* link)
@@ -473,24 +473,24 @@ static void Body_Ledge(PlayState* play, Player* link)
         link->fallStartHeight = (s16)sBody.ledgePos.y;
         Body_Hold(play);
         if (sBody.ledge == FPS / 2)
-            Fun_Voice(link, VOICE_SURPRISE);
+            Pack_Voice(link, VOICE_SURPRISE);
         if (!sBody.ledge)
             link->actor.velocity.y = -4.f;
         return;
     }
-    if (gFunEv.ground)
+    if (gPackEv.ground)
     {
         sBody.ledgeUsed = 0;
         return;
     }
     /* Off the ground just now, by walking off (or the game's own hop off a ledge) */
-    if (sBody.ledgeUsed || gFunEv.airFrames != 1 || gFunEv.hit || link->meleeWeaponState || !Fun_Free(link) || (link->stateFlags1 & P1_WATER))
+    if (sBody.ledgeUsed || gPackEv.airFrames != 1 || gPackEv.hit || link->meleeWeaponState || !Pack_Free(link) || (link->stateFlags1 & P1_WATER))
         return;
     /* Not pulled by the hookshot (its actor is his parent), not launched (a Deku Flower, a Rocket Jump) */
     if (link->actor.parent || link->actor.velocity.y > 8.f)
         return;
     sBody.ledgeUsed = 1;
-    floor = Fun_Floor(play, &link->actor.world.pos);
+    floor = Pack_Floor(play, &link->actor.world.pos);
     if (floor > BGCHECK_Y_MIN && link->actor.world.pos.y - floor < 60.f)
         return;
     sBody.ledge = FPS + FPS / 4;
@@ -502,16 +502,16 @@ static void Body_Breakdance(PlayState* play, Player* link)
     if (sBody.dancing)
     {
         sBody.spin += 0x1800;
-        if (Fun_Free(link))
+        if (Pack_Free(link))
             Body_Hold(play);
         if ((gChaosState.ticks % 10) == 0)
         {
-            Vec3f vel = { Fun_RandF(-1.f, 1.f), 2.f, Fun_RandF(-1.f, 1.f) };
-            Fun_Particle(&link->actor.world.pos, &vel, PART_NOTE, 25, kFunColors[Fun_Rand(7)]);
+            Vec3f vel = { Pack_RandF(-1.f, 1.f), 2.f, Pack_RandF(-1.f, 1.f) };
+            Pack_Particle(&link->actor.world.pos, &vel, PART_NOTE, 25, kPackColors[Pack_Rand(7)]);
         }
         return;
     }
-    if (Fun_Standing(link) && LINK_SPEED(link) < 0.5f && LINK_SPEED(link) > -0.5f && !Message_GetState(&play->msgCtx) && !(link->stateFlags2 & P2_OCARINA))
+    if (Pack_Standing(link) && LINK_SPEED(link) < 0.5f && LINK_SPEED(link) > -0.5f && !Message_GetState(&play->msgCtx) && !(link->stateFlags2 & P2_OCARINA))
     {
         if (sBody.still < 255)
             sBody.still++;
@@ -530,24 +530,24 @@ static void Body_Breakdance(PlayState* play, Player* link)
 
 void FunBody_Update(PlayState* play, Player* link)
 {
-    if (Fun_Running(CHAOS_OCARINA_SOLO) && gChaosState.ctrl)
+    if (Pack_Running(CHAOS_OCARINA_SOLO) && gChaosState.ctrl)
         Body_Solo(play, link);
     if (!gChaosState.ctrl)
         return;
 
-    if (Fun_Running(CHAOS_BOBBLEHEAD))
+    if (Pack_Running(CHAOS_BOBBLEHEAD))
         Body_Bobble(link);
-    if (Fun_Running(CHAOS_OWL_HEAD))
+    if (Pack_Running(CHAOS_OWL_HEAD))
         sBody.owl += 0x300;
-    if (Fun_Running(CHAOS_LONG_NECK) && sBody.neck < 3.5f)
+    if (Pack_Running(CHAOS_LONG_NECK) && sBody.neck < 3.5f)
         sBody.neck += 0.08f;
-    if (Fun_Running(CHAOS_GLITCHY_LINK))
+    if (Pack_Running(CHAOS_GLITCHY_LINK))
         Body_Glitch();
 
     /* Pancake Landing */
-    if (Fun_Running(CHAOS_PANCAKE_LANDING))
+    if (Pack_Running(CHAOS_PANCAKE_LANDING))
     {
-        if (gFunEv.landed && gFunEv.airFrames >= 6 && Fun_Free(link))
+        if (gPackEv.landed && gPackEv.airFrames >= 6 && Pack_Free(link))
         {
             sBody.squash = FPS + 6;
             PlaySound(SFX_BODY_HIT);
@@ -561,11 +561,11 @@ void FunBody_Update(PlayState* play, Player* link)
     }
 
     /* Balloon Link: up after every jump, then down slowly */
-    if (Fun_Running(CHAOS_BALLOON_LINK) && !(link->stateFlags1 & (P1_NOT_FREE | P1_WATER)))
+    if (Pack_Running(CHAOS_BALLOON_LINK) && !(link->stateFlags1 & (P1_NOT_FREE | P1_WATER)))
     {
-        if (gFunEv.jumped)
+        if (gPackEv.jumped)
             sBody.balloon = 30;
-        if (gFunEv.ground)
+        if (gPackEv.ground)
             sBody.balloon = 0;
         else
         {
@@ -581,61 +581,61 @@ void FunBody_Update(PlayState* play, Player* link)
     }
 
     /* Hiccups */
-    if (Fun_Running(CHAOS_HICCUPS))
+    if (Pack_Running(CHAOS_HICCUPS))
     {
         if (sBody.hiccupWait)
             sBody.hiccupWait--;
-        else if (Fun_Standing(link) && !(link->stateFlags2 & P2_OCARINA))
+        else if (Pack_Standing(link) && !(link->stateFlags2 & P2_OCARINA))
         {
             link->actor.velocity.y = 5.f;
-            Fun_Voice(link, VOICE_SURPRISE);
-            Fun_FloatText(&link->actor.focus.pos, "*hic*", 0xffffffff, 0);
-            sBody.hiccupWait = 3 * FPS + Fun_Rand(2 * FPS);
+            Pack_Voice(link, VOICE_SURPRISE);
+            Pack_FloatText(&link->actor.focus.pos, "*hic*", 0xffffffff, 0);
+            sBody.hiccupWait = 3 * FPS + Pack_Rand(2 * FPS);
         }
     }
 
-    if (Fun_Running(CHAOS_SNEEZES))
+    if (Pack_Running(CHAOS_SNEEZES))
         Body_Sneeze(play, link);
 
     /* Dizzy Rolls: after the roll, a second of stumbling about */
-    if (Fun_Running(CHAOS_DIZZY_ROLLS))
+    if (Pack_Running(CHAOS_DIZZY_ROLLS))
     {
-        if (gFunEv.rolled)
+        if (gPackEv.rolled)
             sBody.dizzyDelay = 8;
         else if (sBody.dizzyDelay && !--sBody.dizzyDelay)
             sBody.dizzy = FPS + FPS / 4;
         if (sBody.dizzy)
         {
             sBody.dizzy--;
-            if ((sBody.dizzy % 5) == 4 && Fun_Standing(link))
+            if ((sBody.dizzy % 5) == 4 && Pack_Standing(link))
                 ChaosLink_Fling((s16)Rand_Next(), 5.f, 4);
         }
     }
 
     /* Drama Queen: any hit, and he falls flat and rolls about */
-    if (Fun_Running(CHAOS_DRAMA_QUEEN))
+    if (Pack_Running(CHAOS_DRAMA_QUEEN))
     {
-        if (gFunEv.hit && !sBody.drama && !(link->stateFlags1 & (P1_NOT_FREE | P1_WATER)))
+        if (gPackEv.hit && !sBody.drama && !(link->stateFlags1 & (P1_NOT_FREE | P1_WATER)))
         {
-            Fun_Trip(play, link);
-            Fun_Voice(link, VOICE_FALL);
+            Pack_Trip(play, link);
+            Pack_Voice(link, VOICE_FALL);
             sBody.drama = 2 * FPS;
         }
         if (sBody.drama)
         {
             sBody.drama--;
             if (sBody.drama == FPS)
-                Fun_Voice(link, VOICE_GROAN);
-            if (sBody.drama > FPS / 2 && Fun_Free(link))
+                Pack_Voice(link, VOICE_GROAN);
+            if (sBody.drama > FPS / 2 && Pack_Free(link))
                 Body_Hold(play);
         }
     }
 
-    if (Fun_Running(CHAOS_VICTORY_POSE))
+    if (Pack_Running(CHAOS_VICTORY_POSE))
         Body_Victory(play, link);
-    if (Fun_Running(CHAOS_BREAKDANCE))
+    if (Pack_Running(CHAOS_BREAKDANCE))
         Body_Breakdance(play, link);
-    if (Fun_Running(CHAOS_CARTOON_LEDGE))
+    if (Pack_Running(CHAOS_CARTOON_LEDGE))
         Body_Ledge(play, link);
 }
 
@@ -644,11 +644,11 @@ void FunBody_Update(PlayState* play, Player* link)
  */
 int FunBody_WantsLink(void)
 {
-    return Fun_Running(CHAOS_T_POSE) || Fun_Running(CHAOS_TINY_LEGS) || Fun_Running(CHAOS_NOODLE_ARMS)
-        || Fun_Running(CHAOS_BOBBLEHEAD) || Fun_Running(CHAOS_OWL_HEAD) || Fun_Running(CHAOS_LONG_NECK)
-        || Fun_Running(CHAOS_GLITCHY_LINK) || (Fun_Running(CHAOS_PANCAKE_LANDING) && sBody.squash)
-        || Fun_Running(CHAOS_BALLOON_LINK) || (Fun_Running(CHAOS_DRAMA_QUEEN) && sBody.drama)
-        || (Fun_Running(CHAOS_BREAKDANCE) && sBody.dancing);
+    return Pack_Running(CHAOS_T_POSE) || Pack_Running(CHAOS_TINY_LEGS) || Pack_Running(CHAOS_NOODLE_ARMS)
+        || Pack_Running(CHAOS_BOBBLEHEAD) || Pack_Running(CHAOS_OWL_HEAD) || Pack_Running(CHAOS_LONG_NECK)
+        || Pack_Running(CHAOS_GLITCHY_LINK) || (Pack_Running(CHAOS_PANCAKE_LANDING) && sBody.squash)
+        || Pack_Running(CHAOS_BALLOON_LINK) || (Pack_Running(CHAOS_DRAMA_QUEEN) && sBody.drama)
+        || (Pack_Running(CHAOS_BREAKDANCE) && sBody.dancing);
 }
 
 /* The matrix Link is drawn with: his position, rotation and size (model units) */
@@ -658,7 +658,7 @@ void FunBody_LinkMatrix(Actor* link, PlayState* play)
     f32 t;
     f32 y;
 
-    if (Fun_Running(CHAOS_BREAKDANCE) && sBody.dancing)
+    if (Pack_Running(CHAOS_BREAKDANCE) && sBody.dancing)
     {
         /* On his head, spinning, as for Headstand */
         height = (link->focus.pos.y - link->world.pos.y) / (link->scale.y ? link->scale.y : 0.01f);
@@ -668,12 +668,12 @@ void FunBody_LinkMatrix(Actor* link, PlayState* play)
         Matrix_RotateZF(M_PI, MTXMODE_APPLY);
         Matrix_RotateYF(sBody.spin * (M_PI / 0x8000), MTXMODE_APPLY);
     }
-    if (Fun_Running(CHAOS_DRAMA_QUEEN) && sBody.drama)
+    if (Pack_Running(CHAOS_DRAMA_QUEEN) && sBody.drama)
     {
         t = Math_SinS((s16)(sBody.drama * 0x1400)) * 0.5f;
         Matrix_RotateZF(t, MTXMODE_APPLY);
     }
-    if (Fun_Running(CHAOS_PANCAKE_LANDING) && sBody.squash)
+    if (Pack_Running(CHAOS_PANCAKE_LANDING) && sBody.squash)
     {
         if (sBody.squash > 6)
             y = 0.15f;
@@ -681,7 +681,7 @@ void FunBody_LinkMatrix(Actor* link, PlayState* play)
             y = 1.f + Math_SinS((s16)((6 - sBody.squash) * 0x2aaa)) * 0.35f;
         Matrix_Scale(1.f + (1.f - y) * 0.45f, y, 1.f + (1.f - y) * 0.45f, MTXMODE_APPLY);
     }
-    if (Fun_Running(CHAOS_BALLOON_LINK))
+    if (Pack_Running(CHAOS_BALLOON_LINK))
         Matrix_Scale(1.6f, 1.25f, 1.6f, MTXMODE_APPLY);
 }
 
@@ -743,24 +743,24 @@ void FunBody_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s
     if (limbIndex <= 0 || limbIndex >= LIMB_MAX)
         return;
 
-    if (Fun_Running(CHAOS_T_POSE) && limbIndex != LIMB_ROOT)
+    if (Pack_Running(CHAOS_T_POSE) && limbIndex != LIMB_ROOT)
         *rot = kTPose[limbIndex];
 
-    if (Fun_Running(CHAOS_GLITCHY_LINK))
+    if (Pack_Running(CHAOS_GLITCHY_LINK))
     {
         rot->x += sBody.glitch[limbIndex].x;
         rot->y += sBody.glitch[limbIndex].y;
         rot->z += sBody.glitch[limbIndex].z;
     }
 
-    if (Fun_Running(CHAOS_BREAKDANCE) && sBody.dancing && (limbIndex == LIMB_R_THIGH || limbIndex == LIMB_L_THIGH))
+    if (Pack_Running(CHAOS_BREAKDANCE) && sBody.dancing && (limbIndex == LIMB_R_THIGH || limbIndex == LIMB_L_THIGH))
         rot->z += (s16)(Math_SinS(sBody.spin + (limbIndex == LIMB_L_THIGH ? 0x8000 : 0)) * 0x2800);
 
     switch (limbIndex)
     {
     case LIMB_ROOT:
         /* Tiny Legs: lowered so the stubs still reach the ground, waddling */
-        if (Fun_Running(CHAOS_TINY_LEGS))
+        if (Pack_Running(CHAOS_TINY_LEGS))
         {
             if (pos->y > 0.f)
                 pos->y *= 0.5f;
@@ -769,7 +769,7 @@ void FunBody_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s
         break;
     case LIMB_R_THIGH:
     case LIMB_L_THIGH:
-        if (Fun_Running(CHAOS_TINY_LEGS))
+        if (Pack_Running(CHAOS_TINY_LEGS))
             Body_LimbScale(pos, rot, 0.4f, 0.4f, 0.4f);
         break;
     case LIMB_L_SHOULDER:
@@ -778,15 +778,15 @@ void FunBody_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s
     case LIMB_R_FOREARM:
     case LIMB_L_HAND:
     case LIMB_R_HAND:
-        if (Fun_Running(CHAOS_NOODLE_ARMS))
+        if (Pack_Running(CHAOS_NOODLE_ARMS))
             Body_NoodleArm(play, limbIndex, dList, pos, rot);
         break;
     case LIMB_HEAD:
-        if (Fun_Running(CHAOS_LONG_NECK))
+        if (Pack_Running(CHAOS_LONG_NECK))
             pos->x *= sBody.neck;
-        if (Fun_Running(CHAOS_OWL_HEAD))
+        if (Pack_Running(CHAOS_OWL_HEAD))
             rot->x += sBody.owl;
-        if (Fun_Running(CHAOS_BOBBLEHEAD))
+        if (Pack_Running(CHAOS_BOBBLEHEAD))
         {
             rot->z += (s16)(sBody.bob[0] * 0x2800 + Math_SinS((s16)(gChaosState.ticks * 0x1000)) * 0x300);
             rot->y += (s16)(sBody.bob[1] * 0x2800);
@@ -819,7 +819,7 @@ void FunBody_DrawHud(PlayState* play, Gfx** dl)
     if (!link)
         return;
 
-    if (Fun_Running(CHAOS_BREAKDANCE) && !sBody.dancing && sBody.still > FPS / 4)
+    if (Pack_Running(CHAOS_BREAKDANCE) && !sBody.dancing && sBody.still > FPS / 4)
     {
         left = (2 * FPS - sBody.still) * 10 / FPS;
         if (left < 0)
@@ -829,10 +829,10 @@ void FunBody_DrawHud(PlayState* play, Gfx** dl)
         buf[7] = '.';
         buf[8] = '0' + left % 10;
         buf[9] = 0;
-        Fun_TextBig(dl, SCREEN_W / 2 - Fun_TextWidth(buf), 150, buf, (sBody.still & 2) ? 0xff4040ff : 0xffffffff, 2);
+        Pack_TextBig(dl, SCREEN_W / 2 - Pack_TextWidth(buf), 150, buf, (sBody.still & 2) ? 0xff4040ff : 0xffffffff, 2);
     }
 
-    if (Fun_Running(CHAOS_DIZZY_ROLLS) && sBody.dizzy && Fun_Project(play, &link->actor.focus.pos, &x, &y, &w))
+    if (Pack_Running(CHAOS_DIZZY_ROLLS) && sBody.dizzy && Pack_Project(play, &link->actor.focus.pos, &x, &y, &w))
     {
         r = (int)(1600.f / w);
         if (r < 6)
@@ -844,14 +844,14 @@ void FunBody_DrawHud(PlayState* play, Gfx** dl)
             a = (s16)(gChaosState.ticks * 0x1800 + i * 0x5555);
             sx = (int)x + (int)(Math_SinS(a) * r);
             sy = (int)y - r / 2 + (int)(Math_CosS(a) * r * 0.3f);
-            Fun_Rect(dl, sx - 3, sy, sx + 4, sy + 1, 0xffe040ff);
-            Fun_Rect(dl, sx, sy - 3, sx + 1, sy + 4, 0xffe040ff);
-            Fun_Rect(dl, sx - 1, sy - 1, sx + 2, sy + 2, 0xffffa0ff);
+            Pack_Rect(dl, sx - 3, sy, sx + 4, sy + 1, 0xffe040ff);
+            Pack_Rect(dl, sx, sy - 3, sx + 1, sy + 4, 0xffe040ff);
+            Pack_Rect(dl, sx - 1, sy - 1, sx + 2, sy + 2, 0xffffa0ff);
         }
     }
 
-    if (Fun_Running(CHAOS_CARTOON_LEDGE) && sBody.ledge && Fun_Project(play, &link->actor.focus.pos, &x, &y, &w))
-        Fun_TextBig(dl, (int)x - 7, (int)y - 40, "!", 0xff4040ff, 2);
+    if (Pack_Running(CHAOS_CARTOON_LEDGE) && sBody.ledge && Pack_Project(play, &link->actor.focus.pos, &x, &y, &w))
+        Pack_TextBig(dl, (int)x - 7, (int)y - 40, "!", 0xff4040ff, 2);
 }
 
 /*

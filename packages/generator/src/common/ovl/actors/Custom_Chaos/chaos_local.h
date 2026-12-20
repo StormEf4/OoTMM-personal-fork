@@ -82,13 +82,15 @@ void EffectSsDust_Spawn(PlayState* play, u16 drawFlags, Vec3f* pos, Vec3f* veloc
 #endif
 #if defined(GAME_MM)
 # define SFX_MOON_CRY   0x28b5          /* NA_SE_EV_MOON_CRY */
+#else
+# define SFX_MOON_CRY   0x398f          /* NA_SE_EN_MGANON_ROAR: OoT has no moon to cry, Ganon roars instead */
 #endif
 
 /* An effect's kind */
 #define F_TIMED         0x01            /* Lasts its length on the Chaos page */
 #define F_SAFE          0x02            /* Happens once, when Link is free to get an item (like the Sabotage Shop's bombs) */
-#define F_OOT           0x04            /* Ocarina of Time only */
-#define F_MM            0x08            /* Majora's Mask only */
+#define F_OOT           0x04            /* Ocarina of Time only (none now: each effect works in both games) */
+#define F_MM            0x08            /* Majora's Mask only (none now) */
 #define F_TOP           0x10            /* Only picked by the timer, never by another effect (Double Trouble...) */
 
 /* Effects of one group change the same thing: picking one ends the others */
@@ -129,6 +131,8 @@ enum
     G_ENEMY_SCALE,  /* How enemies are drawn stretched */
     G_TEXT,         /* What text boxes say */
     G_GAME,         /* A mini-game in the middle of the screen */
+    /* The effect pack Custom_Chaos_Plus */
+    G_SWING,        /* What a press of B does */
 };
 
 typedef struct
@@ -202,8 +206,10 @@ typedef struct
 {
     void (*init)(const ChaosCore* core);            /* Right after it is loaded */
     int  (*canPick)(PlayState* play, int effect);
-    void (*start)(PlayState* play, int effect);     /* Its effects are all timed */
+    void (*start)(PlayState* play, int effect);     /* A timed effect begins */
     void (*end)(PlayState* play, int effect);
+    int  (*fire)(PlayState* play, Player* link, int effect);   /* An effect that happens once: 1 done, 0 try again next frame, -1 not mine */
+    int  (*busy)(void);                             /* Still busy with an effect that happened once (an animation...): keep it loaded */
     void (*update)(PlayState* play, Player* link);  /* Every frame, after this module's effects */
     void (*paused)(PlayState* play);
     void (*newScene)(void);
@@ -213,6 +219,7 @@ typedef struct
     int  (*wantsLink)(void);                        /* Link is to be drawn through this module (linkMatrix and limb) */
     void (*linkMatrix)(Actor* link, PlayState* play);   /* Right before Link is drawn */
     void (*limb)(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot);
+    void (*drawWorld)(PlayState* play);             /* Right after Link is drawn, while wantsLink: things in the world (chaos_3d.h); may be NULL */
 }
 ChaosPackApi;
 
@@ -323,5 +330,6 @@ void ChaosCrowd_PreDraw(PlayState* play);
 void ChaosCrowd_PostDraw(PlayState* play);
 int  ChaosCrowd_WantedStars(void);         /* Wanted: stars lit (0 to 5) */
 void ChaosCrowd_DrawHud(PlayState* play, Gfx** dl);
+void ChaosCrowd_Gild(Actor* a);                 /* Midas Touch: drawn gold while it lasts */
 
 #endif
