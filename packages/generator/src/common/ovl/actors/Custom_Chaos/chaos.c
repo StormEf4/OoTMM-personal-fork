@@ -878,12 +878,11 @@ static int Chaos_Allowed(int effect)
     return (gChaosState.config.effects[effect >> 5] >> (effect & 31)) & 1;
 }
 
-static int Chaos_CanPick(PlayState* play, int effect, int nested)
+/* The effect can do something here and now (its switch on the Chaos page aside) */
+static int Chaos_CanRun(PlayState* play, int effect)
 {
     u8 flags;
 
-    if (!Chaos_Allowed(effect) || Chaos_Listed(effect))
-        return 0;
     flags = kChaosEffects[effect].flags;
 #if defined(GAME_OOT)
     if (flags & F_MM)
@@ -892,8 +891,6 @@ static int Chaos_CanPick(PlayState* play, int effect, int nested)
     if (flags & F_OOT)
         return 0;
 #endif
-    if (nested && (flags & F_TOP))
-        return 0;
 
     switch (effect)
     {
@@ -913,6 +910,15 @@ static int Chaos_CanPick(PlayState* play, int effect, int nested)
         && ChaosWorld_CanPick(play, effect)
         && ChaosCombat_CanPick(play, effect)
         && ChaosCrowd_CanPick(play, effect);
+}
+
+static int Chaos_CanPick(PlayState* play, int effect, int nested)
+{
+    if (!Chaos_Allowed(effect) || Chaos_Listed(effect))
+        return 0;
+    if (nested && (kChaosEffects[effect].flags & F_TOP))
+        return 0;
+    return Chaos_CanRun(play, effect);
 }
 
 static ChaosSlot* Chaos_FreeSlot(void)
@@ -1050,6 +1056,231 @@ static void Chaos_Pick(PlayState* play, int nested, u16 frames)
         }
         sList[i] = sList[--count];
     }
+}
+
+/*
+ * Test Mode ("Chaos Test Mode" next to Chaos Mode in the app): the timer never
+ * picks an effect on its own, and holding L opens a list of every effect, to
+ * run any one of them (even one switched off on the Chaos page) and end them
+ */
+#define TEST_BUTTONS    (L_TRIG | A_BUTTON | B_BUTTON | U_JPAD | D_JPAD | L_JPAD | R_JPAD)
+#define TEST_NOTE       (2 * FPS)       /* How long "Started" / "Can't run here now" shows */
+#define TEST_FIRST      8               /* A D-pad direction held: frames to the first repeat... */
+#define TEST_AGAIN      2               /* ...and between the next ones */
+#define TEST_LINES      7               /* Effects shown, the chosen one in the middle */
+#define TEST_X          16
+#define TEST_Y          44
+#define TEST_LINE       12
+
+static void Chaos_Rect(Gfx** dl, int x0, int y0, int x1, int y1, u8 r, u8 g, u8 b, u8 a);
+
+static struct
+{
+    u16     cursor;
+    u16     noteEffect;
+    u8      open;
+    u8      noteLeft;
+    u8      noteBad;
+    u8      held;
+}
+sTest;
+
+static int Chaos_TestMode(void)
+{
+    return Config_Flag(CFG_CUSTOM_CHAOS_TEST_MODE);
+}
+
+static void Chaos_TestNote(int effect, int bad)
+{
+    sTest.noteEffect = effect;
+    sTest.noteBad = bad;
+    sTest.noteLeft = TEST_NOTE;
+}
+
+/* Chaos_Start took it (it may not: no room for its pack) */
+static int Chaos_TestStarted(int effect)
+{
+    ChaosSlot* s;
+
+    for (int i = 0; i < SLOTS; ++i)
+    {
+        s = &gChaosState.slots[i];
+        if ((s->state == SLOT_TIMED || s->state == SLOT_WAIT) && s->effect == effect && s->age == 0)
+            return 1;
+    }
+    return 0;
+}
+
+static void Chaos_TestRun(PlayState* play)
+{
+    int effect;
+
+    effect = sTest.cursor;
+    if (!Chaos_CanRun(play, effect) || !Chaos_PackCanPick(play, effect))
+    {
+        Chaos_TestNote(effect, 1);
+        PlaySound(0x4806);     /* NA_SE_SY_ERROR */
+        return;
+    }
+    Chaos_Start(play, effect, 0);
+    Chaos_TestNote(effect, !Chaos_TestStarted(effect));
+    PlaySound(0x4808);         /* NA_SE_SY_DECIDE */
+}
+
+/* Every effect in play ends (one waiting to happen never does) */
+static void Chaos_TestStop(PlayState* play)
+{
+    ChaosSlot* s;
+
+    for (int i = 0; i < SLOTS; ++i)
+    {
+        s = &gChaosState.slots[i];
+        if (s->state == SLOT_TIMED)
+            Chaos_End(play, s);
+        else
+            s->state = SLOT_FREE;
+    }
+    Chaos_Refresh();
+    PlaySound(0x480a);         /* NA_SE_SY_CANCEL */
+}
+
+/* Before the game and the effects read the pad: while L is held the picker
+ * has L, A, B and the D-pad to itself */
+static void Chaos_TestUpdate(PlayState* play)
+{
+    Input* input;
+    u16 cur;
+    u16 press;
+    int step;
+
+    if (sTest.noteLeft)
+        sTest.noteLeft--;
+    input = &play->state.input[0];
+    cur = input->cur.button;
+    press = input->press.button;
+    sTest.open = gChaosState.ctrl && (cur & L_TRIG);
+    if (!sTest.open)
+    {
+        sTest.held = 0;
+        return;
+    }
+    input->cur.button &= ~TEST_BUTTONS;
+    input->press.button &= ~TEST_BUTTONS;
+    input->rel.button &= ~TEST_BUTTONS;
+
+    /* Up and down: one effect; left and right: ten. Held, it repeats */
+    step = 0;
+    if (cur & (U_JPAD | D_JPAD | L_JPAD | R_JPAD))
+    {
+        if (press & (U_JPAD | D_JPAD | L_JPAD | R_JPAD))
+            sTest.held = TEST_FIRST;
+        else if (sTest.held)
+            sTest.held--;
+        if ((press & (U_JPAD | D_JPAD | L_JPAD | R_JPAD)) || !sTest.held)
+        {
+            if (!sTest.held)
+                sTest.held = TEST_AGAIN;
+            if (cur & U_JPAD)
+                step = -1;
+            else if (cur & D_JPAD)
+                step = 1;
+            else if (cur & L_JPAD)
+                step = -10;
+            else
+                step = 10;
+        }
+    }
+    else
+        sTest.held = 0;
+    if (step)
+    {
+        sTest.cursor = (u16)((sTest.cursor + step + CHAOS_MAX) % CHAOS_MAX);
+        PlaySound(0x4809);     /* NA_SE_SY_CURSOR */
+    }
+    if (press & A_BUTTON)
+        Chaos_TestRun(play);
+    else if (press & B_BUTTON)
+        Chaos_TestStop(play);
+}
+
+static void Chaos_TestNumber(char* buf, int n)
+{
+    char tmp[6];
+    int len;
+
+    len = 0;
+    do
+    {
+        tmp[len++] = '0' + n % 10;
+        n /= 10;
+    }
+    while (n && len < 5);
+    while (len)
+        *buf++ = tmp[--len];
+    *buf = 0;
+}
+
+static void Chaos_TestText(Gfx** dl, int x, int y, const char* str, u32 rgb)
+{
+    gDPSetPrimColor((*dl)++, 0, 0, rgb >> 16, (rgb >> 8) & 0xff, rgb & 0xff, 255);
+    FontCustom_DrawStr(dl, x, y, str);
+}
+
+/* The list (numbers as on the Chaos page's order, from 1), and the note */
+static void Chaos_TestDraw(Gfx** dlp)
+{
+    Gfx* dl;
+    char line[48];
+    const char* name;
+    int effect;
+    int y;
+    int n;
+    u32 color;
+
+    dl = *dlp;
+    if (sTest.open)
+    {
+        Draw_Init2D(&dl);
+        Chaos_Rect(&dl, TEST_X - 4, TEST_Y - 4, TEST_X + 236, TEST_Y + (TEST_LINES + 2) * TEST_LINE + 2, 0, 0, 0, 190);
+        Chaos_Rect(&dl, TEST_X - 4, TEST_Y + 1 + (TEST_LINES / 2 + 1) * TEST_LINE - 2, TEST_X + 236, TEST_Y + 1 + (TEST_LINES / 2 + 2) * TEST_LINE - 1, 90, 40, 140, 220);
+        FontCustom_Setup(&dl);
+        gDPSetTextureFilter(dl++, G_TF_POINT);
+        Chaos_TestText(&dl, TEST_X, TEST_Y, "CHAOS TEST", 0xff60ff);
+        for (int i = 0; i < TEST_LINES; ++i)
+        {
+            effect = (sTest.cursor + i - TEST_LINES / 2 + CHAOS_MAX) % CHAOS_MAX;
+            Chaos_TestNumber(line, effect + 1);
+            n = strlen(line);
+            while (n < 4)
+                line[n++] = ' ';
+            name = kChaosEffects[effect].name;
+            for (int k = 0; name[k] && n < 4 + 26; ++k)
+                line[n++] = name[k];
+            line[n] = 0;
+            if (effect == sTest.cursor)
+                color = 0xffff50;
+            else if (Chaos_Allowed(effect))
+                color = 0xffffff;
+            else
+                color = 0x909090;      /* Switched off on the Chaos page (A still runs it) */
+            Chaos_TestText(&dl, TEST_X, TEST_Y + 1 + (i + 1) * TEST_LINE, line, color);
+        }
+        y = TEST_Y + 1 + (TEST_LINES + 1) * TEST_LINE;
+        Chaos_TestText(&dl, TEST_X, y, "D-pad pick  A run  B stop all", 0x78dcff);
+    }
+    if (sTest.noteLeft)
+    {
+        /* What A did: started, or not here and now (see its rule on the Chaos page) */
+        y = TEST_Y + (TEST_LINES + 2) * TEST_LINE + 8;
+        name = kChaosEffects[sTest.noteEffect].name;
+        Draw_Init2D(&dl);
+        Chaos_Rect(&dl, TEST_X - 4, y - 3, TEST_X + 236, y + 2 * TEST_LINE, 0, 0, 0, 190);
+        FontCustom_Setup(&dl);
+        gDPSetTextureFilter(dl++, G_TF_POINT);
+        Chaos_TestText(&dl, TEST_X, y, sTest.noteBad ? "Can't run here now:" : "Started:", sTest.noteBad ? 0xff5050 : 0x60ff60);
+        Chaos_TestText(&dl, TEST_X, y + TEST_LINE, name, 0xffffff);
+    }
+    *dlp = dl;
 }
 
 /*
@@ -1222,6 +1453,8 @@ static void Chaos_ModUpdate(PlayState* play)
     gChaosState.ctrl = Chaos_Free(play, link);
     if (!link)
         return;
+    if (Chaos_TestMode())
+        Chaos_TestUpdate(play);
 
     if (gChaosState.ctrl)
     {
@@ -1233,6 +1466,8 @@ static void Chaos_ModUpdate(PlayState* play)
         else if (ChaosFx_Running(CHAOS_SLOWDOWN))
             step = 1;
         else if (ChaosFx_Running(CHAOS_NO_CHAOS))
+            step = 0;
+        if (Chaos_TestMode())
             step = 0;
         gChaosState.timer += step;
         if (interval && gChaosState.timer >= interval)
@@ -1359,6 +1594,14 @@ static void Chaos_DrawList(Gfx** dlp)
         Chaos_Rect(&dl, 0, 1, fill, 5, 60, 120, 255, 230);
     else
         Chaos_Rect(&dl, 0, 1, fill, 5, 170, 60, 255, 230);
+    if (Chaos_TestMode() && !sTest.open)
+    {
+        Chaos_Rect(&dl, 4, 8, 4 + 7 * 21 + 6, 22, 0, 0, 0, 140);
+        FontCustom_Setup(&dl);
+        gDPSetTextureFilter(dl++, G_TF_POINT);
+        Chaos_TestText(&dl, 7, 10, "CHAOS TEST: hold L", 0xff60ff);
+        Draw_Init2D(&dl);
+    }
 
     /* The effects: name on a dark box, and a bar of the time left */
     listX = LIST_X;
@@ -1423,6 +1666,8 @@ static void Chaos_DrawHud(PlayState* play, int hud)
             if (sPacks[i].api)
                 sPacks[i].api->drawHud(play, &dl);
         }
+        if (Chaos_TestMode())
+            Chaos_TestDraw(&dl);
     }
 
     gDPPipeSync(dl++);

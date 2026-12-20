@@ -1021,6 +1021,15 @@ export const CUSTOM_SETTINGS = [
     max: 600,
     cond: (s: any) => s.chaosMode,
   },
+  {
+    key: 'chaosTestMode',
+    name: 'Chaos Test Mode',
+    category: 'custom.general.chaos',
+    type: 'boolean',
+    description: 'For trying effects one at a time. The timer never picks an effect on its own. In game, hold L to open a list of every effect (numbered as on the Chaos page): D-pad up and down move one effect, left and right move ten (hold to scroll), A runs the chosen effect, B ends every effect in play. A runs any effect, even one switched off on the Chaos page, as long as it can do something there and then (an enemy effect needs enemies around, and so on); if not, it says "Can\'t run here now". While L is held, L, A, B and the D-pad only work the list. Turn it off for a real run.',
+    default: false,
+    cond: (s: any) => s.chaosMode,
+  },
   /* The Chaos page: a switch and a length for each effect */
   ...chaosEffectSettings(CHAOS_EFFECTS),
   // @custom-settings-end

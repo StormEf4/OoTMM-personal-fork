@@ -46,6 +46,25 @@ On Custom > General, the **Chaos Mode** card:
 | --- | --- | --- | --- |
 | Chaos Mode | `chaosMode` | off | Turns it on. The card's title toggle. Also shows the Chaos page |
 | Chaos Interval (seconds) | `chaosInterval` | 30 s (5 to 600) | How long the bar takes to fill |
+| Chaos Test Mode | `chaosTestMode` | off | For trying effects one at a time: the timer never picks one, and holding L in game opens a picker of every effect (below) |
+
+**Chaos Test Mode** (Elijah's ask, 2026-12-20: "an easy way for me to use each effect individually for testing in a
+dev type mode"). While it is on, the bar never fills (Instant Chaos still fills it, so it can be tried too) and
+"CHAOS TEST: hold L" shows under it. Holding L while Link is free opens a list of every effect, numbered from 1 in the
+Chaos page's order (the "Chaos Mode: every effect" doc uses the same numbers), the chosen one in the middle in yellow,
+one switched off on the Chaos page in gray:
+
+| Button (L held) | Does |
+| --- | --- |
+| D-pad up / down | One effect back / on |
+| D-pad left / right | Ten effects back / on (held, it scrolls; past the end it wraps around) |
+| A | Runs the chosen effect at its length on the Chaos page, even if it is switched off there. It still has to be able to do something here and now (its rule: enemies around, a cucco in the scene...); if not, "Can't run here now" shows. One that happens once waits for Link to be free, as in a real run |
+| B | Ends every effect in play (one waiting to happen never does) |
+
+While L is held, L, A, B and the D-pad only work the list (so L doesn't toggle the minimap and the D-pad items wait).
+Text boxes, cutscenes and the pause screen never open it. It is a config flag (`CFG_CUSTOM_CHAOS_TEST_MODE`), not
+part of `ChaosConfig`; the code is "Test Mode" in the module's `chaos.c` (`Chaos_TestUpdate` runs before the effects
+read the pad, `Chaos_TestDraw` after the packs' HUD). Turn it off for a real run.
 
 On Custom > **Chaos** (Elijah's ask, 2026-12-19: a page only there while Chaos Mode is on, with every effect, a switch
 for each and its length): one card per kind of effect, one row per effect with its switch (on by default) and, for an
@@ -851,7 +870,7 @@ choices below). From the sixth list, all 79 were built too (see Sixth-list choic
   enemies can be left with fewer of them. If that shows up in play, the module can be split so only the running
   effects' code takes memory.
   - `chaos.c`: the timer, picking, starting and ending effects (`kChaosEffects`: name, kind, group), the effects about
-    chaos itself, and the bar and list on screen.
+    chaos itself, the bar and list on screen, and Chaos Test Mode's picker.
   - `controls.c`: the pad (`play->state.input[0]`: cur, press, rel), changed before the game reads it. In order: Input
     Lag replays the pad of half a second ago, then buttons are swapped, held or pressed, then taken away, then the stick
     is changed.
@@ -1033,6 +1052,9 @@ the MM decomp. Fixed in the fork (with `Quake_GetTimeLeft` 0x8012a940 added). Up
   exactly as expected, once. `pnpm typecheck`, `pnpm test` (262 tests). Ocarina of Time's blur is the technique
   upstream's form masks use for their transformation, so on an emulator that doesn't keep the last frame in memory it
   may not show.
+- Chaos Test Mode (2026-12-20): both games build clean, the app too; the module is now about 86 KB; MM payload still
+  4,456 bytes free. A seed with Chaos Mode and Chaos Test Mode on: `chaosTestMode: true` in the spoiler's settings, the
+  settings file in the ROM exactly as expected, once. `pnpm typecheck`, `pnpm test` (262 tests). Not played in game.
 - **Not played in game.** The 92 effects of the first list, the 82 of the second, the 77 of the third, the 85 of the
   fourth, the 82 of the fifth and the 79 of the sixth are the least tested: the ones
   that change Link's drawing, the camera, the C buttons, the clock, enemies' drawing, ammo and the shots are the

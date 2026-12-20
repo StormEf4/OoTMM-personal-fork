@@ -4,6 +4,13 @@ Every change made in this fork, newest first. Each entry says where the change s
 
 <!-- new entries go below this line -->
 
+## 2026-12-20: Chaos Test Mode: run any chaos effect on demand
+
+- Where in the app: Custom > General, the Chaos Mode card: a new switch, Chaos Test Mode (shown while Chaos Mode is on, off by default).
+- What it does: Elijah asked for "an easy way for me to use each effect individually for testing in a dev type mode". With Chaos Test Mode on, the timer never picks an effect by itself. In game, holding L opens a list of every effect, numbered as on the Chaos page: the D-pad's up and down buttons move one effect, left and right move ten (hold to scroll), A runs the chosen effect (even one switched off on the Chaos page, as long as it can do something there and then, or "Can't run here now" shows), and B ends every effect in play. While L is held, L, A, B and the D-pad only work the list.
+- How: a config flag (`CFG_CUSTOM_CHAOS_TEST_MODE`) read by the Chaos module. The picker is in `Custom_Chaos/chaos.c` and reads the pad before the effects and the game do. The module grew about 2 KB; the payload is unchanged. Files: `packages/core/src/settings/custom.ts`, `packages/generator/src/common/ovl/actors/Custom_Chaos/chaos.c`, `docs/custom/chaos-mode.md`.
+- Checked: both games build clean, and the app builds. A seed with it on: `chaosTestMode: true` in the spoiler, and the Chaos settings file is in the ROM as expected. `pnpm typecheck` and `pnpm test` (262 tests) pass. Not played in game.
+
 ## 2026-12-20: Chaos Mode: every effect works in both games
 
 - Where in the app: Custom > Chaos (shown while Chaos Mode is on): Rewind Hour and Motion Blur lose their "(MM)" tag, and the descriptions of Arwing Attack, Stalchild Rise, Day/Night Flip, Moon Tremors, Time Skip, Bees, I Need Glasses, Rewind Hour and Motion Blur no longer say "only" and say what each does in the other game.
