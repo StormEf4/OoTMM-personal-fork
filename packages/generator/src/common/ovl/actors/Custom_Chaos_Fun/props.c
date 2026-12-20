@@ -132,7 +132,7 @@ static void Props_HomeRun(PlayState* play, Player* link, Actor* a)
     f32 dist;
     s16 yaw;
 
-    if (!Fun_LiveEnemy(a))
+    if (!Pack_LiveEnemy(a))
         return;
     f = NULL;
     for (int i = 0; i < MAX_FLIGHTS; ++i)
@@ -153,7 +153,7 @@ static void Props_HomeRun(PlayState* play, Player* link, Actor* a)
         to.z = a->world.pos.z + Math_CosS(yaw) * dist;
         up = to;
         up.y = a->world.pos.y + 60.f;
-        floor = Fun_Floor(play, &up);
+        floor = Pack_Floor(play, &up);
         if (floor > BGCHECK_Y_MIN && floor > a->world.pos.y - 150.f)
         {
             to.y = floor;
@@ -170,7 +170,7 @@ static void Props_HomeRun(PlayState* play, Player* link, Actor* a)
     PlaySound(SFX_BOUND);
     up = a->world.pos;
     up.y += 30.f;
-    Fun_FloatText(&up, "HOME RUN!", 0xffe040ff, 1);
+    Pack_FloatText(&up, "HOME RUN!", 0xffe040ff, 1);
 }
 
 #define FLIGHT_FRAMES   24
@@ -228,7 +228,7 @@ static void Props_KamikazeActor(PlayState* play, Player* link, Actor* a, int per
 
     if (a->xzDistToPlayer < 30.f && fabsf(a->world.pos.y - link->actor.world.pos.y) < 60.f)
     {
-        Fun_Explode(play, &a->world.pos);
+        Pack_Explode(play, &a->world.pos);
         t = Props_Timer(sProps.kamikaze, MAX_KAMIKAZE, a, 1);
         if (t)
             t->left = 3 * FPS;
@@ -245,7 +245,7 @@ static void Props_KamikazeActor(PlayState* play, Player* link, Actor* a, int per
         /* On the ground as he walks */
         probe = a->world.pos;
         probe.y += 40.f;
-        floor = Fun_Floor(play, &probe);
+        floor = Pack_Floor(play, &probe);
         if (floor > BGCHECK_Y_MIN && fabsf(floor - a->world.pos.y) < 50.f)
             a->world.pos.y = floor;
     }
@@ -256,14 +256,14 @@ static void Props_KamikazeActor(PlayState* play, Player* link, Actor* a, int per
 static void Props_Kamikaze(PlayState* play, Player* link)
 {
     Props_TimersDown(sProps.kamikaze, MAX_KAMIKAZE);
-    for (Actor* a = Fun_Enemies(play); a; a = a->next)
+    for (Actor* a = Pack_Enemies(play); a; a = a->next)
     {
-        if (Fun_LiveEnemy(a) && a->draw)
+        if (Pack_LiveEnemy(a) && a->draw)
             Props_KamikazeActor(play, link, a, 0);
     }
     for (Actor* a = play->actorCtx.actors[ACTORCAT_NPC].first; a; a = a->next)
     {
-        if (Fun_Person(a))
+        if (Pack_Person(a))
             Props_KamikazeActor(play, link, a, 1);
     }
 }
@@ -288,13 +288,13 @@ static void Props_Bombs(PlayState* play, Player* link)
             continue;
         if (a != link->heldActor && a->parent == NULL)
         {
-            if (Fun_Running(CHAOS_BALLOON_BOMBS))
+            if (Pack_Running(CHAOS_BALLOON_BOMBS))
             {
                 a->gravity = 0.f;
                 a->velocity.y = 1.5f;
                 a->speed *= 0.9f;
             }
-            else if (Fun_Running(CHAOS_BOUNCY_BOMBS) && (a->bgCheckFlags & BGCHECKFLAG_GROUND) && BOMB_TIMER(a) > 3)
+            else if (Pack_Running(CHAOS_BOUNCY_BOMBS) && (a->bgCheckFlags & BGCHECKFLAG_GROUND) && BOMB_TIMER(a) > 3)
             {
                 /* Up again, a little less each time, off somewhere */
                 t = Props_Timer(sProps.bounces, MAX_BOUNCES, a, 1);
@@ -313,10 +313,10 @@ static void Props_Bombs(PlayState* play, Player* link)
         }
 
         /* Rocket Jump: a blast right next to Link sends him flying, unhurt */
-        if (Fun_Running(CHAOS_ROCKET_JUMP) && BOMB_TIMER(a) <= 1 && !sProps.rocketWait)
+        if (Pack_Running(CHAOS_ROCKET_JUMP) && BOMB_TIMER(a) <= 1 && !sProps.rocketWait)
         {
             d = Math_Vec3f_DistXYZ(&a->world.pos, &link->actor.world.pos);
-            if (d < 130.f && Fun_Free(link))
+            if (d < 130.f && Pack_Free(link))
             {
                 link->invincibilityTimer = -20;
                 link->actor.velocity.y = 18.f;
@@ -383,7 +383,7 @@ static void Props_ShyItems(PlayState* play, Player* link)
             continue;
         probe = next;
         probe.y += 20.f;
-        floor = Fun_Floor(play, &probe);
+        floor = Pack_Floor(play, &probe);
         if (floor <= BGCHECK_Y_MIN || fabsf(floor - a->world.pos.y) > 15.f)
             continue;
         next.y = floor;
@@ -411,7 +411,7 @@ static void Props_RupeeSplash(PlayState* play, Player* link)
     Vec3f pos;
 
     rupees = gSave.info.playerData.rupees;
-    lost = 5 + Fun_Rand(6);
+    lost = 5 + Pack_Rand(6);
     if (lost > rupees)
         lost = rupees;
     if (lost <= 0)
@@ -420,9 +420,9 @@ static void Props_RupeeSplash(PlayState* play, Player* link)
     while (lost > 0)
     {
         pos = link->actor.world.pos;
-        pos.x += Fun_RandF(-25.f, 25.f);
+        pos.x += Pack_RandF(-25.f, 25.f);
         pos.y += 20.f;
-        pos.z += Fun_RandF(-25.f, 25.f);
+        pos.z += Pack_RandF(-25.f, 25.f);
         if (lost >= 5)
         {
             Item_DropCollectible(play, &pos, ITEM00_RUPEE_BLUE);
@@ -450,13 +450,13 @@ void FunProps_Update(PlayState* play, Player* link)
         sProps.rupeeWait--;
 
     /* What Link's hits did */
-    for (int i = 0; i < gFunEv.enemyHits; ++i)
+    for (int i = 0; i < gPackEv.enemyHits; ++i)
     {
-        Actor* a = gFunEv.hitEnemy[i];
+        Actor* a = gPackEv.hitEnemy[i];
 
-        if (Fun_Running(CHAOS_HOME_RUN) && gFunEv.swordHit[i])
+        if (Pack_Running(CHAOS_HOME_RUN) && gPackEv.swordHit[i])
             Props_HomeRun(play, link, a);
-        if (Fun_Running(CHAOS_PANCAKE_ENEMIES) && a->colChkInfo.health > 0)
+        if (Pack_Running(CHAOS_PANCAKE_ENEMIES) && a->colChkInfo.health > 0)
         {
             PropTimer* t = Props_Timer(sProps.squashed, MAX_SQUASHED, a, 1);
             if (t)
@@ -467,7 +467,7 @@ void FunProps_Update(PlayState* play, Player* link)
         }
     }
     Props_Flights(play);
-    if (Fun_Running(CHAOS_PANCAKE_ENEMIES))
+    if (Pack_Running(CHAOS_PANCAKE_ENEMIES))
     {
         Props_TimersDown(sProps.squashed, MAX_SQUASHED);
         for (int i = 0; i < MAX_SQUASHED; ++i)
@@ -478,68 +478,68 @@ void FunProps_Update(PlayState* play, Player* link)
         }
     }
 
-    if (Fun_Running(CHAOS_KAMIKAZE))
+    if (Pack_Running(CHAOS_KAMIKAZE))
         Props_Kamikaze(play, link);
 
-    if (Fun_Running(CHAOS_SWORD_BEAM) && gFunEv.swung)
+    if (Pack_Running(CHAOS_SWORD_BEAM) && gPackEv.swung)
     {
         pos = link->actor.world.pos;
         pos.y += 30.f;
         pos.x += Math_SinS(link->actor.shape.rot.y) * 20.f;
         pos.z += Math_CosS(link->actor.shape.rot.y) * 20.f;
-        Fun_Arrow(play, &pos, 0, link->actor.shape.rot.y, ARROW_LIGHT);
+        Pack_Arrow(play, &pos, 0, link->actor.shape.rot.y, ARROW_LIGHT);
     }
 
-    if (Fun_Running(CHAOS_CONFETTI_SWORD) && link->meleeWeaponState)
-        Fun_Confetti(&link->meleeWeaponInfo[0].tip, 2, 3.f);
+    if (Pack_Running(CHAOS_CONFETTI_SWORD) && link->meleeWeaponState)
+        Pack_Confetti(&link->meleeWeaponInfo[0].tip, 2, 3.f);
 
-    if (Fun_Running(CHAOS_PARTY_POPPERS))
+    if (Pack_Running(CHAOS_PARTY_POPPERS))
     {
-        for (int i = 0; i < gFunEv.kills; ++i)
+        for (int i = 0; i < gPackEv.kills; ++i)
         {
-            pos = gFunEv.killPos[i];
+            pos = gPackEv.killPos[i];
             pos.y += 20.f;
-            Fun_Confetti(&pos, 28, 6.f);
+            Pack_Confetti(&pos, 28, 6.f);
             PlaySound(SFX_POP);
         }
     }
 
-    if (Fun_Running(CHAOS_BALLOON_BOMBS) || Fun_Running(CHAOS_BOUNCY_BOMBS) || Fun_Running(CHAOS_ROCKET_JUMP))
+    if (Pack_Running(CHAOS_BALLOON_BOMBS) || Pack_Running(CHAOS_BOUNCY_BOMBS) || Pack_Running(CHAOS_ROCKET_JUMP))
         Props_Bombs(play, link);
 
     /* Rocket Jump: the Megaton Hammer too, as it hits the ground */
-    if (Fun_Running(CHAOS_ROCKET_JUMP))
+    if (Pack_Running(CHAOS_ROCKET_JUMP))
     {
-        if (gFunEv.hammer)
+        if (gPackEv.hammer)
             sProps.hammerWait = 6;
-        else if (sProps.hammerWait && !--sProps.hammerWait && Fun_Free(link))
+        else if (sProps.hammerWait && !--sProps.hammerWait && Pack_Free(link))
         {
             link->actor.velocity.y = 18.f;
             link->invincibilityTimer = -10;
             ChaosLink_SafeFall();
-            Fun_Blast(play, &link->actor.world.pos);
+            Pack_Blast(play, &link->actor.world.pos);
         }
     }
 
     /* Explosive Landing: a blast that hurts what's around, not Link */
-    if (Fun_Running(CHAOS_EXPLOSIVE_LANDING) && gFunEv.landed && gFunEv.airFrames >= 8 && !(link->stateFlags1 & (P1_NOT_FREE | P1_WATER)))
+    if (Pack_Running(CHAOS_EXPLOSIVE_LANDING) && gPackEv.landed && gPackEv.airFrames >= 8 && !(link->stateFlags1 & (P1_NOT_FREE | P1_WATER)))
     {
         link->invincibilityTimer = -15;
-        Fun_Explode(play, &link->actor.world.pos);
+        Pack_Explode(play, &link->actor.world.pos);
     }
 
-    if (Fun_Running(CHAOS_RUPEE_SPLASH) && gFunEv.hit)
+    if (Pack_Running(CHAOS_RUPEE_SPLASH) && gPackEv.hit)
         Props_RupeeSplash(play, link);
 
     /* Exploding Rupees: once a second at most, as the counter goes up */
-    if (Fun_Running(CHAOS_EXPLODING_RUPEES) && gFunEv.rupees > 0 && !sProps.rupeeWait)
+    if (Pack_Running(CHAOS_EXPLODING_RUPEES) && gPackEv.rupees > 0 && !sProps.rupeeWait)
     {
-        Fun_Blast(play, &link->actor.world.pos);
-        Fun_Hurt(play, link, 4, 0);
+        Pack_Blast(play, &link->actor.world.pos);
+        Pack_Hurt(play, link, 4, 0);
         sProps.rupeeWait = FPS;
     }
 
-    if (Fun_Running(CHAOS_SHY_ITEMS))
+    if (Pack_Running(CHAOS_SHY_ITEMS))
         Props_ShyItems(play, link);
 }
 
@@ -579,8 +579,8 @@ static f32 Props_Height(Actor* a)
 
 static int Props_EnemyLook(void)
 {
-    return Fun_Running(CHAOS_UPSIDE_DOWN_WORLD) || Fun_Running(CHAOS_MOONWALKING_ENEMIES) || Fun_Running(CHAOS_FLAT_ENEMIES)
-        || Fun_Running(CHAOS_NOODLE_ENEMIES) || Fun_Running(CHAOS_JELLY_ENEMIES) || Fun_Running(CHAOS_PANCAKE_ENEMIES);
+    return Pack_Running(CHAOS_UPSIDE_DOWN_WORLD) || Pack_Running(CHAOS_MOONWALKING_ENEMIES) || Pack_Running(CHAOS_FLAT_ENEMIES)
+        || Pack_Running(CHAOS_NOODLE_ENEMIES) || Pack_Running(CHAOS_JELLY_ENEMIES) || Pack_Running(CHAOS_PANCAKE_ENEMIES);
 }
 
 void FunProps_PreDraw(PlayState* play)
@@ -602,36 +602,36 @@ void FunProps_PreDraw(PlayState* play)
     if (Props_EnemyLook())
     {
         i = 0;
-        for (Actor* a = Fun_Enemies(play); a; a = a->next, ++i)
+        for (Actor* a = Pack_Enemies(play); a; a = a->next, ++i)
         {
             if (!a->update || !a->draw)
                 continue;
             s = Props_Save(a);
             if (!s)
                 break;
-            if (Fun_Running(CHAOS_UPSIDE_DOWN_WORLD))
+            if (Pack_Running(CHAOS_UPSIDE_DOWN_WORLD))
             {
                 a->shape.rot.z += 0x8000;
                 a->world.pos.y += Props_Height(a);
             }
-            if (Fun_Running(CHAOS_MOONWALKING_ENEMIES))
+            if (Pack_Running(CHAOS_MOONWALKING_ENEMIES))
                 a->shape.rot.y += 0x8000;
-            if (Fun_Running(CHAOS_FLAT_ENEMIES))
+            if (Pack_Running(CHAOS_FLAT_ENEMIES))
                 a->scale.x *= 0.12f;
-            else if (Fun_Running(CHAOS_NOODLE_ENEMIES))
+            else if (Pack_Running(CHAOS_NOODLE_ENEMIES))
             {
                 a->scale.x *= 0.45f;
                 a->scale.z *= 0.45f;
                 a->scale.y *= 2.2f;
             }
-            else if (Fun_Running(CHAOS_JELLY_ENEMIES))
+            else if (Pack_Running(CHAOS_JELLY_ENEMIES))
             {
                 w = Math_SinS((s16)(gChaosState.ticks * 0x1800 + i * 0x2400)) * 0.25f;
                 a->scale.x *= 1.f + w;
                 a->scale.z *= 1.f + w;
                 a->scale.y *= 1.f - w;
             }
-            if (Fun_Running(CHAOS_PANCAKE_ENEMIES))
+            if (Pack_Running(CHAOS_PANCAKE_ENEMIES))
             {
                 t = Props_Timer(sProps.squashed, MAX_SQUASHED, a, 0);
                 if (t)
@@ -649,11 +649,11 @@ void FunProps_PreDraw(PlayState* play)
     }
 
     /* People, upside down too */
-    if (Fun_Running(CHAOS_UPSIDE_DOWN_WORLD))
+    if (Pack_Running(CHAOS_UPSIDE_DOWN_WORLD))
     {
         for (Actor* a = play->actorCtx.actors[ACTORCAT_NPC].first; a; a = a->next)
         {
-            if (!Fun_Person(a))
+            if (!Pack_Person(a))
                 continue;
             s = Props_Save(a);
             if (!s)
@@ -663,7 +663,7 @@ void FunProps_PreDraw(PlayState* play)
         }
     }
 
-    if (Fun_Running(CHAOS_GIANT_BOMBS))
+    if (Pack_Running(CHAOS_GIANT_BOMBS))
     {
         for (Actor* a = play->actorCtx.actors[ACTORCAT_EXPLOSIVE].first; a; a = a->next)
         {
@@ -680,18 +680,18 @@ void FunProps_PreDraw(PlayState* play)
 
     /* The fairy */
     fairy = LINK_FAIRY(link);
-    if (fairy && fairy->draw && (Fun_Running(CHAOS_HUGE_NAVI) || Fun_Running(CHAOS_CLINGY_FAIRY)))
+    if (fairy && fairy->draw && (Pack_Running(CHAOS_HUGE_NAVI) || Pack_Running(CHAOS_CLINGY_FAIRY)))
     {
         s = Props_Save(fairy);
         if (s)
         {
-            if (Fun_Running(CHAOS_HUGE_NAVI))
+            if (Pack_Running(CHAOS_HUGE_NAVI))
             {
                 fairy->scale.x *= 10.f;
                 fairy->scale.y *= 10.f;
                 fairy->scale.z *= 10.f;
             }
-            if (Fun_Running(CHAOS_CLINGY_FAIRY))
+            if (Pack_Running(CHAOS_CLINGY_FAIRY))
             {
                 /* Right in front of the camera, a little off to the side */
                 view = &play->view;
@@ -723,7 +723,7 @@ void FunProps_PostDraw(PlayState* play)
 
 int FunProps_WantsLink(void)
 {
-    return Fun_Running(CHAOS_TINY_SWORD) || Fun_Running(CHAOS_GIANT_SWORD);
+    return Pack_Running(CHAOS_TINY_SWORD) || Pack_Running(CHAOS_GIANT_SWORD);
 }
 
 /* Tiny and Giant Sword: the hand holding it, drawn at another size where it
@@ -736,9 +736,9 @@ void FunProps_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3
 
     if (limbIndex != LIMB_L_HAND || !*dList)
         return;
-    if (Fun_Running(CHAOS_TINY_SWORD))
+    if (Pack_Running(CHAOS_TINY_SWORD))
         s = 0.35f;
-    else if (Fun_Running(CHAOS_GIANT_SWORD))
+    else if (Pack_Running(CHAOS_GIANT_SWORD))
         s = 2.5f;
     else
         return;
@@ -770,9 +770,9 @@ static void Props_Hat(Gfx** dl, int x, int y, int size, u32 color)
     for (int i = 0; i < h; i += 2)
     {
         half = size * (h - i) / h / 2 + 1;
-        Fun_Rect(dl, x - half, y - i - 2, x + half, y - i, ((i / 4) & 1) ? 0xffffffff : color);
+        Pack_Rect(dl, x - half, y - i - 2, x + half, y - i, ((i / 4) & 1) ? 0xffffffff : color);
     }
-    Fun_Circle(dl, x, y - h - 1, size / 4 + 1, 0xffe040ff);
+    Pack_Circle(dl, x, y - h - 1, size / 4 + 1, 0xffe040ff);
 }
 
 static void Props_Eyes(Gfx** dl, int x, int y, int size, int seed)
@@ -786,8 +786,8 @@ static void Props_Eyes(Gfx** dl, int x, int y, int size, int seed)
     {
         ox = (int)(Math_SinS((s16)(gChaosState.ticks * 0x1300 + seed * 0x2100 + e * 0x1800)) * r * 0.45f);
         oy = (int)(Math_CosS((s16)(gChaosState.ticks * 0x1700 + seed * 0x1900)) * r * 0.45f);
-        Fun_Circle(dl, x + e * (r + 1), y, r, 0xffffffff);
-        Fun_Circle(dl, x + e * (r + 1) + ox, y + oy, r / 2 + 1, 0x101010ff);
+        Pack_Circle(dl, x + e * (r + 1), y, r, 0xffffffff);
+        Pack_Circle(dl, x + e * (r + 1) + ox, y + oy, r / 2 + 1, 0x101010ff);
     }
 }
 
@@ -796,10 +796,10 @@ static void Props_Mustache(Gfx** dl, int x, int y, int size)
     int r;
 
     r = size / 3 + 1;
-    Fun_Circle(dl, x - r, y, r, 0x2a1a10ff);
-    Fun_Circle(dl, x + r, y, r, 0x2a1a10ff);
-    Fun_Circle(dl, x - r * 2 - r / 2, y - r / 2, r / 2 + 1, 0x2a1a10ff);
-    Fun_Circle(dl, x + r * 2 + r / 2, y - r / 2, r / 2 + 1, 0x2a1a10ff);
+    Pack_Circle(dl, x - r, y, r, 0x2a1a10ff);
+    Pack_Circle(dl, x + r, y, r, 0x2a1a10ff);
+    Pack_Circle(dl, x - r * 2 - r / 2, y - r / 2, r / 2 + 1, 0x2a1a10ff);
+    Pack_Circle(dl, x + r * 2 + r / 2, y - r / 2, r / 2 + 1, 0x2a1a10ff);
 }
 
 static void Props_DressUp(PlayState* play, Gfx** dl, Actor* a, int i, int enemy)
@@ -811,18 +811,18 @@ static void Props_DressUp(PlayState* play, Gfx** dl, Actor* a, int i, int enemy)
 
     if (!a->draw || Math_Vec3f_DistXYZ(&a->focus.pos, &play->view.eye) > DRAW_RANGE)
         return;
-    if (!Fun_Project(play, &a->focus.pos, &x, &y, &w))
+    if (!Pack_Project(play, &a->focus.pos, &x, &y, &w))
         return;
     size = (int)(2200.f / w);
     if (size < 3)
         return;
     if (size > 30)
         size = 30;
-    if (Fun_Running(CHAOS_PARTY_HATS))
-        Props_Hat(dl, (int)x, (int)y - size / 2, size, kFunColors[i % 7]);
-    if (Fun_Running(CHAOS_GOOGLY_EYES) && enemy)
+    if (Pack_Running(CHAOS_PARTY_HATS))
+        Props_Hat(dl, (int)x, (int)y - size / 2, size, kPackColors[i % 7]);
+    if (Pack_Running(CHAOS_GOOGLY_EYES) && enemy)
         Props_Eyes(dl, (int)x, (int)y, size, i);
-    if (Fun_Running(CHAOS_MUSTACHE_DAY))
+    if (Pack_Running(CHAOS_MUSTACHE_DAY))
         Props_Mustache(dl, (int)x, (int)y + size / 2 + 1, size);
 }
 
@@ -840,24 +840,24 @@ void FunProps_DrawHud(PlayState* play, Gfx** dl)
     if (!link)
         return;
 
-    if (Fun_Running(CHAOS_PARTY_HATS) || Fun_Running(CHAOS_GOOGLY_EYES) || Fun_Running(CHAOS_MUSTACHE_DAY))
+    if (Pack_Running(CHAOS_PARTY_HATS) || Pack_Running(CHAOS_GOOGLY_EYES) || Pack_Running(CHAOS_MUSTACHE_DAY))
     {
         i = 0;
-        for (Actor* a = Fun_Enemies(play); a; a = a->next)
+        for (Actor* a = Pack_Enemies(play); a; a = a->next)
         {
-            if (Fun_LiveEnemy(a))
+            if (Pack_LiveEnemy(a))
                 Props_DressUp(play, dl, a, i++, 1);
         }
-        if (Fun_Running(CHAOS_PARTY_HATS) || Fun_Running(CHAOS_MUSTACHE_DAY))
+        if (Pack_Running(CHAOS_PARTY_HATS) || Pack_Running(CHAOS_MUSTACHE_DAY))
         {
             for (Actor* a = play->actorCtx.actors[ACTORCAT_NPC].first; a; a = a->next)
             {
-                if (Fun_Person(a))
+                if (Pack_Person(a))
                     Props_DressUp(play, dl, a, i++, 0);
             }
         }
         /* Link wears a mustache too */
-        if (Fun_Running(CHAOS_MUSTACHE_DAY) && Fun_Project(play, &link->actor.focus.pos, &x, &y, &w))
+        if (Pack_Running(CHAOS_MUSTACHE_DAY) && Pack_Project(play, &link->actor.focus.pos, &x, &y, &w))
         {
             r = (int)(1800.f / w);
             if (r > 3 && r < 40)
@@ -866,7 +866,7 @@ void FunProps_DrawHud(PlayState* play, Gfx** dl)
     }
 
     /* Balloon Bombs: each bomb hangs from a balloon */
-    if (Fun_Running(CHAOS_BALLOON_BOMBS))
+    if (Pack_Running(CHAOS_BALLOON_BOMBS))
     {
         i = 0;
         for (Actor* a = play->actorCtx.actors[ACTORCAT_EXPLOSIVE].first; a; a = a->next)
@@ -875,32 +875,32 @@ void FunProps_DrawHud(PlayState* play, Gfx** dl)
                 continue;
             pos = a->world.pos;
             pos.y += 30.f;
-            if (!Fun_Project(play, &pos, &x, &y, &w))
+            if (!Pack_Project(play, &pos, &x, &y, &w))
                 continue;
             r = (int)(1400.f / w);
             if (r < 2 || r > 40)
                 continue;
-            Fun_Rect(dl, (int)x, (int)y, (int)x + 1, (int)y + r * 2, 0xe0e0e0ff);
-            Fun_Circle(dl, (int)x, (int)y - r, r, kFunColors[i++ % 7]);
-            Fun_Circle(dl, (int)x - r / 3, (int)y - r - r / 3, r / 4 + 1, 0xffffffa0);
+            Pack_Rect(dl, (int)x, (int)y, (int)x + 1, (int)y + r * 2, 0xe0e0e0ff);
+            Pack_Circle(dl, (int)x, (int)y - r, r, kPackColors[i++ % 7]);
+            Pack_Circle(dl, (int)x - r / 3, (int)y - r - r / 3, r / 4 + 1, 0xffffffa0);
         }
     }
 
     /* Ticking Head: a lit bomb on top of Link's head */
-    if (Fun_Running(CHAOS_TICKING_HEAD))
+    if (Pack_Running(CHAOS_TICKING_HEAD))
     {
         pos = link->actor.focus.pos;
         pos.y += 18.f;
-        if (Fun_Project(play, &pos, &x, &y, &w))
+        if (Pack_Project(play, &pos, &x, &y, &w))
         {
             r = (int)(1500.f / w);
             if (r >= 3 && r < 40)
             {
-                Fun_Circle(dl, (int)x, (int)y, r, 0x202040ff);
-                Fun_Circle(dl, (int)x - r / 3, (int)y - r / 3, r / 4 + 1, 0x8080c0ff);
-                Fun_Rect(dl, (int)x - 1, (int)y - r - r / 2, (int)x + 1, (int)y - r + 1, 0xc0a080ff);
+                Pack_Circle(dl, (int)x, (int)y, r, 0x202040ff);
+                Pack_Circle(dl, (int)x - r / 3, (int)y - r / 3, r / 4 + 1, 0x8080c0ff);
+                Pack_Rect(dl, (int)x - 1, (int)y - r - r / 2, (int)x + 1, (int)y - r + 1, 0xc0a080ff);
                 if (gChaosState.ticks & 2)
-                    Fun_Circle(dl, (int)x, (int)y - r - r / 2, r / 4 + 1, 0xffc040ff);
+                    Pack_Circle(dl, (int)x, (int)y - r - r / 2, r / 4 + 1, 0xffc040ff);
             }
         }
     }
@@ -921,11 +921,11 @@ int FunProps_CanPick(PlayState* play, int effect)
     case CHAOS_PANCAKE_ENEMIES:
     case CHAOS_GOOGLY_EYES:
     case CHAOS_PARTY_POPPERS:
-        return Fun_EnemyCount(play) > 0;
+        return Pack_EnemyCount(play) > 0;
     case CHAOS_PARTY_HATS:
     case CHAOS_UPSIDE_DOWN_WORLD:
     case CHAOS_KAMIKAZE:
-        return Fun_EnemyCount(play) + Fun_PeopleCount(play) > 0;
+        return Pack_EnemyCount(play) + Pack_PeopleCount(play) > 0;
     case CHAOS_HUGE_NAVI:
     case CHAOS_CLINGY_FAIRY:
     {
@@ -973,8 +973,8 @@ void FunProps_End(PlayState* play, int effect)
         {
             pos = link->actor.focus.pos;
             pos.y += 15.f;
-            Fun_Blast(play, &pos);
-            Fun_Hurt(play, link, 8, 0);
+            Pack_Blast(play, &pos);
+            Pack_Hurt(play, link, 8, 0);
         }
         break;
     }

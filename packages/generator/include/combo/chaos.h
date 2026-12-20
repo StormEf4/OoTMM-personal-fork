@@ -313,7 +313,92 @@ typedef struct PlayState PlayState;
 #define CHAOS_BUBBLES                 284
 #define CHAOS_GIANT_FOOTSTEPS         285
 #define CHAOS_SLIP_N_SLIDE            286
-#define CHAOS_MAX               287
+#define CHAOS_FIRE_TRAIL                287
+#define CHAOS_FROST_TOUCH               288
+#define CHAOS_DINS_HICCUPS              289
+#define CHAOS_LENS_LOCK                 290
+#define CHAOS_HOOKSHOT_YANK             291
+#define CHAOS_MEGATON_STEPS             292
+#define CHAOS_SPIN_TO_WIN               293
+#define CHAOS_JUMP_ATTACK_ONLY          294
+#define CHAOS_LEAKY_BOMB_BAG            295
+#define CHAOS_ARROW_RAIN                296
+#define CHAOS_OWL_ADVICE                297
+#define CHAOS_STATUE_LINK               298
+#define CHAOS_STORM_CLOUD               299
+#define CHAOS_HEAT_WAVE                 300
+#define CHAOS_QUICKSAND                 301
+#define CHAOS_NORTHERN_LIGHTS           302
+#define CHAOS_ECLIPSE                   303
+#define CHAOS_REWIND_HOUR               304
+#define CHAOS_HAUNTED_ROOM              305
+#define CHAOS_HAILSTORM                 306
+#define CHAOS_METEOR_SHOWER             307
+#define CHAOS_SNEAKY_BOMB               308
+#define CHAOS_FALLING_CRATE             309
+#define CHAOS_SHADOW_HAND               310
+#define CHAOS_YOU_DIED                  311
+#define CHAOS_STAMINA_BAR               312
+#define CHAOS_DODGE_MASTER              313
+#define CHAOS_GLASS_ANKLES              314
+#define CHAOS_JUMP_BUTTON               315
+#define CHAOS_GOOMBA_STOMP              316
+#define CHAOS_STAR_POWER                317
+#define CHAOS_LIGHTNING_BOLT            318
+#define CHAOS_STORM_CIRCLE              319
+#define CHAOS_HUNGER                    320
+#define CHAOS_NOTHING_PERSONAL          321
+#define CHAOS_SWAP_PLACES               322
+#define CHAOS_STOP_MOTION               323
+#define CHAOS_GRID_WALK                 324
+#define CHAOS_ORBIT                     325
+#define CHAOS_ROLLING_STONE             326
+#define CHAOS_LUNGE                     327
+#define CHAOS_BELLY_FLOP                328
+#define CHAOS_SLIPPERY_GRIP             329
+#define CHAOS_STICKY_WALLS              330
+#define CHAOS_HUMAN_CANNONBALL          331
+#define CHAOS_GLUED_FEET                332
+#define CHAOS_HEALTH_BARS               333
+#define CHAOS_ELITE_ENEMY               334
+#define CHAOS_BOO_RULES                 335
+#define CHAOS_SHRINKING_ENEMIES         336
+#define CHAOS_GROWING_ENEMIES           337
+#define CHAOS_ENEMY_PINATA              338
+#define CHAOS_ENEMY_SWAP                339
+#define CHAOS_EXPLODING_POTS            340
+#define CHAOS_GRASS_BOMBS               341
+#define CHAOS_LIVING_BUSHES             342
+#define CHAOS_DROP_IN                   343
+#define CHAOS_RESPECTFUL_ENEMIES        344
+#define CHAOS_CLUMSY_ENEMIES            345
+#define CHAOS_CRT_SCANLINES             346
+#define CHAOS_SILENT_FILM               347
+#define CHAOS_ENEMY_CAM                 348
+#define CHAOS_SURVIVAL_HORROR           349
+#define CHAOS_SELFIE_CAM                350
+#define CHAOS_ANKLE_CAM                 351
+#define CHAOS_SIDE_SCROLLER             352
+#define CHAOS_DOLLY_ZOOM                353
+#define CHAOS_MOUSE_CURSOR              354
+#define CHAOS_INK_SPLATS                355
+#define CHAOS_RAINDROPS                 356
+#define CHAOS_DEAL_WITH_IT              357
+#define CHAOS_BUTTON_MASH               358
+#define CHAOS_RED_LIGHT                 359
+#define CHAOS_SEARCHLIGHT               360
+#define CHAOS_BALANCE_BEAM              361
+#define CHAOS_QUICK_DRAW                362
+#define CHAOS_BOMB_DEFUSE               363
+#define CHAOS_STARING_CONTEST           364
+#define CHAOS_THICK_SKIN                365
+#define CHAOS_GOLDEN_HOUR               366
+#define CHAOS_AMMO_CRATE                367
+#define CHAOS_MAGIC_REFILL              368
+#define CHAOS_SHARP_SWORD               369
+#define CHAOS_FREE_SHOPPING             370
+#define CHAOS_BODYGUARD_FAIRY           371
+#define CHAOS_MAX               372
 
 /* Words of ChaosConfig.effects: room for CHAOS_MAX effects, one bit each */
 #define CHAOS_WORDS             ((CHAOS_MAX + 31) / 32)
@@ -363,8 +448,9 @@ extern const ChaosApi*  gChaos;     /* NULL until the module is loaded (Chaos_Lo
  * The generator fills gChaosPacks (CHAOS_PACKS_OOT, CHAOS_PACKS_MM): pack i
  * is the overlay of type 0x12 whose id is i.
  */
-#define CHAOS_PACKS             1
+#define CHAOS_PACKS             2
 #define CHAOS_PACK_FUN          0       /* Custom_Chaos_Fun: the effects from CHAOS_T_POSE to CHAOS_SLIP_N_SLIDE */
+#define CHAOS_PACK_PLUS         1       /* Custom_Chaos_Plus: the effects from CHAOS_FIRE_TRAIL to CHAOS_BODYGUARD_FAIRY */
 
 typedef struct
 {

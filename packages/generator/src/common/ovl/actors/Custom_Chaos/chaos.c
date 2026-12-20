@@ -337,6 +337,92 @@ const ChaosEffect kChaosEffects[CHAOS_MAX] = {
     [CHAOS_BUBBLES]             = { "Bubbles",             F_TIMED, G_NONE },
     [CHAOS_GIANT_FOOTSTEPS]     = { "Giant Footsteps",     F_TIMED, G_NONE },
     [CHAOS_SLIP_N_SLIDE]        = { "Slip 'n Slide",       F_TIMED, G_NONE },
+    /* The effect pack Custom_Chaos_Plus (CHAOS_PACK_PLUS) */
+    [CHAOS_FIRE_TRAIL]             = { "Fire Trail",                F_TIMED,           G_NONE },
+    [CHAOS_FROST_TOUCH]            = { "Frost Touch",               F_TIMED,           G_NONE },
+    [CHAOS_DINS_HICCUPS]           = { "Din's Fire Hiccups (OoT)",  F_TIMED | F_OOT,   G_NONE },
+    [CHAOS_LENS_LOCK]              = { "Lens Lock",                 F_TIMED,           G_NONE },
+    [CHAOS_HOOKSHOT_YANK]          = { "Hookshot Yank",             F_TIMED,           G_NONE },
+    [CHAOS_MEGATON_STEPS]          = { "Megaton Steps",             F_TIMED,           G_NONE },
+    [CHAOS_SPIN_TO_WIN]            = { "Spin to Win",               F_TIMED,           G_SWING },
+    [CHAOS_JUMP_ATTACK_ONLY]       = { "Jump Attack Only",          F_TIMED,           G_SWING },
+    [CHAOS_LEAKY_BOMB_BAG]         = { "Leaky Bomb Bag",            F_TIMED,           G_NONE },
+    [CHAOS_ARROW_RAIN]             = { "Arrow Rain",                F_TIMED,           G_NONE },
+    [CHAOS_OWL_ADVICE]             = { "Owl Advice",                F_SAFE,            G_NONE },
+    [CHAOS_STATUE_LINK]            = { "Statue Link",               F_TIMED,           G_NONE },
+    [CHAOS_STORM_CLOUD]            = { "Personal Storm Cloud",      F_TIMED,           G_NONE },
+    [CHAOS_HEAT_WAVE]              = { "Heat Wave",                 F_TIMED,           G_NONE },
+    [CHAOS_QUICKSAND]              = { "Quicksand",                 F_TIMED,           G_NONE },
+    [CHAOS_NORTHERN_LIGHTS]        = { "Northern Lights",           F_TIMED,           G_LIGHT },
+    [CHAOS_ECLIPSE]                = { "Eclipse",                   F_TIMED,           G_LIGHT },
+    [CHAOS_REWIND_HOUR]            = { "Rewind Hour (MM)",          F_MM,              G_NONE },
+    [CHAOS_HAUNTED_ROOM]           = { "Haunted Room",              F_TIMED,           G_LIGHT },
+    [CHAOS_HAILSTORM]              = { "Hailstorm",                 F_TIMED,           G_NONE },
+    [CHAOS_METEOR_SHOWER]          = { "Meteor Shower",             F_TIMED,           G_NONE },
+    [CHAOS_SNEAKY_BOMB]            = { "Sneaky Bomb",               0,                 G_NONE },
+    [CHAOS_FALLING_CRATE]          = { "Falling Crate",             0,                 G_NONE },
+    [CHAOS_SHADOW_HAND]            = { "Shadow Hand",               F_TIMED,           G_NONE },
+    [CHAOS_YOU_DIED]               = { "YOU DIED",                  F_TIMED,           G_NONE },
+    [CHAOS_STAMINA_BAR]            = { "Stamina Bar",               F_TIMED,           G_NONE },
+    [CHAOS_DODGE_MASTER]           = { "Dodge Master",              F_TIMED,           G_DAMAGE },
+    [CHAOS_GLASS_ANKLES]           = { "Glass Ankles",              F_TIMED,           G_NONE },
+    [CHAOS_JUMP_BUTTON]            = { "Jump Button",               F_TIMED,           G_NONE },
+    [CHAOS_GOOMBA_STOMP]           = { "Goomba Stomp",              F_TIMED,           G_NONE },
+    [CHAOS_STAR_POWER]             = { "Star Power",                F_TIMED,           G_NONE },
+    [CHAOS_LIGHTNING_BOLT]         = { "Lightning Bolt",            F_TIMED,           G_ENEMY_SIZE },
+    [CHAOS_STORM_CIRCLE]           = { "Storm Circle",              F_TIMED,           G_NONE },
+    [CHAOS_HUNGER]                 = { "Hunger",                    F_TIMED,           G_NONE },
+    [CHAOS_NOTHING_PERSONAL]       = { "Nothing Personal",          F_TIMED,           G_NONE },
+    [CHAOS_SWAP_PLACES]            = { "Swap Places",               F_TIMED,           G_NONE },
+    [CHAOS_STOP_MOTION]            = { "Stop Motion",               F_TIMED,           G_NONE },
+    [CHAOS_GRID_WALK]              = { "Grid Walk",                 F_TIMED,           G_STICK },
+    [CHAOS_ORBIT]                  = { "Orbit",                     F_TIMED,           G_STICK },
+    [CHAOS_ROLLING_STONE]          = { "Rolling Stone",             F_TIMED,           G_NONE },
+    [CHAOS_LUNGE]                  = { "Lunge",                     F_TIMED,           G_NONE },
+    [CHAOS_BELLY_FLOP]             = { "Belly Flop",                F_TIMED,           G_NONE },
+    [CHAOS_SLIPPERY_GRIP]          = { "Slippery Grip",             F_TIMED,           G_NONE },
+    [CHAOS_STICKY_WALLS]           = { "Sticky Walls",              F_TIMED,           G_NONE },
+    [CHAOS_HUMAN_CANNONBALL]       = { "Human Cannonball",          F_TIMED,           G_NONE },
+    [CHAOS_GLUED_FEET]             = { "Glued Feet",                F_TIMED,           G_NONE },
+    [CHAOS_HEALTH_BARS]            = { "Health Bars",               F_TIMED,           G_NONE },
+    [CHAOS_ELITE_ENEMY]            = { "Elite Enemy",               F_TIMED,           G_NONE },
+    [CHAOS_BOO_RULES]              = { "Boo Rules",                 F_TIMED,           G_NONE },
+    [CHAOS_SHRINKING_ENEMIES]      = { "Shrinking Enemies",         F_TIMED,           G_ENEMY_SIZE },
+    [CHAOS_GROWING_ENEMIES]        = { "Growing Enemies",           F_TIMED,           G_ENEMY_SIZE },
+    [CHAOS_ENEMY_PINATA]           = { "Enemy Pinata",              F_TIMED,           G_NONE },
+    [CHAOS_ENEMY_SWAP]             = { "Enemy Swap",                F_TIMED,           G_NONE },
+    [CHAOS_EXPLODING_POTS]         = { "Exploding Pots",            F_TIMED,           G_NONE },
+    [CHAOS_GRASS_BOMBS]            = { "Grass Bombs",               F_TIMED,           G_NONE },
+    [CHAOS_LIVING_BUSHES]          = { "Living Bushes",             F_TIMED,           G_NONE },
+    [CHAOS_DROP_IN]                = { "Drop In",                   0,                 G_NONE },
+    [CHAOS_RESPECTFUL_ENEMIES]     = { "Respectful Enemies",        F_TIMED,           G_ENEMY_DRAW },
+    [CHAOS_CLUMSY_ENEMIES]         = { "Clumsy Enemies",            F_TIMED,           G_ENEMY_DRAW },
+    [CHAOS_CRT_SCANLINES]          = { "CRT Scanlines",             F_TIMED,           G_NONE },
+    [CHAOS_SILENT_FILM]            = { "Silent Film",               F_TIMED,           G_MONO },
+    [CHAOS_ENEMY_CAM]              = { "Enemy Cam",                 F_TIMED,           G_CAMERA },
+    [CHAOS_SURVIVAL_HORROR]        = { "Survival Horror",           F_TIMED,           G_CAMERA },
+    [CHAOS_SELFIE_CAM]             = { "Selfie Cam",                F_TIMED,           G_CAMERA },
+    [CHAOS_ANKLE_CAM]              = { "Ankle Cam",                 F_TIMED,           G_CAMERA },
+    [CHAOS_SIDE_SCROLLER]          = { "Side-Scroller",             F_TIMED,           G_CAMERA },
+    [CHAOS_DOLLY_ZOOM]             = { "Dolly Zoom",                F_TIMED,           G_FOV },
+    [CHAOS_MOUSE_CURSOR]           = { "Mouse Cursor",              F_TIMED,           G_NONE },
+    [CHAOS_INK_SPLATS]             = { "Ink Splats",                F_TIMED,           G_NONE },
+    [CHAOS_RAINDROPS]              = { "Raindrops on the Lens",     F_TIMED,           G_NONE },
+    [CHAOS_DEAL_WITH_IT]           = { "Deal With It",              F_TIMED,           G_NONE },
+    [CHAOS_BUTTON_MASH]            = { "Button Mash",               F_TIMED,           G_GAME },
+    [CHAOS_RED_LIGHT]              = { "Red Light, Green Light",    F_TIMED,           G_NONE },
+    [CHAOS_SEARCHLIGHT]            = { "Searchlight",               F_TIMED,           G_NONE },
+    [CHAOS_BALANCE_BEAM]           = { "Balance Beam",              F_TIMED,           G_GAME },
+    [CHAOS_QUICK_DRAW]             = { "Quick Draw",                F_TIMED,           G_GAME },
+    [CHAOS_BOMB_DEFUSE]            = { "Bomb Defuse",               F_TIMED,           G_GAME },
+    [CHAOS_STARING_CONTEST]        = { "Staring Contest",           F_TIMED,           G_GAME },
+    [CHAOS_THICK_SKIN]             = { "Thick Skin",                F_TIMED,           G_DAMAGE },
+    [CHAOS_GOLDEN_HOUR]            = { "Golden Hour",               F_TIMED,           G_NONE },
+    [CHAOS_AMMO_CRATE]             = { "Ammo Crate",                F_SAFE,            G_NONE },
+    [CHAOS_MAGIC_REFILL]           = { "Magic Refill",              F_SAFE,            G_NONE },
+    [CHAOS_SHARP_SWORD]            = { "Sharp Sword",               F_TIMED,           G_NONE },
+    [CHAOS_FREE_SHOPPING]          = { "Free Shopping",             F_TIMED,           G_NONE },
+    [CHAOS_BODYGUARD_FAIRY]        = { "Bodyguard Fairy",           F_TIMED,           G_NONE },
 };
 
 ChaosState gChaosState;
@@ -351,7 +437,7 @@ static void Chaos_Pick(PlayState* play, int nested, u16 frames);
 #define PACK_IDLE_FRAMES    (2 * FPS)
 #define PACK_RESERVE        0x8000
 
-static const u16 kPackFirst[CHAOS_PACKS + 1] = { CHAOS_T_POSE, CHAOS_MAX };
+static const u16 kPackFirst[CHAOS_PACKS + 1] = { CHAOS_T_POSE, CHAOS_FIRE_TRAIL, CHAOS_MAX };
 
 static struct
 {
@@ -424,7 +510,7 @@ static void Chaos_PackIdle(void)
             if ((s->state == SLOT_TIMED || s->state == SLOT_WAIT) && Chaos_PackOf(s->effect) == i)
                 busy = 1;
         }
-        if (busy)
+        if (busy || sPacks[i].api->busy())
         {
             sPacks[i].idle = 0;
             continue;
@@ -868,6 +954,7 @@ static int Chaos_Meta(PlayState* play, int effect)
 static int Chaos_Fire(PlayState* play, Player* link, int effect)
 {
     int ret;
+    int pack;
 
     if ((kChaosEffects[effect].flags & F_SAFE) && (!Item_SafeToReceive(play) || (link->stateFlags1 & (P1_CLIMBING | P1_DEAD | P1_TALKING))))
         return 0;
@@ -883,6 +970,13 @@ static int Chaos_Fire(PlayState* play, Player* link, int effect)
         ret = ChaosCombat_Fire(play, link, effect);
     if (ret < 0)
         ret = ChaosCrowd_Fire(play, link, effect);
+    if (ret < 0)
+    {
+        /* Its pack was loaded when it was picked, and stays loaded while it waits */
+        pack = Chaos_PackOf(effect);
+        if (pack >= 0 && sPacks[pack].api)
+            ret = sPacks[pack].api->fire(play, link, effect);
+    }
     return ret != 0;
 }
 

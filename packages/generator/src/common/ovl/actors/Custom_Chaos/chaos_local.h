@@ -129,6 +129,8 @@ enum
     G_ENEMY_SCALE,  /* How enemies are drawn stretched */
     G_TEXT,         /* What text boxes say */
     G_GAME,         /* A mini-game in the middle of the screen */
+    /* The effect pack Custom_Chaos_Plus */
+    G_SWING,        /* What a press of B does */
 };
 
 typedef struct
@@ -202,8 +204,10 @@ typedef struct
 {
     void (*init)(const ChaosCore* core);            /* Right after it is loaded */
     int  (*canPick)(PlayState* play, int effect);
-    void (*start)(PlayState* play, int effect);     /* Its effects are all timed */
+    void (*start)(PlayState* play, int effect);     /* A timed effect begins */
     void (*end)(PlayState* play, int effect);
+    int  (*fire)(PlayState* play, Player* link, int effect);   /* An effect that happens once: 1 done, 0 try again next frame, -1 not mine */
+    int  (*busy)(void);                             /* Still busy with an effect that happened once (an animation...): keep it loaded */
     void (*update)(PlayState* play, Player* link);  /* Every frame, after this module's effects */
     void (*paused)(PlayState* play);
     void (*newScene)(void);
