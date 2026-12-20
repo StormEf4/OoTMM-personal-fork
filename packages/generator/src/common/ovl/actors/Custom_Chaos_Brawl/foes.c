@@ -270,33 +270,64 @@ static void Foes_Shields(PlayState* play, Player* link)
     }
 }
 
-static void Foes_DrawShields(PlayState* play, Gfx** dl)
+/* An enemy's size, from its collision cylinder (or a guess) */
+static void Foes_Size(Actor* a, f32* radius, f32* height)
+{
+    *radius = a->colChkInfo.cylRadius ? a->colChkInfo.cylRadius : 20.f;
+    *height = a->colChkInfo.cylHeight ? a->colChkInfo.cylHeight : 40.f;
+    if (*radius < 12.f)
+        *radius = 12.f;
+    if (*radius > 90.f)
+        *radius = 90.f;
+    if (*height < 20.f)
+        *height = 20.f;
+    if (*height > 160.f)
+        *height = 160.f;
+}
+
+/* A bubble around it, and six panels going around it */
+static void Foes_DrawShields(PlayState* play)
 {
     FoeInfo* f;
-    f32 x;
-    f32 y;
-    f32 w;
-    int r;
+    Actor* a;
+    MtxF frame;
+    Vec3f mid;
+    f32 radius;
+    f32 height;
+    f32 r;
     s16 t;
 
-    for (int i = 0; i < MAX_FOES; ++i)
+    for (int pass = 0; pass < 2; ++pass)
     {
-        f = &sFoes.info[i];
-        if (!f->actor || !f->shield || !Brawl_EnemyOk(play, f->actor) || !f->actor->draw)
-            continue;
-        if (!Foes_Screen(play, &f->actor->focus.pos, 0.f, &x, &y, &w))
-            continue;
-        r = Brawl_Pixels(32.f, w);
-        if (r < 4 || r > 120)
-            continue;
-        Pack_Ring(dl, (int)x, (int)y, r, 1, 0x60d0ff60);
-        for (int k = 0; k < 6; ++k)
+        K3_Begin(play, 1);
+        K3_Glow(pass);
+        for (int i = 0; i < MAX_FOES; ++i)
         {
-            t = (s16)(gChaosState.ticks * 0x500 + k * 0x2aaa);
-            Pack_Circle(dl, (int)x + (int)(r * Math_SinS(t)), (int)y + (int)(r * Math_CosS(t) / 3), 2, 0x80e0ffff);
+            f = &sFoes.info[i];
+            a = f->actor;
+            if (!a || !f->shield || !Brawl_EnemyOk(play, a) || !a->draw || a->xzDistToPlayer > 1200.f)
+                continue;
+            Foes_Size(a, &radius, &height);
+            mid = a->world.pos;
+            mid.y += height * 0.5f;
+            r = (radius > height * 0.5f ? radius : height * 0.5f) + 12.f;
+            t = (s16)(gChaosState.ticks * 0x500 + i * 0x1234);
+            K3_Frame(&frame, &mid, 0, t, 0, 1.f);
+            if (!pass)
+            {
+                K3_Part(K3_BALL, &frame, 0.f, 0.f, 0.f, r * 2.f, r * 2.f, r * 2.f, 0x60c8ff48);
+                continue;
+            }
+            for (int k = 0; k < 6; ++k)
+            {
+                s16 ang = (s16)(k * 0x2aaa);
+                K3_PartR(K3_CUBE, &frame, r * Math_SinS(ang), Math_SinS((s16)(t * 2 + k * 0x2000)) * r * 0.3f, r * Math_CosS(ang),
+                    0, ang, 0, r * 0.5f, r * 0.6f, 1.5f, 0x90e8ffa0);
+            }
         }
     }
 }
+
 
 /*
  * Twins: a dark copy of each enemy, on the other side of Link
@@ -632,31 +663,30 @@ static void Foes_Losers(PlayState* play, Player* link)
     }
 }
 
-static void Foes_DrawLosers(PlayState* play, Gfx** dl)
+static void Foes_DrawLosers(PlayState* play)
 {
     FoeLoser* c;
-    Player* link;
-    f32 x;
-    f32 y;
-    f32 w;
-    f32 lx;
-    f32 ly;
-    f32 lw;
-    int facing;
+    MtxF frame;
+    Vec3f pos;
+    s16 flap;
 
-    link = GET_PLAYER(play);
-    if (!link)
-        return;
-    facing = 1;
-    if (!Pack_Project(play, &link->actor.world.pos, &lx, &ly, &lw))
-        lx = SCREEN_W / 2;
+    K3_Begin(play, 0);
     for (int i = 0; i < MAX_LOSERS; ++i)
     {
         c = &sFoes.losers[i];
-        if (!c->state || !Foes_Screen(play, &c->pos, 10.f, &x, &y, &w))
+        if (!c->state)
             continue;
-        facing = (c->state == 2) ? ((x < lx) ? -1 : 1) : ((x < lx) ? 1 : -1);
-        Brawl_Cucco(dl, (int)x, (int)y, Brawl_Pixels(8.f, w), facing, 0xff0000ff);
+        pos = c->pos;
+        if (c->state == 2)
+            flap = (s16)(Math_SinS((s16)(gChaosState.ticks * 0x3000 + i * 0x1000)) * 0x2800);
+        else
+        {
+            /* A hop at each step, wings up when it pecks */
+            pos.y += fabsf(Math_SinS((s16)(gChaosState.ticks * 0x1800 + i * 0x2000))) * 3.f;
+            flap = c->peck > 2 * FPS - 8 ? 0x2000 : (s16)(Math_SinS((s16)(gChaosState.ticks * 0x2000)) * 0x600);
+        }
+        K3_Frame(&frame, &pos, (c->peck > 2 * FPS - 6) ? 0x1800 : 0, c->yaw, 0, 1.f);
+        K3_Cucco(&frame, flap, 0xfff8f0ff);
     }
 }
 
@@ -759,27 +789,33 @@ static void Foes_Hecklers(PlayState* play, Player* link)
         PlaySound(SFX_LAUGH);
 }
 
-static void Foes_DrawHecklers(PlayState* play, Gfx** dl)
+/* The rocks, tumbling as they fly */
+static void Foes_DrawRocks(PlayState* play)
 {
     FoeRock* r;
-    f32 x;
-    f32 y;
-    f32 w;
-    int s;
+    MtxF frame;
+    s16 spin;
 
+    K3_Begin(play, 0);
     for (int i = 0; i < MAX_ROCKS; ++i)
     {
         r = &sFoes.rocks[i];
-        if (!r->life || !Pack_Project(play, &r->pos, &x, &y, &w))
+        if (!r->life)
             continue;
-        s = Brawl_Pixels(5.f, w);
-        if (s < 1)
-            s = 1;
-        if (s > 20)
-            s = 20;
-        Pack_Circle(dl, (int)x, (int)y, s, 0x706050ff);
-        Pack_Circle(dl, (int)x - s / 3, (int)y - s / 3, s / 3 + 1, 0x908070ff);
+        spin = (s16)(r->life * 0x1400 + i * 0x2b00);
+        K3_Frame(&frame, &r->pos, spin, (s16)(i * 0x3100), (s16)(spin / 2), 1.f);
+        K3_Part(K3_BALL, &frame, 0.f, 0.f, 0.f, 10.f, 8.f, 9.f, 0x7a6a58ff);
+        K3_PartR(K3_CUBE, &frame, 2.5f, 2.f, 1.f, 0x1000, 0x2000, 0, 5.f, 5.f, 6.f, 0x8a7a66ff);
+        K3_PartR(K3_CUBE, &frame, -2.f, -1.5f, -2.f, 0x2400, 0, 0x1200, 4.f, 4.f, 5.f, 0x62564aff);
     }
+}
+
+static void Foes_DrawHecklers(PlayState* play, Gfx** dl)
+{
+    f32 x;
+    f32 y;
+    f32 w;
+
     if (sFoes.heckleLeft && Brawl_ActorOk(play, sFoes.heckler, sFoes.hecklerCat)
         && Foes_Screen(play, &sFoes.heckler->focus.pos, 25.f, &x, &y, &w))
         Brawl_Bubble(dl, (int)x, (int)y, kHeckles[sFoes.heckleLine], 0xffffffe8, 0x000000ff);
@@ -1337,27 +1373,36 @@ static void Foes_FrontArmor(PlayState* play, Player* link)
     }
 }
 
-static void Foes_DrawArmor(PlayState* play, Gfx** dl)
+/* A steel plate in front of each enemy, its sides bent back, with rivets */
+static void Foes_DrawArmor(PlayState* play)
 {
-    Vec3f pos;
-    f32 x;
-    f32 y;
+    MtxF frame;
+    Vec3f mid;
+    f32 radius;
+    f32 height;
     f32 w;
-    int s;
+    f32 h;
+    f32 z;
 
+    K3_Begin(play, 0);
     for (Actor* a = Pack_Enemies(play); a; a = a->next)
     {
-        if (!Pack_LiveEnemy(a) || !a->draw || a->xzDistToPlayer > 800.f)
+        if (!Pack_LiveEnemy(a) || !a->draw || a->xzDistToPlayer > 1200.f)
             continue;
-        pos = a->focus.pos;
-        pos.x += Math_SinS(a->shape.rot.y) * 25.f;
-        pos.z += Math_CosS(a->shape.rot.y) * 25.f;
-        if (!Pack_Project(play, &pos, &x, &y, &w))
-            continue;
-        s = Brawl_Pixels(10.f, w);
-        if (s < 2 || s > 40)
-            continue;
-        Pack_Box(dl, (int)x - s, (int)y - s - s / 3, (int)x + s, (int)y + s, 0x9098a8c0, 0x404850ff);
+        Foes_Size(a, &radius, &height);
+        mid = a->world.pos;
+        mid.y += height * 0.5f;
+        K3_Frame(&frame, &mid, 0, a->shape.rot.y, 0, 1.f);
+        w = radius * 1.3f;
+        h = height * 0.75f;
+        z = radius + 6.f;
+        K3_Part(K3_CUBE, &frame, 0.f, 0.f, z, w, h, 3.f, 0x98a0b0ff);
+        K3_PartR(K3_CUBE, &frame, w * 0.62f, 0.f, z - w * 0.2f, 0, 0x2400, 0, w * 0.5f, h * 0.9f, 3.f, 0x8890a0ff);
+        K3_PartR(K3_CUBE, &frame, -w * 0.62f, 0.f, z - w * 0.2f, 0, -0x2400, 0, w * 0.5f, h * 0.9f, 3.f, 0x8890a0ff);
+        K3_Part(K3_CUBE, &frame, 0.f, h * 0.5f, z, w * 1.05f, 3.f, 4.f, 0x707888ff);
+        K3_Part(K3_CUBE, &frame, 0.f, 0.f, z + 1.5f, 3.f, h * 0.8f, 2.f, 0xb8c0ccff);
+        for (int k = 0; k < 4; ++k)
+            K3_Part(K3_CUBE, &frame, ((k & 1) ? 0.38f : -0.38f) * w, ((k & 2) ? 0.36f : -0.36f) * h, z + 1.8f, 2.5f, 2.5f, 2.f, 0x505868ff);
     }
 }
 
@@ -1618,12 +1663,6 @@ static void Foes_NewScene(void)
 
 static void Foes_DrawHud(PlayState* play, Gfx** dl)
 {
-    if (Pack_Running(CHAOS_ENEMY_SHIELDS))
-        Foes_DrawShields(play, dl);
-    if (Pack_Running(CHAOS_FRONT_ARMOR))
-        Foes_DrawArmor(play, dl);
-    if (Pack_Running(CHAOS_SORE_LOSERS))
-        Foes_DrawLosers(play, dl);
     if (Pack_Running(CHAOS_HECKLERS))
         Foes_DrawHecklers(play, dl);
     if (Pack_Running(CHAOS_BOUNTY_TARGET))
@@ -1640,7 +1679,21 @@ static void Foes_DrawHud(PlayState* play, Gfx** dl)
 
 static int Foes_WantsLink(void)
 {
-    return Pack_Running(CHAOS_TWINS) && sFoes.twinCount;
+    return (Pack_Running(CHAOS_TWINS) && sFoes.twinCount) || Pack_Running(CHAOS_ENEMY_SHIELDS) || Pack_Running(CHAOS_FRONT_ARMOR)
+        || Pack_Running(CHAOS_SORE_LOSERS) || Pack_Running(CHAOS_HECKLERS);
+}
+
+/* The shields, armor, cuccos and rocks: 3D things in the world (chaos_3d.h) */
+static void Foes_DrawWorld(PlayState* play)
+{
+    if (Pack_Running(CHAOS_ENEMY_SHIELDS))
+        Foes_DrawShields(play);
+    if (Pack_Running(CHAOS_FRONT_ARMOR))
+        Foes_DrawArmor(play);
+    if (Pack_Running(CHAOS_SORE_LOSERS))
+        Foes_DrawLosers(play);
+    if (Pack_Running(CHAOS_HECKLERS))
+        Foes_DrawRocks(play);
 }
 
 static void Foes_LinkMatrix(Actor* link, PlayState* play)
@@ -1660,4 +1713,5 @@ const BrawlPart kBrawlFoes = {
     Foes_WantsLink,
     Foes_LinkMatrix,
     NULL,
+    Foes_DrawWorld,
 };

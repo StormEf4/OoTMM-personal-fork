@@ -40,6 +40,8 @@ typedef struct
     int  (*wantsLink)(void);
     void (*linkMatrix)(Actor* link, PlayState* play);
     int  (*busy)(void);
+    void (*limb)(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot);    /* While wantsLink */
+    void (*drawWorld)(PlayState* play);                         /* Things in the world (chaos_3d.h), while wantsLink */
 }
 DarePart;
 

@@ -6,7 +6,9 @@
  * Link's limbs are drawn through the Chaos module's limb hook while one of
  * these is on (wantsLink): a limb drawn bigger gets a matrix of its own
  * (Brawl_ScaleLimb), so the limbs below it, and where his sword and shield
- * hit, stay as they were.
+ * hit, stay as they were. The cucco's head, Gigachad's jaw and the puppet's
+ * strings and cross are 3D things in the world (chaos_3d.h): the first two
+ * in his head's own frame, kept from its limb hook.
  *
  * Notes: docs/custom/chaos-mode.md.
  */
@@ -32,6 +34,7 @@ static struct
     u16     frames;         /* Frames since the first of these began */
     /* Cucco Head */
     u16     cluckLeft;
+    u8      peck;           /* Frames of its peck, after a cluck */
     /* Puppet Strings */
     Vec3s   jitter[LIMB_MAX];
     /* Anime Run */
@@ -39,6 +42,9 @@ static struct
     /* Clown Shoes */
     u16     tripLeft;
     u8      foot;
+    /* His head's frame, as last drawn (Cucco Head, Gigachad's jaw) */
+    MtxF    head;
+    u8      headSet;
 }
 sBody;
 
@@ -106,39 +112,42 @@ static void Body_Puppet(PlayState* play, Player* link)
     }
 }
 
-static void Body_DrawPuppet(PlayState* play, Gfx** dl, Player* link)
+/* The wooden cross he hangs from, high above him and turned his way, and
+ * the strings down to his head, hands and feet */
+static void Body_DrawPuppet(PlayState* play, Player* link)
 {
     static const u8 kParts[5] = { BP_HEAD, BP_L_HAND, BP_R_HAND, BP_L_FOOT, BP_R_FOOT };
-    static const s8 kBarX[5] = { 0, -1, 1, -1, 1 };
+    /* Where each string is tied on the cross (x across, z along his way) */
+    static const s8 kTieX[5] = { 0, 30, -30, 14, -14 };
+    static const s8 kTieZ[5] = { 10, 0, 0, -22, -22 };
+    MtxF cross;
     Vec3f top;
-    f32 tx;
-    f32 ty;
-    f32 tw;
-    f32 x;
-    f32 y;
-    f32 w;
-    int half;
-    int bx;
+    Vec3f tie;
+    s16 yaw;
+    s16 tilt;
+    f32 c;
+    f32 sn;
 
+    yaw = link->actor.shape.rot.y;
     top = link->actor.world.pos;
     top.y += STRING_HEIGHT;
-    if (!Pack_Project(play, &top, &tx, &ty, &tw) || tw < 10.f)
-        return;
-    half = Brawl_Pixels(30.f, tw);
-    if (half < 6)
-        half = 6;
-    if (half > 60)
-        half = 60;
+    /* It jerks along with him */
+    tilt = (s16)(Math_SinS((s16)(sBody.frames * 0x0c00)) * 0x300);
+    K3_Frame(&cross, &top, tilt, yaw, -tilt, 1.f);
+    K3_Begin(play, 0);
+    K3_Part(K3_CUBE, &cross, 0.f, 0.f, 0.f, 76.f, 4.f, 4.f, 0x8a5a2aff);
+    K3_Part(K3_CUBE, &cross, 0.f, 0.f, -8.f, 4.f, 4.f, 52.f, 0x6a4020ff);
+    K3_Part(K3_CUBE, &cross, 0.f, 0.f, -22.f, 34.f, 3.5f, 3.5f, 0x7a4c24ff);
+    K3_Part(K3_CUBE, &cross, 0.f, 4.f, 0.f, 6.f, 4.f, 6.f, 0x5a3818ff);
+    c = Math_CosS(yaw);
+    sn = Math_SinS(yaw);
     for (int i = 0; i < 5; ++i)
     {
-        if (!Pack_Project(play, &link->bodyPartsPos[kParts[i]], &x, &y, &w))
-            continue;
-        bx = (int)tx + kBarX[i] * (i < 3 ? half : half / 2);
-        Brawl_Line(dl, bx, (int)ty, (int)x, (int)y, 1, 0xe8e8e0c0);
+        tie.x = top.x + kTieX[i] * c + kTieZ[i] * sn;
+        tie.y = top.y - 2.f;
+        tie.z = top.z - kTieX[i] * sn + kTieZ[i] * c;
+        K3_Beam(&tie, &link->bodyPartsPos[kParts[i]], 0.6f, 0xe8e8e0ff);
     }
-    /* The wooden cross he hangs from */
-    Brawl_Line(dl, (int)tx - half - 4, (int)ty, (int)tx + half + 4, (int)ty, 4, 0x8a5a2aff);
-    Brawl_Line(dl, (int)tx, (int)ty - half / 2, (int)tx, (int)ty + half / 2, 4, 0x6a4020ff);
 }
 
 /*
@@ -146,34 +155,45 @@ static void Body_DrawPuppet(PlayState* play, Gfx** dl, Player* link)
  */
 static void Body_Cucco(PlayState* play, Player* link)
 {
+    if (sBody.peck)
+        sBody.peck--;
     if (sBody.cluckLeft)
     {
         sBody.cluckLeft--;
         return;
     }
     sBody.cluckLeft = CLUCK_MIN + Pack_Rand(CLUCK_MAX - CLUCK_MIN);
+    sBody.peck = 10;
     PlaySound(NA_SE_EV_CHICKEN_CRY_M);
 }
 
-static void Body_DrawCucco(PlayState* play, Gfx** dl, Player* link)
+/* In his head's frame (the game's own numbers for it: x the way his face
+ * looks, -y up, z across; 1100 forward and 700 up is where his eyes look
+ * from): a cucco's head where his was */
+static void Body_DrawCucco(PlayState* play, const MtxF* h)
 {
-    Vec3f head;
-    f32 x;
-    f32 y;
-    f32 w;
-    s16 rel;
-    int r;
+    s16 peck;
 
-    head = link->bodyPartsPos[BP_HEAD];
-    head.y += 3.f;
-    if (!Pack_Project(play, &head, &x, &y, &w) || w < 10.f)
-        return;
-    r = Brawl_Pixels(7.f, w);
-    if (r < 3)
-        r = 3;
-    /* He faces right on the screen when his way is to the camera's right */
-    rel = link->actor.shape.rot.y - Brawl_CamYaw(play);
-    Brawl_Cucco(dl, (int)x, (int)y + r / 2, r, (Math_SinS(rel) < 0.f) ? 1 : -1, 0x000000ff);
+    /* Its beak bobs down when it clucks */
+    peck = (sBody.peck & 2) ? 0x900 : 0;
+    K3_Begin(play, 0);
+    K3_Part(K3_BALL, h, 350.f, -850.f, 0.f, 1500.f, 1500.f, 1300.f, 0xffffffff);
+    K3_Part(K3_BALL, h, 200.f, -250.f, 0.f, 1100.f, 900.f, 1000.f, 0xf4f4f0ff);
+    K3_Part(K3_CUBE, h, 250.f, -1650.f, 0.f, 700.f, 500.f, 220.f, 0xe02020ff);
+    K3_Part(K3_CUBE, h, 500.f, -1800.f, 0.f, 300.f, 350.f, 200.f, 0xe02020ff);
+    K3_PartR(K3_CONE, h, 1200.f, -800.f, 0.f, 0, 0, (s16)(-0x4000 + peck), 420.f, 650.f, 380.f, 0xf8c030ff);
+    K3_Part(K3_BALL, h, 1000.f, -450.f, 0.f, 320.f, 500.f, 260.f, 0xe02020ff);
+    K3_Part(K3_CUBE, h, 880.f, -1050.f, 460.f, 160.f, 220.f, 180.f, 0x101010ff);
+    K3_Part(K3_CUBE, h, 880.f, -1050.f, -460.f, 160.f, 220.f, 180.f, 0x101010ff);
+}
+
+/* Gigachad: a big square jaw under his face (the same frame) */
+static void Body_DrawJaw(PlayState* play, const MtxF* h)
+{
+    K3_Begin(play, 0);
+    K3_Part(K3_CUBE, h, 620.f, -250.f, 0.f, 640.f, 650.f, 1250.f, 0xf0c8a0ff);
+    K3_Part(K3_CUBE, h, 880.f, 0.f, 0.f, 300.f, 380.f, 800.f, 0xe8bc94ff);
+    K3_Part(K3_CUBE, h, 950.f, -560.f, 0.f, 40.f, 60.f, 500.f, 0x8a5040ff);
 }
 
 /*
@@ -320,17 +340,24 @@ static void Body_PreDraw(PlayState* play)
         Brawl_Mono(255, 255, 255, 255);
 }
 
-static void Body_DrawHud(PlayState* play, Gfx** dl)
+static void Body_DrawWorld(PlayState* play)
 {
     Player* link;
+    int head;
 
+    head = sBody.headSet;
+    sBody.headSet = 0;
     link = GET_PLAYER(play);
     if (!link || !Body_Visible(link))
         return;
     if (Pack_Running(CHAOS_PUPPET_STRINGS))
-        Body_DrawPuppet(play, dl, link);
+        Body_DrawPuppet(play, link);
+    if (!head)
+        return;
     if (Pack_Running(CHAOS_CUCCO_HEAD))
-        Body_DrawCucco(play, dl, link);
+        Body_DrawCucco(play, &sBody.head);
+    else if (Pack_Running(CHAOS_GIGACHAD))
+        Body_DrawJaw(play, &sBody.head);
 }
 
 static int Body_WantsLink(void)
@@ -373,6 +400,13 @@ static void Body_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, V
         rot->z += sBody.jitter[limbIndex].z;
     }
 
+    /* His head's frame, for what goes on it (Body_DrawWorld) */
+    if (limbIndex == LIMB_HEAD && (Pack_Running(CHAOS_CUCCO_HEAD) || Pack_Running(CHAOS_GIGACHAD)))
+    {
+        K3_LimbFrame(&sBody.head, pos, rot);
+        sBody.headSet = 1;
+    }
+
     /* ...then what is drawn */
     if (Pack_Running(CHAOS_CUCCO_HEAD) && (limbIndex == LIMB_HEAD || limbIndex == LIMB_HAT))
     {
@@ -401,7 +435,7 @@ static void Body_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, V
         break;
     case LIMB_HEAD:
         if (Pack_Running(CHAOS_GIGACHAD))
-            Brawl_ScaleLimb(play, dList, pos, rot, 1.05f, 1.3f, 1.35f);
+            Brawl_ScaleLimb(play, dList, pos, rot, 1.05f, 1.1f, 1.2f);
         break;
     case LIMB_R_FOOT:
     case LIMB_L_FOOT:
@@ -418,8 +452,9 @@ const BrawlPart kBrawlBody = {
     Body_Update,
     NULL,
     Body_PreDraw,
-    Body_DrawHud,
+    NULL,
     Body_WantsLink,
     Body_LinkMatrix,
     Body_Limb,
+    Body_DrawWorld,
 };

@@ -104,6 +104,9 @@ static struct
 
     u8          smokeLeft;
 
+    /* AFK: how far he has sat down (SIT_FRAMES: on the ground) */
+    u8          sit;
+
     /* Drawing */
     ActorDrawFunc linkDraw;     /* The game's draw function of Link, while it is replaced */
     u8          tunicSaved;
@@ -575,7 +578,7 @@ static int Chaos_PackWantsLink(void)
 
 static int Chaos_DrawEffects(void)
 {
-    return ChaosFx_Running(CHAOS_INVISIBLE_LINK) || ChaosFx_Running(CHAOS_BIG_HEAD)
+    return sLink.sit || ChaosFx_Running(CHAOS_INVISIBLE_LINK) || ChaosFx_Running(CHAOS_BIG_HEAD)
         || ChaosFx_Running(CHAOS_HEADSTAND) || ChaosFx_Running(CHAOS_MOONWALK)
         || ChaosFx_Running(CHAOS_SHADOW_LINK) || ChaosFx_Running(CHAOS_JELLY_LINK)
         || Chaos_PackWantsLink();
@@ -591,6 +594,39 @@ static void Chaos_BigHead(Vec3f* pos)
     pos->z *= (1.f / 3.f);
 }
 
+/* AFK: sitting on the ground, his legs straight out in front. Read from the
+ * game's own animations (the same in both games): a thigh's z bends the hip
+ * forward as it goes down, a shin's z bends the knee as it goes up, and the
+ * root's y is how high his hips are */
+#define SIT_FRAMES      12
+#define SIT_ROOT        1
+#define SIT_R_THIGH     4
+#define SIT_R_SHIN      5
+#define SIT_L_THIGH     7
+#define SIT_L_SHIN      8
+
+static void Chaos_Sit(int limbIndex, Vec3f* pos, Vec3s* rot)
+{
+    f32 t;
+
+    t = (f32)sLink.sit / SIT_FRAMES;
+    t = t * t * (3.f - 2.f * t);
+    switch (limbIndex)
+    {
+    case SIT_ROOT:
+        pos->y -= pos->y * 0.78f * t;
+        break;
+    case SIT_R_THIGH:
+    case SIT_L_THIGH:
+        rot->z -= (s16)(0x4000 * t);
+        break;
+    case SIT_R_SHIN:
+    case SIT_L_SHIN:
+        rot->z += (s16)(3000 * t);
+        break;
+    }
+}
+
 /* A limb of Link, after the game's own changes (src/common/chaos.c), while
  * he is drawn through Chaos_LinkDraw */
 void ChaosLink_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot)
@@ -599,6 +635,8 @@ void ChaosLink_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec
 
     if (limbIndex == PLAYER_LIMB_HEAD && ChaosFx_Running(CHAOS_BIG_HEAD))
         Chaos_BigHead(pos);
+    if (sLink.sit)
+        Chaos_Sit(limbIndex, pos, rot);
     for (int i = 0; i < CHAOS_PACKS; ++i)
     {
         pack = ChaosFx_Pack(i);
@@ -663,6 +701,14 @@ static void Chaos_LinkDraw(Actor* actor, PlayState* play)
         POLY_XLU_DISP = xlu;
     }
     CLOSE_DISPS();
+
+    /* What the packs put in the world (chaos_3d.h), with the scene's camera */
+    for (int i = 0; i < CHAOS_PACKS; ++i)
+    {
+        const ChaosPackApi* pack = ChaosFx_Pack(i);
+        if (pack && pack->drawWorld && pack->wantsLink())
+            pack->drawWorld(play);
+    }
 }
 
 /* While a drawing effect runs, Link is drawn through Chaos_LinkDraw */
@@ -873,6 +919,7 @@ void ChaosLink_NewScene(void)
     sLink.safeFall = 0;
     sLink.flyLeft = 0;
     sLink.lagCount = 0;
+    sLink.sit = 0;
 }
 
 void ChaosLink_Update(PlayState* play, Player* link)
@@ -891,6 +938,17 @@ void ChaosLink_Update(PlayState* play, Player* link)
     }
 
     ground = (link->actor.bgCheckFlags & BGCHECKFLAG_GROUND) != 0;
+
+    /* AFK: standing still, he sits down (drawn), and gets up when he moves */
+    if (ChaosFx_Running(CHAOS_AFK) && gChaosState.ctrl && ground && !(link->stateFlags1 & (P1_NOT_FREE | P1_WATER))
+        && !link->heldActor && LINK_SPEED(link) < 0.5f && LINK_SPEED(link) > -0.5f)
+    {
+        if (sLink.sit < SIT_FRAMES)
+            sLink.sit++;
+    }
+    else
+        sLink.sit = (sLink.sit > 3) ? sLink.sit - 3 : 0;
+
     if (!gChaosState.ctrl)
     {
         sLink.wasGround = ground;

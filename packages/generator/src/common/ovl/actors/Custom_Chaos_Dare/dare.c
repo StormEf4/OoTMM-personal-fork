@@ -6,6 +6,7 @@
  */
 #include "dare_local.h"
 #include "../Custom_Chaos/chaos_pack.inc"
+#include "../Custom_Chaos/chaos_3d.inc"
 
 #define HURT_WAIT       FPS             /* Dare_Hurt: at most once a second */
 
@@ -595,6 +596,20 @@ static void Dare_LinkMatrix(Actor* link, PlayState* play)
 
 static void Dare_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot)
 {
+    for (int i = 0; i < PART_COUNT; ++i)
+    {
+        if (kParts[i]->limb && kParts[i]->wantsLink && kParts[i]->wantsLink())
+            kParts[i]->limb(play, limbIndex, dList, pos, rot);
+    }
+}
+
+static void Dare_DrawWorld(PlayState* play)
+{
+    for (int i = 0; i < PART_COUNT; ++i)
+    {
+        if (kParts[i]->drawWorld && kParts[i]->wantsLink && kParts[i]->wantsLink())
+            kParts[i]->drawWorld(play);
+    }
 }
 
 static const ChaosPackApi kDareApi = {
@@ -613,6 +628,7 @@ static const ChaosPackApi kDareApi = {
     Dare_WantsLink,
     Dare_LinkMatrix,
     Dare_Limb,
+    Dare_DrawWorld,
 };
 
 /* Type 0x12: a Chaos Mode effect pack, its id its number (CHAOS_PACK_DARE), not an actor (lib/combo/patch-build/index.ts) */

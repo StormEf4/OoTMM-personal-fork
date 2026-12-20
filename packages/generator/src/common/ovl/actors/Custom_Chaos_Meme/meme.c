@@ -6,6 +6,7 @@
  */
 #include "meme_local.h"
 #include "../Custom_Chaos/chaos_pack.inc"
+#include "../Custom_Chaos/chaos_3d.inc"
 
 #if defined(GAME_OOT)
 u32 SurfaceType_GetMaterial(CollisionContext* colCtx, CollisionPoly* poly, s32 bgId);
@@ -595,6 +596,15 @@ static void Meme_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, V
 {
 }
 
+static void Meme_DrawWorld(PlayState* play)
+{
+    for (int i = 0; i < PART_COUNT; ++i)
+    {
+        if (kParts[i]->drawWorld && kParts[i]->wantsLink && kParts[i]->wantsLink())
+            kParts[i]->drawWorld(play);
+    }
+}
+
 static const ChaosPackApi kMemeApi = {
     Meme_Init,
     Meme_CanPick,
@@ -611,6 +621,7 @@ static const ChaosPackApi kMemeApi = {
     Meme_WantsLink,
     Meme_LinkMatrix,
     Meme_Limb,
+    Meme_DrawWorld,
 };
 
 /* Type 0x12: a Chaos Mode effect pack, its id its number (CHAOS_PACK_MEME), not an actor (lib/combo/patch-build/index.ts) */

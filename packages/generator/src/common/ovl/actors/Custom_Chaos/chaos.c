@@ -340,7 +340,7 @@ const ChaosEffect kChaosEffects[CHAOS_MAX] = {
     /* The effect pack Custom_Chaos_Plus (CHAOS_PACK_PLUS) */
     [CHAOS_FIRE_TRAIL]             = { "Fire Trail",                F_TIMED,           G_NONE },
     [CHAOS_FROST_TOUCH]            = { "Frost Touch",               F_TIMED,           G_NONE },
-    [CHAOS_DINS_HICCUPS]           = { "Din's Fire Hiccups (OoT)",  F_TIMED | F_OOT,   G_NONE },
+    [CHAOS_DINS_HICCUPS]           = { "Din's Fire Hiccups",        F_TIMED,           G_NONE },
     [CHAOS_LENS_LOCK]              = { "Lens Lock",                 F_TIMED,           G_NONE },
     [CHAOS_HOOKSHOT_YANK]          = { "Hookshot Yank",             F_TIMED,           G_NONE },
     [CHAOS_MEGATON_STEPS]          = { "Megaton Steps",             F_TIMED,           G_NONE },
@@ -443,7 +443,7 @@ const ChaosEffect kChaosEffects[CHAOS_MAX] = {
     [CHAOS_SPIN_DASH]              = { "Spin Dash",                 F_TIMED,           G_NONE },
     [CHAOS_CARDBOARD_BOX]          = { "Cardboard Box",             F_TIMED,           G_NONE },
     [CHAOS_WILD_ENCOUNTER]         = { "Wild Encounter",            F_TIMED,           G_NONE },
-    [CHAOS_INVASION]               = { "Invasion (OoT)",            F_TIMED | F_OOT,   G_NONE },
+    [CHAOS_INVASION]               = { "Invasion",                  F_TIMED,           G_NONE },
     [CHAOS_HONK]                   = { "Honk",                      F_TIMED,           G_CITEMS },
     [CHAOS_HEARTBEAT]              = { "Heartbeat",                 F_TIMED,           G_FOV },
     [CHAOS_COMIC_BOOK]             = { "Comic Book",                F_TIMED,           G_NONE },
@@ -484,7 +484,7 @@ const ChaosEffect kChaosEffects[CHAOS_MAX] = {
     [CHAOS_RUSTY_SWORD]            = { "Rusty Sword",               F_TIMED,           G_NONE },
     [CHAOS_BOMBCHU_SWAP]           = { "Bombchu Swap",              F_TIMED,           G_BOMBS },
     [CHAOS_LONGEST_HOOKSHOT]       = { "Longest Hookshot",          F_TIMED,           G_NONE },
-    [CHAOS_STUCK_MASK]             = { "Stuck Mask (MM)",           F_TIMED | F_MM,    G_NONE },
+    [CHAOS_STUCK_MASK]             = { "Stuck Mask",                F_TIMED,           G_NONE },
     [CHAOS_HOT_POTATO]             = { "Hot Potato",                F_TIMED,           G_NONE },
     [CHAOS_ELECTRIC_WALLS]         = { "Electric Walls",            F_TIMED,           G_NONE },
     [CHAOS_DONT_STOP]              = { "Don't Stop Moving",         F_TIMED,           G_NONE },
@@ -586,6 +586,8 @@ const ChaosEffect kChaosEffects[CHAOS_MAX] = {
     [CHAOS_ANIME_RUN]              = { "Anime Run",                F_TIMED,           G_BODY },
     [CHAOS_SWEATY_LINK]            = { "Sweaty Link",              F_TIMED,           G_NONE },
     [CHAOS_CLOWN_SHOES]            = { "Clown Shoes",              F_TIMED,           G_NONE },
+    /* Built later, from the third list (also in Custom_Chaos_Brawl) */
+    [CHAOS_TRIVIA_TIME]            = { "Trivia Time",              F_TIMED,           G_NONE },
 };
 
 ChaosState gChaosState;

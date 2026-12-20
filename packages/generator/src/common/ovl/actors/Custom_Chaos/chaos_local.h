@@ -217,6 +217,7 @@ typedef struct
     int  (*wantsLink)(void);                        /* Link is to be drawn through this module (linkMatrix and limb) */
     void (*linkMatrix)(Actor* link, PlayState* play);   /* Right before Link is drawn */
     void (*limb)(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot);
+    void (*drawWorld)(PlayState* play);             /* Right after Link is drawn, while wantsLink: things in the world (chaos_3d.h); may be NULL */
 }
 ChaosPackApi;
 
@@ -327,5 +328,6 @@ void ChaosCrowd_PreDraw(PlayState* play);
 void ChaosCrowd_PostDraw(PlayState* play);
 int  ChaosCrowd_WantedStars(void);         /* Wanted: stars lit (0 to 5) */
 void ChaosCrowd_DrawHud(PlayState* play, Gfx** dl);
+void ChaosCrowd_Gild(Actor* a);                 /* Midas Touch: drawn gold while it lasts */
 
 #endif

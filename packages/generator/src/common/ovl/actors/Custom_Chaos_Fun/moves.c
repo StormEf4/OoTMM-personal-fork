@@ -24,7 +24,6 @@ static struct
     /* Helicopter and Tornado */
     s16     spin;
     f32     lift;
-    u8      takeOff;
     u8      tornado;
     /* Jetpack */
     u8      holdA;
@@ -289,34 +288,32 @@ void FunMoves_Update(PlayState* play, Player* link)
         sMoves.wallWait = 12;
     }
 
-    /* Helicopter: up off the ground while charging (drawn), and off for real at the spin */
+    /* Helicopter: charging lifts him off the ground for real, spinning (the
+     * game is told he still stands, so the charge goes on); letting go sends
+     * him up */
     if (Pack_Running(CHAOS_HELICOPTER))
     {
-        if ((link->stateFlags1 & P1_CHARGING) && !(link->stateFlags1 & P1_WATER))
+        if ((link->stateFlags1 & P1_CHARGING) && !(link->stateFlags1 & P1_WATER) && link->actor.floorHeight > BGCHECK_Y_MIN)
         {
             if (sMoves.lift < 60.f)
-                sMoves.lift += 3.f;
+                sMoves.lift += 2.f;
             sMoves.spin += 0x2000;
+            link->actor.world.pos.y = link->actor.floorHeight + sMoves.lift;
+            link->actor.velocity.y = 0.f;
+            link->actor.bgCheckFlags |= BGCHECKFLAG_GROUND;
+            ChaosLink_SafeFall();
             if ((gChaosState.ticks & 3) == 0)
                 PlaySound(SFX_SWING);
         }
         else
         {
-            /* Let go: the spin that follows (within a few frames) takes off */
             if (sMoves.lift > 20.f)
-                sMoves.takeOff = 5;
-            sMoves.lift = 0.f;
-            if (sMoves.takeOff)
             {
-                sMoves.takeOff--;
-                if (gPackEv.spin)
-                {
-                    link->actor.velocity.y = 10.f;
-                    ChaosLink_SafeFall();
-                    sMoves.tornado = FPS;
-                    sMoves.takeOff = 0;
-                }
+                link->actor.velocity.y = 10.f;
+                ChaosLink_SafeFall();
+                sMoves.tornado = FPS;
             }
+            sMoves.lift = 0.f;
         }
     }
 
@@ -456,12 +453,7 @@ int FunMoves_WantsLink(void)
 
 void FunMoves_LinkMatrix(Actor* link, PlayState* play)
 {
-    if (Pack_Running(CHAOS_HELICOPTER) && sMoves.lift > 0.f)
-    {
-        Matrix_Translate(0.f, sMoves.lift / (link->scale.y ? link->scale.y : 0.01f), 0.f, MTXMODE_APPLY);
-        Matrix_RotateYF(sMoves.spin * (M_PI / 0x8000), MTXMODE_APPLY);
-    }
-    else if (sMoves.tornado)
+    if ((Pack_Running(CHAOS_HELICOPTER) && sMoves.lift > 0.f) || sMoves.tornado)
         Matrix_RotateYF(sMoves.spin * (M_PI / 0x8000), MTXMODE_APPLY);
 }
 

@@ -559,7 +559,8 @@ typedef struct PlayState PlayState;
 #define CHAOS_ANIME_RUN               530
 #define CHAOS_SWEATY_LINK             531
 #define CHAOS_CLOWN_SHOES             532
-#define CHAOS_MAX               533
+#define CHAOS_TRIVIA_TIME             533
+#define CHAOS_MAX               534
 
 /* Words of ChaosConfig.effects: room for CHAOS_MAX effects, one bit each */
 #define CHAOS_WORDS             ((CHAOS_MAX + 31) / 32)

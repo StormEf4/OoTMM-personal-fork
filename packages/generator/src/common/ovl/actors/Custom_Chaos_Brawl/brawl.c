@@ -6,6 +6,7 @@
  */
 #include "brawl_local.h"
 #include "../Custom_Chaos/chaos_pack.inc"
+#include "../Custom_Chaos/chaos_3d.inc"
 
 /* Vanilla: the color of the black and white filter, see-through when its alpha is 0 */
 #if defined(GAME_OOT)
@@ -56,6 +57,7 @@ static const BrawlPart* const kParts[] = {
     &kBrawlGear,
     &kBrawlDares,
     &kBrawlBody,
+    &kBrawlTrivia,
 };
 
 #define PART_COUNT  ((int)ARRAY_COUNT(kParts))
@@ -675,7 +677,7 @@ static int Brawl_Fire(PlayState* play, Player* link, int effect)
 
 static int Brawl_Busy(void)
 {
-    return sBrawl.bannerLeft != 0;
+    return sBrawl.bannerLeft != 0 || BrawlTrivia_Busy();
 }
 
 static void Brawl_Update(PlayState* play, Player* link)
@@ -776,6 +778,15 @@ static void Brawl_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, 
     }
 }
 
+static void Brawl_DrawWorld(PlayState* play)
+{
+    for (int i = 0; i < PART_COUNT; ++i)
+    {
+        if (kParts[i]->drawWorld && kParts[i]->wantsLink && kParts[i]->wantsLink())
+            kParts[i]->drawWorld(play);
+    }
+}
+
 static const ChaosPackApi kBrawlApi = {
     Brawl_Init,
     Brawl_CanPick,
@@ -792,6 +803,7 @@ static const ChaosPackApi kBrawlApi = {
     Brawl_WantsLink,
     Brawl_LinkMatrix,
     Brawl_Limb,
+    Brawl_DrawWorld,
 };
 
 /* Type 0x12: a Chaos Mode effect pack, its id its number (CHAOS_PACK_BRAWL), not an actor (lib/combo/patch-build/index.ts) */

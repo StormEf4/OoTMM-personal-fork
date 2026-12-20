@@ -15,22 +15,27 @@
 #include "chaos_local.h"
 #include <combo/effect.h>
 
+/* A pot of its own for Prop Hunt, and the tints (chaos_3d.h) */
+#define K3_SOME
+#define K3_WITH_POT
+#include "chaos_3d.inc"
+
 #define MAX_SAVED       64
 #define MAX_PEOPLE      24
 #define MAX_SLIDERS     32
 #define MAX_TROUPE      6
+#define MAX_GOLD        24
+#define MAX_TINTED      32
 #define SCREEN_W        320
 
 #define RIOT_DAMAGE     8               /* Half a heart */
 #define HOLE_RANGE      600.f
 
 #if defined(GAME_OOT)
-# define COLOR_RED      0x4000          /* Actor_SetColorFilter's colors */
 # define OBJ_SEGMENT(play, slot)    ((play)->objectCtx.status[slot].segment)
 # define ACTOR_DOG      ACTOR_EN_DOG
 # define DOG_PARAMS     0x0ef0          /* No path, not the lost dog */
 #else
-# define COLOR_RED      0x4000
 # define OBJ_SEGMENT(play, slot)    ((play)->objectCtx.slots[slot].segment)
 # define ACTOR_DOG      ACTOR_EN_DG
 # define DOG_PARAMS     0xfc00          /* No path */
@@ -47,6 +52,21 @@ typedef struct
     void*   draw;
 }
 CrowdSaved;
+
+/* Drawn tinted for the picture (Crowd_TintDraw), its own draw inside */
+typedef struct
+{
+    Actor*          actor;
+    ActorDrawFunc   draw;
+    u8              tint;
+}
+CrowdTinted;
+
+enum
+{
+    TINT_GOLD,
+    TINT_HEAT,
+};
 
 /* People: hidden (Ghost Town) or brought over (You Are Famous) */
 typedef struct
@@ -98,8 +118,20 @@ static struct
 
     /* Black Hole */
     Vec3f           hole;
+
+    /* Midas Touch: enemies turned gold */
+    Actor*          gold[MAX_GOLD];
+    s16             goldId[MAX_GOLD];
+    u8              goldCount;
+
+    CrowdTinted     tinted[MAX_TINTED];
+    u8              tintedCount;
 }
 sCrowd;
+
+/* Gold: a gold glare and gold light; Heat Vision: glowing orange */
+static Lights1 sCrowdGoldLights = gdSPDefLights1(0x70, 0x50, 0x08, 0xff, 0xd0, 0x40, 0x28, 0x50, 0x28);
+static Lights1 sCrowdHeatLights = gdSPDefLights1(0xc0, 0x50, 0x00, 0xff, 0x90, 0x10, 0x28, 0x50, 0x28);
 
 /* Wanted: enemies that can be copied next to Link (their model is loaded,
  * since one is there) */
@@ -638,14 +670,21 @@ static void Crowd_DrawHole(PlayState* play, Gfx** dl)
 
 /*
  * Prop Hunt: an enemy drawn as the scene's pot (the pot's draw only uses its
- * params and its model's segment)
+ * params and its model's segment), or as a pot of its own where the scene
+ * has none
  */
 static void Crowd_PotDraw(Actor* actor, PlayState* play)
 {
+    MtxF f;
     f32 s;
 
     if (!sCrowd.potDraw || !Crowd_Exists(play, sCrowd.pot))
+    {
+        K3_Frame(&f, &actor->world.pos, 0, actor->shape.rot.y, 0, 1.f);
+        K3_Begin(play, 0);
+        K3_Part(K3_POT, &f, 0.f, 16.f, 0.f, 28.f, 32.f, 28.f, 0xc8784cff);
         return;
+    }
     OPEN_DISPS(play->state.gfxCtx);
     gSPSegment(POLY_OPA_DISP++, 0x06, sCrowd.potSegment);
     gSPSegment(POLY_XLU_DISP++, 0x06, sCrowd.potSegment);
@@ -654,6 +693,66 @@ static void Crowd_PotDraw(Actor* actor, PlayState* play)
     s = (actor->scale.x != 0.f) ? sCrowd.pot->scale.x / actor->scale.x : 1.f;
     Matrix_Scale(s, s, s, MTXMODE_APPLY);
     sCrowd.potDraw(sCrowd.pot, play);
+}
+
+/*
+ * Tints: an actor drawn gold (Midas Touch) or glowing (Heat Vision), the way
+ * the game flashes one it hurts
+ */
+static void Crowd_TintDraw(Actor* actor, PlayState* play)
+{
+    CrowdTinted* t;
+
+    t = NULL;
+    for (int i = 0; i < sCrowd.tintedCount; ++i)
+    {
+        if (sCrowd.tinted[i].actor == actor)
+        {
+            t = &sCrowd.tinted[i];
+            break;
+        }
+    }
+    if (!t)
+        return;
+    if (t->tint == TINT_GOLD)
+        K3_Tint(play, 255, 200, 40, 1500, &sCrowdGoldLights);
+    else
+        K3_Tint(play, 255, 110, 0, 1300, &sCrowdHeatLights);
+    t->draw(actor, play);
+    K3_TintEnd(play);
+}
+
+static void Crowd_Tint(Actor* a, int tint)
+{
+    CrowdTinted* t;
+
+    if (!a->draw || a->draw == (void*)Crowd_TintDraw || sCrowd.tintedCount >= MAX_TINTED || !Crowd_Save(a))
+        return;
+    t = &sCrowd.tinted[sCrowd.tintedCount++];
+    t->actor = a;
+    t->draw = (ActorDrawFunc)a->draw;
+    t->tint = tint;
+    a->draw = (void*)Crowd_TintDraw;
+}
+
+static int Crowd_IsGold(Actor* a)
+{
+    for (int i = 0; i < sCrowd.goldCount; ++i)
+    {
+        if (sCrowd.gold[i] == a && sCrowd.goldId[i] == a->id)
+            return 1;
+    }
+    return 0;
+}
+
+/* Midas Touch: an enemy Link hits stays gold while the effect lasts */
+void ChaosCrowd_Gild(Actor* a)
+{
+    if (Crowd_IsGold(a) || sCrowd.goldCount >= MAX_GOLD)
+        return;
+    sCrowd.gold[sCrowd.goldCount] = a;
+    sCrowd.goldId[sCrowd.goldCount] = a->id;
+    sCrowd.goldCount++;
 }
 
 static int Crowd_FindPot(PlayState* play)
@@ -684,7 +783,7 @@ int ChaosCrowd_CanPick(PlayState* play, int effect)
     case CHAOS_RAGDOLL:
         return ChaosFx_EnemyCount(play) > 0;
     case CHAOS_PROP_HUNT:
-        return ChaosFx_EnemyCount(play) > 0 && Crowd_FindPot(play);
+        return ChaosFx_EnemyCount(play) > 0;
     case CHAOS_GHOST_TOWN:
     case CHAOS_RIOT:
     case CHAOS_FAMOUS:
@@ -775,6 +874,9 @@ void ChaosCrowd_End(PlayState* play, int effect)
     case CHAOS_DANCE_TROUPE:
         Crowd_KillSpawned(play, effect);
         break;
+    case CHAOS_MIDAS_TOUCH:
+        sCrowd.goldCount = 0;
+        break;
     }
 }
 
@@ -851,17 +953,6 @@ void ChaosCrowd_Update(PlayState* play, Player* link)
     if (ChaosFx_Running(CHAOS_JUMPY_POTS) || ChaosFx_Running(CHAOS_FLYING_POTS))
         sCrowd.potsAge++;
 
-    if (ChaosFx_Running(CHAOS_HEAT_VISION))
-    {
-        /* Warm bodies glow */
-        for (Actor* a = ChaosFx_Enemies(play); a; a = a->next)
-        {
-            if (a->update)
-                Actor_SetColorFilter(a, COLOR_RED, 255, 0, 2);
-        }
-        Actor_SetColorFilter(&link->actor, COLOR_RED, 200, 0, 2);
-    }
-
     if (ChaosFx_Running(CHAOS_BULLET_TIME))
     {
         /* Everyone else skips every other frame (Link: link.c) */
@@ -882,6 +973,8 @@ void ChaosCrowd_NewScene(void)
     sCrowd.dog = NULL;
     sCrowd.pot = NULL;
     sCrowd.potDraw = NULL;
+    sCrowd.goldCount = 0;
+    sCrowd.tintedCount = 0;
     for (int i = 0; i < MAX_TROUPE; ++i)
         sCrowd.troupe[i] = NULL;
 }
@@ -895,6 +988,7 @@ void ChaosCrowd_PreDraw(PlayState* play)
     f32 lift;
 
     sCrowd.savedCount = 0;
+    sCrowd.tintedCount = 0;
     link = GET_PLAYER(play);
     if (!link)
         return;
@@ -916,7 +1010,7 @@ void ChaosCrowd_PreDraw(PlayState* play)
             break;
         if (ChaosFx_Running(CHAOS_INVISIBLE_ENEMIES))
             a->draw = NULL;
-        else if (ChaosFx_Running(CHAOS_PROP_HUNT) && sCrowd.potDraw)
+        else if (ChaosFx_Running(CHAOS_PROP_HUNT))
             a->draw = (void*)Crowd_PotDraw;
         if (ChaosFx_Running(CHAOS_SPINNING_ENEMIES))
             a->shape.rot.y += (s16)(gChaosState.ticks * 0x1400 + i * 0x3000);
@@ -931,6 +1025,22 @@ void ChaosCrowd_PreDraw(PlayState* play)
             a->shape.rot.z += 0x4000;
             a->world.pos.y += 8.f;
         }
+    }
+
+    /* Gold (Midas Touch) and warm bodies (Heat Vision): Link glows too */
+    if (ChaosFx_Running(CHAOS_HEAT_VISION) || sCrowd.goldCount)
+    {
+        for (Actor* a = ChaosFx_Enemies(play); a; a = a->next)
+        {
+            if (!a->update)
+                continue;
+            if (ChaosFx_Running(CHAOS_HEAT_VISION))
+                Crowd_Tint(a, TINT_HEAT);
+            else if (Crowd_IsGold(a))
+                Crowd_Tint(a, TINT_GOLD);
+        }
+        if (ChaosFx_Running(CHAOS_HEAT_VISION))
+            Crowd_Tint(&link->actor, TINT_HEAT);
     }
 
     /* People and animals */
@@ -993,6 +1103,7 @@ void ChaosCrowd_PostDraw(PlayState* play)
         s->actor->draw = s->draw;
     }
     sCrowd.savedCount = 0;
+    sCrowd.tintedCount = 0;
 }
 
 /* Wanted's stars under the bar, and the Black Hole */

@@ -263,4 +263,7 @@ void        Pack_LibHudBegin(PlayState* play, Gfx** dl);       /* First thing in
 void        Pack_LibHudEnd(Gfx** dl);
 int         Pack_Rolling(Player* link);                        /* In a roll */
 
+/* Things in the world (a pack that draws them includes chaos_3d.inc in its main file) */
+#include "chaos_3d.h"
+
 #endif

@@ -1,11 +1,15 @@
 /*
  * Fork: Chaos Mode's effect pack "Dare" (see dare_local.h): the gear. Spread
  * Shot, Negative Rupees, Sword Toss, Blood Magic, Rusty Sword, Bombchu Swap,
- * Longest Hookshot and Stuck Mask (MM).
+ * Longest Hookshot and Stuck Mask.
  *
  * Notes: docs/custom/chaos-mode.md.
  */
 #include "dare_local.h"
+#include <combo/inventory.h>
+#if defined(GAME_OOT)
+# include <combo/oot/form.h>
+#endif
 
 #define MAX_ARROWS      16
 #define SPREAD_ANGLE    0x1000
@@ -197,38 +201,110 @@ static void Items_Toss(PlayState* play, Player* link, Input* input)
     Items_TossHit(play);
 }
 
-static void Items_DrawToss(PlayState* play, Gfx** dl)
+/* The sword on B: its model (a custom object of the randomizer's, the blade
+ * along +x from the grip, as in Link's hand) and half its length */
+static int Items_SwordModel(void** obj, u32* dl, f32* half)
 {
-    Vec3f a;
-    Vec3f b;
-    f32 ax;
-    f32 ay;
-    f32 aw;
-    f32 bx;
-    f32 by;
-    f32 bw;
-    f32 t;
-    int s;
+    u16 id;
 
-    a = sItems.tossPos;
-    b = sItems.tossPos;
-    a.x += 18.f * Math_CosS(sItems.tossSpin);
-    a.z += 18.f * Math_SinS(sItems.tossSpin);
-    b.x -= 18.f * Math_CosS(sItems.tossSpin);
-    b.z -= 18.f * Math_SinS(sItems.tossSpin);
-    if (!Pack_Project(play, &a, &ax, &ay, &aw) || !Pack_Project(play, &b, &bx, &by, &bw))
-        return;
-    s = Dare_Pixels(2.5f, aw);
-    if (s < 1)
-        s = 1;
-    if (s > 4)
-        s = 4;
-    /* The blade, and the hilt at one end */
-    for (int i = 0; i <= 8; ++i)
+    id = 0;
+#if defined(GAME_OOT)
+    switch (gSave.info.equips.equipment.swords)
     {
-        t = i / 8.f;
-        Pack_Rect(dl, (int)(ax + (bx - ax) * t) - s, (int)(ay + (by - ay) * t) - s, (int)(ax + (bx - ax) * t) + s, (int)(ay + (by - ay) * t) + s, i < 2 ? 0x6040a0ff : 0xe0e8ffff);
+    case 1:
+        switch (OotChildSword_GetEquippedVariant())
+        {
+        case 1: id = CUSTOM_OBJECT_ID_EQ_RAZOR_SWORD; break;
+        case 2: id = CUSTOM_OBJECT_ID_EQ_GILDED_SWORD; break;
+        default: id = CUSTOM_OBJECT_ID_EQ_KOKIRI_SWORD; break;
+        }
+        break;
+    case 2:
+        id = CUSTOM_OBJECT_ID_EQ_MASTER_SWORD;
+        break;
+    case 3:
+        id = gSave.info.playerData.swordHealth ? CUSTOM_OBJECT_ID_EQ_BIGGORON_SWORD : CUSTOM_OBJECT_ID_EQ_BIGGORON_SWORD_BROKEN;
+        break;
     }
+#else
+    switch (MmSword_GetEquipped())
+    {
+    case MM_SWORD_KOKIRI: id = CUSTOM_OBJECT_ID_EQ_KOKIRI_SWORD; break;
+    case MM_SWORD_RAZOR: id = CUSTOM_OBJECT_ID_EQ_RAZOR_SWORD; break;
+    case MM_SWORD_GILDED: id = CUSTOM_OBJECT_ID_EQ_GILDED_SWORD; break;
+    case MM_SWORD_MASTER: id = CUSTOM_OBJECT_ID_EQ_MASTER_SWORD; break;
+    case MM_SWORD_GIANTS_KNIFE:
+        id = MmSword_GetGiantsKnifeHealth() ? CUSTOM_OBJECT_ID_EQ_BIGGORON_SWORD : CUSTOM_OBJECT_ID_EQ_BIGGORON_SWORD_BROKEN;
+        break;
+    case MM_SWORD_BIGGORON: id = CUSTOM_OBJECT_ID_EQ_BIGGORON_SWORD; break;
+    default: break;
+    }
+#endif
+    switch (id)
+    {
+    case CUSTOM_OBJECT_ID_EQ_KOKIRI_SWORD: *dl = CUSTOM_OBJECT_EQ_KOKIRI_SWORD_0; *half = 1300.f; break;
+    case CUSTOM_OBJECT_ID_EQ_RAZOR_SWORD: *dl = CUSTOM_OBJECT_EQ_RAZOR_SWORD_0; *half = 1500.f; break;
+    case CUSTOM_OBJECT_ID_EQ_GILDED_SWORD: *dl = CUSTOM_OBJECT_EQ_GILDED_SWORD_0; *half = 1700.f; break;
+    case CUSTOM_OBJECT_ID_EQ_MASTER_SWORD: *dl = CUSTOM_OBJECT_EQ_MASTER_SWORD_0; *half = 2000.f; break;
+    case CUSTOM_OBJECT_ID_EQ_BIGGORON_SWORD: *dl = CUSTOM_OBJECT_EQ_BIGGORON_SWORD_0; *half = 2700.f; break;
+    case CUSTOM_OBJECT_ID_EQ_BIGGORON_SWORD_BROKEN: *dl = CUSTOM_OBJECT_EQ_BIGGORON_SWORD_BROKEN_0; *half = 900.f; break;
+    default: return 0;
+    }
+    *obj = comboGetObject(id);
+    return *obj != NULL;
+}
+
+/* Link's real sword, spinning flat around its middle where it flies */
+static void Items_DrawToss(PlayState* play)
+{
+    void* obj;
+    u32 dl;
+    f32 half;
+    MtxF f;
+
+    if (!Items_SwordModel(&obj, &dl, &half))
+        return;
+    K3_Frame(&f, &sItems.tossPos, 0x0600, sItems.tossSpin, 0, 0.01f);   /* Link's size */
+    OPEN_DISPS(play->state.gfxCtx);
+    Gfx_SetupDL25_Opa(play->state.gfxCtx);
+    Matrix_Push();
+    Matrix_Put(&f);
+    Matrix_Translate(-half, 0.f, 0.f, MTXMODE_APPLY);
+    gSPMatrix(POLY_OPA_DISP++, Matrix_Finalize(play->state.gfxCtx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+    gSPSegment(POLY_OPA_DISP++, 0x0a, obj);
+    gSPDisplayList(POLY_OPA_DISP++, dl);
+    Matrix_Pop();
+    CLOSE_DISPS();
+}
+
+/* While it flies his hand is empty: the closed hand, without the sword */
+static void Items_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot)
+{
+    Player* link;
+
+    if (limbIndex != LIMB_L_HAND || !sItems.tossOn || !*dList)
+        return;
+    link = GET_PLAYER(play);
+    if (!link)
+        return;
+#if defined(GAME_OOT)
+    if (link->leftHandType >= PLAYER_MODELTYPE_LH_SWORD && link->leftHandType <= PLAYER_MODELTYPE_LH_BGS)
+        *dList = (Gfx*)(*(u32*)(gSave.age == AGE_CHILD ? 0x800f78ec : 0x800f78e8));     /* sPlayerLeftHandClosedDLs */
+#else
+    if (link->transformation == MM_PLAYER_FORM_HUMAN && (link->leftHandType == PLAYER_MODELTYPE_LH_ONE_HAND_SWORD || link->leftHandType == PLAYER_MODELTYPE_LH_TWO_HAND_SWORD))
+        *dList = (Gfx*)(*(u32*)0x801c015c);     /* gPlayerLeftHandClosedDLs, the human's */
+#endif
+}
+
+static int Items_WantsLink(void)
+{
+    return sItems.tossOn;
+}
+
+static void Items_DrawWorld(PlayState* play)
+{
+    if (sItems.tossOn)
+        Items_DrawToss(play);
 }
 
 /*
@@ -374,18 +450,21 @@ static void Items_Hook(PlayState* play)
 }
 
 /*
- * Stuck Mask (MM): the C buttons with a mask on them and the D-pad do nothing
+ * Stuck Mask: the C buttons with a mask (or a form's mask) on them and the
+ * D-pad do nothing
  */
-#if defined(GAME_MM)
 static int Items_IsMask(u8 item)
 {
+#if defined(GAME_OOT)
+    return (item >= ITEM_OOT_KEATON_MASK && item <= ITEM_OOT_MASK_OF_TRUTH) || (item >= ITEM_OOT_MASK_BLAST && item <= ITEM_OOT_MASK_KAMARO)
+        || (item >= ITEM_OOT_FORM_DEKU && item <= ITEM_OOT_MASK_GIANT);
+#else
     return (item >= ITEM_MM_MASK_DEKU && item <= ITEM_MM_MASK_GIANT) || (item >= ITEM_MM_MASK_GERUDO && item <= ITEM_MM_MASK_ADULT);
-}
 #endif
+}
 
 static void Items_Stuck(Input* input)
 {
-#if defined(GAME_MM)
     static const u16 kC[3] = { L_CBUTTONS, D_CBUTTONS, R_CBUTTONS };
 
     if (sItems.stuckShow)
@@ -402,7 +481,6 @@ static void Items_Stuck(Input* input)
         Dare_Release(input, kC[c - 1]);
     }
     Dare_Release(input, U_JPAD | D_JPAD | L_JPAD | R_JPAD);
-#endif
 }
 
 /*
@@ -420,7 +498,7 @@ static int Items_CanPick(PlayState* play, int effect)
 #if defined(GAME_MM)
         return GET_PLAYER(play) && (LINK_MASK(GET_PLAYER(play)) != PLAYER_MASK_NONE || GET_PLAYER(play)->transformation != MM_PLAYER_FORM_HUMAN);
 #else
-        return 0;
+        return GET_PLAYER(play) && (LINK_MASK(GET_PLAYER(play)) != 0 || OotPlayerForm() != ITEM_NONE);
 #endif
     }
     return 1;
@@ -495,8 +573,6 @@ static void Items_DrawHud(PlayState* play, Gfx** dl)
 {
     char buf[12];
 
-    if (sItems.tossOn)
-        Items_DrawToss(play, dl);
     if (Pack_Running(CHAOS_NEGATIVE_RUPEES) && sItems.lostShow)
     {
         Dare_Copy(buf, "-");
@@ -522,7 +598,9 @@ const DarePart kDareItems = {
     NULL,
     NULL,
     Items_DrawHud,
-    NULL,
+    Items_WantsLink,
     NULL,
     Items_Busy,
+    Items_Limb,
+    Items_DrawWorld,
 };

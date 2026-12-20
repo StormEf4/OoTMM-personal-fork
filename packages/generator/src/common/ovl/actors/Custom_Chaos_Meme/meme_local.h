@@ -39,6 +39,7 @@ typedef struct
     int  (*wantsLink)(void);
     void (*linkMatrix)(Actor* link, PlayState* play);
     int  (*busy)(void);
+    void (*drawWorld)(PlayState* play);                        /* Things in the world (chaos_3d.h), while wantsLink */
 }
 MemePart;
 

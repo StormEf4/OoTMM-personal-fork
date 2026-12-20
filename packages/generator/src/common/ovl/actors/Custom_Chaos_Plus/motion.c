@@ -38,6 +38,9 @@ static struct
     u8          motionSet;
     u8          motionSwapped;
     u8          motionWait;
+    s8          swingState;     /* His meleeWeaponState, while the held pose is drawn */
+    u8          swinging;
+    u8          redrawing;
     /* Orbit */
     s8          orbitWay;
     /* Rolling Stone */
@@ -348,12 +351,14 @@ static void Motion_Update(PlayState* play, Player* link)
 
 /*
  * Stop Motion: Link drawn in the pose he had a few frames ago, where he was
- * then. Not while he swings (his sword's reach is worked out as he is drawn)
+ * then. While he swings, the sword's reach (worked out as he is drawn) must
+ * still be where it really is: the held pose is drawn with the swing off,
+ * then he is drawn again where he really is, with the swing on, and that
+ * picture dropped (Motion_DrawWorld)
  */
 static int Motion_CanFreeze(PlayState* play, Player* link)
 {
-    return link->meleeWeaponState == 0 && Pack_Free(link) && !Player_InCsMode(play) && link->skelAnime.jointTable
-        && link->skelAnime.limbCount + 1 <= MAX_JOINTS;
+    return Pack_Free(link) && !Player_InCsMode(play) && link->skelAnime.jointTable && link->skelAnime.limbCount + 1 <= MAX_JOINTS;
 }
 
 static void Motion_PreDraw(PlayState* play)
@@ -362,6 +367,7 @@ static void Motion_PreDraw(PlayState* play)
     int n;
 
     sMotion.motionSwapped = 0;
+    sMotion.swinging = 0;
     link = GET_PLAYER(play);
     if (!Pack_Running(CHAOS_STOP_MOTION) || !link || !Motion_CanFreeze(play, link))
     {
@@ -393,6 +399,61 @@ static void Motion_PreDraw(PlayState* play)
     link->actor.world.pos = sMotion.pos;
     link->actor.shape.rot = sMotion.rot;
     sMotion.motionSwapped = 1;
+    if (link->meleeWeaponState != 0)
+    {
+        sMotion.swingState = link->meleeWeaponState;
+        sMotion.swinging = 1;
+        link->meleeWeaponState = 0;
+    }
+}
+
+/* Where he really is, as he really is */
+static void Motion_Restore(Player* link)
+{
+    memcpy(link->skelAnime.jointTable, sMotion.jointsSaved, sMotion.jointCount * sizeof(Vec3s));
+    link->actor.world.pos = sMotion.posSaved;
+    link->actor.shape.rot = sMotion.rotSaved;
+    if (sMotion.swinging)
+    {
+        link->meleeWeaponState = sMotion.swingState;
+        sMotion.swinging = 0;
+    }
+}
+
+static int Motion_WantsLink(void)
+{
+    return Pack_Running(CHAOS_STOP_MOTION);
+}
+
+static void Motion_DrawWorld(PlayState* play)
+{
+    Player* link;
+    Gfx* opa;
+    Gfx* xlu;
+
+    if (!sMotion.motionSwapped || !sMotion.swinging || sMotion.redrawing)
+        return;
+    link = GET_PLAYER(play);
+    if (!link || !link->actor.draw)
+        return;
+    Motion_Restore(link);
+    sMotion.motionSwapped = 0;
+
+    /* Drawn again with the swing on, as Actor_Draw does it, and dropped */
+    sMotion.redrawing = 1;
+    OPEN_DISPS(play->state.gfxCtx);
+    opa = POLY_OPA_DISP;
+    xlu = POLY_XLU_DISP;
+    Matrix_Push();
+    Matrix_SetTranslateRotateYXZ(link->actor.world.pos.x, link->actor.world.pos.y + link->actor.shape.yOffset * link->actor.scale.y,
+        link->actor.world.pos.z, &link->actor.shape.rot);
+    Matrix_Scale(link->actor.scale.x, link->actor.scale.y, link->actor.scale.z, MTXMODE_APPLY);
+    ((ActorFunc)link->actor.draw)(&link->actor, play);
+    Matrix_Pop();
+    POLY_OPA_DISP = opa;
+    POLY_XLU_DISP = xlu;
+    CLOSE_DISPS();
+    sMotion.redrawing = 0;
 }
 
 static void Motion_PostDraw(PlayState* play)
@@ -405,9 +466,7 @@ static void Motion_PostDraw(PlayState* play)
     link = GET_PLAYER(play);
     if (!link)
         return;
-    memcpy(link->skelAnime.jointTable, sMotion.jointsSaved, sMotion.jointCount * sizeof(Vec3s));
-    link->actor.world.pos = sMotion.posSaved;
-    link->actor.shape.rot = sMotion.rotSaved;
+    Motion_Restore(link);
 }
 
 /*
@@ -472,6 +531,7 @@ static void Motion_NewScene(void)
 {
     sMotion.motionSet = 0;
     sMotion.motionSwapped = 0;
+    sMotion.swinging = 0;
     sMotion.rolling = 0;
     sMotion.jumping = 0;
     sMotion.pushCount = 0;
@@ -489,7 +549,8 @@ const PlusPart kPlusMotion = {
     Motion_PreDraw,
     Motion_PostDraw,
     NULL,
+    Motion_WantsLink,
     NULL,
     NULL,
-    NULL,
+    Motion_DrawWorld,
 };

@@ -6,6 +6,11 @@
  */
 #include "plus_local.h"
 #include "../Custom_Chaos/chaos_pack.inc"
+/* The pack is one of the biggest: the ball (Din's Hiccups' dome), K3_At and the tints alone */
+#define K3_SOME
+#define K3_WITH_BALL
+#define K3_WITH_AT
+#include "../Custom_Chaos/chaos_3d.inc"
 
 #define MAX_STUNS       16
 #define MAX_BYTES       32
@@ -594,6 +599,15 @@ static void Plus_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, V
 {
 }
 
+static void Plus_DrawWorld(PlayState* play)
+{
+    for (int i = 0; i < PART_COUNT; ++i)
+    {
+        if (kParts[i]->drawWorld && kParts[i]->wantsLink && kParts[i]->wantsLink())
+            kParts[i]->drawWorld(play);
+    }
+}
+
 static const ChaosPackApi kPlusApi = {
     Plus_Init,
     Plus_CanPick,
@@ -610,6 +624,7 @@ static const ChaosPackApi kPlusApi = {
     Plus_WantsLink,
     Plus_LinkMatrix,
     Plus_Limb,
+    Plus_DrawWorld,
 };
 
 /* Type 0x12: a Chaos Mode effect pack, its id its number (CHAOS_PACK_PLUS), not an actor (lib/combo/patch-build/index.ts) */

@@ -34,6 +34,13 @@
 #endif
 #define AC_HIT              (1 << 1)
 
+/* Majora's Mask's fields of grass: one actor for all their tufts */
+#if defined(GAME_MM)
+# include <actors/Obj_Grass/Obj_Grass.h>
+# define FIELD_DRIFT        120.f       /* Living Bushes: how far a tuft walks from its patch */
+static void Foes_Field(PlayState* play, Player* link, ObjGrass* g);
+#endif
+
 typedef struct
 {
     Actor*  actor;
@@ -83,6 +90,7 @@ static struct
     s16         eliteId;
     u8          eliteMax;       /* Its health before */
     u8          eliteHealth;    /* Its health with three times as much, at most */
+    void*       eliteDraw;      /* Its own draw, while it is drawn gold */
     /* Growing Enemies */
     u8          ageWait;
     /* Exploding Pots */
@@ -91,6 +99,7 @@ static struct
     /* Grass Bombs, Living Bushes */
     FoeKusa     kusa[MAX_KUSA];
     u8          kusaCount;
+    u8          fieldWait;
     /* Respectful Enemies */
     u8          bowLeft;
     /* Clumsy Enemies */
@@ -322,6 +331,18 @@ static void Foes_Elite(PlayState* play)
         vel.z = 0.f;
         Pack_Particle(&pos, &vel, PART_STAR, 14, 0xffd040ff);
     }
+}
+
+/* Drawn gold, the way the game flashes an enemy it hurts */
+static Lights1 sFoesGoldLights = gdSPDefLights1(0x70, 0x50, 0x08, 0xff, 0xd0, 0x40, 0x28, 0x50, 0x28);
+
+static void Foes_EliteDraw(Actor* actor, PlayState* play)
+{
+    if (!sFoes.eliteDraw)
+        return;
+    K3_Tint(play, 255, 200, 40, 1500, &sFoesGoldLights);
+    ((ActorFunc)sFoes.eliteDraw)(actor, play);
+    K3_TintEnd(play);
 }
 
 static void Foes_EliteEnd(PlayState* play)
@@ -628,7 +649,78 @@ static void Foes_Grass(PlayState* play, Player* link)
                 a->world.pos = pos;
         }
     }
+#if defined(GAME_MM)
+    for (Actor* a = play->actorCtx.actors[ACTORCAT_PROP].first; a; a = a->next)
+    {
+        if (a->id == ACTOR_OBJ_GRASS && a->update)
+            Foes_Field(play, link, (ObjGrass*)a);
+    }
+#endif
 }
+
+#if defined(GAME_MM)
+/* The same in a field of grass: a tuft cut sets off a bomb, and the tufts
+ * shuffle toward Link (never far from their patch) */
+static void Foes_Field(PlayState* play, Player* link, ObjGrass* g)
+{
+    ObjGrassGroup* group;
+    ObjGrassElement* e;
+    Actor* bomb;
+    Actor* a;
+    s16 yaw;
+    int bombs;
+
+    if (sFoes.fieldWait)
+        sFoes.fieldWait--;
+    if (Pack_Running(CHAOS_GRASS_BOMBS) && !sFoes.fieldWait)
+    {
+        bombs = 0;
+        for (a = play->actorCtx.actors[ACTORCAT_EXPLOSIVE].first; a; a = a->next)
+        {
+            if (a->id == ACTOR_EN_BOM)
+                bombs++;
+        }
+        for (int i = 0; i < OBJ_GRASS_NEAREST_ELEM_MAX && bombs < 3; ++i)
+        {
+            e = g->grassElemColliders[i].entity;
+            if (!e || !(g->grassElemColliders[i].collider.base.acFlags & AC_HIT))
+                continue;
+            bomb = Actor_Spawn(&play->actorCtx, play, ACTOR_EN_BOM, e->pos.x, e->pos.y, e->pos.z, 0, 0, 0, 0);
+            if (bomb)
+            {
+                BOMB_TIMER(bomb) = 40;
+                bombs++;
+                sFoes.fieldWait = FPS / 2;
+            }
+        }
+    }
+    if (Pack_Running(CHAOS_LIVING_BUSHES))
+    {
+        for (int i = 0; i < g->activeGrassGroups && i < ARRAY_COUNT(g->grassGroups); ++i)
+        {
+            group = &g->grassGroups[i];
+            if (Math_Vec3f_DistXZ(&group->homePos, &link->actor.world.pos) > 700.f)
+                continue;
+            for (int j = 0; j < group->count && j < OBJ_GRASS_GROUP_ELEM_COUNT_MAX; ++j)
+            {
+                e = &group->elements[j];
+                if (e->flags & OBJ_GRASS_ELEM_REMOVED)
+                    continue;
+                if (Math_Vec3f_DistXZ(&e->pos, &link->actor.world.pos) < 45.f)
+                    continue;
+                yaw = Math_Vec3f_Yaw(&e->pos, &link->actor.world.pos);
+                e->pos.x += Math_SinS(yaw) * 0.5f;
+                e->pos.z += Math_CosS(yaw) * 0.5f;
+                if (Math_Vec3f_DistXZ(&e->pos, &group->homePos) > FIELD_DRIFT)
+                {
+                    e->pos.x -= Math_SinS(yaw) * 0.5f;
+                    e->pos.z -= Math_CosS(yaw) * 0.5f;
+                }
+            }
+        }
+    }
+}
+#endif
 
 /*
  * Drop In
@@ -811,7 +903,11 @@ static void Foes_PreDraw(PlayState* play)
         if (!Foes_Save(a))
             break;
         if (Pack_Running(CHAOS_ELITE_ENEMY) && a == sFoes.elite)
+        {
             Foes_Scale(a, 2.f);
+            sFoes.eliteDraw = a->draw;
+            a->draw = (void*)Foes_EliteDraw;
+        }
         if (Pack_Running(CHAOS_SHRINKING_ENEMIES))
             Foes_Scale(a, Foes_ShrinkScale(a));
         if (Pack_Running(CHAOS_GROWING_ENEMIES))
@@ -845,6 +941,13 @@ static void Foes_PreDraw(PlayState* play)
 static void Foes_PostDraw(PlayState* play)
 {
     FoeSaved* s;
+
+    if (sFoes.eliteDraw)
+    {
+        if (sFoes.elite && sFoes.elite->draw == (void*)Foes_EliteDraw)
+            sFoes.elite->draw = sFoes.eliteDraw;
+        sFoes.eliteDraw = NULL;
+    }
 
     for (int i = sFoes.savedCount - 1; i >= 0; --i)
     {
@@ -931,6 +1034,10 @@ static int Foes_CanPick(PlayState* play, int effect)
         return link && Plus_NearestEnemy(play, &link->actor.world.pos, 600.f, 0) != NULL;
     case CHAOS_GRASS_BOMBS:
     case CHAOS_LIVING_BUSHES:
+#if defined(GAME_MM)
+        if (Plus_FindActor(play, ACTORCAT_PROP, ACTOR_OBJ_GRASS))
+            return 1;
+#endif
         return Plus_FindActor(play, ACTORCAT_PROP, ACTOR_EN_KUSA) != NULL;
     case CHAOS_EXPLODING_POTS:
         return Plus_FindActor(play, ACTORCAT_PROP, ACTOR_OBJ_TSUBO) || Plus_FindActor(play, ACTORCAT_PROP, ACTOR_OBJ_KIBAKO)

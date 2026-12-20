@@ -14,7 +14,6 @@
 #define LASER_TOUCH     12.f
 #define LASER_HEIGHT    25.f
 #define LASER_WAIT      (3 * FPS / 2)
-#define LASER_PIECES    8
 #define VAMPIRE_BURN    (3 * FPS)
 #define VAMPIRE_HEAL    (4 * FPS)
 #define HEAT_SWING      20
@@ -219,48 +218,34 @@ static void Dares_Laser(PlayState* play, Player* link)
     }
 }
 
-static void Dares_DrawLaser(PlayState* play, Gfx** dl)
+/* The two beams in 3D: a thin bright core, a red glow around it, and an
+ * emitter box at each end */
+static void Dares_DrawLaser(PlayState* play)
 {
     Vec3f a;
     Vec3f b;
-    Vec3f p;
-    f32 x;
-    f32 y;
-    f32 w;
-    f32 lastX;
-    f32 lastY;
-    int last;
     u32 glow;
 
-    glow = (sDares.laserTime & 2) ? 0xff404070 : 0xff404050;
+    glow = (sDares.laserTime & 2) ? 0xff303070 : 0xff303048;
+    K3_Begin(play, 0);
     for (int beam = 0; beam < 2; ++beam)
     {
         Dares_LaserEnds(play, beam, &a, &b);
-        /* In pieces: a beam half behind the camera is still drawn where it shows */
-        last = 0;
-        lastX = lastY = 0.f;
-        for (int i = 0; i <= LASER_PIECES; ++i)
-        {
-            p.x = a.x + (b.x - a.x) * i / LASER_PIECES;
-            p.y = a.y;
-            p.z = a.z + (b.z - a.z) * i / LASER_PIECES;
-            if (!Pack_Project(play, &p, &x, &y, &w) || w < 10.f)
-            {
-                last = 0;
-                continue;
-            }
-            if (last)
-            {
-                Brawl_Line(dl, (int)lastX, (int)lastY, (int)x, (int)y, 5, glow);
-                Brawl_Line(dl, (int)lastX, (int)lastY, (int)x, (int)y, 2, 0xff2020ff);
-            }
-            /* The emitters at the ends */
-            if (i == 0 || i == LASER_PIECES)
-                Pack_Circle(dl, (int)x, (int)y, 3, 0x802020ff);
-            last = 1;
-            lastX = x;
-            lastY = y;
-        }
+        K3_At(K3_CUBE, &a, 9.f, 0x303438ff);
+        K3_At(K3_CUBE, &b, 9.f, 0x303438ff);
+    }
+    K3_Glow(1);
+    for (int beam = 0; beam < 2; ++beam)
+    {
+        Dares_LaserEnds(play, beam, &a, &b);
+        K3_Beam(&a, &b, 1.2f, 0xffe0e0ff);
+    }
+    K3_Begin(play, 1);
+    K3_Glow(1);
+    for (int beam = 0; beam < 2; ++beam)
+    {
+        Dares_LaserEnds(play, beam, &a, &b);
+        K3_Beam(&a, &b, 4.5f, glow);
     }
 }
 
@@ -561,12 +546,21 @@ static void Dares_NewScene(void)
 
 static void Dares_DrawHud(PlayState* play, Gfx** dl)
 {
-    if (Pack_Running(CHAOS_LASER_GRID) && sDares.center.x < 1e8f)
-        Dares_DrawLaser(play, dl);
     if (Pack_Running(CHAOS_VAMPIRE))
         Dares_DrawVampire(play, dl);
     if (Pack_Running(CHAOS_OVERHEAT))
         Dares_DrawOverheat(play, dl);
+}
+
+static int Dares_WantsLink(void)
+{
+    return Pack_Running(CHAOS_LASER_GRID);
+}
+
+static void Dares_DrawWorld(PlayState* play)
+{
+    if (Pack_Running(CHAOS_LASER_GRID) && sDares.center.x < 1e8f)
+        Dares_DrawLaser(play);
 }
 
 const BrawlPart kBrawlDares = {
@@ -577,7 +571,8 @@ const BrawlPart kBrawlDares = {
     Dares_NewScene,
     NULL,
     Dares_DrawHud,
+    Dares_WantsLink,
     NULL,
     NULL,
-    NULL,
+    Dares_DrawWorld,
 };

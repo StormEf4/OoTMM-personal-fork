@@ -530,6 +530,7 @@ static void Combat_Midas(PlayState* play, Actor* a)
         vel.z = ChaosFx_RandF(-3.f, 3.f);
         EffectSsKiraKira_SpawnDispersed(play, &a->focus.pos, &vel, &accel, &kGold, &kGoldEnv, 2000, 16);
     }
+    ChaosCrowd_Gild(a);
     Item_DropCollectible(play, &a->world.pos, ChaosFx_Rand(3) ? DROP_GREEN : DROP_BLUE);
     PlaySound(0x4803);  /* NA_SE_SY_GET_RUPY */
 }

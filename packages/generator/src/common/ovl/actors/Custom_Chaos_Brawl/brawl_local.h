@@ -4,7 +4,7 @@
 /*
  * Fork: Chaos Mode's effect pack "Brawl" (CHAOS_PACK_BRAWL): the enemies,
  * items, dares and Link's body of the sixth list, CHAOS_GIGACHAD to
- * CHAOS_CLOWN_SHOES. The Chaos module (src/common/ovl/actors/Custom_Chaos/)
+ * CHAOS_CLOWN_SHOES, and the effects added after them (CHAOS_TRIVIA_TIME). The Chaos module (src/common/ovl/actors/Custom_Chaos/)
  * loads this pack only while one of them is on, and frees it a little after
  * the last one ends.
  *
@@ -20,6 +20,7 @@
  *           Square One, Vampire, No Pause, Cursed Blade, Overheat...
  * body.c    Link's body: Gigachad, Muscle Link, Puppet Strings, Cucco Head,
  *           Anime Run, Sweaty Link and Clown Shoes
+ * trivia.c  Trivia Time (built later, from the third list)
  *
  * Each file gives its hooks in a BrawlPart (any of them may be NULL), which
  * brawl.c calls in turn.
@@ -41,6 +42,7 @@ typedef struct
     int  (*wantsLink)(void);                                   /* Link is drawn through the hooks below */
     void (*linkMatrix)(Actor* link, PlayState* play);
     void (*limb)(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot);
+    void (*drawWorld)(PlayState* play);                         /* Things in the world (chaos_3d.h), while wantsLink */
 }
 BrawlPart;
 
@@ -48,6 +50,9 @@ extern const BrawlPart kBrawlFoes;
 extern const BrawlPart kBrawlGear;
 extern const BrawlPart kBrawlDares;
 extern const BrawlPart kBrawlBody;
+extern const BrawlPart kBrawlTrivia;
+
+int     BrawlTrivia_Busy(void);                 /* A question or its answer is on the screen */
 
 #define QUARTER_HEART   0x04
 #define HALF_HEART      0x08

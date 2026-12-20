@@ -164,6 +164,8 @@ static struct
     u8          coolLeft;
     Vec3f       coolPos;
     s16         coolYaw;
+    MtxF        head;           /* His head's frame, as last drawn */
+    u8          headSet;
 }
 sScenes;
 
@@ -927,34 +929,8 @@ static void Scenes_Cool(PlayState* play, Player* link)
 
 static void Scenes_DrawCool(PlayState* play, Gfx** dl)
 {
-    Player* link;
-    Vec3f head;
-    f32 x;
-    f32 y;
-    f32 w;
-    int s;
-
     if (!sScenes.coolLeft)
         return;
-    link = GET_PLAYER(play);
-    if (!link)
-        return;
-    head = link->bodyPartsPos[BP_HEAD];
-    head.y += 2.f;
-    if (Pack_Project(play, &head, &x, &y, &w))
-    {
-        /* Pixel sunglasses over his eyes */
-        s = Show_Pixels(4.f, w);
-        if (s < 2)
-            s = 2;
-        if (s > 12)
-            s = 12;
-        Pack_Rect(dl, (int)x - s * 3, (int)y - s, (int)x - s / 2, (int)y + s, 0x000000ff);
-        Pack_Rect(dl, (int)x + s / 2, (int)y - s, (int)x + s * 3, (int)y + s, 0x000000ff);
-        Pack_Rect(dl, (int)x - s * 3, (int)y - s, (int)x + s * 3, (int)y - s / 2, 0x000000ff);
-        Pack_Rect(dl, (int)x - s * 2, (int)y - s / 2, (int)x - s * 2 + s / 2 + 1, (int)y, 0xffffffff);
-        Pack_Rect(dl, (int)x + s, (int)y - s / 2, (int)x + s + s / 2 + 1, (int)y, 0xffffffff);
-    }
     Scenes_Letterbox(dl, 24);
     Show_TextCentered(dl, SCREEN_H - 18, "Cool guys don't look at explosions.", 0xffffffff);
 }
@@ -1129,6 +1105,42 @@ static int Scenes_Busy(void)
     return sScenes.flashLeft || sScenes.twistLeft || sScenes.prevLeft || sScenes.cliffLeft;
 }
 
+/* Cool Guys: 3D sunglasses on his face, in his head's frame (the game's
+ * own numbers for it: x the way his face looks, -y up, z across) */
+static int Scenes_WantsLink(void)
+{
+    return sScenes.coolLeft != 0;
+}
+
+static void Scenes_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot)
+{
+    if (limbIndex == LIMB_HEAD && sScenes.coolLeft && *dList)
+    {
+        K3_LimbFrame(&sScenes.head, pos, rot);
+        sScenes.headSet = 1;
+    }
+}
+
+static void Scenes_DrawWorld(PlayState* play)
+{
+    const MtxF* h;
+    Player* link;
+
+    link = GET_PLAYER(play);
+    if (!sScenes.headSet || !link || (link->stateFlags1 & P1_FIRST_PERSON))
+        return;
+    sScenes.headSet = 0;
+    h = &sScenes.head;
+    K3_Begin(play, 0);
+    for (int side = -1; side <= 1; side += 2)
+    {
+        K3_Part(K3_CUBE, h, 1000.f, -720.f, side * 330.f, 60.f, 300.f, 420.f, 0x101014ff);
+        K3_Part(K3_CUBE, h, 620.f, -800.f, side * 560.f, 760.f, 60.f, 60.f, 0x18181cff);
+        K3_Part(K3_CUBE, h, 1035.f, -800.f, side * 240.f, 10.f, 70.f, 90.f, 0xe0e0e8ff);
+    }
+    K3_Part(K3_CUBE, h, 1010.f, -880.f, 0.f, 80.f, 70.f, 1140.f, 0x18181cff);
+}
+
 const ShowPart kShowScenes = {
     Scenes_CanPick,
     Scenes_Start,
@@ -1140,4 +1152,7 @@ const ShowPart kShowScenes = {
     NULL,
     Scenes_DrawHud,
     Scenes_Busy,
+    Scenes_WantsLink,
+    Scenes_Limb,
+    Scenes_DrawWorld,
 };

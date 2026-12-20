@@ -560,36 +560,92 @@ static void Screen_Scare(PlayState* play, Player* link)
     Show_Quake(play, 8, SCARE_TIME);
 }
 
+/* A tooth: a white point, narrowing toward its tip (down from the top jaw: dir 1) */
+static void Screen_Tooth(Gfx** dl, int x, int y, int w, int h, int dir)
+{
+    int step;
+
+    step = h / 4 > 1 ? h / 4 : 1;
+    for (int i = 0; i < 4; ++i)
+    {
+        int ww = w * (4 - i) / 8;
+        int y0 = dir > 0 ? y + i * step : y - (i + 1) * step;
+
+        Pack_Rect(dl, x - ww, y0, x + ww + 1, y0 + step, 0xe8e0c8ff);
+    }
+}
+
+#define SC(v)   ((v) * s / 100)
+
 static void Screen_DrawScare(PlayState* play, Gfx** dl)
 {
     int cx;
     int cy;
     int s;
     int t;
+    int shake;
+    int y;
+    u32 eye;
 
     if (!sScreen.scareLeft)
         return;
     t = SCARE_TIME - sScreen.scareLeft;
-    /* It lunges in, shaking */
-    s = (t < 3) ? 70 + t * 10 : 100;
-    cx = SCREEN_W / 2 + Pack_Rand(13) - 6;
-    cy = SCREEN_H / 2 + Pack_Rand(13) - 6;
-    Pack_Rect(dl, 0, 0, SCREEN_W, SCREEN_H, 0x100808ff);
-    /* A ReDead's face: gray-brown and wrinkled, hollow eyes, a gaping mouth */
-    Show_Ellipse(dl, cx, cy, 120 * s / 100, 130 * s / 100, 0x7a6a50ff);
-    Show_Ellipse(dl, cx, cy - 40 * s / 100, 100 * s / 100, 60 * s / 100, 0x8a7a5eff);
-    Show_Ellipse(dl, cx - 46 * s / 100, cy - 22 * s / 100, 30 * s / 100, 24 * s / 100, 0x000000ff);
-    Show_Ellipse(dl, cx + 46 * s / 100, cy - 22 * s / 100, 30 * s / 100, 24 * s / 100, 0x000000ff);
-    Pack_Circle(dl, cx - 46 * s / 100, cy - 20 * s / 100, 4, 0xff3020ff);
-    Pack_Circle(dl, cx + 46 * s / 100, cy - 20 * s / 100, 4, 0xff3020ff);
-    Show_Ellipse(dl, cx, cy + 62 * s / 100, 34 * s / 100, 44 * s / 100, 0x000000ff);
-    Show_Line(dl, cx - 90 * s / 100, cy - 70 * s / 100, cx - 30 * s / 100, cy - 60 * s / 100, 3, 0x4a3a28ff);
-    Show_Line(dl, cx + 30 * s / 100, cy - 60 * s / 100, cx + 90 * s / 100, cy - 70 * s / 100, 3, 0x4a3a28ff);
-    Show_Line(dl, cx - 70 * s / 100, cy + 20 * s / 100, cx - 40 * s / 100, cy + 60 * s / 100, 3, 0x4a3a28ff);
-    Show_Line(dl, cx + 70 * s / 100, cy + 20 * s / 100, cx + 40 * s / 100, cy + 60 * s / 100, 3, 0x4a3a28ff);
-    Show_Line(dl, cx - 8 * s / 100, cy - 4 * s / 100, cx, cy + 20 * s / 100, 3, 0x4a3a28ff);
-    Show_Line(dl, cx + 8 * s / 100, cy - 4 * s / 100, cx, cy + 20 * s / 100, 3, 0x4a3a28ff);
+    /* A white flash, then it lunges at the screen, shaking, until it is
+     * bigger than the screen */
+    if (t == 0)
+    {
+        Pack_Rect(dl, 0, 0, SCREEN_W, SCREEN_H, 0xffffffff);
+        return;
+    }
+    s = (t < 6) ? 55 + t * 14 : 125 + (t - 6) * 3;
+    shake = 4 + t;
+    cx = SCREEN_W / 2 + Pack_Rand(shake * 2 + 1) - shake;
+    cy = SCREEN_H / 2 + 10 + Pack_Rand(shake * 2 + 1) - shake;
+    Pack_Rect(dl, 0, 0, SCREEN_W, SCREEN_H, (t & 1) ? 0x200000ff : 0x050000ff);
+
+    /* A ReDead's face: dead gray-green skin over a skull, sunken cheeks, a
+     * brow of deep wrinkles */
+    Show_Ellipse(dl, cx, cy, SC(118), SC(138), 0x6e6c58ff);
+    Show_Ellipse(dl, cx, cy - SC(48), SC(104), SC(70), 0x807c66ff);
+    Show_Ellipse(dl, cx - SC(74), cy + SC(30), SC(26), SC(48), 0x3c382cff);
+    Show_Ellipse(dl, cx + SC(74), cy + SC(30), SC(26), SC(48), 0x3c382cff);
+    for (int i = 0; i < 3; ++i)
+        Show_Line(dl, cx - SC(70 - i * 6), cy - SC(96 - i * 12), cx + SC(70 - i * 6), cy - SC(92 - i * 12), 2, 0x3a3428ff);
+
+    /* Huge hollow eyes, a red point glowing deep in each, and bloody tears */
+    Show_Ellipse(dl, cx - SC(46), cy - SC(26), SC(36), SC(32), 0x000000ff);
+    Show_Ellipse(dl, cx + SC(46), cy - SC(26), SC(36), SC(32), 0x000000ff);
+    eye = (t & 2) ? 0xff2010ff : 0xff8040ff;
+    Pack_Circle(dl, cx - SC(46), cy - SC(22), 2 + SC(5), eye);
+    Pack_Circle(dl, cx + SC(46), cy - SC(22), 2 + SC(5), eye);
+    Show_Line(dl, cx - SC(56), cy + SC(4), cx - SC(60), cy + SC(70), 3, 0x8a0808ff);
+    Show_Line(dl, cx - SC(38), cy + SC(4), cx - SC(36), cy + SC(46), 2, 0x8a0808ff);
+    Show_Line(dl, cx + SC(52), cy + SC(4), cx + SC(56), cy + SC(80), 3, 0x8a0808ff);
+
+    /* No nose, two slits */
+    Show_Line(dl, cx - SC(10), cy + SC(6), cx - SC(4), cy + SC(28), 3, 0x14100cff);
+    Show_Line(dl, cx + SC(10), cy + SC(6), cx + SC(4), cy + SC(28), 3, 0x14100cff);
+
+    /* A mouth gaping wider every frame, full of crooked teeth */
+    Show_Ellipse(dl, cx, cy + SC(80), SC(56), SC(30 + t * 3), 0x000000ff);
+    Show_Ellipse(dl, cx, cy + SC(84), SC(40), SC(18 + t * 2), 0x3a0404ff);
+    y = cy + SC(80) - SC(30 + t * 3);
+    for (int i = -3; i <= 3; ++i)
+        Screen_Tooth(dl, cx + SC(i * 15), y + SC(2 + (i & 1) * 3), SC(12), SC(18 + (i & 1) * 8), 1);
+    y = cy + SC(80) + SC(30 + t * 3);
+    for (int i = -2; i <= 2; ++i)
+        Screen_Tooth(dl, cx + SC(i * 17 + 8), y - SC(2), SC(11), SC(16 + ((i + 2) & 1) * 6), -1);
+
+    /* The picture tears */
+    for (int i = 0; i < 3; ++i)
+    {
+        int ty = Pack_Rand(SCREEN_H - 8);
+
+        Pack_Rect(dl, 0, ty, SCREEN_W, ty + 2 + Pack_Rand(5), (i & 1) ? 0x60000080 : 0xffffff30);
+    }
 }
+
+#undef SC
 
 /*
  * The hooks

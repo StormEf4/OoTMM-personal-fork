@@ -41,6 +41,8 @@ static struct
     u8          flameWait;
     /* Din's Fire Hiccups, Hookshot Yank, Leaky Bomb Bag, Arrow Rain */
     u8          hiccupWait;
+    u8          domeLeft;       /* Majora's Mask: the fire dome of its own */
+    Vec3f       domePos;
     u8          yankWait;
     u8          yankLeft;
     Vec3f       yankPos;
@@ -279,7 +281,71 @@ static void Gear_FrostTouch(PlayState* play)
     }
 }
 
-#if defined(GAME_OOT)
+/* Majora's Mask has no Din's Fire: a dome of fire of its own, growing out
+ * of Link and fading, that burns the enemies it reaches (a fire arrow each) */
+#define DOME_TIME       26
+#define DOME_GROW       12
+#define DOME_RADIUS     160.f
+
+static f32 Gear_DomeRadius(void)
+{
+    f32 t;
+
+    t = (f32)(DOME_TIME - sGear.domeLeft) / DOME_GROW;
+    return DOME_RADIUS * (t > 1.f ? 1.f : t);
+}
+
+static void Gear_Dome(PlayState* play)
+{
+    Vec3f pos;
+    Vec3f vel;
+    f32 r;
+    s16 yaw;
+    s16 pitch;
+    u8* wait;
+
+    sGear.domeLeft--;
+    r = Gear_DomeRadius();
+    /* Flames on its edge */
+    for (int i = 0; i < 3; ++i)
+    {
+        yaw = (s16)Pack_Rand(0x10000);
+        pitch = (s16)Pack_Rand(0x3800);
+        pos.x = sGear.domePos.x + r * Math_CosS(pitch) * Math_SinS(yaw);
+        pos.y = sGear.domePos.y + r * Math_SinS(pitch);
+        pos.z = sGear.domePos.z + r * Math_CosS(pitch) * Math_CosS(yaw);
+        vel.x = 0.f;
+        vel.y = 1.5f;
+        vel.z = 0.f;
+        Pack_Particle(&pos, &vel, PART_FLAME, 14, 0xff6020ff);
+    }
+    for (Actor* a = Pack_Enemies(play); a; a = a->next)
+    {
+        if (!Pack_LiveEnemy(a) || !a->draw)
+            continue;
+        if (Math_Vec3f_DistXYZ(&a->world.pos, &sGear.domePos) > r + a->colChkInfo.cylRadius * 0.5f)
+            continue;
+        wait = Plus_ActorByte(a, BYTE_FIRE, 1);
+        if (!wait || *wait)
+            continue;
+        *wait = DOME_TIME;
+        Plus_ShootAt(play, a, 30.f, ARROW_LIT);
+    }
+}
+
+static void Gear_DrawDome(PlayState* play)
+{
+    f32 r;
+    u32 a;
+
+    r = Gear_DomeRadius();
+    a = (sGear.domeLeft > DOME_TIME - DOME_GROW) ? 170 : 170 * sGear.domeLeft / (DOME_TIME - DOME_GROW);
+    K3_Begin(play, 1);
+    K3_Glow(1);
+    K3_At(K3_BALL, &sGear.domePos, r * 2.f, 0xff601000 | (a * 2 / 3));
+    K3_At(K3_BALL, &sGear.domePos, r * 1.8f, 0xffd04000 | (a / 2));
+}
+
 static void Gear_Hiccups(PlayState* play, Player* link)
 {
     Vec3f pos;
@@ -289,16 +355,26 @@ static void Gear_Hiccups(PlayState* play, Player* link)
         sGear.hiccupWait--;
         return;
     }
+#if defined(GAME_OOT)
     if (!Pack_Free(link) || (link->stateFlags1 & P1_WATER) || Gear_MagicNear(play))
         return;
+#else
+    if (!Pack_Free(link) || (link->stateFlags1 & P1_WATER) || sGear.domeLeft)
+        return;
+#endif
     sGear.hiccupWait = 4 * FPS + Pack_Rand(2 * FPS);
+#if defined(GAME_OOT)
     Actor_Spawn(&play->actorCtx, play, ACTOR_MAGIC_FIRE, link->actor.world.pos.x, link->actor.world.pos.y, link->actor.world.pos.z, 0, 0, 0, 0);
+#else
+    sGear.domeLeft = DOME_TIME;
+    sGear.domePos = link->actor.world.pos;
+    PlaySound(SFX_PILLAR);
+#endif
     Pack_Voice(link, VOICE_SURPRISE);
     pos = link->actor.focus.pos;
     pos.y += 20.f;
     Pack_FloatText(&pos, "*hic*", 0xffa040ff, 0);
 }
-#endif
 
 static void Gear_Lens(PlayState* play)
 {
@@ -706,10 +782,10 @@ static void Gear_Update(PlayState* play, Player* link)
         Gear_FireTrail(play, link);
     if (Pack_Running(CHAOS_FROST_TOUCH))
         Gear_FrostTouch(play);
-#if defined(GAME_OOT)
     if (Pack_Running(CHAOS_DINS_HICCUPS))
         Gear_Hiccups(play, link);
-#endif
+    if (sGear.domeLeft)
+        Gear_Dome(play);
     if (Pack_Running(CHAOS_HOOKSHOT_YANK))
         Gear_Yank(play, link);
     if (Pack_Running(CHAOS_MEGATON_STEPS))
@@ -957,12 +1033,24 @@ static void Gear_NewScene(void)
     for (int i = 0; i < MAX_FLAMES; ++i)
         sGear.flames[i].life = 0;
     sGear.yankLeft = 0;
+    sGear.domeLeft = 0;
     sGear.spinStep = 0;
     sGear.jumpStep = 0;
     sGear.shopCount = 0;
     sGear.zapLeft = 0;
     sGear.walked = 0.f;
     sGear.lastPos.x = sGear.lastPos.y = sGear.lastPos.z = 0.f;
+}
+
+static int Gear_WantsLink(void)
+{
+    return sGear.domeLeft != 0;
+}
+
+static void Gear_DrawWorld(PlayState* play)
+{
+    if (sGear.domeLeft)
+        Gear_DrawDome(play);
 }
 
 static int Gear_Busy(void)
@@ -980,7 +1068,8 @@ const PlusPart kPlusGear = {
     NULL,
     NULL,
     Gear_DrawHud,
-    NULL,
+    Gear_WantsLink,
     NULL,
     Gear_Busy,
+    Gear_DrawWorld,
 };

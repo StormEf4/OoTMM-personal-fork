@@ -22,8 +22,9 @@
 #define BILL_SPEED      16.f
 #define MAX_STUCK       12
 #define FINISH_WAIT     (6 * FPS)
-#define FATALITY_TIME   (4 * FPS)
 #define FATALITY_TEAR   (2 * FPS)
+#define FATALITY_SPLIT  (3 * FPS / 2)   /* Its two halves fly apart, then it is beaten */
+#define FATALITY_TIME   (FATALITY_TEAR + FATALITY_SPLIT + 2 * FPS)
 #define MAX_SPLATS      8
 #define BOX_STILL       FPS
 #define ENCOUNTER_FLASH 30
@@ -101,6 +102,7 @@ static struct
     Vec3f       finishSaved;
     Vec3f       finishScale;
     u8          finishMoved;
+    void*       finishDraw;     /* Its own draw, while it is drawn in two halves */
     u8          flawless;
     GameSplat   splats[MAX_SPLATS];
     /* Smash Percent */
@@ -232,32 +234,27 @@ static void Game_Shell(PlayState* play, Player* link)
     sGame.shellStep = 0;
 }
 
-static void Game_DrawShell(PlayState* play, Gfx** dl)
+/* A blue spiked shell with white wings, spinning as it flies */
+static void Game_DrawShell(PlayState* play)
 {
-    f32 x;
-    f32 y;
-    f32 w;
-    int r;
+    MtxF f;
+    s16 flap;
     s16 a;
 
-    if (!Pack_Project(play, &sGame.shellPos, &x, &y, &w))
-        return;
-    r = Meme_Pixels(14.f, w);
-    if (r < 3)
-        r = 3;
-    if (r > 60)
-        r = 60;
-    /* Wings, the shell and its spikes */
-    a = (s16)(gChaosState.ticks * 0x2000);
-    Meme_Ellipse(dl, (int)x - r, (int)y - r / 2 + (int)(Math_SinS(a) * r / 4), r / 2 + 1, r / 4 + 1, 0xffffffe0);
-    Meme_Ellipse(dl, (int)x + r, (int)y - r / 2 + (int)(Math_SinS(a) * r / 4), r / 2 + 1, r / 4 + 1, 0xffffffe0);
-    Pack_Circle(dl, (int)x, (int)y, r, 0x1840d0ff);
-    Pack_Ring(dl, (int)x, (int)y, r, r / 5 + 1, 0xf0f0ffff);
-    for (int i = 0; i < 5; ++i)
+    K3_Frame(&f, &sGame.shellPos, 0, (s16)(gChaosState.ticks * 0x1800), 0, 1.2f);
+    flap = (s16)(Math_SinS((s16)(gChaosState.ticks * 0x3000)) * 0x2000);
+    K3_Part(K3_BALL, &f, 0.f, 2.f, 0.f, 26.f, 20.f, 26.f, 0x1848d8ff);
+    K3_Part(K3_CYL, &f, 0.f, -3.f, 0.f, 29.f, 4.f, 29.f, 0xf4f4ffff);
+    K3_Part(K3_BALL, &f, 0.f, -5.f, 0.f, 25.f, 7.f, 25.f, 0xf0e8c0ff);
+    K3_Part(K3_CONE, &f, 0.f, 13.f, 0.f, 5.f, 6.f, 5.f, 0xffffffff);
+    for (int k = 0; k < 5; ++k)
     {
-        a = (s16)(i * 0x3333 + gChaosState.ticks * 0x800);
-        Pack_Circle(dl, (int)x + (int)(Math_SinS(a) * r * 0.55f), (int)y + (int)(Math_CosS(a) * r * 0.55f), r / 6 + 1, 0xffffffff);
+        a = (s16)(k * 0x3333);
+        K3_PartR(K3_CONE, &f, Math_SinS(a) * 8.f, 9.f, Math_CosS(a) * 8.f, (s16)(Math_CosS(a) * 0x1c00), 0, (s16)(-Math_SinS(a) * 0x1c00),
+            4.5f, 6.f, 4.5f, 0xffffffff);
     }
+    K3_PartR(K3_BALL, &f, -15.f, 4.f, 0.f, 0, 0, flap, 13.f, 3.f, 8.f, 0xffffffff);
+    K3_PartR(K3_BALL, &f, 15.f, 4.f, 0.f, 0, 0, (s16)-flap, 13.f, 3.f, 8.f, 0xffffffff);
 }
 
 /*
@@ -335,26 +332,27 @@ static void Game_Peels(PlayState* play, Player* link, Input* input)
     }
 }
 
-static void Game_DrawPeels(PlayState* play, Gfx** dl)
+/* Banana peels lying on the floor: three yellow strips around a middle */
+static void Game_DrawPeels(PlayState* play)
 {
     GamePeel* p;
-    f32 x;
-    f32 y;
-    f32 w;
-    int r;
+    MtxF f;
+    s16 a;
 
     for (int i = 0; i < MAX_PEELS; ++i)
     {
         p = &sGame.peels[i];
-        if (!p->on || !Pack_Project(play, &p->pos, &x, &y, &w))
+        if (!p->on)
             continue;
-        r = Meme_Pixels(9.f, w);
-        if (r < 2 || r > 40)
-            continue;
-        Meme_Ellipse(dl, (int)x, (int)y, r, r / 2 + 1, 0xf0d830ff);
-        Meme_Ellipse(dl, (int)x - r, (int)y + r / 3, r / 2 + 1, r / 4 + 1, 0xe8c828ff);
-        Meme_Ellipse(dl, (int)x + r, (int)y + r / 3, r / 2 + 1, r / 4 + 1, 0xe8c828ff);
-        Pack_Rect(dl, (int)x - 1, (int)y - r / 2 - 2, (int)x + 2, (int)y - r / 2 + 1, 0x604010ff);
+        K3_Frame(&f, &p->pos, 0, (s16)(i * 0x3a00), 0, 1.f);
+        K3_Part(K3_BALL, &f, 0.f, 2.5f, 0.f, 6.f, 5.f, 6.f, 0xf0d830ff);
+        K3_Part(K3_CUBE, &f, 0.f, 5.5f, 0.f, 1.5f, 2.5f, 1.5f, 0x604010ff);
+        for (int k = 0; k < 3; ++k)
+        {
+            a = (s16)(k * 0x5555);
+            K3_PartR(K3_BALL, &f, Math_SinS(a) * 5.f, 1.f, Math_CosS(a) * 5.f, 0x0600, a, 0, 4.f, 1.5f, 10.f, 0xe8c828ff);
+            K3_Part(K3_CUBE, &f, Math_SinS(a) * 9.5f, 0.6f, Math_CosS(a) * 9.5f, 1.5f, 1.f, 1.5f, 0x7a5a20ff);
+        }
     }
 }
 
@@ -411,40 +409,27 @@ static void Game_Bill(PlayState* play, Player* link)
     PlaySound(SFX_EXPLOSION);
 }
 
-static void Game_DrawBill(PlayState* play, Gfx** dl)
+/* A Bullet Bill: a black bullet with a round nose, a dark back plate and
+ * fins, angry white eyes and white gloves */
+static void Game_DrawBill(PlayState* play)
 {
-    Vec3f ahead;
-    f32 x;
-    f32 y;
-    f32 w;
-    f32 ax;
-    f32 ay;
-    f32 aw;
-    int r;
-    int dir;
+    MtxF f;
 
-    if (!sGame.billLeft || !Pack_Project(play, &sGame.billPos, &x, &y, &w))
-        return;
-    r = Meme_Pixels(30.f, w);
-    if (r < 3)
-        r = 3;
-    if (r > 90)
-        r = 90;
-    ahead = sGame.billPos;
-    ahead.x += Math_SinS(sGame.billYaw) * 40.f;
-    ahead.z += Math_CosS(sGame.billYaw) * 40.f;
-    dir = 1;
-    if (Pack_Project(play, &ahead, &ax, &ay, &aw) && ax < x)
-        dir = -1;
-    /* The body, its round nose ahead, the fins behind */
-    Meme_Ellipse(dl, (int)x, (int)y, r * 3 / 2, r, 0x101010ff);
-    Pack_Rect(dl, (int)x - dir * r * 3 / 2 - (dir > 0 ? r / 3 : 0), (int)y - r, (int)x - dir * r * 3 / 2 + (dir > 0 ? 0 : r / 3), (int)y + r, 0x303030ff);
-    /* The eye and the brow */
-    Pack_Circle(dl, (int)x + dir * r * 2 / 3, (int)y - r / 3, r / 3 + 1, 0xffffffff);
-    Pack_Circle(dl, (int)x + dir * r * 3 / 4, (int)y - r / 3, r / 6 + 1, 0x000000ff);
-    Pack_Rect(dl, (int)x + dir * r / 3 - r / 4, (int)y - r * 3 / 4, (int)x + dir * r / 3 + r / 2, (int)y - r * 3 / 4 + r / 8 + 1, 0xffffffff);
-    /* The arm */
-    Meme_Ellipse(dl, (int)x - dir * r / 3, (int)y + r / 3, r / 4 + 1, r / 5 + 1, 0xffffffff);
+    K3_Frame(&f, &sGame.billPos, 0, sGame.billYaw, 0, 1.f);
+    K3_PartR(K3_CYL, &f, 0.f, 0.f, -2.f, 0x4000, 0, 0, 30.f, 34.f, 30.f, 0x1a1a1aff);
+    K3_Part(K3_BALL, &f, 0.f, 0.f, 15.f, 30.f, 30.f, 26.f, 0x1a1a1aff);
+    K3_PartR(K3_CYL, &f, 0.f, 0.f, -20.f, 0x4000, 0, 0, 33.f, 4.f, 33.f, 0x484848ff);
+    K3_Part(K3_CUBE, &f, 0.f, 13.f, -15.f, 2.f, 10.f, 9.f, 0x303030ff);
+    K3_Part(K3_CUBE, &f, 0.f, -13.f, -15.f, 2.f, 10.f, 9.f, 0x303030ff);
+    K3_Part(K3_CUBE, &f, 13.f, 0.f, -15.f, 10.f, 2.f, 9.f, 0x303030ff);
+    K3_Part(K3_CUBE, &f, -13.f, 0.f, -15.f, 10.f, 2.f, 9.f, 0x303030ff);
+    for (int side = -1; side <= 1; side += 2)
+    {
+        K3_PartR(K3_BALL, &f, side * 9.f, 5.f, 18.f, 0, (s16)(side * 0x1800), 0, 6.f, 9.f, 4.f, 0xffffffff);
+        K3_Part(K3_CUBE, &f, side * 9.5f, 4.f, 20.5f, 2.5f, 4.f, 1.f, 0x000000ff);
+        K3_PartR(K3_CUBE, &f, side * 8.5f, 10.5f, 18.5f, 0, 0, (s16)(side * -0x0c00), 8.f, 1.5f, 2.f, 0xffffffff);
+        K3_Part(K3_BALL, &f, side * 16.f, -4.f, 2.f, 6.f, 6.f, 6.f, 0xffffffff);
+    }
 }
 
 /*
@@ -638,10 +623,13 @@ static void Game_Finish(PlayState* play, Player* link, Input* input)
         }
         return;
     }
-    /* The finishing move */
+    /* The finishing move: everything holds still until it is torn in two */
     t = sGame.finishTime;
-    Pack_FreezeAll(play, 2, 1);
-    Meme_BlockInput(input);
+    if (t < FATALITY_TEAR + FATALITY_SPLIT)
+    {
+        Pack_FreezeAll(play, 2, 1);
+        Meme_BlockInput(input);
+    }
     if (Game_FinishOk(play) && t < FATALITY_TEAR)
     {
         if ((t % 4) == 0)
@@ -654,13 +642,22 @@ static void Game_Finish(PlayState* play, Player* link, Input* input)
     }
     if (t == FATALITY_TEAR && Game_FinishOk(play))
     {
-        /* Torn apart */
+        /* Torn in two */
         Game_Gore(play, &sGame.finishActor->world.pos, 30);
         for (int i = 0; i < 5; ++i)
             Game_Splat(play, &sGame.finishActor->world.pos);
         ChaosScreen_Flash(3);
         Meme_Quake(play, 7, 15);
         PlaySound(SFX_EXPLOSION);
+    }
+    else if (t > FATALITY_TEAR && t < FATALITY_TEAR + FATALITY_SPLIT && Game_FinishOk(play) && !(t & 1))
+    {
+        /* Blood from where it split */
+        Game_Gore(play, &sGame.finishActor->world.pos, 2);
+    }
+    else if (t == FATALITY_TEAR + FATALITY_SPLIT && Game_FinishOk(play))
+    {
+        /* Then it is beaten (out of sight: its halves are what was seen) */
         sGame.finishActor->freezeTimer = 0;
         Meme_Defeat(play, sGame.finishActor, ARROW_PLAIN);
     }
@@ -671,7 +668,110 @@ static void Game_Finish(PlayState* play, Player* link, Input* input)
     }
 }
 
-/* Shaking as it is torn into, then gone */
+/* How the two halves have moved: apart (units), down (units), turned out (binang) */
+static void Game_SplitAmount(f32* apart, f32* drop, s16* turn)
+{
+    f32 t;
+
+    t = (f32)(sGame.finishTime - FATALITY_TEAR);
+    *apart = 3.f + t * 2.2f;
+    *drop = t * t * 0.04f;
+    *turn = (t * 0x280 > 0x3000) ? 0x3000 : (s16)(t * 0x280);
+}
+
+/* The camera's yaw, and its right on the ground */
+static s16 Game_CamRight(PlayState* play, Vec3f* right)
+{
+    s16 yaw;
+
+    yaw = Math_Vec3f_Yaw(&play->view.eye, &play->view.at);
+    right->x = -Math_CosS(yaw);
+    right->y = 0.f;
+    right->z = Math_SinS(yaw);
+    return yaw;
+}
+
+static void Game_Scissor(PlayState* play, int x0, int x1)
+{
+    Viewport* vp;
+
+    vp = &play->view.viewport;
+    if (x0 < vp->leftX)
+        x0 = vp->leftX;
+    if (x1 > vp->rightX)
+        x1 = vp->rightX;
+    if (x1 < x0)
+        x1 = x0;
+    OPEN_DISPS(play->state.gfxCtx);
+    gDPPipeSync(POLY_OPA_DISP++);
+    gDPSetScissor(POLY_OPA_DISP++, G_SC_NON_INTERLACE, x0, vp->topY, x1, vp->bottomY);
+    gDPPipeSync(POLY_XLU_DISP++);
+    gDPSetScissor(POLY_XLU_DISP++, G_SC_NON_INTERLACE, x0, vp->topY, x1, vp->bottomY);
+    CLOSE_DISPS();
+}
+
+/* Where each half's middle is (side -1: the one on the camera's left) */
+static void Game_HalfPos(PlayState* play, Actor* a, int side, Vec3f* out)
+{
+    Vec3f right;
+    f32 apart;
+    f32 drop;
+    s16 turn;
+
+    Game_CamRight(play, &right);
+    Game_SplitAmount(&apart, &drop, &turn);
+    *out = a->world.pos;
+    out->y += (a->colChkInfo.cylHeight ? a->colChkInfo.cylHeight : 40.f) * 0.5f - drop;
+    out->x += right.x * apart * side;
+    out->z += right.z * apart * side;
+}
+
+/* FINISH HIM!'s split: the enemy drawn twice, each copy cut at the middle
+ * of the picture (a scissor) and moved and turned away from the other */
+static void Game_SplitDraw(Actor* a, PlayState* play)
+{
+    Viewport* vp;
+    MtxF m;
+    Vec3f mid;
+    Vec3f half;
+    f32 apart;
+    f32 drop;
+    f32 x;
+    f32 y;
+    f32 w;
+    f32 yawRad;
+    s16 turn;
+
+    if (!sGame.finishDraw)
+        return;
+    Matrix_Get(&m);
+    Game_SplitAmount(&apart, &drop, &turn);
+    yawRad = Game_CamRight(play, &mid) * (M_PI / 0x8000);
+    mid = a->world.pos;
+    mid.y += (a->colChkInfo.cylHeight ? a->colChkInfo.cylHeight : 40.f) * 0.5f;
+    for (int side = -1; side <= 1; side += 2)
+    {
+        Game_HalfPos(play, a, side, &half);
+        if (!Pack_Project(play, &half, &x, &y, &w))
+            continue;
+        if (side < 0)
+            Game_Scissor(play, 0, (int)x);
+        else
+            Game_Scissor(play, (int)x, SCREEN_W);
+        Matrix_Translate(half.x, half.y, half.z, MTXMODE_NEW);
+        Matrix_RotateY(yawRad, MTXMODE_APPLY);
+        Matrix_RotateZ(side * turn * (M_PI / 0x8000), MTXMODE_APPLY);
+        Matrix_RotateY(-yawRad, MTXMODE_APPLY);
+        Matrix_Translate(-mid.x, -mid.y, -mid.z, MTXMODE_APPLY);
+        Matrix_Mult(&m, MTXMODE_APPLY);
+        ((ActorFunc)sGame.finishDraw)(a, play);
+    }
+    vp = &play->view.viewport;
+    Game_Scissor(play, vp->leftX, vp->rightX);
+    Matrix_Put(&m);
+}
+
+/* Shaking as it is torn into, then in two halves, then gone */
 static void Game_FinishPreDraw(PlayState* play)
 {
     Actor* a;
@@ -683,10 +783,17 @@ static void Game_FinishPreDraw(PlayState* play)
     a = sGame.finishActor;
     sGame.finishSaved = a->world.pos;
     sGame.finishScale = a->scale;
+    sGame.finishDraw = a->draw;
     sGame.finishMoved = 1;
-    if (sGame.finishTime >= FATALITY_TEAR)
+    if (sGame.finishTime >= FATALITY_TEAR + FATALITY_SPLIT)
     {
         a->scale.x = a->scale.y = a->scale.z = 0.f;
+        return;
+    }
+    if (sGame.finishTime >= FATALITY_TEAR)
+    {
+        if (a->draw)
+            a->draw = (void*)Game_SplitDraw;
         return;
     }
     a->world.pos.x += Pack_RandF(-4.f, 4.f);
@@ -703,27 +810,56 @@ static void Game_FinishPostDraw(void)
         return;
     sGame.finishActor->world.pos = sGame.finishSaved;
     sGame.finishActor->scale = sGame.finishScale;
+    if (sGame.finishActor->draw == (void*)Game_SplitDraw)
+        sGame.finishActor->draw = sGame.finishDraw;
     sGame.finishMoved = 0;
+}
+
+/* Where it split, red inside, on each half; and the blood on the floor */
+static void Game_DrawFinishWorld(PlayState* play)
+{
+    GameSplat* sp;
+    MtxF f;
+    Vec3f half;
+    Vec3f right;
+    f32 apart;
+    f32 drop;
+    f32 h;
+    f32 r;
+    s16 turn;
+    s16 yaw;
+
+    K3_Begin(play, 0);
+    if (sGame.finishStep == 2 && sGame.finishTime >= FATALITY_TEAR && sGame.finishTime < FATALITY_TEAR + FATALITY_SPLIT
+        && Game_FinishOk(play))
+    {
+        Actor* a = sGame.finishActor;
+
+        h = a->colChkInfo.cylHeight ? a->colChkInfo.cylHeight : 40.f;
+        r = a->colChkInfo.cylRadius ? a->colChkInfo.cylRadius : 20.f;
+        yaw = Game_CamRight(play, &right);
+        Game_SplitAmount(&apart, &drop, &turn);
+        for (int side = -1; side <= 1; side += 2)
+        {
+            Game_HalfPos(play, a, side, &half);
+            K3_Frame(&f, &half, 0, yaw, (s16)(side * turn), 1.f);
+            K3_Part(K3_BALL, &f, 0.f, 0.f, 0.f, 2.f, h * 0.85f, r * 1.4f, 0x780808ff);
+            K3_Part(K3_BALL, &f, side * -0.6f, 0.f, 0.f, 2.f, h * 0.55f, r * 0.9f, 0xc02020ff);
+        }
+    }
+    for (int i = 0; i < MAX_SPLATS; ++i)
+    {
+        sp = &sGame.splats[i];
+        if (!sp->life)
+            continue;
+        K3_Frame(&f, &sp->pos, 0, (s16)(i * 0x2345), 0, 1.f);
+        K3_Part(K3_BALL, &f, 0.f, 0.4f, 0.f, sp->size * 2.f, 0.8f, sp->size * 1.4f, 0x6a0606ff);
+        K3_Part(K3_BALL, &f, sp->size * 0.4f, 0.5f, sp->size * 0.3f, sp->size * 0.8f, 0.8f, sp->size * 0.6f, 0x6a0606ff);
+    }
 }
 
 static void Game_DrawFinish(PlayState* play, Gfx** dl)
 {
-    GameSplat* s;
-    f32 x;
-    f32 y;
-    f32 w;
-    int r;
-
-    for (int i = 0; i < MAX_SPLATS; ++i)
-    {
-        s = &sGame.splats[i];
-        if (!s->life || !Pack_Project(play, &s->pos, &x, &y, &w))
-            continue;
-        r = Meme_Pixels(s->size, w);
-        if (r < 2 || r > 100)
-            continue;
-        Meme_Ellipse(dl, (int)x, (int)y, r, r / 3 + 1, (s->life < 40) ? 0x600000a0 - (u32)((40 - s->life) * 4) : 0x700000c0);
-    }
     if (sGame.finishStep == 1)
     {
         Pack_Rect(dl, 0, 0, SCREEN_W, SCREEN_H, (gChaosState.ticks & 8) ? 0x80000030 : 0x80000018);
@@ -918,31 +1054,22 @@ static void Game_Box(PlayState* play, Player* link, Input* input)
     }
 }
 
-static void Game_DrawBox(PlayState* play, Gfx** dl)
+/* A 3D cardboard box over Link: its flaps, its tape and a red label */
+static void Game_DrawBox(PlayState* play)
 {
     Player* link;
-    Vec3f pos;
-    f32 x;
-    f32 y;
-    f32 w;
-    int h;
+    MtxF f;
 
     link = GET_PLAYER(play);
     if (!link)
         return;
-    pos = link->actor.world.pos;
-    pos.y += 24.f;
-    if (!Pack_Project(play, &pos, &x, &y, &w))
-        return;
-    h = Meme_Pixels(26.f, w);
-    if (h < 4 || h > 110)
-        return;
-    /* The box, its flaps and its tape */
-    Pack_Box(dl, (int)x - h, (int)y - h, (int)x + h, (int)y + h, 0xb48a52ff, 0x5a4020ff);
-    Pack_Rect(dl, (int)x - h, (int)y - h, (int)x + h, (int)y - h + h / 3, 0xc8a066ff);
-    Pack_Rect(dl, (int)x - h / 6, (int)y - h, (int)x + h / 6, (int)y + h, 0xd8c090c0);
-    if (h > 20)
-        Pack_TextCentered(dl, (int)x, (int)y + h / 3, "FRAGILE", 0x802010ff);
+    K3_Frame(&f, &link->actor.world.pos, 0, link->actor.shape.rot.y, 0, 1.f);
+    K3_Part(K3_CUBE, &f, 0.f, 22.f, 0.f, 44.f, 44.f, 44.f, 0xb48a52ff);
+    K3_PartR(K3_CUBE, &f, -13.f, 44.5f, 0.f, 0, 0, 0x0300, 18.f, 1.f, 44.f, 0xc8a066ff);
+    K3_PartR(K3_CUBE, &f, 13.f, 44.5f, 0.f, 0, 0, -0x0300, 18.f, 1.f, 44.f, 0xc8a066ff);
+    K3_Part(K3_CUBE, &f, 0.f, 22.f, 0.f, 7.f, 45.f, 45.f, 0xd8c090ff);
+    K3_Part(K3_CUBE, &f, 0.f, 16.f, 22.3f, 20.f, 8.f, 0.6f, 0xb02018ff);
+    K3_Part(K3_CUBE, &f, 0.f, 16.f, 22.6f, 16.f, 2.f, 0.4f, 0xf0e0d0ff);
 }
 
 /*
@@ -1062,7 +1189,7 @@ static void Game_DrawEncounter(Gfx** dl)
 }
 
 /*
- * Invasion (OoT): a dark copy of Link
+ * Invasion: a dark copy of Link (in his form, in Majora's Mask)
  */
 static void Game_DarkStart(PlayState* play, Player* link)
 {
@@ -1155,8 +1282,7 @@ static void Game_Dark(PlayState* play, Player* link)
     }
 }
 
-#if defined(GAME_OOT)
-/* The lights Link was given (the last ones set before his drawing), set again
+/* The lights Link was given (the last ones set before now), set again
  * after the copy is drawn with its own */
 static void Game_RelightAfter(Gfx** disp, Gfx* start, Gfx* now)
 {
@@ -1164,7 +1290,7 @@ static void Game_RelightAfter(Gfx** disp, Gfx* start, Gfx* now)
     int n;
 
     from = NULL;
-    for (Gfx* g = now - 1; g >= start && g >= now - 80; --g)
+    for (Gfx* g = now - 1; g >= start && g >= now - 400; --g)
     {
         if ((g->words.w0 >> 24) == G_MOVEWORD && ((g->words.w0 >> 16) & 0xff) == G_MW_NUMLIGHT)
         {
@@ -1185,28 +1311,26 @@ static void Game_RelightAfter(Gfx** disp, Gfx* start, Gfx* now)
 
 static Lights1 sDarkLights = gdSPDefLights1(0x08, 0x08, 0x10, 0x30, 0x20, 0x40, 0x49, 0x49, 0x49);
 static Lights1 sDarkFlash = gdSPDefLights1(0x80, 0x80, 0x80, 0xff, 0xff, 0xff, 0x49, 0x49, 0x49);
-static const Gfx kGameEmpty[] = { gsSPEndDisplayList() };
-#endif
 
-static void Game_DrawDark(Actor* actor, PlayState* play)
+/* Link's skeleton in his pose, drawn again at the copy's place with dark
+ * lights. Drawn right after Link (drawWorld), so whatever his model needs
+ * (his object, eyes, the segments his draw set) is still set. */
+static void Game_DrawDark(PlayState* play)
 {
-#if defined(GAME_OOT)
     Player* link;
     Gfx* opa;
     Gfx* xlu;
-    void* seg;
     Lights1* lights;
 
-    link = (Player*)actor;
-    if (!link->skelAnime.skeleton || !link->skelAnime.jointTable || actor->objectSlot < 0)
+    link = GET_PLAYER(play);
+    if (!link || !link->actor.draw || !link->skelAnime.skeleton || !link->skelAnime.jointTable || link->actor.objectSlot < 0)
         return;
-    seg = OBJ_SEGMENT(play, actor->objectSlot);
     OPEN_DISPS(play->state.gfxCtx);
     opa = POLY_OPA_DISP;
     xlu = POLY_XLU_DISP;
-    gSPSegment(POLY_OPA_DISP++, 0x08, seg);
-    gSPSegment(POLY_OPA_DISP++, 0x09, seg);
-    gSPSegment(POLY_OPA_DISP++, 0x0C, kGameEmpty);
+    gSPSegment(POLY_OPA_DISP++, 0x06, OBJ_SEGMENT(play, link->actor.objectSlot));
+    gSPSegment(POLY_XLU_DISP++, 0x06, OBJ_SEGMENT(play, link->actor.objectSlot));
+    Gfx_SetupDL25_Opa(play->state.gfxCtx);
     lights = sGame.darkFlash ? &sDarkFlash : &sDarkLights;
     gSPSetLights1(POLY_OPA_DISP++, (*lights));
     gSPSetLights1(POLY_XLU_DISP++, (*lights));
@@ -1214,7 +1338,7 @@ static void Game_DrawDark(Actor* actor, PlayState* play)
     Matrix_Push();
     Matrix_Translate(sGame.darkPos.x, sGame.darkPos.y, sGame.darkPos.z, MTXMODE_NEW);
     Matrix_RotateYS(sGame.darkYaw, MTXMODE_APPLY);
-    Matrix_Scale(actor->scale.x, actor->scale.y, actor->scale.z, MTXMODE_APPLY);
+    Matrix_Scale(link->actor.scale.x, link->actor.scale.y, link->actor.scale.z, MTXMODE_APPLY);
     CLOSE_DISPS();
     SkelAnime_DrawFlexOpa(play, link->skelAnime.skeleton, link->skelAnime.jointTable, link->skelAnime.dListCount, NULL, NULL, NULL);
     Matrix_Pop();
@@ -1223,7 +1347,6 @@ static void Game_DrawDark(Actor* actor, PlayState* play)
     Game_RelightAfter(&POLY_OPA_DISP, play->state.gfxCtx->polyOpa.ptr, opa);
     Game_RelightAfter(&POLY_XLU_DISP, play->state.gfxCtx->polyXlu.ptr, xlu);
     CLOSE_DISPS();
-#endif
 }
 
 /*
@@ -1313,35 +1436,31 @@ static void Game_Honk(PlayState* play, Player* link, Input* input)
         sGame.cuccoYaw += 0x5000 + Pack_Rand(0x4000);
 }
 
+/* The thief: a 3D cucco with the stolen item (a little gold box) in its
+ * beak, flapping as it runs */
+static void Game_DrawCucco3D(PlayState* play)
+{
+    MtxF f;
+    s16 flap;
+
+    K3_Frame(&f, &sGame.cuccoPos, 0, sGame.cuccoYaw, 0, 1.f);
+    flap = (s16)(Math_SinS((s16)(gChaosState.ticks * 0x3400)) * 0x1c00);
+    K3_Cucco(&f, flap, 0xfff8f0ff);
+    K3_PartR(K3_CUBE, &f, 0.f, 20.f, 17.f, 0, (s16)(gChaosState.ticks * 0x400), 0, 5.f, 5.f, 5.f, 0xe0b040ff);
+}
+
 static void Game_DrawCucco(PlayState* play, Gfx** dl)
 {
     Vec3f pos;
     f32 x;
     f32 y;
     f32 w;
-    int r;
-    int flap;
 
+    /* Its HONK, over it */
     pos = sGame.cuccoPos;
-    pos.y += 14.f;
-    if (!Pack_Project(play, &pos, &x, &y, &w))
-        return;
-    r = Meme_Pixels(10.f, w);
-    if (r < 2 || r > 60)
-        return;
-    flap = ((gChaosState.ticks >> 1) & 1) ? r / 2 : 0;
-    /* Legs, body, wings, head, comb, beak, and the stolen item in its beak */
-    Pack_Rect(dl, (int)x - r / 3, (int)y + r / 2, (int)x - r / 3 + 2, (int)y + r + r / 3, 0xff9020ff);
-    Pack_Rect(dl, (int)x + r / 3, (int)y + r / 2, (int)x + r / 3 + 2, (int)y + r + r / 3, 0xff9020ff);
-    Meme_Ellipse(dl, (int)x, (int)y, r, r * 3 / 4 + 1, 0xf8f8f0ff);
-    Meme_Ellipse(dl, (int)x - r, (int)y - flap, r / 2 + 1, r / 3 + 1, 0xe8e8e0ff);
-    Meme_Ellipse(dl, (int)x + r, (int)y - flap, r / 2 + 1, r / 3 + 1, 0xe8e8e0ff);
-    Pack_Circle(dl, (int)x + r / 2, (int)y - r, r / 2 + 1, 0xf8f8f0ff);
-    Pack_Rect(dl, (int)x + r / 3, (int)y - r - r / 2 - 2, (int)x + r / 2 + 2, (int)y - r - r / 3, 0xe02020ff);
-    Pack_Rect(dl, (int)x + r, (int)y - r, (int)x + r + r / 3 + 2, (int)y - r + r / 4 + 2, 0xffc020ff);
-    Pack_Box(dl, (int)x + r + r / 3, (int)y - r, (int)x + r + r, (int)y - r / 3, 0xd0a040ff, 0x604010ff);
-    if ((gChaosState.ticks % 40) < 12)
-        Pack_TextCentered(dl, (int)x, (int)y - r * 2 - 14, "HONK", 0xffffffff);
+    pos.y += 40.f;
+    if ((gChaosState.ticks % 40) < 12 && Pack_Project(play, &pos, &x, &y, &w))
+        Pack_TextCentered(dl, (int)x, (int)y, "HONK", 0xffffffff);
 }
 
 /*
@@ -1442,16 +1561,8 @@ static void Game_DrawBanner(Gfx** dl)
 
 static void Game_DrawHud(PlayState* play, Gfx** dl)
 {
-    if (Pack_Running(CHAOS_BANANA_PEELS))
-        Game_DrawPeels(play, dl);
     if (Pack_Running(CHAOS_HONK) && sGame.cuccoSet)
         Game_DrawCucco(play, dl);
-    if (sGame.shellStep)
-        Game_DrawShell(play, dl);
-    if (sGame.billLeft)
-        Game_DrawBill(play, dl);
-    if (Pack_Running(CHAOS_CARDBOARD_BOX) && sGame.boxed)
-        Game_DrawBox(play, dl);
     Game_DrawFinish(play, dl);
     if (Pack_Running(CHAOS_SMASH_PERCENT))
         Game_DrawSmash(dl);
@@ -1461,16 +1572,46 @@ static void Game_DrawHud(PlayState* play, Gfx** dl)
         Game_DrawBanner(dl);
 }
 
+static int Game_Splats(void)
+{
+    for (int i = 0; i < MAX_SPLATS; ++i)
+    {
+        if (sGame.splats[i].life)
+            return 1;
+    }
+    return 0;
+}
+
 static int Game_WantsLink(void)
 {
     return sGame.slipLeft || sGame.dashLeft || sGame.rev || (Pack_Running(CHAOS_CARDBOARD_BOX) && sGame.boxed)
-        || sGame.finishStep == 2 || (Pack_Running(CHAOS_INVASION) && sGame.darkOn);
+        || sGame.finishStep == 2 || (Pack_Running(CHAOS_INVASION) && sGame.darkOn)
+        || Pack_Running(CHAOS_BANANA_PEELS) || (Pack_Running(CHAOS_HONK) && sGame.cuccoSet) || sGame.shellStep
+        || sGame.billLeft || Game_Splats();
+}
+
+/* The shell, the peels, the Bullet Bill, the cucco, the box, FINISH HIM!'s
+ * halves and blood, and Dark Link: in the world (chaos_3d.h) */
+static void Game_DrawWorld(PlayState* play)
+{
+    if (Pack_Running(CHAOS_INVASION) && sGame.darkOn)
+        Game_DrawDark(play);
+    K3_Begin(play, 0);
+    if (Pack_Running(CHAOS_BANANA_PEELS))
+        Game_DrawPeels(play);
+    if (Pack_Running(CHAOS_HONK) && sGame.cuccoSet)
+        Game_DrawCucco3D(play);
+    if (sGame.shellStep)
+        Game_DrawShell(play);
+    if (sGame.billLeft)
+        Game_DrawBill(play);
+    if (Pack_Running(CHAOS_CARDBOARD_BOX) && sGame.boxed)
+        Game_DrawBox(play);
+    Game_DrawFinishWorld(play);
 }
 
 static void Game_LinkMatrix(Actor* link, PlayState* play)
 {
-    if (Pack_Running(CHAOS_INVASION) && sGame.darkOn)
-        Game_DrawDark(link, play);
     if (sGame.slipLeft)
         Matrix_RotateY((f32)sGame.slipLeft * 0.7f, MTXMODE_APPLY);
     if (sGame.dashLeft || sGame.rev)
@@ -1670,4 +1811,5 @@ const MemePart kMemeGames = {
     Game_WantsLink,
     Game_LinkMatrix,
     Game_Busy,
+    Game_DrawWorld,
 };

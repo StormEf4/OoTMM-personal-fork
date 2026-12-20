@@ -300,9 +300,9 @@ static void* Body_VictoryAnim(Player* link)
 #if defined(GAME_OOT)
     return (gSave.age == AGE_CHILD) ? ANIM_ITEM_CHILD : ANIM_ITEM_ADULT;
 #else
-    if (link->transformation == MM_PLAYER_FORM_HUMAN)
-        return ANIM_ITEM_HUMAN;
-    return NULL;
+    /* Every form has the same limbs: Goron, Zora, Deku and Fierce Deity Link
+     * strike the same pose */
+    return ANIM_ITEM_HUMAN;
 #endif
 }
 

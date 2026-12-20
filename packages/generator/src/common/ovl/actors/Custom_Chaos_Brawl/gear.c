@@ -319,44 +319,70 @@ static void Gear_Shots(PlayState* play, Player* link)
     }
 }
 
-static void Gear_DrawShots(PlayState* play, Gfx** dl)
+/* The shots in 3D: a bolt of light, a bomb with its fuse, a cucco */
+static void Gear_DrawShots(PlayState* play)
 {
     GearShot* s;
+    MtxF frame;
     Vec3f tail;
-    f32 x0;
-    f32 y0;
-    f32 w0;
-    f32 x1;
-    f32 y1;
-    f32 w1;
-    int r;
+    Vec3f ahead;
+    s16 pitch;
+    s16 yaw;
 
-    for (int i = 0; i < MAX_SHOTS; ++i)
+    for (int pass = 0; pass < 2; ++pass)
     {
-        s = &sGear.shots[i];
-        if (!s->kind || !Pack_Project(play, &s->pos, &x1, &y1, &w1))
-            continue;
-        if (s->kind == SHOT_BOLT)
+        K3_Begin(play, pass);
+        for (int i = 0; i < MAX_SHOTS; ++i)
         {
-            tail.x = s->pos.x - s->dir.x * BOLT_LENGTH;
-            tail.y = s->pos.y - s->dir.y * BOLT_LENGTH;
-            tail.z = s->pos.z - s->dir.z * BOLT_LENGTH;
-            if (!Pack_Project(play, &tail, &x0, &y0, &w0))
+            s = &sGear.shots[i];
+            if (!s->kind)
                 continue;
-            Brawl_Line(dl, (int)x0, (int)y0, (int)x1, (int)y1, 7, 0xfff06080);
-            Brawl_Line(dl, (int)x0, (int)y0, (int)x1, (int)y1, 3, 0xffffffff);
-        }
-        else if (s->kind == SHOT_BOMB)
-        {
-            r = Brawl_Pixels(8.f, w1);
-            if (r > 1 && r < 40)
+            ahead.x = s->pos.x + s->dir.x;
+            ahead.y = s->pos.y + s->dir.y;
+            ahead.z = s->pos.z + s->dir.z;
+            pitch = Math_Vec3f_Pitch(&s->pos, &ahead);
+            yaw = Math_Vec3f_Yaw(&s->pos, &ahead);
+            if (s->kind == SHOT_BOLT)
             {
-                Pack_Circle(dl, (int)x1, (int)y1, r, 0x202040ff);
-                Pack_Rect(dl, (int)x1 - 1, (int)y1 - r - 3, (int)x1 + 1, (int)y1 - r, (gChaosState.ticks & 2) ? 0xff8020ff : 0xffff80ff);
+                tail.x = s->pos.x - s->dir.x * BOLT_LENGTH;
+                tail.y = s->pos.y - s->dir.y * BOLT_LENGTH;
+                tail.z = s->pos.z - s->dir.z * BOLT_LENGTH;
+                K3_Glow(1);
+                if (pass)
+                    K3_Beam(&tail, &s->pos, 9.f, 0xfff06070);
+                else
+                {
+                    K3_Beam(&tail, &s->pos, 3.f, 0xffffffff);
+                    K3_Frame(&frame, &s->pos, pitch, yaw, (s16)(gChaosState.ticks * 0x2000), 1.f);
+                    K3_PartR(K3_CONE, &frame, 0.f, 0.f, 4.f, 0x4000, 0, 0, 7.f, 12.f, 7.f, 0xfff8c0ff);
+                }
+                continue;
+            }
+            if (pass)
+            {
+                if (s->kind == SHOT_BOMB)
+                {
+                    K3_Glow(1);
+                    K3_Frame(&frame, &s->pos, 0, 0, 0, 1.f);
+                    K3_Part(K3_BALL, &frame, 0.f, 12.f, 0.f, 6.f, 6.f, 6.f, (gChaosState.ticks & 2) ? 0xff8020c0 : 0xffff80c0);
+                }
+                continue;
+            }
+            K3_Glow(0);
+            if (s->kind == SHOT_BOMB)
+            {
+                /* Tumbling over as it flies */
+                K3_Frame(&frame, &s->pos, (s16)(s->life * 0x1800), yaw, 0, 1.f);
+                K3_Part(K3_BALL, &frame, 0.f, 0.f, 0.f, 16.f, 16.f, 16.f, 0x283058ff);
+                K3_Part(K3_CYL, &frame, 0.f, 8.5f, 0.f, 5.f, 3.f, 5.f, 0x7880a0ff);
+                K3_Part(K3_CYL, &frame, 0.f, 11.f, 0.f, 1.2f, 4.f, 1.2f, 0xd0c8a0ff);
+            }
+            else
+            {
+                K3_Frame(&frame, &s->pos, pitch, yaw, 0, 0.8f);
+                K3_Cucco(&frame, (s16)(Math_SinS((s16)(gChaosState.ticks * 0x3800)) * 0x2800), 0xffffffff);
             }
         }
-        else
-            Brawl_Cucco(dl, (int)x1, (int)y1, Brawl_Pixels(8.f, w1), s->dir.x * Math_CosS(Brawl_CamYaw(play)) - s->dir.z * Math_SinS(Brawl_CamYaw(play)) < 0.f ? 1 : -1, 0x000000ff);
     }
 }
 
@@ -1084,9 +1110,19 @@ static void Gear_NewScene(void)
     sGear.replay = 0;
 }
 
+/* Shots still flying (they outlast the effect) are drawn in the world */
+static int Gear_WantsLink(void)
+{
+    for (int i = 0; i < MAX_SHOTS; ++i)
+    {
+        if (sGear.shots[i].kind)
+            return 1;
+    }
+    return 0;
+}
+
 static void Gear_DrawHud(PlayState* play, Gfx** dl)
 {
-    Gear_DrawShots(play, dl);
     if (Pack_Running(CHAOS_ITEM_COOLDOWN))
         Gear_DrawCooldown(play, dl);
     if (Pack_Running(CHAOS_LOOT_BOXES))
@@ -1105,7 +1141,8 @@ const BrawlPart kBrawlGear = {
     Gear_NewScene,
     NULL,
     Gear_DrawHud,
+    Gear_WantsLink,
     NULL,
     NULL,
-    NULL,
+    Gear_DrawShots,
 };

@@ -6,6 +6,7 @@
  */
 #include "show_local.h"
 #include "../Custom_Chaos/chaos_pack.inc"
+#include "../Custom_Chaos/chaos_3d.inc"
 
 /* Vanilla: the color of the black and white filter, see-through when its alpha is 0 */
 #if defined(GAME_OOT)
@@ -763,6 +764,11 @@ static void Show_DrawHud(PlayState* play, Gfx** dl)
 
 static int Show_WantsLink(void)
 {
+    for (int i = 0; i < PART_COUNT; ++i)
+    {
+        if (kParts[i]->wantsLink && kParts[i]->wantsLink())
+            return 1;
+    }
     return 0;
 }
 
@@ -772,6 +778,20 @@ static void Show_LinkMatrix(Actor* link, PlayState* play)
 
 static void Show_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot)
 {
+    for (int i = 0; i < PART_COUNT; ++i)
+    {
+        if (kParts[i]->limb)
+            kParts[i]->limb(play, limbIndex, dList, pos, rot);
+    }
+}
+
+static void Show_DrawWorld(PlayState* play)
+{
+    for (int i = 0; i < PART_COUNT; ++i)
+    {
+        if (kParts[i]->drawWorld && kParts[i]->wantsLink && kParts[i]->wantsLink())
+            kParts[i]->drawWorld(play);
+    }
 }
 
 static const ChaosPackApi kShowApi = {
@@ -790,6 +810,7 @@ static const ChaosPackApi kShowApi = {
     Show_WantsLink,
     Show_LinkMatrix,
     Show_Limb,
+    Show_DrawWorld,
 };
 
 /* Type 0x12: a Chaos Mode effect pack, its id its number (CHAOS_PACK_SHOW), not an actor (lib/combo/patch-build/index.ts) */

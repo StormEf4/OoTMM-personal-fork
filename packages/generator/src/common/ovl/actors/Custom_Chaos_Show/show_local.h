@@ -40,6 +40,9 @@ typedef struct
     void (*postDraw)(PlayState* play);
     void (*drawHud)(PlayState* play, Gfx** dl);
     int  (*busy)(void);
+    int  (*wantsLink)(void);                                   /* Link is drawn through the hooks below */
+    void (*limb)(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot);
+    void (*drawWorld)(PlayState* play);                        /* Things in the world (chaos_3d.h), while wantsLink */
 }
 ShowPart;
 
