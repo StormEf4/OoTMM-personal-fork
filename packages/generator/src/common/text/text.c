@@ -397,6 +397,12 @@ static int isItemAmbiguous(s16 gi)
     case GI_OOT_MASK_TRUTH:
     case GI_MM_MASK_TRUTH:
         return !Config_Flag(CFG_SHARED_MASK_TRUTH);
+    case GI_OOT_MASK_DEKU:
+    case GI_MM_MASK_DEKU:
+        return Config_Flag(CFG_OOT_TRANSFORM_DEKU) && !Config_Flag(CFG_SHARED_MASK_DEKU);
+    case GI_OOT_MASK_FIERCE_DEITY:
+    case GI_MM_MASK_FIERCE_DEITY:
+        return Config_Flag(CFG_OOT_TRANSFORM_FIERCE_DEITY) && !Config_Flag(CFG_SHARED_MASK_FIERCE_DEITY);
     case GI_OOT_MASK_BLAST:
     case GI_MM_MASK_BLAST:
         return (Config_Flag(CFG_OOT_MASK_BLAST) && !Config_Flag(CFG_SHARED_MASK_BLAST));
@@ -409,12 +415,6 @@ static int isItemAmbiguous(s16 gi)
     case GI_OOT_MASK_GIANT:
     case GI_MM_MASK_GIANT:
         return (Config_Flag(CFG_CUSTOM_GIANT_MASK_OOT) && !Config_Flag(CFG_CUSTOM_SHARED_MASK_GIANT));
-    case GI_OOT_MASK_FIERCE_DEITY:
-    case GI_MM_MASK_FIERCE_DEITY:
-        return (Config_Flag(CFG_CUSTOM_FIERCE_DEITY_MASK_OOT) && !Config_Flag(CFG_CUSTOM_SHARED_MASK_FIERCE_DEITY));
-    case GI_OOT_MASK_DEKU:
-    case GI_MM_MASK_DEKU:
-        return (Config_Flag(CFG_CUSTOM_DEKU_MASK_OOT) && !Config_Flag(CFG_CUSTOM_SHARED_MASK_DEKU));
     case GI_OOT_MASK_GERUDO:
     case GI_MM_MASK_GERUDO:
         return (Config_Flag(CFG_MM_MASK_GERUDO) && !Config_Flag(CFG_SHARED_MASK_GERUDO));
@@ -467,6 +467,14 @@ static int isItemAmbiguous(s16 gi)
     case GI_OOT_SOUL_ENEMY_ARWING:
     case GI_OOT_SOUL_ENEMY_GARAHNA:
     case GI_MM_SOUL_ENEMY_GARAHNA:
+    case GI_OOT_SOUL_ENEMY_BOSS_REMAINS:
+    case GI_MM_SOUL_ENEMY_BOSS_REMAINS:
+    case GI_OOT_SOUL_ENEMY_ODOLWA_BUG:
+    case GI_MM_SOUL_ENEMY_ODOLWA_BUG:
+    case GI_OOT_SOUL_ENEMY_SWAMP_BIG_OCTO:
+    case GI_MM_SOUL_ENEMY_SWAMP_BIG_OCTO:
+    case GI_OOT_SOUL_ENEMY_JABU_BIG_OCTO:
+    case GI_MM_SOUL_ENEMY_JABU_BIG_OCTO:
     case GI_OOT_SOUL_ENEMY_MOTH:
     case GI_MM_SOUL_ENEMY_MOTH:
     case GI_OOT_SOUL_ENEMY_BAD_BAT:
@@ -1117,17 +1125,14 @@ static const char* nameOverride(s16 gi)
 
 void comboTextAppendItemNameEx(char** b, s16 gi, int flags, int importance)
 {
-    ALIGNED(16) char nameBuf[ITEM_NAME_SIZE]; /* Fork: the names are in the ROM (COMBO_VROM_ITEM_NAMES), not in RAM */
     char* start;
+    ALIGNED(16) char storedName[GI_NAME_RECORD_SIZE];
     const char* itemName;
     const char* tmp;
     int ambiguous;
 
     ambiguous = isItemAmbiguous(gi);
-    if (gi < 1 || gi > GI_COUNT || !comboDmaLoadFilePartial(nameBuf, COMBO_VROM_ITEM_NAMES, (gi - 1) * ITEM_NAME_SIZE, ITEM_NAME_SIZE))
-        nameBuf[0] = 0;
-    nameBuf[ITEM_NAME_SIZE - 1] = 0;
-    itemName = nameBuf;
+    itemName = NULL;
 
     if (gi == GI_OOT_ARROW_ICE)
     {
@@ -1321,13 +1326,20 @@ void comboTextAppendItemNameEx(char** b, s16 gi, int flags, int importance)
     }
 
     start = *b;
+    if (!itemName)
+    {
+        ALIGNED(16) u16 nameOffset;
+        comboDmaLoadFilePartial(&nameOffset, COMBO_VROM_ITEM_NAMES, (gi - 1) * sizeof(nameOffset), sizeof(nameOffset));
+        comboDmaLoadFilePartial(storedName, COMBO_VROM_ITEM_NAMES, nameOffset, sizeof(storedName));
+        itemName = storedName;
+    }
     comboTextAppendStr(b, itemName);
     comboTextAppendClearColor(b);
 
     if (ambiguous && !Config_Flag(CFG_ONLY_OOT) && !Config_Flag(CFG_ONLY_MM))
     {
         comboTextAppendStr(b, " (");
-        if (gi >= GI_MM_RUPEE_GREEN)
+        if (gi >= GI_MM_RUPEE_GREEN && gi != GI_OOT_MASK_DEKU && gi != GI_OOT_MASK_FIERCE_DEITY)
         {
             comboTextAppendStr(b, TEXT_COLOR_PINK "MM");
         }

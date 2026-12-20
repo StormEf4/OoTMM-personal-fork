@@ -1,5 +1,6 @@
 #include <combo.h>
 #include <combo/debug.h>
+#include <combo/item.h>
 #include <combo/custom.h>
 #include <combo/entrance.h>
 #include <combo/player.h>
@@ -19,6 +20,9 @@
 #define DEBUGMENU_PAGE_RELOAD  7
 #define DEBUGMENU_PAGE_WIN     8
 #define DEBUGMENU_PAGE_ENEMIES 9
+#define DEBUGMENU_TOGGLE_WATER 10
+
+static int sWaterTrace;
 
 #define DEBUG_X 30
 #define DEBUG_Y 30
@@ -31,11 +35,15 @@ static const float kScale = 0.75f;
 static const float kScaleInv = 1.0f / kScale;
 
 u8 gDebugMenuOpen;
+#if defined(GAME_OOT)
+void (*gFlowerPlacerDebugDraw)(PlayState*);
+#endif
 static s16 sCursor[3];
 static s16 sScroll[3];
-static u8 sDebugPage;
+#define sDebugPage gDebugMenuOpen
 static Input sInput;
-static const DebugMenuEntry* sMenuWarp;
+static u32 sDebugWarpVrom __attribute__((section(".data"))) = 0;
+EXPORT_SYMBOL(DEBUG_WARP_TABLE, sDebugWarpVrom);
 static const char* sEnemySpawnStatus;
 
 #if defined(GAME_MM)
@@ -79,6 +87,7 @@ static const DebugMenuEntry kMenuMain[] = {
 #endif
     { "Reload", DEBUGMENU_PAGE_RELOAD },
     { "Win", DEBUGMENU_PAGE_WIN },
+    { "Toggle Water Trace", DEBUGMENU_TOGGLE_WATER },
     { NULL, 0 },
 };
 
@@ -154,8 +163,8 @@ static u8 menu(const DebugMenuEntry* entries, s16* cursor, s16* scroll, u32* dat
         entryCount++;
     }
     displayCount = entryCount;
-    if (displayCount > 21)
-        displayCount = 21;
+    if (displayCount > 16)
+        displayCount = 16;
 
     for (int i = 0; i < displayCount; ++i)
     {
@@ -221,7 +230,13 @@ static void DebugHandler_Main(int trigger)
     case OPTION_OK:
         sCursor[1] = 0;
         sScroll[1] = 0;
-        setPage(data);
+        if (data == DEBUGMENU_TOGGLE_WATER)
+        {
+            sWaterTrace = !sWaterTrace;
+            setPage(DEBUGMENU_PAGE_NONE);
+        }
+        else
+            setPage(data);
         break;
     case OPTION_CANCEL:
         setPage(DEBUGMENU_PAGE_NONE);
@@ -427,10 +442,11 @@ static const char* Debug_SpawnEnemy(u32 data)
     {
         WaterBox* box;
         if (!WaterBox_GetSurface1_2(play, &play->colCtx, pos.x, pos.z, &water, &box) ||
-            water - pos.y < (habitat == 3 ? 40.f : 8.f))
+            (actorId == ACTOR_ENEMY_BIG_OCTO ? poly && floor > water + 1.f :
+             water - pos.y < (habitat == 3 ? 40.f : 8.f)))
         {
             dryAquatic = 1;
-            water = pos.y + 60.f;
+            water = actorId == ACTOR_ENEMY_BIG_OCTO ? (poly ? floor : pos.y) : pos.y + 60.f;
         }
         pos.y = habitat == 3 ? water - 30.f : water - (dryAquatic ? 1.f : 0.f);
     }
@@ -440,7 +456,18 @@ static const char* Debug_SpawnEnemy(u32 data)
         if (habitat >= 2)
         {
             dryAquatic = 1;
-            water = pos.y + (habitat == 3 ? 30.f : 1.f);
+            if (actorId == ACTOR_ENEMY_BIG_OCTO)
+            {
+                WaterBox* box;
+                floor = BgCheck_EntityRaycastDown4(&play->colCtx, &poly, &bgId, &player->actor, &pos);
+                dryAquatic = !WaterBox_GetSurface1_2(play, &play->colCtx, pos.x, pos.z, &water, &box) ||
+                             (poly && floor > water + 1.f);
+                if (dryAquatic)
+                    water = poly ? floor : player->actor.world.pos.y;
+                pos.y = water;
+            }
+            else
+                water = pos.y + (habitat == 3 ? 30.f : 1.f);
         }
     }
 
@@ -536,7 +563,7 @@ static void DebugHandler_Enemies(int trigger)
         return;
     }
     if (sEnemySpawnStatus)
-        debugDrawStr(2, 22, sEnemySpawnStatus);
+        debugDrawStr(2, 16, sEnemySpawnStatus);
 }
 
 static void DebugHandler_Warp(int trigger)
@@ -549,11 +576,18 @@ static void DebugHandler_Warp(int trigger)
     switch (menu(kDebugMenuWarp, &sCursor[1], &sScroll[1], &data))
     {
     case OPTION_OK:
+    {
+        u32 size = kDebugMenuWarp[sCursor[1] + 1].data - data;
+        if (!sDebugWarpVrom || comboDmaLoadFilePartial(gDebugWarpEntries, sDebugWarpVrom, data, size) != size ||
+            !gDebugWarpEntries[0].name)
+            return;
+        for (DebugMenuEntry* row = gDebugWarpEntries; row->name; ++row)
+            row->name = (const char*)gDebugWarpEntries + (u32)row->name;
         sCursor[2] = 0;
         sScroll[2] = 0;
-        sMenuWarp = (const DebugMenuEntry*)data;
         setPage(DEBUGMENU_PAGE_WARP2);
         break;
+    }
     case OPTION_CANCEL:
         setPage(DEBUGMENU_PAGE_MAIN);
         break;
@@ -568,7 +602,7 @@ static void DebugHandler_Warp2(int trigger)
     if (trigger)
         return;
 
-    ret = menu(sMenuWarp, &sCursor[2], &sScroll[2], &entrance);
+    ret = menu(gDebugWarpEntries, &sCursor[2], &sScroll[2], &entrance);
     if (ret == OPTION_CANCEL)
     {
         setPage(DEBUGMENU_PAGE_WARP);
@@ -767,8 +801,7 @@ static void cheatAllItems(PlayState* play)
     gSharedCustomSave.mm.swords.sword = 0x07;
     gMmSave.info.playerData.swordHealth = 100;
     gSharedCustomSave.mm.swords.masterSword = 1;
-    gSharedCustomSave.mm.swords.giantSword = 1;
-    MmSword_SetGiantsKnifeHealth(Config_Flag(CFG_SHARED_GORON_SWORDS) ? gComboConfig.giantsKnifeDurabilityOot : gComboConfig.giantsKnifeDurabilityMm);
+    comboAddItemRaw(play, GI_MM_SWORD_BIGGORON);
     gSharedCustomSave.mm.shieldsOwned = (1 << (MM_SHIELD_DEKU - 1)) | (1 << (MM_SHIELD_HERO - 1)) | (1 << (MM_SHIELD_HYLIAN - 1)) | (1 << (MM_SHIELD_MIRROR - 1));
     gSharedCustomSave.mmProgressiveShields = 3;
     gSave.info.inventory.upgrades.scale = 3;
@@ -812,25 +845,25 @@ static void cheatAllItems(PlayState* play)
     gSave.info.inventory.items[ITS_MM_MASK_BLAST] = ITEM_MM_MASK_BLAST;
     gSave.info.inventory.items[ITS_MM_MASK_STONE] = ITEM_MM_MASK_STONE;
     gSave.info.inventory.items[ITS_MM_MASK_GREAT_FAIRY] = ITEM_MM_MASK_GREAT_FAIRY;
-    gSave.info.inventory.items[ITS_MM_MASK_DEKU] = ITEM_MM_MASK_DEKU;
+    comboAddItemRaw(play, GI_MM_MASK_DEKU);
     gSave.info.inventory.items[ITS_MM_MASK_KEATON] = ITEM_MM_MASK_KEATON;
     gSave.info.inventory.items[ITS_MM_MASK_BREMEN] = ITEM_MM_MASK_BREMEN;
     gSave.info.inventory.items[ITS_MM_MASK_BUNNY] = ITEM_MM_MASK_BUNNY;
     gSave.info.inventory.items[ITS_MM_MASK_DON_GERO] = ITEM_MM_MASK_DON_GERO;
     gSave.info.inventory.items[ITS_MM_MASK_SCENTS] = ITEM_MM_MASK_SCENTS;
-    gSave.info.inventory.items[ITS_MM_MASK_GORON] = ITEM_MM_MASK_GORON;
+    comboAddItemRaw(play, GI_MM_MASK_GORON);
     gSave.info.inventory.items[ITS_MM_MASK_ROMANI] = ITEM_MM_MASK_ROMANI;
     gSave.info.inventory.items[ITS_MM_MASK_TROUPE_LEADER] = ITEM_MM_MASK_TROUPE_LEADER;
     gSave.info.inventory.items[ITS_MM_MASK_KAFEI] = ITEM_MM_MASK_KAFEI;
     gSave.info.inventory.items[ITS_MM_MASK_COUPLE] = ITEM_MM_MASK_COUPLE;
     gSave.info.inventory.items[ITS_MM_MASK_TRUTH] = ITEM_MM_MASK_TRUTH;
-    gSave.info.inventory.items[ITS_MM_MASK_ZORA] = ITEM_MM_MASK_ZORA;
+    comboAddItemRaw(play, GI_MM_MASK_ZORA);
     gSave.info.inventory.items[ITS_MM_MASK_KAMARO] = ITEM_MM_MASK_KAMARO;
     gSave.info.inventory.items[ITS_MM_MASK_GIBDO] = ITEM_MM_MASK_GIBDO;
     gSave.info.inventory.items[ITS_MM_MASK_GARO] = ITEM_MM_MASK_GARO;
     gSave.info.inventory.items[ITS_MM_MASK_CAPTAIN] = ITEM_MM_MASK_CAPTAIN;
     gSave.info.inventory.items[ITS_MM_MASK_GIANT] = ITEM_MM_MASK_GIANT;
-    gSave.info.inventory.items[ITS_MM_MASK_FIERCE_DEITY] = ITEM_MM_MASK_FIERCE_DEITY;
+    comboAddItemRaw(play, GI_MM_MASK_FIERCE_DEITY);
 
     gSave.info.playerData.rupees = 999;
 
@@ -895,8 +928,7 @@ static void cheatAllItems(PlayState* play)
     MM_SET_EVENT_WEEK(EV_MM_WEEK_DRANK_CHATEAU_ROMANI);
     SetEventChk(EV_OOT_CHK_MASTER_SWORD_PULLED);
     SetEventChk(EV_OOT_CHK_MASTER_SWORD_CHAMBER);
-    gSave.info.playerData.swordHealth = gComboConfig.giantsKnifeDurabilityOot;
-    gSave.info.isBiggoronSword = 0;
+    comboAddItemRaw(play, GI_OOT_SWORD_BIGGORON);
     gSharedCustomSave.extraSwordsOot = 0x07;
     gSharedCustomSave.ootChildShields = (1u << OOT_CHILD_SHIELD_DEKU) | (1u << OOT_CHILD_SHIELD_HERO);
     gSave.info.inventory.goldTokens = 100;
@@ -924,9 +956,9 @@ static void cheatAllItems(PlayState* play)
     gSave.info.inventory.items[ITS_OOT_HAMMER] = ITEM_OOT_HAMMER;
     gSave.info.inventory.items[ITS_OOT_HOOKSHOT] = ITEM_OOT_LONGSHOT;
     gSave.info.inventory.items[ITS_OOT_LENS] = ITEM_OOT_LENS;
-    gSave.info.inventory.items[ITS_OOT_SPELL_WIND] = ITEM_OOT_SPELL_WIND;
-    gSave.info.inventory.items[ITS_OOT_SPELL_FIRE] = ITEM_OOT_SPELL_FIRE;
-    gSave.info.inventory.items[ITS_OOT_SPELL_LOVE] = ITEM_OOT_SPELL_LOVE;
+    comboAddItemRaw(play, GI_OOT_SPELL_WIND);
+    comboAddItemRaw(play, GI_OOT_SPELL_FIRE);
+    comboAddItemRaw(play, GI_OOT_SPELL_LOVE);
     gSave.info.inventory.items[ITS_OOT_MAGIC_BEAN] = ITEM_OOT_MAGIC_BEAN;
 
     gOotExtraItems.ocarina = 3;
@@ -983,7 +1015,17 @@ static void cheatAllItems(PlayState* play)
     gSave.info.playerData.rupees = 500;
 
     gOotExtraTrade.child = 0xffff;
-    gSharedCustomSave.ootTradeChildExt = 0x000f;
+    if (Config_Flag(CFG_OOT_TRANSFORM_DEKU))
+        comboAddItemRaw(play, GI_OOT_MASK_DEKU);
+    if (Config_Flag(CFG_OOT_TRANSFORM_GORON))
+        gOotExtraTrade.child &= ~(1 << XITEM_OOT_CHILD_GORON_MASK);
+    comboAddItemRaw(play, GI_OOT_MASK_GORON);
+    if (Config_Flag(CFG_OOT_TRANSFORM_ZORA))
+        gOotExtraTrade.child &= ~(1 << XITEM_OOT_CHILD_ZORA_MASK);
+    comboAddItemRaw(play, GI_OOT_MASK_ZORA);
+    if (Config_Flag(CFG_OOT_TRANSFORM_FIERCE_DEITY))
+        comboAddItemRaw(play, GI_OOT_MASK_FIERCE_DEITY);
+
     gOotExtraTrade.adult = 0xffff;
     gOotExtraTrade.adult |= (1 << XITEM_OOT_ADULT_EYEBALL_FROG);
     gOotExtraTrade.adult |= (1 << XITEM_OOT_ADULT_EYE_DROPS);
@@ -1108,6 +1150,10 @@ void Debug_Update(void)
         gDPSetEnvColor(POLY_OPA_DISP++, 0, 0, 0, 0);
         CLOSE_DISPS();
         kDebugMenuFuncs[sDebugPage](0);
+#if defined(GAME_OOT)
+        if (gFlowerPlacerDebugDraw)
+            gFlowerPlacerDebugDraw(gPlay);
+#endif
         gSPEndDisplayList(ctx->polyOpa.append++);
 
         opaNew = ctx->polyOpa.append;

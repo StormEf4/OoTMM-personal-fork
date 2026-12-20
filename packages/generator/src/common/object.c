@@ -49,7 +49,7 @@ EXPORT_SYMBOL(FOREIGN_ENEMY_NATIVE_OBJECT_BUDGET_MM_V1, kNativeObjectBudgetMmV1)
 
 static u16   sObjectsIds[OBJECT_COUNT];
 static void* sObjectsAddr[OBJECT_COUNT];
-static u16   sObjectsTTL[OBJECT_COUNT];
+static u8    sObjectsTTL[OBJECT_COUNT];
 
 ALIGNED(16) const ObjectData kExtraObjectsTable[] = {
 #define X(a, b) { Y(a), Y(b) }
@@ -92,7 +92,7 @@ static const ObjectTexturePatch kObjectTexturePatches[] = {
     { 0x01a00, 0x0CC30 }, /* gDekuStickTex */
 };
 
-ALIGNED(16) ObjectData kCustomObjectsTable[128];
+ALIGNED(16) ObjectData kCustomObjectsTable[(CUSTOM_OBJECT_TABLE_SIZE + 1) & ~1];
 
 static const ObjectPatch kObjectPatches[] = {
 #if defined(GAME_OOT)
@@ -228,7 +228,7 @@ u32 comboBackEquipmentDlist(u16 id, int adult)
 u32 comboSwordSheathDlist(u16 id, int drawn, int adult)
 {
     unsigned index = id & 0xfff;
-    if (index >= ARRAY_COUNT(kCustomObjectsTable) || !(sCosmeticSheathFlags[index >> 3] & (1 << (index & 7))))
+    if (index >= CUSTOM_OBJECT_TABLE_SIZE || !(sCosmeticSheathFlags[index >> 3] & (1 << (index & 7))))
         return 0;
     return 0x0a000000 + comboLoadObject(NULL, id) - (drawn ? 0x70 : adult ? 0x50 : 0x60);
 }
@@ -236,7 +236,7 @@ u32 comboSwordSheathDlist(u16 id, int drawn, int adult)
 int comboHasEquipmentOverride(u16 objectId)
 {
     unsigned index = objectId & 0xfff;
-    return (objectId & MASK_CUSTOM_OBJECT) && index < ARRAY_COUNT(kCustomObjectsTable) &&
+    return (objectId & MASK_CUSTOM_OBJECT) && index < CUSTOM_OBJECT_TABLE_SIZE &&
         (sCosmeticObjectFlags[index >> 3] & (1 << (index & 7)));
 }
 
@@ -339,7 +339,7 @@ static const ObjectData* comboCheckedObjectData(u16 objectId)
     if (!objectId || (objectId & 0xc000))
         return NULL;
     if (objectId & 0x2000)
-        return index < ARRAY_COUNT(kCustomObjectsTable) ? &kCustomObjectsTable[index] : NULL;
+        return index < CUSTOM_OBJECT_TABLE_SIZE ? &kCustomObjectsTable[index] : NULL;
     if (objectId & MASK_FOREIGN_OBJECT)
         return index < ARRAY_COUNT(kExtraObjectsTable) ? &kExtraObjectsTable[index] : NULL;
     return index < OBJECT_NATIVE_COUNT ? &kObjectsTable[index] : NULL;
@@ -516,7 +516,7 @@ static u8 sNativeEnemyModel[EX_OBJECT_SLOTS_EXTENDED];
 static u32 sModelRooms[EX_OBJECT_SLOTS_EXTENDED];
 static u32 sModelPinUntil[EX_OBJECT_SLOTS_EXTENDED];
 static s8 sModelPreloadRoom = -1;
-static u32 sModelPreloadOomBits[(0x1000 + ARRAY_COUNT(kExtraObjectsTable) + ARRAY_COUNT(kCustomObjectsTable) + 31) / 32];
+static u32 sModelPreloadOomBits[(OBJECT_NATIVE_COUNT + ARRAY_COUNT(kExtraObjectsTable) + ARRAY_COUNT(kCustomObjectsTable) + 31) / 32];
 static s8 sModelPreloadOomRoom = -1;
 
 static int enemyModelOomIndex(u16 objectId)
@@ -525,7 +525,7 @@ static int enemyModelOomIndex(u16 objectId)
         return -1;
     if (objectId < 0x1000)
         return objectId;
-    return 0x1000 + (objectId & 0xfff) + ((objectId & 0x2000) ? ARRAY_COUNT(kExtraObjectsTable) : 0);
+    return OBJECT_NATIVE_COUNT + (objectId & 0xfff) + ((objectId & 0x2000) ? ARRAY_COUNT(kExtraObjectsTable) : 0);
 }
 
 void comboEnemyObjectPreloadBegin(s8 room)
@@ -1030,7 +1030,8 @@ int Object_GetSlotWrapper(ObjectContext* objectCtx, u16 objectId)
                     return EX_OBJECT_SLOTS_NORMAL + i;
     }
 
-    if (gPlay && objectCtx == &gPlay->objectCtx && isNativeEnemyModel(objectId) &&
+    int customEnemyModel = (objectId & MASK_CUSTOM_OBJECT) && isRoomEnemyModel(objectId);
+    if (gPlay && objectCtx == &gPlay->objectCtx && (isNativeEnemyModel(objectId) || customEnemyModel) &&
         comboEnemyRoomHasNativeModel(gPlay, objectId))
     {
         comboEnemyObjectReleaseUnloadedRooms(gPlay);

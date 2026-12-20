@@ -293,6 +293,9 @@ static const u8 kGrottoDataGeneric[] = { 0x1a, 0x1f, 0x1e, 0x1c, 0x1d, 0x1b, 0x1
 
 u32 Play_ApplyCustomEntrance(u32 entrance)
 {
+    if (entrance >= 0x20000 && entrance <= 0x2ffff)
+        return Door_DecodeEntrance(entrance);
+
     const GrottoExit* ge;
 
     if (entrance >= ENTR_MM_GROTTO_GENERIC_FIELD_PILLAR && entrance <= ENTR_MM_GROTTO_GENERIC_VALLEY)
@@ -423,6 +426,7 @@ static void Play_CheckItemRestrictions()
 static void Play_AfterInit(PlayState* play)
 {
     Player* player;
+    Entrance_InitWaterReturn(play);
     DrawGiSystem_Reset(play);
     gLastEntrance = gSave.entrance;
     g.inGrotto = (play->sceneId == SCE_MM_GROTTOS);
@@ -470,6 +474,18 @@ static void Play_AfterInit(PlayState* play)
 
     switch (play->sceneId)
     {
+    case SCE_MM_CASTLE_IKANA:
+        /* Courtyard spawns are overworld. Shuffled doors also decode to
+         * 0x3400 (the Well exit), including doors onto the castle roof. */
+        if (!g.doorArrival &&
+            (gSave.entrance == ENTR_MM_IKANA_CASTLE_GARDENS ||
+            gSave.entrance == ENTR_MM_IKANA_CASTLE_EXTERIOR_FROM_WELL ||
+            gSave.entrance == ENTR_MM_IKANA_CASTLE_EXTERIOR_FROM_CASTLE))
+        {
+            comboClearCustomRespawn(CUSTOM_RESPAWN_MODE_DUNGEON_ENTRANCE);
+            break;
+        }
+        __attribute__((fallthrough));
     case SCE_MM_TEMPLE_WOODFALL:
     case SCE_MM_TEMPLE_SNOWHEAD:
     case SCE_MM_TEMPLE_GREAT_BAY:
@@ -481,7 +497,6 @@ static void Play_AfterInit(PlayState* play)
     case SCE_MM_PIRATE_FORTRESS_ENTRANCE:
     case SCE_MM_PIRATE_FORTRESS_EXTERIOR:
     case SCE_MM_PIRATE_FORTRESS_INTERIOR:
-    case SCE_MM_CASTLE_IKANA:
     case SCE_MM_SECRET_SHRINE:
     case SCE_MM_MOON:
     case SCE_MM_MOON_DEKU:
@@ -494,14 +509,50 @@ static void Play_AfterInit(PlayState* play)
     case SCE_MM_LAIR_TWINMOLD:
     case SCE_MM_LAIR_IKANA:
     case SCE_MM_LAIR_MAJORA:
-        if (!gSharedCustomSave.respawn[CUSTOM_RESPAWN_MODE_DUNGEON_ENTRANCE].playerParams)
-        {
-            /* Copy to the custom death respawn */
-            memcpy(&gSharedCustomSave.respawn[CUSTOM_RESPAWN_MODE_DUNGEON_ENTRANCE], &gSaveContext.respawn[RESPAWN_MODE_DOWN], sizeof(RespawnData));
-
-            /* 0x0X = OoT, 0x8X = MM */
-            gSharedCustomSave.respawn[CUSTOM_RESPAWN_MODE_DUNGEON_ENTRANCE].data |= 0x80;
-        }
+        Entrance_TrackDungeon();
+        break;
+    case SCE_MM_GROTTOS:
+    case SCE_MM_POTION_SHOP:
+    case SCE_MM_BENEATH_THE_GRAVEYARD:
+    case SCE_MM_CURIOSITY_SHOP:
+    case SCE_MM_RANCH_HOUSE_BARN:
+    case SCE_MM_HONEY_DARLING:
+    case SCE_MM_MAYOR_HOUSE:
+    case SCE_MM_MILK_BAR:
+    case SCE_MM_TREASURE_SHOP:
+    case SCE_MM_DEKU_PLAYGROUND:
+    case SCE_MM_SHOOTING_GALLERY:
+    case SCE_MM_SHOOTING_GALLERY_SWAMP:
+    case SCE_MM_PINNACLE_ROCK:
+    case SCE_MM_FAIRY_FOUNTAIN:
+    case SCE_MM_OBSERVATORY:
+    case SCE_MM_BLACKSMITH:
+    case SCE_MM_POST_OFFICE:
+    case SCE_MM_LABORATORY:
+    case SCE_MM_DAMPE_HOUSE:
+    case SCE_MM_GORON_SHRINE:
+    case SCE_MM_TRADING_POST:
+    case SCE_MM_LOTTERY:
+    case SCE_MM_FISHERMAN_HUT:
+    case SCE_MM_GORON_SHOP:
+    case SCE_MM_DEKU_KING_CHAMBER:
+    case SCE_MM_DOG_RACETRACK:
+    case SCE_MM_CUCCO_SHACK:
+    case SCE_MM_WATERFALL_RAPIDS:
+    case SCE_MM_ZORA_HALL_ROOMS:
+    case SCE_MM_GORON_GRAVEYARD:
+    case SCE_MM_SAKON_HIDEOUT:
+    case SCE_MM_GHOST_HUT:
+    case SCE_MM_DEKU_SHRINE:
+    case SCE_MM_SWORDSMAN_SCHOOL:
+    case SCE_MM_MUSIC_BOX_HOUSE:
+    case SCE_MM_TOURIST_INFORMATION:
+    case SCE_MM_STOCK_POT_INN:
+    case SCE_MM_CLOCK_TOWER_INTERIOR:
+    case SCE_MM_WOODS_MYSTERY:
+    case SCE_MM_BOMB_SHOP:
+    case SCE_MM_GORON_RACETRACK:
+        Entrance_TrackInterior();
         break;
     case SCE_MM_CUTSCENE_MAP:
         break;
@@ -510,7 +561,8 @@ static void Play_AfterInit(PlayState* play)
             break;
         /* Fallthrough */
     default:
-        comboClearCustomRespawn(CUSTOM_RESPAWN_MODE_DUNGEON_ENTRANCE);
+        if (!g.doorArrival)
+            comboClearCustomRespawn(CUSTOM_RESPAWN_MODE_DUNGEON_ENTRANCE);
         break;
     }
     player = GET_PLAYER(play);
@@ -536,6 +588,38 @@ static void MmEquipment_PrimeNativeEquips(void)
     MmShield_EnsureState();
     MmSword_RefreshNativeEquip(NULL);
     MmShield_RefreshNativeEquip(NULL);
+}
+
+static void Play_ApplyRoomPresets(void)
+{
+    MmCycleSceneFlags* bay = &gSaveContext.cycleSceneFlags[SCE_MM_TEMPLE_GREAT_BAY];
+    MmCycleSceneFlags* tower = &gSaveContext.cycleSceneFlags[SCE_MM_TEMPLE_STONE_TOWER];
+    MmCycleSceneFlags* shrine = &gSaveContext.cycleSceneFlags[SCE_MM_SECRET_SHRINE];
+
+    if (Config_Flag(CFG_PRESET_WOODFALL_FLOWER))
+    {
+        MM_SET_EVENT_WEEK(EV_MM_WEEK_WOODFALL_FLOWER);
+        gSaveContext.cycleSceneFlags[SCE_MM_TEMPLE_WOODFALL].switch0 |= 1u << 0x0e;
+    }
+    if (Config_Flag(CFG_PRESET_WOODFALL_FROG))
+        MM_SET_EVENT_WEEK(EV_MM_WEEK_RETURNED_FROG_CYAN);
+    if (Config_Flag(CFG_PRESET_GB_FROG))
+        MM_SET_EVENT_WEEK(EV_MM_WEEK_RETURNED_FROG_PINK);
+
+    if (Config_Flag(CFG_PRESET_GB_RED))    bay->switch1 |= 1u << (0x34 - 0x20);
+    if (Config_Flag(CFG_PRESET_GB_RED2))   bay->switch1 |= 1u << (0x35 - 0x20);
+    if (Config_Flag(CFG_PRESET_GB_GREEN))  bay->switch1 |= 1u << (0x37 - 0x20);
+    if (Config_Flag(CFG_PRESET_GB_GREEN2)) bay->switch1 |= 1u << (0x38 - 0x20);
+
+    if (Config_Flag(CFG_PRESET_ST_WATER_SWITCH))    tower->switch0 |= 1u << 0x07;
+    if (Config_Flag(CFG_PRESET_ST_WATER_SUN))       tower->switch0 |= 1u << 0x0b;
+    if (Config_Flag(CFG_PRESET_ST_ENTRANCE_SWITCH)) tower->switch0 |= 1u << 0x0c;
+    if (Config_Flag(CFG_PRESET_ST_BRIDGE_SWITCH))   tower->switch0 |= 1u << 0x16;
+
+    if (Config_Flag(CFG_PRESET_SHRINE_DINOLFOS)) shrine->clearedRoom |= 1u << 2;
+    if (Config_Flag(CFG_PRESET_SHRINE_WIZZROBE)) shrine->clearedRoom |= 1u << 3;
+    if (Config_Flag(CFG_PRESET_SHRINE_WART))     shrine->clearedRoom |= 1u << 4;
+    if (Config_Flag(CFG_PRESET_SHRINE_GARO))     shrine->clearedRoom |= 1u << 5;
 }
 
 u32 gGameEntrance;
@@ -676,6 +760,8 @@ void hookPlay_Init(PlayState* play)
 
     Play_FixupSpawnTime();
     MmEquipment_PrimeNativeEquips();
+    if (gComboConfig.preCompleted)
+        Play_ApplyRoomPresets();
     Play_Init(play);
     Play_AfterInit(play);
 
@@ -737,7 +823,10 @@ void Play_MainWrapper(PlayState* play)
         Multi_Disconnect();
 
     Play_Main(play);
-    /* Do not spawn, reconcile, or reap enemy objects during transitions. */
+    Player_ClampHealth();
+    if (Save_TryPermadeath(play))
+        comboGameSwitch(NULL, ENTR_INVALID);
+
     if (play->state.running &&
         play->gameOverCtx.state == GAMEOVER_INACTIVE &&
         play->transitionTrigger == TRANS_TRIGGER_OFF &&
@@ -862,11 +951,7 @@ void Play_FastInit(GameState* gs)
     if (gComboCtx.isDungeonEntranceSpawn)
     {
         gComboCtx.isDungeonEntranceSpawn = 0;
-        if (gSharedCustomSave.respawn[CUSTOM_RESPAWN_MODE_DUNGEON_ENTRANCE].playerParams)
-        {
-            memcpy(&gSaveContext.respawn[RESPAWN_MODE_TOP], &gSharedCustomSave.respawn[CUSTOM_RESPAWN_MODE_DUNGEON_ENTRANCE], sizeof(RespawnData));
-            gSaveContext.respawnFlag = -6;
-        }
+        Entrance_RestoreDungeonRespawn();
     }
 
     /* Fixup the scene/setup */

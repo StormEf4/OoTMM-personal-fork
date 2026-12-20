@@ -89,9 +89,9 @@
 - { id: OOT_ARROW_ICE, item: OOT_ARROW_ICE, type: MAJOR, add: OOT_NORMAL, flags: 0x80, draw: ARROW_ICE, object: [oot, 0x0158], name: "the <C1>Ice Arrow" }
 - { id: OOT_ARROW_LIGHT, item: OOT_ARROW_LIGHT, type: MAJOR, add: OOT_NORMAL, flags: 0x80, draw: ARROW_LIGHT, object: [oot, 0x0158], name: "the <C1>Light Arrow" }
 - { id: OOT_GS_TOKEN, item: OOT_GS_TOKEN, type: SKULL, add: GS_TOKEN, flags: 0x80, draw: [GS_SOUL, 0], object: [oot, 0x015c], name: "a <C0>Gold Skulltula Token" }
-- { id: OOT_SPELL_FIRE, item: OOT_SPELL_FIRE, type: MAJOR, add: OOT_NORMAL, flags: 0x80, draw: OOT_SPELL_FIRE, object: [oot, 0x015d], name: "<C1>Din's Fire" }
-- { id: OOT_SPELL_WIND, item: OOT_SPELL_WIND, type: MAJOR, add: OOT_NORMAL, flags: 0x80, draw: OOT_SPELL_WIND, object: [oot, 0x015d], name: "<C1>Farore's Wind" }
-- { id: OOT_SPELL_LOVE, item: OOT_SPELL_LOVE, type: MAJOR, add: OOT_NORMAL, flags: 0x80, draw: OOT_SPELL_LOVE, object: [oot, 0x015d], name: "<C1>Nayru's Love" }
+- { id: OOT_SPELL_FIRE, item: OOT_SPELL_FIRE, type: MAJOR, add: [OOT_SPELL_MASK, XITEM_OOT_DIN_FIRE], flags: 0x80, draw: OOT_SPELL_FIRE, object: [oot, 0x015d], name: "<C1>Din's Fire" }
+- { id: OOT_SPELL_WIND, item: OOT_SPELL_WIND, type: MAJOR, add: [OOT_SPELL_MASK, XITEM_OOT_FARORE_WIND], flags: 0x80, draw: OOT_SPELL_WIND, object: [oot, 0x015d], name: "<C1>Farore's Wind" }
+- { id: OOT_SPELL_LOVE, item: OOT_SPELL_LOVE, type: MAJOR, add: [OOT_SPELL_MASK, XITEM_OOT_NAYRU_LOVE], flags: 0x80, draw: OOT_SPELL_LOVE, object: [oot, 0x015d], name: "<C1>Nayru's Love" }
 - { id: OOT_BULLET_BAG, item: OOT_BULLET_BAG, type: MAJOR, add: [OOT_SLINGSHOT, 1], flags: 0x80, draw: OOT_BULLET_BAG2, object: [oot, 0x017b] }
 - { id: OOT_BULLET_BAG2, item: OOT_BULLET_BAG2, type: MAJOR, add: [OOT_SLINGSHOT, 2], flags: 0x80, draw: OOT_BULLET_BAG2, object: [oot, 0x017b], name: "the <C1>Large Bullet Bag" }
 - { id: OOT_STICKS_5, item: OOT_STICKS_5, type: MINOR, add: [OOT_STICKS, 5], flags: 0x0d, draw: [DEKU_STICK, 0], object: [oot, 0x00c7], name: "<C0>5 Deku Sticks" }
@@ -187,7 +187,7 @@
 - { id: OOT_SMALL_KEY_WATER, type: KEY, add: [OOT_SMALL_KEY, SCE_OOT_TEMPLE_WATER], flags: 0x80, draw: [SMALL_KEY, 0], object: [oot, 0x00aa], name: "a <C0>Small Key (Water)" }
 - { id: OOT_SMALL_KEY_SPIRIT, type: KEY, add: [OOT_SMALL_KEY, SCE_OOT_TEMPLE_SPIRIT], flags: 0x80, draw: [SMALL_KEY, 0], object: [oot, 0x00aa], name: "a <C0>Small Key (Spirit)" }
 - { id: OOT_SMALL_KEY_SHADOW, type: KEY, add: [OOT_SMALL_KEY, SCE_OOT_TEMPLE_SHADOW], flags: 0x80, draw: [SMALL_KEY, 0], object: [oot, 0x00aa], name: "a <C0>Small Key (Shadow)" }
-- { id: OOT_SMALL_KEY_GANON, type: KEY, add: [OOT_SMALL_KEY, SCE_OOT_INSIDE_GANON_CASTLE], flags: 0x80, draw: [SMALL_KEY, 0], object: [oot, 0x00aa], name: "a <C0>Small Key (Ganon)" }
+- { id: OOT_SMALL_KEY_GANON, type: KEY, add: [OOT_SMALL_KEY, SCE_OOT_INSIDE_GANON_CASTLE], flags: 0x80, draw: [SMALL_KEY, 0], object: [oot, 0x00aa], name: "a <C0>Small Key (Ganon's Castle)" }
 - { id: OOT_SMALL_KEY_BOTW, type: KEY, add: [OOT_SMALL_KEY, SCE_OOT_BOTTOM_OF_THE_WELL], flags: 0x80, draw: [SMALL_KEY, 0], object: [oot, 0x00aa], name: "a <C0>Small Key (Well)" }
 - { id: OOT_SMALL_KEY_GF, type: KEY, add: [OOT_SMALL_KEY, SCE_OOT_THIEVES_HIDEOUT], flags: 0x80, draw: [SMALL_KEY, 0], object: [oot, 0x00aa], name: "a <C0>Small Key (Hideout)" }
 - { id: OOT_SMALL_KEY_GTG, type: KEY, add: [OOT_SMALL_KEY, SCE_OOT_GERUDO_TRAINING_GROUND], flags: 0x80, draw: [SMALL_KEY, 0], object: [oot, 0x00aa], name: "a <C0>Small Key (GTG)" }
@@ -352,7 +352,7 @@
 - { id: OOT_KEY_RING_WATER, type: KEY, add: [OOT_KEY_RING, SCE_OOT_TEMPLE_WATER], flags: 0x80, draw: [SMALL_KEY, 0], object: [oot, 0x00aa], name: "the <C0>Key Ring (Water)" }
 - { id: OOT_KEY_RING_SPIRIT, type: KEY, add: [OOT_KEY_RING, SCE_OOT_TEMPLE_SPIRIT], flags: 0x80, draw: [SMALL_KEY, 0], object: [oot, 0x00aa], name: "the <C0>Key Ring (Spirit)" }
 - { id: OOT_KEY_RING_SHADOW, type: KEY, add: [OOT_KEY_RING, SCE_OOT_TEMPLE_SHADOW], flags: 0x80, draw: [SMALL_KEY, 0], object: [oot, 0x00aa], name: "the <C0>Key Ring (Shadow)" }
-- { id: OOT_KEY_RING_GANON, type: KEY, add: [OOT_KEY_RING, SCE_OOT_INSIDE_GANON_CASTLE], flags: 0x80, draw: [SMALL_KEY, 0], object: [oot, 0x00aa], name: "the <C0>Key Ring (Ganon)" }
+- { id: OOT_KEY_RING_GANON, type: KEY, add: [OOT_KEY_RING, SCE_OOT_INSIDE_GANON_CASTLE], flags: 0x80, draw: [SMALL_KEY, 0], object: [oot, 0x00aa], name: "the <C0>Key Ring (Ganon's Castle)" }
 - { id: OOT_KEY_RING_BOTW, type: KEY, add: [OOT_KEY_RING, SCE_OOT_BOTTOM_OF_THE_WELL], flags: 0x80, draw: [SMALL_KEY, 0], object: [oot, 0x00aa], name: "the <C0>Key Ring (Well)" }
 - { id: OOT_KEY_RING_GF, type: KEY, add: [OOT_KEY_RING, SCE_OOT_THIEVES_HIDEOUT], flags: 0x80, draw: [SMALL_KEY, 0], object: [oot, 0x00aa], name: "the <C0>Key Ring (Hideout)" }
 - { id: OOT_KEY_RING_GTG, type: KEY, add: [OOT_KEY_RING, SCE_OOT_GERUDO_TRAINING_GROUND], flags: 0x80, draw: [SMALL_KEY, 0], object: [oot, 0x00aa], name: "the <C0>Key Ring (GTG)" }
@@ -512,10 +512,6 @@
 - { id: OOT_CLOCK, type: MAJOR, add: [SAVE_FLAG, SAVE_FLAG_CLOCK_OOT], flags: 0x80, draw: CLOCK, object: GI_CLOCK, name: "the <C1>Clock" }
 - { id: OOT_SHOVEL, type: MAJOR, add: [SAVE_FLAG, SAVE_FLAG_SHOVEL_OOT], flags: 0x80, draw: SHOVEL, object: GI_SHOVEL, name: "the <C1>Shovel" }
 - { id: OOT_MASK_GIANT, type: MASK, add: [OOT_TRADE_CHILD, XITEM_OOT_CHILD_MASK_GIANT], flags: 0x80, draw: MM_MASK_GIANT, object: [mm, 0x0226], name: "the <C1>Giant's Mask" }
-- { id: OOT_MASK_FIERCE_DEITY, type: MASK, add: [OOT_TRADE_CHILD, XITEM_OOT_CHILD_MASK_FIERCE_DEITY], flags: 0x80, draw: MM_MASK_FIERCE_DEITY, object: [mm, 0x0242], name: "the <C1>Fierce Deity's Mask" }
-- { id: OOT_MASK_DEKU, type: MASK, add: [OOT_TRADE_CHILD, XITEM_OOT_CHILD_MASK_DEKU], flags: 0x80, draw: MM_MASK_DEKU, object: [mm, 0x01bd], name: "the <C1>Deku Mask" }
-- { id: OOT_MASK_GORON_MM_TRANSFORM, type: MASK, add: [OOT_TRADE_CHILD, XITEM_OOT_CHILD_MASK_GORON_MM_TRANSFORM], flags: 0x80, draw: MM_MASK_GORON, object: [mm, 0x0119], name: "the <C1>MM Goron Transformation Mask" }
-- { id: OOT_MASK_ZORA_MM_TRANSFORM, type: MASK, add: [OOT_TRADE_CHILD, XITEM_OOT_CHILD_MASK_ZORA_MM_TRANSFORM], flags: 0x80, draw: MM_MASK_ZORA, object: [mm, 0x011a], name: "the <C1>MM Zora Transformation Mask" }
 - { id: OOT_HOOKSHOT_MAGIC, type: MAJOR, add: [SAVE_FLAG, SAVE_FLAG_HOOKSHOT_MAGIC_OOT], flags: 0x80, draw: MM_HOOKSHOT, object: [mm, 0x00b4], name: "the <C1>Magic Hookshot" }
 - { id: OOT_MAGIC_INFINITE, type: MAJOR, add: [SAVE_FLAG, SAVE_FLAG_MAGIC_INFINITE_OOT], flags: 0x80, draw: MAGIC_UPGRADE2, object: [oot, 0x00cd], name: "<C1>Infinite Magic" }
 - { id: OOT_GUN, type: MAJOR, add: [GUN, 0], flags: 0x80, draw: GUN, object: GI_GUN, name: "the <C1>Gun" }
@@ -1006,4 +1002,37 @@
 - { id: OOT_SOUL_ENEMY_GARAHNA, type: SOUL, add: [OOT_SOUL, 0x0056], flags: 0x80, draw: [GS_SOUL, 3], object: [oot, 0x015c], name: "the <C1>Soul of Garahna" }
 - { id: OOT_SOUL_ENEMY_BARI, type: SOUL, add: [OOT_SOUL, 0x0057], flags: 0x80, draw: [GS_SOUL, 3], object: [oot, 0x015c], name: "the <C1>Soul of Baris" }
 - { id: MM_SOUL_ENEMY_BARI, type: SOUL, add: [MM_SOUL, 0x004f], flags: 0xa0, draw: [GS_SOUL, 3], object: [mm, 0x0125], name: "the <C1>Soul of Baris" }
+- { id: OOT_MASK_DEKU, item: OOT_FORM_DEKU, type: MASK, add: [OOT_SPELL_MASK, XITEM_OOT_DIN_DEKU], flags: 0x80, draw: MM_MASK_DEKU, object: [mm, 0x01bd], name: "the <C1>Deku Mask" }
+- { id: OOT_MASK_FIERCE_DEITY, item: OOT_FORM_FIERCE_DEITY, type: MASK, add: [OOT_SPELL_MASK, XITEM_OOT_NAYRU_FIERCE], flags: 0x80, draw: MM_MASK_FIERCE_DEITY, object: [mm, 0x0242], name: "the <C1>Fierce Deity's Mask" }
+- { id: MM_SOUL_ENEMY_SHABOM, type: SOUL, add: [MM_SOUL, 0x0034], flags: 0xa0, draw: [GS_SOUL, 3], object: [mm, 0x0125], name: "the <C1>Soul of Shaboms" }
+- { id: OOT_SOUL_ENEMY_BOSS_REMAINS, type: SOUL, add: [OOT_SOUL, 0x0058], flags: 0x80, draw: [GS_SOUL, 3], object: [oot, 0x015c], name: "the <C1>Soul of Boss Remains" }
+- { id: MM_SOUL_ENEMY_BOSS_REMAINS, type: SOUL, add: [MM_SOUL, 0x0050], flags: 0xa0, draw: [GS_SOUL, 3], object: [mm, 0x0125], name: "the <C1>Soul of Boss Remains" }
+- { id: OOT_SOUL_ENEMY_ODOLWA_BUG, type: SOUL, add: [OOT_SOUL, 0x0059], flags: 0x80, draw: [GS_SOUL, 3], object: [oot, 0x015c], name: "the <C1>Soul of Odolwa Bugs" }
+- { id: MM_SOUL_ENEMY_ODOLWA_BUG, type: SOUL, add: [MM_SOUL, 0x0051], flags: 0xa0, draw: [GS_SOUL, 3], object: [mm, 0x0125], name: "the <C1>Soul of Odolwa Bugs" }
+- { id: OOT_SOUL_ENEMY_SWAMP_BIG_OCTO, type: SOUL, add: [OOT_SOUL, 0x005a], flags: 0x80, draw: [GS_SOUL, 3], object: [oot, 0x015c], name: "the <C1>Soul of Swamp Big Octos" }
+- { id: MM_SOUL_ENEMY_SWAMP_BIG_OCTO, type: SOUL, add: [MM_SOUL, 0x0052], flags: 0xa0, draw: [GS_SOUL, 3], object: [mm, 0x0125], name: "the <C1>Soul of Swamp Big Octos" }
+- { id: OOT_SOUL_ENEMY_JABU_BIG_OCTO, type: SOUL, add: [OOT_SOUL, 0x005b], flags: 0x80, draw: [GS_SOUL, 3], object: [oot, 0x015c], name: "the <C1>Soul of Jabu Big Octos" }
+- { id: MM_SOUL_ENEMY_JABU_BIG_OCTO, type: SOUL, add: [MM_SOUL, 0x0053], flags: 0xa0, draw: [GS_SOUL, 3], object: [mm, 0x0125], name: "the <C1>Soul of Jabu Big Octos" }
+- { id: OOT_SMALL_KEY_DT, type: KEY, add: [OOT_SMALL_KEY, SCE_OOT_DEKU_TREE], flags: 0x80, draw: [SMALL_KEY, 0], object: [oot, 0x00aa], name: "a <C0>Small Key (Deku Tree)" }
+- { id: OOT_KEY_RING_DT, type: KEY, add: [OOT_KEY_RING, SCE_OOT_DEKU_TREE], flags: 0x80, draw: [SMALL_KEY, 0], object: [oot, 0x00aa], name: "the <C0>Key Ring (Deku Tree)" }
+- { id: OOT_SMALL_KEY_DC, type: KEY, add: [OOT_SMALL_KEY, SCE_OOT_DODONGO_CAVERN], flags: 0x80, draw: [SMALL_KEY, 0], object: [oot, 0x00aa], name: "a <C0>Small Key (Dodongo's Cavern)" }
+- { id: OOT_KEY_RING_DC, type: KEY, add: [OOT_KEY_RING, SCE_OOT_DODONGO_CAVERN], flags: 0x80, draw: [SMALL_KEY, 0], object: [oot, 0x00aa], name: "the <C0>Key Ring (Dodongo's Cavern)" }
+- { id: OOT_BOSS_KEY_DC, type: BOSS_KEY, add: [OOT_BOSS_KEY, SCE_OOT_DODONGO_CAVERN], flags: 0x80, draw: BOSS_KEY, object: [oot, 0x00b9], name: "the <C0>Boss Key (Dodongo's Cavern)" }
+- { id: OOT_SMALL_KEY_JJ, type: KEY, add: [OOT_SMALL_KEY, SCE_OOT_INSIDE_JABU_JABU], flags: 0x80, draw: [SMALL_KEY, 0], object: [oot, 0x00aa], name: "a <C0>Small Key (Jabu-Jabu)" }
+- { id: OOT_KEY_RING_JJ, type: KEY, add: [OOT_KEY_RING, SCE_OOT_INSIDE_JABU_JABU], flags: 0x80, draw: [SMALL_KEY, 0], object: [oot, 0x00aa], name: "the <C0>Key Ring (Jabu-Jabu)" }
+- { id: OOT_BOSS_KEY_JJ, type: BOSS_KEY, add: [OOT_BOSS_KEY, SCE_OOT_INSIDE_JABU_JABU], flags: 0x80, draw: BOSS_KEY, object: [oot, 0x00b9], name: "the <C0>Boss Key (Jabu-Jabu)" }
+- { id: OOT_SMALL_KEY_IC, type: KEY, add: [OOT_SMALL_KEY, SCE_OOT_ICE_CAVERN], flags: 0x80, draw: [SMALL_KEY, 0], object: [oot, 0x00aa], name: "a <C0>Small Key (Ice Cavern)" }
+- { id: OOT_KEY_RING_IC, type: KEY, add: [OOT_KEY_RING, SCE_OOT_ICE_CAVERN], flags: 0x80, draw: [SMALL_KEY, 0], object: [oot, 0x00aa], name: "the <C0>Key Ring (Ice Cavern)" }
+- { id: MM_SMALL_KEY_SSH, type: KEY, add: [MM_SMALL_KEY, 4], flags: 0xa0, draw: [SMALL_KEY, 0], object: [mm, 0x0086], name: "a <C0>Small Key (Swamp Spider House)" }
+- { id: MM_KEY_RING_SSH, type: KEY, add: [MM_KEY_RING, 4], flags: 0xa0, draw: [SMALL_KEY, 0], object: [mm, 0x0086], name: "the <C0>Key Ring (Swamp Spider House)" }
+- { id: MM_SMALL_KEY_OSH, type: KEY, add: [MM_SMALL_KEY, 5], flags: 0xa0, draw: [SMALL_KEY, 0], object: [mm, 0x0086], name: "a <C0>Small Key (Oceanside Spider House)" }
+- { id: MM_KEY_RING_OSH, type: KEY, add: [MM_KEY_RING, 5], flags: 0xa0, draw: [SMALL_KEY, 0], object: [mm, 0x0086], name: "the <C0>Key Ring (Oceanside Spider House)" }
+- { id: MM_SMALL_KEY_BTW, type: KEY, add: [MM_SMALL_KEY, 6], flags: 0xa0, draw: [SMALL_KEY, 0], object: [mm, 0x0086], name: "a <C0>Small Key (Beneath the Well)" }
+- { id: MM_KEY_RING_BTW, type: KEY, add: [MM_KEY_RING, 6], flags: 0xa0, draw: [SMALL_KEY, 0], object: [mm, 0x0086], name: "the <C0>Key Ring (Beneath the Well)" }
+- { id: MM_SMALL_KEY_ACOI, type: KEY, add: [MM_SMALL_KEY, 7], flags: 0xa0, draw: [SMALL_KEY, 0], object: [mm, 0x0086], name: "a <C0>Small Key (Ikana Castle)" }
+- { id: MM_KEY_RING_ACOI, type: KEY, add: [MM_KEY_RING, 7], flags: 0xa0, draw: [SMALL_KEY, 0], object: [mm, 0x0086], name: "the <C0>Key Ring (Ikana Castle)" }
+- { id: MM_SMALL_KEY_SS, type: KEY, add: [MM_SMALL_KEY, 8], flags: 0xa0, draw: [SMALL_KEY, 0], object: [mm, 0x0086], name: "a <C0>Small Key (Secret Shrine)" }
+- { id: MM_KEY_RING_SS, type: KEY, add: [MM_KEY_RING, 8], flags: 0xa0, draw: [SMALL_KEY, 0], object: [mm, 0x0086], name: "the <C0>Key Ring (Secret Shrine)" }
+- { id: OOT_SMALL_KEY_TOWER, type: KEY, add: [OOT_SMALL_KEY, SCE_OOT_GANON_TOWER], flags: 0x80, draw: [SMALL_KEY, 0], object: [oot, 0x00aa], name: "a <C0>Small Key (Ganon's Tower)" }
+- { id: OOT_KEY_RING_TOWER, type: KEY, add: [OOT_KEY_RING, SCE_OOT_GANON_TOWER], flags: 0x80, draw: [SMALL_KEY, 0], object: [oot, 0x00aa], name: "the <C0>Key Ring (Ganon's Tower)" }
 - { id: MM_SCOOP, flags: 0x00 } # Scoop, MUST be the last entry

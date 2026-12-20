@@ -2,8 +2,10 @@
 #define COMBO_ENEMY_GARO_H
 
 #include <combo.h>
+#include <combo/enemy_placement.h>
 
-typedef enum GaroLimb {
+typedef enum GaroLimb
+{
     GARO_LIMB_NONE,
     GARO_LIMB_ROOT,
     GARO_LIMB_TORSO,
@@ -33,7 +35,8 @@ struct EnJso;
 
 typedef void (*EnJsoActionFunc)(struct EnJso*, PlayState*);
 
-typedef enum EnJsoHintType {
+typedef enum EnJsoHintType
+{
     EN_JSO_HINT_FREEZE_OCTOROKS,
     EN_JSO_HINT_FLATS_LOCATION,
     EN_JSO_HINT_VARIABLE_1,
@@ -46,7 +49,8 @@ typedef enum EnJsoHintType {
     EN_JSO_HINT_KING_WEAK_TO_MIRROR_SHIELD
 } EnJsoHintType;
 
-typedef enum EnJsoBodyPart {
+typedef enum EnJsoBodyPart
+{
     EN_JSO_BODYPART_LEFT_SWORD,
     EN_JSO_BODYPART_RIGHT_SWORD,
     EN_JSO_BODYPART_ROBE_TOP,
@@ -62,7 +66,8 @@ typedef enum EnJsoBodyPart {
     EN_JSO_BODYPART_MAX
 } EnJsoBodyPart;
 
-typedef struct EnJso {
+typedef struct EnJso
+{
     Actor actor;
     SkelAnime skelAnime;
     Vec3s jointTable[GARO_LIMB_MAX];
@@ -72,7 +77,8 @@ typedef struct EnJso {
     s16 circlingAngle;
     s16 circlingAngularVelocity;
     s16 attackMovementTimer;
-    u8 unk_284[0x2];
+    u8 engagementTimer;
+    u8 isShuffled;
     s16 attackTimer;
     s16 timer;
     s16 isGuarding;
@@ -121,7 +127,8 @@ typedef struct EnJso {
     Vec3s afterimageJointTable[EN_JSO_AFTERIMAGE_COUNT][GARO_LIMB_MAX];
     Vec3f knockbackVelocity;
 #if defined(GAME_OOT)
-    struct {
+    struct
+    {
         Vec3f pos, velocity;
         Vec3s rot;
         Gfx* display;
@@ -130,20 +137,30 @@ typedef struct EnJso {
 #endif
 } EnJso;
 
-static inline int comboEnemyGaroInRange(Actor* actor, PlayState* play, f32 range, f32 height)
+enum
 {
-    if (actor->isTargeted)
-        return 1;
-    return actor->xzDistToPlayer < range &&
-        fabsf(GET_PLAYER(play)->actor.world.pos.y - actor->world.pos.y) < height;
+    GARO_PURSUIT_FRAMES = 100
+};
+
+static inline void comboEnemyGaroUpdateEngagement(Actor* actor, u8* timer, int hit)
+{
+    f32 range = *timer ? 1200.f : 900.f;
+    f32 height = *timer ? 200.f : 140.f;
+    if (hit || actor->isTargeted || comboEnemyCanEngage(actor->xzDistToPlayer < range && fabsf(actor->yDistanceFromLink) < height))
+        *timer = GARO_PURSUIT_FRAMES;
+    else if (*timer)
+        --*timer;
 }
 
-static inline int comboEnemyGaroCanRest(EnJso* garo, PlayState* play)
+static inline int comboEnemyGaroCanRest(EnJso* garo)
 {
-    return garo->actor.colChkInfo.health && !garo->isAttacking &&
-        (garo->actor.bgCheckFlags & BGCHECKFLAG_GROUND) &&
-        !(garo->bodyCollider.base.acFlags & AC_HIT) &&
-        !comboEnemyGaroInRange(&garo->actor, play, 600.f, 60.f);
+    return !garo->engagementTimer && garo->actor.colChkInfo.health && !garo->isAttacking &&
+        (garo->actor.bgCheckFlags & BGCHECKFLAG_GROUND);
+}
+
+static inline int comboEnemyGaroFellBelowHome(Actor* actor)
+{
+    return actor->yDistanceFromLink > 200.f && actor->home.pos.y - actor->world.pos.y > 200.f;
 }
 
 #if defined(GAME_MM)

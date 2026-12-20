@@ -126,6 +126,24 @@ static u32 sSfxCount;
 static u32 sSfxLoadedVrom;
 static u16 sSfxLastKey, sSfxLastTarget;
 
+static u32 compactSfxEntries(u16 (*entries)[2], u32 count)
+{
+    u32 used = 0;
+    for (u32 i = 0; i < count;)
+    {
+        u16 key = entries[i][0], target = entries[i][1];
+        u32 length = 1;
+        while (length < 4 && i + length < count &&
+               entries[i + length][0] == key + length && entries[i + length][1] == target + length)
+            ++length;
+        entries[used][0] = key | ((length - 1) << 10);
+        entries[used][1] = target;
+        ++used;
+        i += length;
+    }
+    return used;
+}
+
 static int enemySfxLoad(void)
 {
     DmaEntry dma;
@@ -159,6 +177,12 @@ static int enemySfxLoad(void)
                 free(entries);
                 return 0;
             }
+        u32 used = compactSfxEntries(entries, count);
+        if (used < count)
+        {
+            mallocTrim(entries, used * sizeof(*entries));
+            count = used;
+        }
     }
     if (sSfxEntries)
         free(sSfxEntries);
@@ -191,18 +215,19 @@ int comboEnemySfxId(u16 source, u16* target)
     while (low < high)
     {
         u32 mid = low + (high - low) / 2;
-        u16 entryKey = sSfxEntries[mid][0];
-        if (entryKey == key)
+        u16 packed = sSfxEntries[mid][0];
+        u16 first = packed & 0xf3ff;
+        if (key < first)
+            high = mid;
+        else if (key - first <= ((packed >> 10) & 3))
         {
             sSfxLastKey = key;
-            sSfxLastTarget = sSfxEntries[mid][1];
+            sSfxLastTarget = sSfxEntries[mid][1] + (key - first);
             *target = sSfxLastTarget | (source & 0xc00);
             return 1;
         }
-        if (entryKey < key)
-            low = mid + 1;
         else
-            high = mid;
+            low = mid + 1;
     }
     return 0;
 }

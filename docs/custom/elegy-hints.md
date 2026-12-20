@@ -40,7 +40,8 @@ Without 500 Rupees the statue says what it would do. Nothing about this is in th
   `Elegy_FadeSpeed_Hook` calls from MM's En_Torch2 update with the statue and `play`.
 - **Overlay actor** `Custom_Elegy_Hint` (`src/common/ovl/actors/Custom_Elegy_Hint/`, actor id OoT `0x15d`, MM `0x203`,
   both empty slots in the vanilla tables and unused by the enemy randomizer): invisible, category PROP, room -1. Every
-  frame it stands where the nearest statue is (OoT: `gElegyShell` once it is solid, MM: `actorCtx.elegyStatues[]`) and
+  frame it stands where the nearest statue is (OoT: the nearest solid `Custom_Torch2` shell, found by `ElegyHint_FindShell`
+  since upstream's 2026-12-17 Elegy fixes removed `gElegyShell`; MM: `actorCtx.elegyStatues[]`) and
   offers a talk when Link is 20 to 70 units away and facing it. It kills itself when no statue is left. Its textbox is
   the usual dummy message (OoT `0xb4`, MM `0x52`): Player opens it when it accepts the talk, and the actor writes its
   text as soon as it sees a textbox opened for it (`msgCtx` talk actor), before the box has opened. The list is an

@@ -2,6 +2,7 @@ import type { Entrance, Game } from '@ootmm/data';
 import type { EnemyPlan, Region } from '@ootmm/core';
 import type { Item } from '../items';
 import type { ResolvedWorldFlags } from './flags';
+import type { RoomPreset } from './pre-completed';
 import type { Expr, ExprParser } from '../expr';
 
 export type ExprMap = {
@@ -9,6 +10,7 @@ export type ExprMap = {
 }
 
 export type WorldArea = {
+  doorLock?: { id: number; room: string; key: Item; ring: Item };
   exits: ExprMap;
   events: ExprMap;
   locations: ExprMap;
@@ -61,9 +63,11 @@ export type World = {
   songEventsOot: number[];
   songEventsMm: number[];
   bossIds: number[];
+  roomExchanges?: import('./doors').RoomExchange[];
   entranceOverrides: Map<string, string>;
   entranceOverridesRev: Map<string, readonly string[]>;
   preCompleted: Set<string>;
+  roomPresets?: Set<RoomPreset>;
   resolvedFlags: ResolvedWorldFlags;
   exprParsers: ExprParsers;
   dungeonsEntrances: Map<string, DungeonEntrance>;

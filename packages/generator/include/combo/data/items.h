@@ -166,14 +166,17 @@
 #define ITEM_OOT_POWDER_KEG             0xa7
 #define ITEM_OOT_GREAT_FAIRY_SWORD      0xa8
 #define ITEM_OOT_SHIELD_HERO            0xa9
+#define ITEM_OOT_FORM_DEKU              0xaa
+#define ITEM_OOT_FORM_GORON             0xab
+#define ITEM_OOT_FORM_ZORA              0xac
+#define ITEM_OOT_FORM_FIERCE_DEITY      0xad
 /* Fork items go after upstream's so upstream ids never move */
-#define ITEM_OOT_MASK_GIANT             0xaa
-#define ITEM_OOT_MASK_FIERCE_DEITY      0xab
-#define ITEM_OOT_MASK_DEKU              0xac
-#define ITEM_OOT_MASK_GORON_MM_TRANSFORM   0xad
-#define ITEM_OOT_MASK_ZORA_MM_TRANSFORM    0xae
+#define ITEM_OOT_MASK_GIANT             0xae
 #define ITEM_OOT_GUN                    0xaf /* Fork: the Gun (docs/custom/gun.md) */
 #define ITEM_OOT_CUSTOM_MAX             0xb0
+
+#define ITEM_OOT_FORM_ATTACK            0xf0
+
 
 #if defined(GAME_OOT)
 # define ITEM_STICK                     ITEM_OOT_STICK
@@ -328,10 +331,6 @@
 # define ITEM_MASK_STONE                ITEM_OOT_MASK_STONE
 # define ITEM_MASK_KAMARO               ITEM_OOT_MASK_KAMARO
 # define ITEM_MASK_GIANT                ITEM_OOT_MASK_GIANT
-# define ITEM_MASK_FIERCE_DEITY         ITEM_OOT_MASK_FIERCE_DEITY
-# define ITEM_MASK_DEKU                 ITEM_OOT_MASK_DEKU
-# define ITEM_MASK_GORON_MM_TRANSFORM      ITEM_OOT_MASK_GORON_MM_TRANSFORM
-# define ITEM_MASK_ZORA_MM_TRANSFORM       ITEM_OOT_MASK_ZORA_MM_TRANSFORM
 # define ITEM_GREAT_FAIRY_SWORD         ITEM_OOT_GREAT_FAIRY_SWORD
 #endif
 
@@ -589,6 +588,14 @@
 #define ITS_MM_MASK_FIERCE_DEITY    0x2f
 
 /* Extra Items */
+#define XITEM_OOT_DIN_FIRE          0x0
+#define XITEM_OOT_DIN_DEKU          0x1
+#define XITEM_OOT_FARORE_WIND       0x4
+#define XITEM_OOT_FARORE_GORON      0x5
+#define XITEM_OOT_NAYRU_LOVE        0x8
+#define XITEM_OOT_NAYRU_ZORA        0x9
+#define XITEM_OOT_NAYRU_FIERCE      0xa
+
 #define XITEM_OOT_CHILD_WEIRD_EGG       0x0
 #define XITEM_OOT_CHILD_CHICKEN         0x1
 #define XITEM_OOT_CHILD_ZELDA_LETTER    0x2
@@ -605,10 +612,6 @@
 #define XITEM_OOT_CHILD_MASK_KAMARO     0xd
 #define XITEM_OOT_CHILD_BOTTLE          0xe
 #define XITEM_OOT_CHILD_MASK_GIANT      0xf
-#define XITEM_OOT_CHILD_MASK_FIERCE_DEITY 0x10 /* Stored in gSharedCustomSave.ootTradeChildExt */
-#define XITEM_OOT_CHILD_MASK_DEKU       0x11 /* Stored in gSharedCustomSave.ootTradeChildExt */
-#define XITEM_OOT_CHILD_MASK_GORON_MM_TRANSFORM 0x12 /* Stored in gSharedCustomSave.ootTradeChildExt */
-#define XITEM_OOT_CHILD_MASK_ZORA_MM_TRANSFORM  0x13 /* Stored in gSharedCustomSave.ootTradeChildExt */
 
 #define XITEM_OOT_ADULT_POCKET_EGG              0x0
 #define XITEM_OOT_ADULT_POCKET_CUCCO            0x1

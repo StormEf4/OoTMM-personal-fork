@@ -294,9 +294,14 @@ void comboEnemyNativeLeave(EnemyNativeSegments* scope)
 typedef struct
 {
     u32 scene, room, first, count;
+} RoomModelRomRow;
+
+typedef struct
+{
+    u16 scene, room, first, count;
 } RoomModelRow;
 
-static u32* sRoomModelMetadata;
+static RoomModelRow* sRoomModelRows;
 static u32 sRoomModelConfig, sRoomModelCount, sRoomModelVersion;
 static int sRoomModelOnlyOom;
 static u32 sRoomModelsVrom __attribute__((section(".data"))) = 0;
@@ -312,9 +317,9 @@ EXPORT_SYMBOL(ENEMY_NATIVE_ROOM_MODELS_MM, comboEnemyRoomHasNativeModel);
 
 void comboEnemyRoomModelsReset(void)
 {
-    if (sRoomModelMetadata)
-        EnemyRoomModelsFree(sRoomModelMetadata);
-    sRoomModelMetadata = NULL;
+    if (sRoomModelRows)
+        EnemyRoomModelsFree(sRoomModelRows);
+    sRoomModelRows = NULL;
     sRoomModelConfig = sRoomModelCount = 0;
     sRoomModelVersion = 0;
     sRoomModelOnlyOom = 0;
@@ -324,11 +329,10 @@ static int roomModelsLoad(void)
 {
     DmaEntry file;
     u32 header[4], size, count, first = 0, modelCount;
-    u32* data;
     RoomModelRow* rows;
     u32* models;
     if (sRoomModelConfig)
-        return sRoomModelConfig == sRoomModelsVrom && sRoomModelMetadata != NULL;
+        return sRoomModelConfig == sRoomModelsVrom && sRoomModelRows != NULL;
     sRoomModelConfig = sRoomModelsVrom;
     if (!comboDmaLookup(&file, sRoomModelsVrom) || file.vstart != sRoomModelsVrom || file.pend || file.vend < file.vstart)
         return 0;
@@ -336,20 +340,29 @@ static int roomModelsLoad(void)
     if (size < 16 || size > 0x10000 || (size & 3) ||
         comboDmaLoadFilePartial(header, sRoomModelsVrom, 0, 16) != 16 ||
         header[0] != 0x45524d31 || (header[1] != 1 && header[1] != 2) || header[2] != ROOM_MODELS_GAME || header[3] > 4096 ||
-        header[3] > (size - 16) / sizeof(RoomModelRow))
+        header[3] > (size - 16) / sizeof(RoomModelRomRow))
         return 0;
     count = header[3];
-    modelCount = (size - 16 - count * sizeof(RoomModelRow)) / 4;
-    data = EnemyRoomModelsAlloc(size);
-    if (!data)
+    u32 modelOffset = sizeof(header) + count * sizeof(RoomModelRomRow);
+    u32 modelBytes = size - modelOffset;
+    modelCount = modelBytes / sizeof(*models);
+    rows = EnemyRoomModelsAlloc(MAX(sizeof(*rows), count * sizeof(*rows) + modelBytes));
+    if (!rows)
         return 0;
-    if (comboDmaLoadFilePartial(data, sRoomModelsVrom, 0, size) != size || memcmp(data, header, 16))
-        goto invalid;
-    rows = (RoomModelRow*)(data + 4);
     models = (u32*)(rows + count);
+    if (modelBytes && comboDmaLoadFilePartial(models, sRoomModelsVrom, modelOffset, modelBytes) != modelBytes)
+        goto invalid;
+    ALIGNED(16) RoomModelRomRow batch[16];
     for (u32 i = 0; i < count; ++i)
     {
-        RoomModelRow* row = &rows[i];
+        u32 slot = i % ARRAY_COUNT(batch);
+        if (!slot)
+        {
+            u32 bytes = MIN(count - i, ARRAY_COUNT(batch)) * sizeof(*batch);
+            if (comboDmaLoadFilePartial(batch, sRoomModelsVrom, sizeof(header) + i * sizeof(*batch), bytes) != bytes)
+                goto invalid;
+        }
+        const RoomModelRomRow* row = &batch[slot];
         if (row->scene > 112 || (row->room > 31 && (ROOM_MODELS_GAME != 1 || row->scene != 7 || row->room < 0x113 || row->room > 0x11f)) || row->first != first ||
             row->count > 128 - OBJECT_EXCHANGE_BANK_MAX || row->count > modelCount - first ||
             (i && (rows[i - 1].scene > row->scene || (rows[i - 1].scene == row->scene && rows[i - 1].room >= row->room))))
@@ -364,16 +377,17 @@ static int roomModelsLoad(void)
                 (j && (models[first + j - 1] & 0xffff) >= id))
                 goto invalid;
         }
+        rows[i] = (RoomModelRow){ row->scene, row->room, row->first, row->count };
         first += row->count;
     }
     if (first != modelCount)
         goto invalid;
-    sRoomModelMetadata = data;
+    sRoomModelRows = rows;
     sRoomModelCount = count;
     sRoomModelVersion = header[1];
     return 1;
 invalid:
-    EnemyRoomModelsFree(data);
+    EnemyRoomModelsFree(rows);
     return 0;
 }
 
@@ -393,7 +407,7 @@ static const RoomModelRow* roomModelRowFor(PlayState* play, s32 room, const u32*
     if (play->sceneId == SCE_MM_GROTTOS && room == 4 && (gGrottoData & 0x1f) >= 0x13)
         room = 0x100 | (gGrottoData & 0x1f);
 #endif
-    rows = (RoomModelRow*)(sRoomModelMetadata + 4);
+    rows = sRoomModelRows;
     *modelsOut = (u32*)(rows + sRoomModelCount);
     high = sRoomModelCount;
     while (low < high)
@@ -548,7 +562,7 @@ int comboEnemyNativeResourceInit(EnemyNativeResource* state, const ActorEntry* o
 #if defined(GAME_OOT)
     baba = (original->id == 0xc7 && (original->params == 0 || original->params == 1 || (u16)original->params == 0xffff)) ||
            (original->id == 0x55 && (original->params == 0 || original->params == 1));
-    fighter = original->id == 0x197 &&
+    fighter = original->id == ACTOR_EN_GELDB &&
               ((room == 1 && original->params == 0x0a00 && original->rot.z == 16) ||
                (room == 2 && original->params == 0x0c00 && original->rot.z == 17) ||
                (room == 4 && original->params == 0x0e00 && original->rot.z == 18) ||
@@ -577,7 +591,7 @@ int comboEnemyNativeResourceInit(EnemyNativeResource* state, const ActorEntry* o
 EXPORT_SYMBOL(ENEMY_NATIVE_FIGHT_RESTORE_V1, comboEnemyNativeResourceInit);
 
 #if defined(GAME_OOT)
-static int enemyGerudoFightComplete(PlayState* play, const EnemyNativeResource* state)
+static u8 enemyGerudoResourceState(PlayState* play, const EnemyNativeResource* state)
 {
     u16 key = (u16)state->original.params >> 8;
     u16 rescued;
@@ -596,43 +610,54 @@ static int enemyGerudoFightComplete(PlayState* play, const EnemyNativeResource* 
         rescued = EV_OOT_CHK_CARPENTER_3;
         break;
     default:
-        return 0;
+        return ENEMY_RESOURCE_WAITING;
     }
-    return Config_Flag(CFG_OOT_CARPENTERS_NONE) ||
-           (Config_Flag(CFG_OOT_CARPENTERS_ONE) && key != 0x0c) ||
-           GetEventChk(rescued) || Flags_GetCollectible(play, key);
+    if (Config_Flag(CFG_OOT_CARPENTERS_NONE) ||
+        (Config_Flag(CFG_OOT_CARPENTERS_ONE) && key != 0x0c) || Flags_GetCollectible(play, key))
+        return ENEMY_RESOURCE_RESTORED;
+    if (Flags_GetClear(play, state->room))
+        return ENEMY_RESOURCE_PENDING;
+    return GetEventChk(rescued) ? ENEMY_RESOURCE_RESTORED : ENEMY_RESOURCE_WAITING;
 }
 #endif
 
-int comboEnemyNativeResourceAlreadyComplete(PlayState* play, const EnemyNativeResource* state)
+u8 comboEnemyNativeResourceInitialState(PlayState* play, const EnemyNativeResource* state)
 {
-    if (!play || !state)
-        return 0;
-    if (Flags_GetClear(play, state->room))
-        return 1;
 #if defined(GAME_OOT)
-    return state->original.id == ACTOR_EN_GELDB && enemyGerudoFightComplete(play, state);
-#else
+    if (state->original.id == ACTOR_EN_GELDB)
+        return enemyGerudoResourceState(play, state);
+#endif
+    if (Flags_GetClear(play, state->room))
+        return ENEMY_RESOURCE_RESTORED;
+#if defined(GAME_MM)
     s16 actorId = state->original.id & 0x1fff;
     u16 params = state->original.params;
     if (actorId == 0x21d)
     {
         s32 flag = (params >> 6) & 0x7f;
-        return flag != 0x7f && Flags_GetSwitch(play, flag);
+        if (flag != 0x7f && Flags_GetSwitch(play, flag))
+            return ENEMY_RESOURCE_RESTORED;
     }
     if (actorId == 0x208)
     {
         s32 flag = params >> 8;
-        return flag != 0xff && Flags_GetSwitch(play, flag);
+        if (flag != 0xff && Flags_GetSwitch(play, flag))
+            return ENEMY_RESOURCE_RESTORED;
     }
-    return 0;
 #endif
+    return ENEMY_RESOURCE_WAITING;
 }
 
-void comboEnemyNativeResourceDefeated(EnemyNativeResource* state)
+void comboEnemyNativeResourceDefeated(PlayState* play, EnemyNativeResource* state)
 {
     if (state && state->state == ENEMY_RESOURCE_WAITING)
+    {
+#if defined(GAME_OOT)
+        if (state->original.id == ACTOR_EN_GELDB)
+            Flags_SetClearPermanent(play, state->room);
+#endif
         state->state = ENEMY_RESOURCE_PENDING;
+    }
 }
 
 void comboEnemyNativeResourceUpdate(PlayState* play, EnemyNativeResource* state)
@@ -660,7 +685,7 @@ void comboEnemyNativeResourceUpdate(PlayState* play, EnemyNativeResource* state)
 #if defined(GAME_OOT)
     if (actorId == ACTOR_EN_GELDB)
     {
-        if (enemyGerudoFightComplete(play, state))
+        if (enemyGerudoResourceState(play, state) == ENEMY_RESOURCE_RESTORED)
         {
             state->state = ENEMY_RESOURCE_RESTORED;
             return;

@@ -28,7 +28,8 @@ static void ObjIcePoly_StartMelt(ObjIcePoly* this, PlayState* play) {
         this->unk_14A = 40;
         this->actionFunc = func_80931EEC;
         Actor_PlaySfx(&this->actor, NA_SE_EV_ICE_MELT);
-    } else {
+    } else
+    {
         CutsceneManager_Queue(this->actor.csId);
         this->unk_14A = 0;
         this->actionFunc = func_80931E58;
@@ -141,7 +142,8 @@ void ObjIcePoly_Init(Actor* thisx, PlayState* play) {
     thisx->shape.rot.z = -0x500;
 
     if (((this->switchFlag != OBJICEPOLY_SWITCH_FLAG_NONE) && Flags_GetSwitch(play, this->switchFlag)) ||
-        (!frozenStart && (play->sceneId == SCE_MM_BLACKSMITH) && MM_GET_EVENT_WEEK(EV_MM_WEEK_DUNGEON_SH))) {
+        (!frozenStart && (play->sceneId == SCE_MM_BLACKSMITH) && MM_GET_EVENT_WEEK(EV_MM_WEEK_DUNGEON_SH)))
+    {
         Actor_Kill(thisx);
         return;
     }
@@ -221,7 +223,8 @@ void func_80931A38(ObjIcePoly* this, PlayState* play) {
           ((this->colliders2[1].base.ac->id != ACTOR_OBJ_AQUA) &&
            (this->colliders2[1].elem.acHitElem->atDmgInfo.dmgFlags == 0x800)) ||
           ((this->colliders2[1].base.ac->id == ACTOR_OBJ_AQUA) &&
-           (this->colliders2[1].base.ac->params == 1))))) {
+           (this->colliders2[1].base.ac->params == 1)))))
+    {
         ObjIcePoly_StartMelt(this, play);
         this->actor.focus.rot.y = this->actor.yawTowardsPlayer;
 

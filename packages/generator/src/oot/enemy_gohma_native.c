@@ -1,7 +1,22 @@
 #include <combo.h>
 #include <combo/actor_ovl.h>
 
-typedef struct {
+int comboEnemyGohmaSpawnAllowed(PlayState* play, u16 params)
+{
+    ObjectContext* ctx;
+    u32 slot;
+
+    if (params < 10 || params > 24)
+        return 1;
+    ctx = &play->objectCtx;
+    slot = ctx->subKeepIndex;
+    return slot < ctx->num && slot < ARRAY_COUNT(ctx->status) &&
+        ctx->status[slot].id == OBJECT_GAMEPLAY_DANGEON_KEEP &&
+        ctx->status[slot].segment && Object_IsLoaded(ctx, slot);
+}
+
+typedef struct
+{
     Actor actor;
     SkelAnime skeleton;
     Vec3s joints[24], morph[24];

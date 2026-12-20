@@ -3,7 +3,8 @@
 
 #include <combo.h>
 
-typedef struct {
+typedef struct
+{
     ActorEntry original;
     s8 room;
     u8 state;
@@ -18,8 +19,8 @@ _Static_assert(sizeof(EnemyNativeResource) == 20, "compact native resource state
 
 extern u8 gCurrentSpawnActorNum;
 int comboEnemyNativeResourceInit(EnemyNativeResource*, const ActorEntry*, s32 room);
-int comboEnemyNativeResourceAlreadyComplete(PlayState*, const EnemyNativeResource*);
-void comboEnemyNativeResourceDefeated(EnemyNativeResource*);
+u8 comboEnemyNativeResourceInitialState(PlayState*, const EnemyNativeResource*);
+void comboEnemyNativeResourceDefeated(PlayState*, EnemyNativeResource*);
 void comboEnemyNativeResourceUpdate(PlayState*, EnemyNativeResource*);
 
 #endif

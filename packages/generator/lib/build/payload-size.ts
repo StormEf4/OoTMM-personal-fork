@@ -1,6 +1,8 @@
 import { promises as fs } from 'fs';
 import path from 'path';
 
+import { PAYLOAD_LAYOUT } from '../combo/config';
+
 /*
  * Fork: checks the size of the C payloads right after they are built.
  *
@@ -11,9 +13,11 @@ import path from 'path';
  *
  * Only production builds (the app) fail. Debug builds (pnpm local) are bigger and only warn.
  */
+/* Upstream's own limits (PAYLOAD_SIZE in include/combo/defs.h): since the 2026-12 enemy shuffle preview, OoT's
+ * payload also gets the audio memory upstream reclaims, so its limit is above 512 KiB. */
 const PAYLOAD_LIMITS = {
-  oot: 0x90000, /* Fork: grown for the enemy shuffle merge, see include/combo/defs.h */
-  mm: 0x80000, /* Upstream enemy shuffle raised MM PAYLOAD_SIZE to 0x80000 (include/combo/defs.h) */
+  oot: PAYLOAD_LAYOUT.oot.maxSize,
+  mm: PAYLOAD_LAYOUT.mm.maxSize,
 } as const;
 
 export async function checkPayloadSizes(binDir: string, isProd: boolean) {

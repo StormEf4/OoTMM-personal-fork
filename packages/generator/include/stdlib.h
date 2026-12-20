@@ -6,6 +6,7 @@
 void* malloc(size_t size);
 void* mallocGameplay(size_t size);
 void* mallocWithReserve(size_t size, size_t reserve);
+void mallocTrim(void* ptr, size_t size);
 void free(void* ptr);
 
 int abs(int c);

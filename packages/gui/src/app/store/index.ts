@@ -67,12 +67,15 @@ function onCosmeticsUpdate(prev: Cosmetics, curr: Cosmetics) {
   const state = useStore.getState();
   const savedCosmetics = { ...state.cosmetics } as Partial<Cosmetics>;
 
-  for (const c of COSMETICS_FILE_KEYS) delete (savedCosmetics as any)[c];
-  for (const c of EQUIPMENT_FILE_KEYS) delete savedCosmetics[c];
+  for (const c of COSMETICS_FILE_KEYS)
+    delete (savedCosmetics as any)[c];
+  for (const c of EQUIPMENT_FILE_KEYS)
+    delete savedCosmetics[c];
   delete (savedCosmetics as any).equipment;
   localStoragePrefixedSet('cosmetics', savedCosmetics);
 
-  if (!cosmeticFilesLoaded) return;
+  if (!cosmeticFilesLoaded)
+    return;
 
   for (const c of COSMETICS_FILE_KEYS) {
     const data = curr[c];
@@ -90,16 +93,18 @@ function onCosmeticsUpdate(prev: Cosmetics, curr: Cosmetics) {
 }
 
 useStore.subscribe((state, prevState) => {
-  if (state.settings !== prevState.settings) onSettingsUpdate();
-  if (state.randomSettings !== prevState.randomSettings) onRandomSettingsUpdate();
-  if (state.cosmetics !== prevState.cosmetics) onCosmeticsUpdate(prevState.cosmetics, state.cosmetics);
+  if (state.settings !== prevState.settings)
+    onSettingsUpdate();
+  if (state.randomSettings !== prevState.randomSettings)
+    onRandomSettingsUpdate();
+  if (state.cosmetics !== prevState.cosmetics)
+    onCosmeticsUpdate(prevState.cosmetics, state.cosmetics);
 });
 
 onSettingsUpdate();
 onRandomSettingsUpdate();
 onCosmeticsUpdate(useStore.getState().cosmetics, useStore.getState().cosmetics);
 
-/* Initial load of cosmetic files. */
 const cosmeticFiles = COSMETICS_FILE_KEYS.map(c =>
   loadFileLocal(`cosmetics:${c}`)
     .then(x => useStore.getState().setCosmetic(c, x))
@@ -112,7 +117,9 @@ const equipmentFiles = EQUIPMENT_FILE_KEYS.map(c =>
     .catch(console.error)
 );
 
-Promise.allSettled([...cosmeticFiles, ...equipmentFiles]).finally(() => cosmeticFilesLoaded = true);
+export const cosmeticFilesReady = Promise.allSettled([...cosmeticFiles, ...equipmentFiles]).then(() => {
+  cosmeticFilesLoaded = true;
+});
 
 /* Initial load of config */
 loadFile('oot').then(x => useStore.getState().setRomConfigFile('oot', x)).catch(console.error);

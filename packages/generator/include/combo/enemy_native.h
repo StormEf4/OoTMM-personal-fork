@@ -9,6 +9,8 @@
 #define ENEMY_NATIVE_KEEP_MAIN 1u
 #define ENEMY_NATIVE_KEEP_SUB  2u
 
+#define ENEMY_CLUB_MOBLIN_SPAWN_DELAY 60
+
 static inline int comboEnemyDarkLinkClashedWithPlayer(Player* fighter, Player* player)
 {
     Collider* shield = &fighter->shieldQuad.base;
@@ -49,7 +51,7 @@ typedef struct EnemyFamily
     void (*complete)(struct EnemyFamily*, PlayState*);
 } EnemyFamily;
 
-#define ENEMY_FAMILY_GOLD 1
+#define ENEMY_FAMILY_GOLD_SKULLTULA 1
 #define ENEMY_FAMILY_NO_CLEAR 2
 #define ENEMY_FAMILY_FIELD_STALCHILD 4
 #define ENEMY_FAMILY_DESERT_LEEVER 8
@@ -58,7 +60,8 @@ Actor* comboEnemyFamilySpawnVanillaChild(EnemyFamily*, ActorContext*, Actor*, Pl
                                         f32, f32, f32, s16, s16, s16, s32);
 void comboEnemyFamilyClear(EnemyFamily*);
 int comboEnemyFamilySetVirtualFloor(EnemyFamily*, PlayState*, const ActorEntry*);
-typedef struct {
+typedef struct
+{
     EnemyFamily* family;
     EnemyFamily* previous;
     int collecting;
@@ -69,7 +72,10 @@ int comboEnemyVirtualFloorActive(void);
 void comboEnemyNativeCancelInit(Actor*, PlayState*);
 void comboEnemyFamilySpawned(Actor*);
 int comboEnemyFamilySpawning(void);
-int comboEnemyFamilyIsGold(Actor*);
+int comboEnemyFamilyIsGoldSkulltula(Actor*);
+#if defined(GAME_OOT)
+int comboEnemyFamilyIsAmbient(Actor*);
+#endif
 int comboEnemyFamilyNoClear(Actor*);
 int comboEnemyFamilyDone(const EnemyFamily*);
 int comboEnemyFamilyRewardReady(const EnemyFamily*);
@@ -92,6 +98,7 @@ struct Actor* comboEnemyNativeIronKnuckleSpawn(struct ActorContext*, struct Acto
 struct Actor* comboEnemyNativeLeeverSpawn(struct ActorContext*, struct ActorEntry*, struct PlayState*);
 struct Actor* comboEnemyNativeRenewableSpawn(struct ActorContext*, struct ActorEntry*, struct PlayState*);
 struct Actor* comboEnemyNativeLilySpawn(struct ActorContext* ctx, struct ActorEntry* entry, struct PlayState* play);
+void comboEnemyPeahatLimitCeiling(Actor* actor, PlayState* play, Vec3f from);
 struct Actor* comboEnemyNativePeahatSpawn(struct ActorContext*, struct ActorEntry*, struct PlayState*);
 struct Actor* comboEnemyNativePoeSisterSpawn(struct ActorContext*, struct ActorEntry*, struct PlayState*);
 struct Actor* comboEnemyNativeRenewableBabaSpawn(struct ActorContext*, struct ActorEntry*, struct PlayState*);

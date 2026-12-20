@@ -69,7 +69,7 @@ Cloud sessions have no ROMs, so nothing can be tested in game; everything is com
 | PR | Date | Feature | Setting(s) / doc |
 |---|---|---|---|
 | #1 | 10-11 | Sync with upstream (38 commits) | |
-| #2 | 10-11/12 | Giant's Mask Anywhere (MM); OoT Giant's, Fierce Deity's, Deku/Goron/Zora transformation masks + shared options; FD sword beam fixes | `giantMaskAnywhere`, `giantMaskOot`, `fierceDeityMaskOot`, `dekuMaskOot`, `goron/zoraMmTransformMaskOot`, `sharedMask*`. Docs: giant-mask, fierce-deity, transform-masks |
+| #2 | 10-11/12 | Giant's Mask Anywhere (MM); OoT Giant's, Fierce Deity's, Deku/Goron/Zora transformation masks + shared options; FD sword beam fixes (the OoT Fierce Deity and transformation masks were replaced by upstream's on 2026-12-17) | `giantMaskAnywhere`, `giantMaskOot`, `fierceDeityMaskOot`, `dekuMaskOot`, `goron/zoraMmTransformMaskOot`, `sharedMask*`. Docs: giant-mask, fierce-deity, transform-masks |
 | #3, #4 | 10-11 | Local app with Custom page and Change Log; one-click desktop app | `CUSTOMIZING.md` |
 | #5, #6 | 10-24 | **Magic Hookshot**: separate hookshot-anywhere item, 2 magic per magic latch | `magicHookshotOot`, `magicHookshotMm` |
 | #7 | 10-24 | **Infinite Magic**: Off / Progressive (3rd Magic Upgrade, via `progressive.c`) / Separate. Effect reuses Chateau Romani (OoT `chateauActive`, MM week event) set every frame from play.c, so every magic cost (incl. Magic Hookshot) is free | `infiniteMagic` (custom.general) |
@@ -99,8 +99,7 @@ Nothing above has been tested in game by Claude (no ROMs). Elijah tests on his m
 2. **Nothing since PR #5 has been tested in game**: Magic Hookshot, Infinite Magic, Fairy Companion, Pot God, boss kit. Expect follow-up fixes after Elijah tests.
 3. **More fairy styles** planned (Fairy Companion drop-down). "Hey! Listen!" voice is still vanilla for the Furby.
 4. **Pot God extras:** no recorded "OH GOD!" voice (text box + vanilla screams), no kneeling animation. Only one arena exists (`BOSS_KIT_ARENA_HELLFIRE`); the kit is ready for more bosses.
-5. **Transformation masks (OoT)**, from `docs/custom/transform-masks.md`: phases 3-5 not done (Zora fins / Deku bubble, Goron roll / pound, Zora swim / barrier, Deku hops, instruments); punches hit on Link's left; OoT sounds; leg IK uses OoT adult values; logic uses no form abilities.
-6. **Fierce Deity (OoT)** unverified items and ideas: `docs/custom/fierce-deity.md` (segment 04 references, transformation flash, keeping the form across scenes).
+5. **Transformation masks and Fierce Deity (OoT)**: the fork's own versions were retired on 2026-12-17 for upstream's OoT forms (`docs/custom/transform-masks.md`). Report form bugs against upstream's code (`src/oot/player_forms.c`).
 7. Upstream `master` was last synced on 2026-12-17 (upstream `d1f831d`; before that 2026-11-30, `e0048f5`, with the enemy preview re-merge). How to sync: `docs/custom/upstream-sync.md`.
 
 ## 8. What the new account needs besides the GitHub repo

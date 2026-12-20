@@ -627,33 +627,9 @@ export class CustomObjectsBuilder {
     for (const header of [0x0601216c, 0x06011db8, 0x060118d8])
       editor.submitOut(editor.processAnimationHeaderAddr(header, 25));
     const bank = editor.build();
-    if (bank.data.length !== 0xd80) throw new Error('Dancing ReDead animation budget changed');
+    if (bank.data.length !== 0xd80)
+      throw new Error('Dancing ReDead animation budget changed');
     return { name: 'REDEAD_DANCES', ...bank };
-  }
-
-  /* Fork: MM's Zora boomerang fins (En_Boom ZORA_BOOMERANG_LEFT and RIGHT), thrown by the Zora mask in OoT */
-  private async makeEqZoraFins(): Promise<CustomObject> {
-    const editor = new ObjectEditor(0xa);
-    const obj = await this.getFile('mm', 'objects/gameplay_keep');
-    editor.loadSegment(0x04, obj);
-
-    editor.submitList(editor.listData(0x0406fe20)!);
-    editor.submitList(editor.listData(0x0406ff68)!);
-
-    return { name: 'EQ_ZORA_FINS', ...editor.build() };
-  }
-
-  /* Fork: MM's Deku bubble (EnArrow_Draw): render setup, held (billboard) and flying lists */
-  private async makeEqDekuBubble(): Promise<CustomObject> {
-    const editor = new ObjectEditor(0xa);
-    const obj = await this.getFile('mm', 'objects/gameplay_keep');
-    editor.loadSegment(0x04, obj);
-
-    editor.submitList(editor.listData(0x0406f380)!);
-    editor.submitList(editor.listData(0x0406f9f0)!);
-    editor.submitList(editor.listData(0x0406fae0)!);
-
-    return { name: 'EQ_DEKU_BUBBLE', ...editor.build() };
   }
 
   /* Fork: the Gun (Hylian Flintlock) in Link's right fist. 0: child and MM human hand, 1: adult hand */
@@ -670,8 +646,6 @@ export class CustomObjectsBuilder {
   /* Fork: objects added after all of upstream's, so upstream's object ids don't move */
   async buildFork(): Promise<CustomObject[]> {
     return [
-      await this.makeEqZoraFins(),
-      await this.makeEqDekuBubble(),
       this.makeEqGun(),
       this.makeGiGun(),
     ];

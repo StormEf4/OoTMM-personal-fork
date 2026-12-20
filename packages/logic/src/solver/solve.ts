@@ -1,3 +1,4 @@
+import { homeKeys, keyHome } from '../world/home-keys';
 import type { Settings } from '@ootmm/core';
 import type { World } from '../world';
 import type { Location, ItemPlacement } from '../types';
@@ -5,10 +6,10 @@ import type { PlayerItem, PlayerItems, Item, ItemProperties } from '../items';
 import type { PathfinderState } from '../pathfind';
 
 import { Monitor, Random, sample, shuffle, countMapAdd, countMapArray, countMapCombine, countMapRemove } from '@ootmm/core';
-import { ItemHelpers, ItemGroups, Items, makePlayerItem } from '../items';
-import { cloneWorld } from '../world';
+import { ItemHelpers, ItemGroups, Items, itemByID, makePlayerItem } from '../items';
+import { cloneWorld, preCompleteRoomEvents } from '../world';
 import { mustStartWithMasterSword } from '../helpers';
-import { EnemyRerollError, LogicError, LogicSeedError } from '../error';
+import { DungeonPlacementError, EnemyRerollError, LogicError, LogicSeedError } from '../error';
 import { exprTrue } from '../expr';
 import { isLocationChestFairy, isLocationOtherFairy, isLocationRenewable, locationData, makeLocation } from '../locations';
 import { Pathfinder } from '../pathfind';
@@ -16,6 +17,8 @@ import { Pathfinder } from '../pathfind';
 const VALIDATION_CRITICAL_ITEMS = [
   Items.MM_SONG_TIME,
   Items.SHARED_SONG_TIME,
+  Items.MM_SONG_NOTE_TIME,
+  Items.SHARED_SONG_NOTE_TIME,
   Items.MM_OCARINA,
   Items.SHARED_OCARINA,
   Items.MM_BUTTON_C_RIGHT,
@@ -26,6 +29,7 @@ const VALIDATION_CRITICAL_ITEMS = [
   Items.SHARED_BUTTON_C_DOWN,
   Items.OOT_OCARINA,
   Items.OOT_SONG_TIME,
+  Items.OOT_SONG_NOTE_TIME,
   Items.OOT_BUTTON_C_RIGHT,
   Items.OOT_BUTTON_A,
   Items.OOT_BUTTON_C_DOWN,
@@ -44,16 +48,24 @@ const NORMAL_DUNGEONS_MM = ['WF', 'SH', 'GB', 'ST'];
 
 const DUNGEON_ITEMS = {
   DT: [
+    Items.OOT_SMALL_KEY_DT,
+    Items.OOT_KEY_RING_DT,
     Items.OOT_MAP_DT,
     Items.OOT_COMPASS_DT
   ],
   DC: [
+    Items.OOT_SMALL_KEY_DC,
+    Items.OOT_KEY_RING_DC,
+    Items.OOT_BOSS_KEY_DC,
     Items.OOT_RUPEE_SILVER_DC,
     Items.OOT_POUCH_SILVER_DC,
     Items.OOT_MAP_DC,
     Items.OOT_COMPASS_DC
   ],
   JJ: [
+    Items.OOT_SMALL_KEY_JJ,
+    Items.OOT_KEY_RING_JJ,
+    Items.OOT_BOSS_KEY_JJ,
     Items.OOT_MAP_JJ,
     Items.OOT_COMPASS_JJ
   ],
@@ -119,6 +131,8 @@ const DUNGEON_ITEMS = {
     Items.OOT_COMPASS_BOTW
   ],
   IC: [
+    Items.OOT_SMALL_KEY_IC,
+    Items.OOT_KEY_RING_IC,
     Items.OOT_RUPEE_SILVER_IC_BLOCK,
     Items.OOT_RUPEE_SILVER_IC_SCYTHE,
     Items.OOT_POUCH_SILVER_IC_BLOCK,
@@ -161,6 +175,10 @@ const DUNGEON_ITEMS = {
     Items.OOT_POUCH_SILVER_GANON_SPIRIT,
     Items.OOT_BOSS_KEY_GANON
   ],
+  Tower: [
+    Items.OOT_SMALL_KEY_TOWER,
+    Items.OOT_KEY_RING_TOWER,
+  ],
   WF: [
     Items.MM_SMALL_KEY_WF,
     Items.MM_KEY_RING_WF,
@@ -193,13 +211,28 @@ const DUNGEON_ITEMS = {
     Items.MM_MAP_ST,
     Items.MM_COMPASS_ST
   ],
-  SSH: [],
-  OSH: [],
+  SSH: [
+    Items.MM_SMALL_KEY_SSH,
+    Items.MM_KEY_RING_SSH,
+  ],
+  OSH: [
+    Items.MM_SMALL_KEY_OSH,
+    Items.MM_KEY_RING_OSH,
+  ],
   PF: [],
-  BtW: [],
+  BtW: [
+    Items.MM_SMALL_KEY_BTW,
+    Items.MM_KEY_RING_BTW,
+  ],
   BtWE: [],
-  ACoI: [],
-  SS: [],
+  ACoI: [
+    Items.MM_SMALL_KEY_ACOI,
+    Items.MM_KEY_RING_ACOI,
+  ],
+  SS: [
+    Items.MM_SMALL_KEY_SS,
+    Items.MM_KEY_RING_SS,
+  ],
   Moon: [],
 }
 
@@ -248,6 +281,90 @@ type ItemPools = {
   junk: PlayerItems,
   nothing: PlayerItems,
 };
+
+function staysInDungeon(item: Item, settings: Settings) {
+  return !(
+    ((ItemHelpers.isSmallKeyHideout(item) || ItemHelpers.isKeyRingHideout(item)) && settings.smallKeyShuffleHideout === 'anywhere') ||
+    ((ItemHelpers.isSmallKeyTCG(item) || ItemHelpers.isKeyRingTCG(item)) && settings.smallKeyShuffleChestGame === 'anywhere') ||
+    ((ItemHelpers.isSmallKeyRegularOot(item) || ItemHelpers.isKeyRingRegularOot(item)) && settings.smallKeyShuffleOot === 'anywhere') ||
+    ((ItemHelpers.isSmallKeyRegularMm(item) || ItemHelpers.isKeyRingRegularMm(item)) && settings.smallKeyShuffleMm === 'anywhere') ||
+    (ItemHelpers.isGanonBossKey(item) && settings.ganonBossKey === 'anywhere') ||
+    (ItemHelpers.isRegularBossKeyOot(item) && settings.bossKeyShuffleOot === 'anywhere') ||
+    (ItemHelpers.isRegularBossKeyMm(item) && settings.bossKeyShuffleMm === 'anywhere') ||
+    (ItemHelpers.isMapCompass(item) && settings.mapCompassShuffle === 'anywhere') ||
+    (ItemHelpers.isSilverRupee(item) && settings.silverRupeeShuffle === 'anywhere')
+  );
+}
+
+function silverPuzzles(world: World) {
+  const puzzles = new Map<Item, string>();
+  for (const [id, item] of world.checkItems) {
+    if (world.locations.has(id) && ItemHelpers.isSilverRupee(item) && !puzzles.has(item))
+      puzzles.set(item, id);
+  }
+  return [...puzzles].map(([rupee, location]) => ({
+    location, rupee, pouch: itemByID(rupee.id.replace('RUPEE_SILVER_', 'POUCH_SILVER_')),
+  }));
+}
+
+function dungeonItemsForWorld(world: World, settings: Settings): Record<string, Item[]> {
+  if (settings.silverRupeeShuffle !== 'ownDungeon' || !world.roomExchanges?.length)
+    return DUNGEON_ITEMS;
+
+  const homes = new Map<string, string>();
+  for (const [dungeon, locations] of Object.entries(world.dungeons)) {
+    const home = keyHome(dungeon);
+    for (const id of locations)
+      homes.set(id, home);
+  }
+  const targets = new Map<Item, string>();
+  for (const { location, rupee, pouch } of silverPuzzles(world)) {
+    const home = homes.get(location);
+    if (home) {
+      targets.set(rupee, home);
+      targets.set(pouch, home);
+    }
+  }
+  const result: Record<string, Item[]> = {};
+  for (const [dungeon, items] of Object.entries(DUNGEON_ITEMS)) {
+    result[dungeon] ??= [];
+    for (const item of items)
+      (result[targets.get(item) ?? dungeon] ??= []).push(item);
+  }
+  return result;
+}
+
+export function dungeonSpareSlots(world: World, slots: ReadonlySet<string>, settings: Settings, pool: PlayerItems, player: number) {
+  const allowance = new Map<Item, number>();
+  for (const keys of homeKeys.values()) {
+    for (const item of [keys.key, keys.ring, keys.boss])
+      if (item)
+        allowance.set(item, staysInDungeon(item, settings) ? 0 : Infinity);
+  }
+  for (const [id, item] of world.checkItems)
+    if (allowance.has(item) && world.locations.has(id) && !slots.has(id))
+      allowance.set(item, allowance.get(item)! + 1);
+  const spare = new Map<string, number>();
+  for (const [dungeon, items] of Object.entries(DUNGEON_ITEMS)) {
+    const locations = new Set(world.dungeons[dungeon]);
+    if (dungeon === 'ST')
+      for (const id of world.dungeons.IST ?? [])
+        locations.add(id);
+    let count = [...locations].filter(id => slots.has(id)).length;
+    for (const item of items)
+      if (!allowance.has(item) && staysInDungeon(item, settings))
+        count -= pool.get(makePlayerItem(item, player)) ?? 0;
+    spare.set(dungeon, Math.max(0, count));
+  }
+  const puzzleCosts = new Map<string, number>();
+  if (settings.silverRupeeShuffle === 'ownDungeon') {
+    for (const { location, rupee, pouch } of silverPuzzles(world)) {
+      const count = (pool.get(makePlayerItem(rupee, player)) ?? 0) + (pool.get(makePlayerItem(pouch, player)) ?? 0);
+      puzzleCosts.set(location, count);
+    }
+  }
+  return { spare, puzzleCosts, allowance };
+}
 
 function normalDungeons(settings: Settings) {
   const dungeons: string[] = [];
@@ -310,6 +427,7 @@ type LogicPassSolverState = {
 
 class LogicPassSolver {
   private worlds: World[];
+  private readonly dungeonItems: Record<string, Item[]>[];
   private monitor: Monitor;
   private pathfinder!: Pathfinder;
   private junkDistribution!: PlayerItems;
@@ -326,6 +444,7 @@ class LogicPassSolver {
   ) {
     this.monitor = this.input.monitor;
     this.worlds = this.input.worlds.map(x => cloneWorld(x));
+    this.dungeonItems = this.worlds.map(world => dungeonItemsForWorld(world, input.settings));
     this.locations = this.worlds.map((x, i) => [...x.locations].map(l => makeLocation(l, i))).flat();
     this.state = {
       startingItems: new Map(this.input.startingItems),
@@ -339,7 +458,7 @@ class LogicPassSolver {
     this.makeItemPools();
   }
 
-  private retry(cb: () => void) {
+  private retry(cb: () => void, retries = this.attemptsMax) {
     const stateBackup = cloneState(this.state);
 
     for (;;) {
@@ -351,7 +470,8 @@ class LogicPassSolver {
         /* Fork: with the enemy shuffle on, reroll the enemies instead of retrying the same world 100 times */
         if (e instanceof LogicError && !this.modeValidate && this.attempts >= this.enemyRerollAttempts && this.worlds.some(world => world.enemyPlan.length))
           throw new EnemyRerollError(e.message);
-        if ((e instanceof LogicError) && this.attempts < this.attemptsMax) {
+        if (e instanceof LogicError && retries > 0 && this.attempts < this.attemptsMax) {
+          retries--;
           this.attempts++;
           this.state = cloneState(stateBackup);
           this.pathfinder = new Pathfinder(this.worlds, this.input.settings, this.state.startingItems);
@@ -383,6 +503,17 @@ class LogicPassSolver {
     /* Fix vanilla items */
     this.fixItems();
 
+    const { settings } = this.input;
+    if (this.modeValidate && !settings.preCompletedDungeons) {
+      const start = this.pathfinder.run(this.pathfinderState, { recursive: true, items: this.state.items });
+      if (!start.goal && ![...start.locations].some(loc => !this.state.items.has(loc)))
+        throw new LogicSeedError('No reachable locations for the first progression item');
+    }
+
+    if (settings.logic !== 'none' && (settings.smallKeyShuffleOot === 'vanilla' || settings.smallKeyShuffleMm === 'vanilla') &&
+        !this.pathfinder.checkDoorProgression(this.state.items, this.input.pool))
+      throw new LogicError('Fixed small keys cannot guarantee progression for every door choice');
+
     /* Place dungeon rewards (when set to dungeon locs) */
     if (['dungeons', 'dungeonsLimited'].includes(this.input.settings.dungeonRewardShuffle)) {
       this.retry(() => {
@@ -397,14 +528,29 @@ class LogicPassSolver {
 
     /* Handle dungeon items */
     const allDungeons = new Set(this.worlds.map(x => Object.keys(x.dungeons)).flat());
-    for (const dungeon of allDungeons.values()) {
+    if (this.input.settings.erDoors !== 'none') {
       this.retry(() => {
-        this.fixDungeon(dungeon);
-      });
+        for (const dungeon of allDungeons) {
+          try {
+            this.retry(() => this.fixDungeon(dungeon), 4);
+          } catch (err) {
+            if (this.input.settings.erDoors === 'ownDungeon' && err instanceof LogicSeedError)
+              throw new DungeonPlacementError(dungeon, err.message);
+            throw err;
+          }
+        }
+      }, 4);
+    } else {
+      for (const dungeon of allDungeons)
+        this.retry(() => this.fixDungeon(dungeon));
     }
 
     /* Handle pre-completed dungeons */
     this.preCompleteDungeons();
+
+    if (settings.erDoors !== 'none' && settings.logic === 'allLocations' &&
+        (settings.smallKeyShuffleOot === 'anywhere' || settings.smallKeyShuffleMm === 'anywhere'))
+      this.retry(() => this.placeSmallKeysAnywhere(), 4);
 
     /* Place required items */
     if (this.input.settings.logic !== 'none') {
@@ -442,6 +588,13 @@ class LogicPassSolver {
 
     /* At this point we have a beatable game */
     this.fillAll();
+
+    if (this.input.settings.logic !== 'none' && !this.modeValidate) {
+      const replay = this.pathfinder.run(null, { recursive: true, items: this.state.items });
+      const goal = this.input.settings.goal === 'triforce3' ? replay.ganonMajora : replay.goal;
+      if (!goal || (this.input.settings.logic === 'allLocations' && replay.locations.size !== this.locations.length))
+        throw new LogicSeedError('Door progression failed with the final item placements');
+    }
 
     return { items: this.state.items, startingItems: this.state.startingItems, worlds: this.worlds };
   }
@@ -596,8 +749,7 @@ class LogicPassSolver {
   private fixDungeon(dungeon: string) {
     const { settings } = this.input;
 
-    /* handle IST and ST */
-    if (['IST', 'Tower'].includes(dungeon)) {
+    if (dungeon === 'IST') {
       return;
     }
 
@@ -605,37 +757,22 @@ class LogicPassSolver {
 
     for (let player = 0; player < settings.players; ++player) {
       const world = this.worlds[player];
+      if (dungeon === 'Tower' && !world.roomExchanges)
+        continue;
       let locationIds = world.dungeons[dungeon];
       if (dungeon === 'ST') {
         locationIds = new Set([...locationIds, ...world.dungeons['IST']]);
       }
-      if (dungeon === 'Ganon') {
-        locationIds = new Set([...locationIds, ...world.dungeons['Tower']]);
-      }
-      const items = DUNGEON_ITEMS[dungeon as keyof typeof DUNGEON_ITEMS];
+      const items = this.dungeonItems[player][dungeon];
       for (const item of items) {
         const playerItem = makePlayerItem(item, player);
-        const locations = new Set([...locationIds].map(x => makeLocation(x, player)));
+        if (!staysInDungeon(item, settings))
+          continue;
 
-        if ((ItemHelpers.isSmallKeyHideout(item) || ItemHelpers.isKeyRingHideout(item)) && settings.smallKeyShuffleHideout === 'anywhere') {
-          continue;
-        } else if ((ItemHelpers.isSmallKeyTCG(item) || ItemHelpers.isKeyRingTCG(item)) && settings.smallKeyShuffleChestGame === 'anywhere') {
-          continue;
-        } else if ((ItemHelpers.isSmallKeyRegularOot(item) || ItemHelpers.isKeyRingRegularOot(item)) && settings.smallKeyShuffleOot === 'anywhere') {
-          continue;
-        } else if ((ItemHelpers.isSmallKeyRegularMm(item) || ItemHelpers.isKeyRingRegularMm(item)) && settings.smallKeyShuffleMm === 'anywhere') {
-          continue;
-        } else if (ItemHelpers.isGanonBossKey(item) && settings.ganonBossKey === 'anywhere') {
-          continue;
-        } else if (ItemHelpers.isRegularBossKeyOot(item) && settings.bossKeyShuffleOot === 'anywhere') {
-          continue;
-        } else if (ItemHelpers.isRegularBossKeyMm(item) && settings.bossKeyShuffleMm === 'anywhere') {
-          continue;
-        } else if (ItemHelpers.isMapCompass(item) && settings.mapCompassShuffle === 'anywhere') {
-          continue;
-        } else if (ItemHelpers.isSilverRupee(item) && settings.silverRupeeShuffle === 'anywhere') {
-          continue;
-        }
+        /* The Ganon boss key keeps its original Castle + Tower placement pool. */
+        const ids = dungeon === 'Ganon' && (!world.roomExchanges || ItemHelpers.isGanonBossKey(item))
+          ? [...locationIds, ...world.dungeons.Tower] : [...locationIds];
+        const locations = new Set(ids.map(x => makeLocation(x, player)));
 
         /* How much of each type of items do we need to place */
         let count = pool.get(playerItem) || 0;
@@ -662,7 +799,31 @@ class LogicPassSolver {
           this.randomAssumed(pool, { restrictedLocations: locations, forcedItem: playerItem });
           removeItemPools(this.state.pools, playerItem);
         }
+        if (count > 0 && ItemHelpers.isSmallKey(item) &&
+            (settings.logic === 'allLocations' || (settings.logic === 'beatable' && settings.erDoors !== 'none')) &&
+            !this.pathfinder.checkKeyPlacement(this.state.items, pool, player, item))
+          throw new LogicSeedError(`Spending ${item.id} could lock progression`);
       }
+    }
+  }
+
+  private placeSmallKeysAnywhere() {
+    const { settings } = this.input;
+    for (const key of [...this.state.pools.required.keys()]) {
+      const { item, player } = key;
+      const anywhere = (ItemHelpers.isSmallKeyRegularOot(item) && settings.smallKeyShuffleOot === 'anywhere') ||
+        (ItemHelpers.isSmallKeyRegularMm(item) && settings.smallKeyShuffleMm === 'anywhere');
+      if (!anywhere || player === 'all')
+        continue;
+      this.retry(() => {
+        const pool = countMapCombine(this.state.pools.required, this.state.pools.nice);
+        while (pool.has(key)) {
+          this.randomAssumed(pool, { forcedItem: key });
+          removeItemPools(this.state.pools, key);
+        }
+        if (!this.pathfinder.checkKeyPlacement(this.state.items, pool, player, item))
+          throw new LogicSeedError(`Spending ${item.id} could lock progression`);
+      }, 4);
     }
   }
 
@@ -765,6 +926,7 @@ class LogicPassSolver {
       if (dungeons.includes('ST')) {
         dungeons.push('IST');
       }
+      world.roomPresets = preCompleteRoomEvents(world, dungeons);
       let locNames = dungeons.map(x => Array.from(world.dungeons[x])).flat();
       const locs = locNames.map(x => makeLocation(x, worldId));
       const areas = Object.keys(world.areas).filter(x => dungeons.includes(world.areas[x].dungeon || ''));
@@ -843,7 +1005,9 @@ class LogicPassSolver {
 
       /* Handle small keys and silver rupees */
       const KEYS_SILVER_RUPEES = [
-        ['DC', [Items.OOT_RUPEE_SILVER_DC, Items.OOT_POUCH_SILVER_DC]],
+        ['DT', [Items.OOT_SMALL_KEY_DT, Items.OOT_KEY_RING_DT]],
+        ['DC', [Items.OOT_SMALL_KEY_DC, Items.OOT_KEY_RING_DC, Items.OOT_BOSS_KEY_DC, Items.OOT_RUPEE_SILVER_DC, Items.OOT_POUCH_SILVER_DC]],
+        ['JJ', [Items.OOT_SMALL_KEY_JJ, Items.OOT_KEY_RING_JJ, Items.OOT_BOSS_KEY_JJ]],
         ['Forest', [Items.OOT_SMALL_KEY_FOREST, Items.OOT_KEY_RING_FOREST, Items.OOT_BOSS_KEY_FOREST]],
         ['Fire', [Items.OOT_SMALL_KEY_FIRE, Items.OOT_KEY_RING_FIRE, Items.OOT_BOSS_KEY_FIRE]],
         ['Water', [Items.OOT_SMALL_KEY_WATER, Items.OOT_KEY_RING_WATER, Items.OOT_BOSS_KEY_WATER]],
@@ -1060,13 +1224,16 @@ class LogicPassSolver {
       throw new LogicError(`Unreachable locations: ${unreachableLocs.join(', ')}`);
     }
 
+    const availableLocsCount = unplacedLocs.length;
+    if (availableLocsCount === 0)
+      throw new LogicSeedError('No locations left to place items');
+
     /* Try to find an item that unlocks at least two locations */
     let item: PlayerItem | null = null;
-    const availableLocsCount = [...this.pathfinderState.locations].filter(x => !this.state.items.has(x)).length;
 
     for (const candidate of VALIDATION_CRITICAL_ITEMS) {
       for (let playerId = 0; playerId < this.input.settings.players; ++playerId) {
-        const pi = makePlayerItem(candidate, 0);
+        const pi = makePlayerItem(candidate, playerId);
         if (pool.has(pi)) {
           item = pi;
           break;
@@ -1076,9 +1243,7 @@ class LogicPassSolver {
         break;
     }
 
-    if (item && availableLocsCount < 5) {
-      /* We want to place a validation critical item, but there are few locations left */
-
+    if (availableLocsCount < 5) {
       for (const pi of pool.keys()) {
         /* Ignore critical renewables right now */
         if (ItemHelpers.isItemCriticalRenewable(pi.item)) {
@@ -1135,50 +1300,88 @@ class LogicPassSolver {
     /* Remove the selected item from the required pool */
     countMapRemove(pool, requiredItem);
 
+    if (!this.tryPlaceAssumed(pool, requiredItem, options.restrictedLocations, true) &&
+        !this.tryPlaceAssumed(pool, requiredItem, options.restrictedLocations, false))
+      throw new LogicSeedError(`No reachable locations for item ${requiredItem.item.id}@${requiredItem.player}`);
+  }
+
+  private independentWorld(player: PlayerItem['player'], locations?: Set<Location>) {
+    if (this.worlds.length === 1 || player === 'all' || !locations)
+      return;
+    for (const loc of locations)
+      if (locationData(loc).world !== player)
+        return;
+    for (const [loc, item] of this.state.items)
+      if ((item.player === player || item.player === 'all') && locationData(loc).world !== player)
+        return;
+    return player;
+  }
+
+  private tryPlaceAssumed(pool: PlayerItems, requiredItem: PlayerItem, restrictedLocations: Set<Location> | undefined, deferDoorChoices: boolean) {
     let unplacedLocs: Location[] = [];
     if (this.input.settings.logic !== 'beatable') {
-      /* Get all assumed reachable locations */
-      //const prevNow = microtime.nowDouble();
-      const result = this.pathfinder.run(null, { recursive: true, items: this.state.items, assumedItems: pool });
-      //console.log("NEG: " + (microtime.nowDouble() - prevNow));
+      const { item, player } = requiredItem;
+      const singleWorld = deferDoorChoices ? this.independentWorld(player, restrictedLocations) : undefined;
+      const result = this.pathfinder.run(null, { recursive: true, items: this.state.items, assumedItems: pool, deferDoorChoices, singleWorld });
+      let candidates = result.locations;
+      if (ItemHelpers.isSmallKey(item) && result.ws.some((ws, i) =>
+        (player === 'all' || player === i) && ws.pendingDoors.has(item) && (ws.items.get(item) ?? 0) > (ws.spentKeys.get(item) ?? 0)
+      )) {
+        const withKey = new Map(pool);
+        countMapAdd(withKey, requiredItem);
+        candidates = this.pathfinder.run(null, { recursive: true, items: this.state.items, assumedItems: withKey, deferDoorChoices, singleWorld }).locations;
+      }
 
-      /* Get all assumed reachable locations that have not been placed */
-      unplacedLocs = Array.from(result.locations)
-        .filter(location => !this.state.items.has(location));
+      if (this.attempts > 0 && this.input.settings.erDoors === 'ownDungeon' && this.input.settings.erDoorsMixRooms &&
+          restrictedLocations && ItemHelpers.isSmallKey(item) && pool.has(requiredItem)) {
+        const earlyPool = new Map(pool);
+        earlyPool.delete(requiredItem);
+        const early = this.pathfinder.run(null, { recursive: true, items: this.state.items, assumedItems: earlyPool, deferDoorChoices, singleWorld });
+        if ([...restrictedLocations].some(loc => !this.state.items.has(loc) && early.locations.has(loc)))
+          candidates = early.locations;
+      }
 
-        if (options.restrictedLocations) {
-          unplacedLocs = unplacedLocs.filter(x => options.restrictedLocations!.has(x));
+      unplacedLocs = [...candidates].filter(loc => !this.state.items.has(loc) &&
+        (!restrictedLocations || restrictedLocations.has(loc)));
+      if (this.input.settings.logic === 'allLocations' && ItemHelpers.isItemCriticalRenewable(item) && !this.state.criticalRenewables.has(requiredItem)) {
+        unplacedLocs = unplacedLocs.filter(x => isLocationRenewable(x));
+      }
+
+      while (unplacedLocs.length) {
+        const location = sample(this.input.random, unplacedLocs);
+        if (!result.locations.has(location)) {
+          const items = new Map(this.state.items);
+          items.set(location, requiredItem);
+          const trial = this.pathfinder.run(null, { recursive: true, items, assumedItems: pool });
+          if (!trial.locations.has(location)) {
+            unplacedLocs.splice(unplacedLocs.indexOf(location), 1);
+            continue;
+          }
         }
-
-        /* If the item is a critical renewable and it's all locations, ensure it lands correctly */
-        if (this.input.settings.logic === 'allLocations' && ItemHelpers.isItemCriticalRenewable(requiredItem.item) && !this.state.criticalRenewables.has(requiredItem)) {
-          unplacedLocs = unplacedLocs.filter(x => isLocationRenewable(x));
-        }
-
-        /* If there is nowhere to place an item, raise an error */
-        if (unplacedLocs.length === 0) {
-          throw new LogicSeedError(`No reachable locations for item ${requiredItem.item.id}@${requiredItem.player}`);
-        }
-
-      /* Select a random location from the assumed reachable locations */
-      const location = sample(this.input.random, unplacedLocs);
-
-      /* Place the selected item at the selected location */
-      this.place(location, requiredItem);
+        this.place(location, requiredItem);
+        return true;
+      }
+      return false;
     } else {
-      /* Get all remainig locations */
-      if (options.restrictedLocations) {
-        unplacedLocs = Array.from(options.restrictedLocations);
+      if (restrictedLocations) {
+        unplacedLocs = Array.from(restrictedLocations);
       } else {
         unplacedLocs = this.locations;
       }
       unplacedLocs = shuffle(this.input.random, unplacedLocs.filter(x => !this.state.items.has(x)));
+      if (this.input.settings.erDoors !== 'none' && ItemHelpers.isSmallKey(requiredItem.item)) {
+        const { locations } = this.pathfinder.run(null, { recursive: true, items: this.state.items, assumedItems: pool, deferDoorChoices });
+        unplacedLocs.sort((a, b) => Number(locations.has(a)) - Number(locations.has(b)));
+      }
 
       while (unplacedLocs.length) {
         const loc = unplacedLocs.pop()!;
         const newPlacement = new Map(this.state.items);
         newPlacement.set(loc, requiredItem);
-        const result = this.pathfinder.run(null, { recursive: true, items: newPlacement, assumedItems: pool });
+        const result = this.pathfinder.run(null, {
+          recursive: true, items: newPlacement, assumedItems: pool, deferDoorChoices,
+          stopAtGoal: this.input.settings.goal !== 'triforce3',
+        });
         let goal: boolean;
         if (this.input.settings.goal === 'triforce3') {
           goal = result.ganonMajora;
@@ -1187,11 +1390,11 @@ class LogicPassSolver {
         }
         if (goal) {
           this.place(loc, requiredItem);
-          return;
+          return true;
         }
       }
 
-      throw new LogicSeedError(`No reachable locations for item ${requiredItem.item.id}`);
+      return false;
     }
   }
 

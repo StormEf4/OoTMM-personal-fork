@@ -1,7 +1,40 @@
+import { align16, objectValue } from '../util';
+import { isPak as isPlayerModelPak, decompressPakEntry, readPakEntries } from './pak';
+import { modelImageLoad } from '../image';
+import { classifyProcessedPlayerModel } from '@ootmm/core';
 import { RomBuilder } from '../rom-builder';
-import { bufReadU16BE, bufReadU32BE, bufWriteU16BE, bufWriteU32BE } from '../util/buffer';
+import { bufMatches, bufReadU16BE, bufReadU32BE, bufWriteU16BE, bufWriteU32BE } from '../util/buffer';
 
-/* model.ts */
+export { isPlayerModelPak };
+
+const BAD_PLAYER_RENDER_MODE = 0x0c187878;
+const FIXED_PLAYER_RENDER_MODE = 0x0c192078;
+const SET_RENDER_MODE_COMMAND = 0xe200001c;
+
+export function patchBadPlayerRenderModes(data: Uint8Array) {
+  let patched = 0;
+
+  for (let offset = 0; offset + 8 <= data.length; offset += 8) {
+    if (bufReadU32BE(data, offset) !== SET_RENDER_MODE_COMMAND) {
+      continue;
+    }
+
+    if (bufReadU32BE(data, offset + 4) !== BAD_PLAYER_RENDER_MODE) {
+      continue;
+    }
+
+    bufWriteU32BE(
+      data,
+      offset + 4,
+      FIXED_PLAYER_RENDER_MODE,
+    );
+
+    patched++;
+  }
+
+  return patched;
+}
+
 export const OOT_LINK_CHILD_OFFSETS = {
   LUT_DL_SHIELD_DEKU: 0x060050D0,
   LUT_DL_WAIST: 0x060050D8,
@@ -154,6 +187,106 @@ export const OOT_LINK_ADULT_OFFSETS = {
   HIERARCHY: 0x06005380,
 };
 
+export function firstPersonArmParts(data: Uint8Array, game: 'oot' | 'mm', age: 'child' | 'adult',
+  processed: boolean, manifestOffset: (name: string) => number | undefined) {
+  const split = game === 'oot' && age === 'adult';
+  function part(name: string, lut: number) {
+    if (processed && data[lut & 0xffffff] !== 0xde)
+      return 0;
+    const offset = processed ? bufReadU32BE(data, (lut & 0xffffff) + 4) - 0x06000000 : manifestOffset(name);
+    if (offset === undefined || offset < 0x5800 || offset + 8 > data.length || data[offset] === 0xdf)
+      return 0;
+    return 0x06000000 + offset;
+  }
+  const arm = part('FPS.Forearm.R', split ? OOT_LINK_ADULT_OFFSETS.LUT_DL_FPS_RFOREARM :
+    game === 'mm' ? 0x06005218 : OOT_LINK_CHILD_OFFSETS.LUT_DL_FPS_RIGHT_ARM);
+  return {
+    combined: split ? 0 : arm,
+    forearm: split ? arm : 0,
+    hand: split ? part('FPS.Hand.R', OOT_LINK_ADULT_OFFSETS.LUT_DL_FPS_RHAND) : 0,
+    leftForearm: split ? part('FPS.Forearm.L', OOT_LINK_ADULT_OFFSETS.LUT_DL_FPS_LFOREARM) : 0,
+    leftHand: split ? part('FPS.Hand.L', OOT_LINK_ADULT_OFFSETS.LUT_DL_FPS_LHAND) : 0,
+  };
+}
+
+type BottleHandLuts = {
+  LUT_DL_LHAND_BOTTLE: number;
+  LUT_DL_LFIST: number;
+  LUT_DL_LHAND: number;
+  LUT_DL_BOTTLE?: number;
+};
+
+function bottleListTarget(data: Uint8Array, address: number): number {
+  const seen = new Set<number>();
+  while ((address >>> 24) === 6) {
+    const offset = address & 0xffffff;
+    if (offset + 8 > data.length || seen.has(offset))
+      break;
+    if (bufReadU32BE(data, offset) !== 0xde010000)
+      return address;
+    seen.add(offset);
+    address = bufReadU32BE(data, offset + 4);
+  }
+  return 0;
+}
+
+function bottleHandIsEmpty(data: Uint8Array, address: number): boolean {
+  const pending = [address];
+  const seen = new Set<number>();
+  let budget = 8192;
+  while (pending.length) {
+    const target = pending.pop()!;
+    if ((target >>> 24) !== 6)
+      continue;
+    for (let offset = target & 0xffffff; offset + 8 <= data.length; offset += 8) {
+      if (--budget <= 0)
+        return false;
+      if (seen.has(offset) || data[offset] === 0xdf)
+        break;
+      seen.add(offset);
+      const op = data[offset];
+      if (op === 0xde) {
+        pending.push(bufReadU32BE(data, offset + 4));
+        if (data[offset + 1] === 1)
+          break;
+      } else if (op >= 0x02 && op <= 0x08) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+export function preparePlayerBottleHand(data: Uint8Array, luts: BottleHandLuts,
+  manifestOffset?: (name: string) => number | undefined) {
+  function part(name: string, lut?: number) {
+    if (manifestOffset) {
+      const offset = manifestOffset(name);
+      return offset !== undefined && offset > 0 ? bottleListTarget(data, 0x06000000 | offset) : 0;
+    }
+    if (!lut || data[lut & 0xffffff] !== 0xde)
+      return 0;
+    return bottleListTarget(data, bufReadU32BE(data, (lut & 0xffffff) + 4));
+  }
+
+  const grip = part('Bottle.Hand.L', luts.LUT_DL_LHAND_BOTTLE);
+  const glass = part('Bottle', luts.LUT_DL_BOTTLE);
+  let target = grip;
+  if (!grip || grip === glass || bottleHandIsEmpty(data, grip)) {
+    const fist = part('Fist.L', luts.LUT_DL_LFIST);
+    target = fist && fist !== glass && !bottleHandIsEmpty(data, fist)
+      ? fist : part('Hand.L', luts.LUT_DL_LHAND) || part('Limb 15', luts.LUT_DL_LHAND);
+  }
+  if (!manifestOffset && target) {
+    const entry = luts.LUT_DL_LHAND_BOTTLE & 0xffffff;
+    bufWriteU32BE(data, entry, 0xde010000);
+    bufWriteU32BE(data, entry + 4, target);
+  }
+  return target;
+}
+
+export { ootPartMaterial } from './equipment-material';
+
 function patchPtrHi(file: Uint8Array, offset: number, value: number) {
   bufWriteU16BE(file, offset, value >>> 16);
 }
@@ -170,14 +303,13 @@ function patchPtr(file: Uint8Array, offset: number, value: number) {
   bufWriteU32BE(file, offset, value);
 }
 
-export function enableModelOotLinkChild(builder: RomBuilder, dfAddr: number) {
+export function enableModelOotLinkChild(builder: RomBuilder, dfAddr: number, hasSlingshotArm: boolean) {
   dfAddr |= 0x06000000;
   let base: number;
 
-  /* Patch code */
   const fileCode = builder.fileByNameRequired('oot/code');
   const fileEffStick = builder.fileByNameRequired('oot/actors/ovl_Effect_Ss_Stick');
-  const fileItemShield = builder.fileByNameRequired('oot/actors/ovl_Item_Shield'); /* Isn't this unused? */
+  const fileItemShield = builder.fileByNameRequired('oot/actors/ovl_Item_Shield');
   const filePlayer = builder.fileByNameRequired('oot/ovl_player_actor');
   const fileEnCs = builder.fileByNameRequired('oot/actors/ovl_En_Cs');
   const fileEnHeishi2 = builder.fileByNameRequired('oot/actors/ovl_En_Heishi2');
@@ -259,8 +391,8 @@ export function enableModelOotLinkChild(builder: RomBuilder, dfAddr: number) {
   patchPtr(fileCode.data, base + 0x0230, 0x00000000);
   patchPtr(fileCode.data, base + 0x0238, 0x00000000);
   patchPtr(fileCode.data, base + 0x0240, OOT_LINK_CHILD_OFFSETS.LUT_DL_RSHOULDER);
-  patchPtr(fileCode.data, base + 0x0248, 0x00000000);
-  patchPtr(fileCode.data, base + 0x0250, OOT_LINK_CHILD_OFFSETS.LUT_DL_FPS_RARM_SLINGSHOT);
+  patchPtr(fileCode.data, base + 0x0248, hasSlingshotArm ? 0 : OOT_LINK_CHILD_OFFSETS.LUT_DL_RFOREARM);
+  patchPtr(fileCode.data, base + 0x0250, hasSlingshotArm ? OOT_LINK_CHILD_OFFSETS.LUT_DL_FPS_RARM_SLINGSHOT : OOT_LINK_CHILD_OFFSETS.LUT_DL_RFIST_SLINGSHOT);
 
   base = 0xe6b2c;
   patchPtr(fileCode.data, base + 0x0000, OOT_LINK_CHILD_OFFSETS.LUT_DL_BOTTLE);
@@ -303,7 +435,7 @@ export function enableModelOotLinkChild(builder: RomBuilder, dfAddr: number) {
   patchPtr(fileCode.data, 0xe65a4, OOT_LINK_CHILD_OFFSETS.HIERARCHY);
 }
 
-export function enableModelOotLinkAdult(builder: RomBuilder, dfAddr: number) {
+export function enableModelOotLinkAdult(builder: RomBuilder, dfAddr: number, combinedArm = false) {
   dfAddr |= 0x06000000;
   let base: number;
 
@@ -385,7 +517,7 @@ export function enableModelOotLinkAdult(builder: RomBuilder, dfAddr: number) {
   patchPtr(fileCode.data, base + 0x0230, OOT_LINK_ADULT_OFFSETS.LUT_DL_FPS_LFOREARM);
   patchPtr(fileCode.data, base + 0x0238, OOT_LINK_ADULT_OFFSETS.LUT_DL_FPS_LHAND);
   patchPtr(fileCode.data, base + 0x0240, OOT_LINK_ADULT_OFFSETS.LUT_DL_RSHOULDER);
-  patchPtr(fileCode.data, base + 0x0248, OOT_LINK_ADULT_OFFSETS.LUT_DL_FPS_RFOREARM);
+  patchPtr(fileCode.data, base + 0x0248, combinedArm ? 0 : OOT_LINK_ADULT_OFFSETS.LUT_DL_FPS_RFOREARM);
   patchPtr(fileCode.data, base + 0x0250, OOT_LINK_ADULT_OFFSETS.LUT_DL_FPS_RHAND_BOW);
 
   base = 0xe6a4c;
@@ -429,7 +561,6 @@ export function enableModelOotLinkAdult(builder: RomBuilder, dfAddr: number) {
   patchPtr(fileCode.data, 0xe65a0, OOT_LINK_ADULT_OFFSETS.HIERARCHY);
 }
 
-/* model-pak.ts */
 export type PlayerModelGame = 'oot' | 'mm';
 export type PlayerModelAge = 'adult' | 'child';
 
@@ -438,13 +569,6 @@ export type PakPlayerModel = {
   data: Uint8Array;
   game: PlayerModelGame | null;
   age: PlayerModelAge | null;
-};
-
-type PakEntry = {
-  name: string;
-  compression: string;
-  dataStart: number;
-  dataEnd: number;
 };
 
 type ModelHint = {
@@ -456,26 +580,9 @@ type ModelHint = {
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
-const PAK_MAGIC = encoder.encode('ModLoader64\0');
 const MODEL_MAGIC = encoder.encode('MODLOADER64');
-const PAK_VERSION = 3;
-const MAX_FILES = 0x10000;
 const MAX_MODEL_SIZE = 0x400000;
 const MAX_JSON_SIZE = 0x100000;
-
-function bytesEqual(data: Uint8Array, offset: number, value: Uint8Array) {
-  if (offset < 0 || offset + value.length > data.length) {
-    return false;
-  }
-
-  for (let i = 0; i < value.length; ++i) {
-    if (data[offset + i] !== value[i]) {
-      return false;
-    }
-  }
-
-  return true;
-}
 
 function normalizePath(value: string) {
   return value.replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase();
@@ -491,113 +598,6 @@ function dirname(value: string) {
   const normalized = value.replace(/\\/g, '/');
   const index = normalized.lastIndexOf('/');
   return index === -1 ? '' : normalized.slice(0, index);
-}
-
-function findFilenameEnd(data: Uint8Array, start: number) {
-  if (start < 0 || start >= data.length) {
-    throw new Error('Invalid pak filename offset');
-  }
-
-  for (let i = start; i < data.length; ++i) {
-    if (data[i] === 0xff || data[i] === 0x00) {
-      return i;
-    }
-  }
-
-  throw new Error('Unterminated pak filename');
-}
-
-function readPakEntries(data: Uint8Array) {
-  if (!isPlayerModelPak(data)) {
-    throw new Error('Invalid ModLoader64 pak');
-  }
-
-  if (data.length < 0x10) {
-    throw new Error('Invalid ModLoader64 pak header');
-  }
-
-  const packed = bufReadU32BE(data, 0x0c);
-  const version = packed & 0xff;
-  const count = packed >>> 8;
-
-  if (version !== PAK_VERSION) {
-    throw new Error(`Unsupported ModLoader64 pak version ${version}`);
-  }
-
-  if (count > MAX_FILES) {
-    throw new Error(`ModLoader64 pak contains too many files: ${count}`);
-  }
-
-  const tableEnd = 0x10 + count * 0x10;
-  if (tableEnd > data.length) {
-    throw new Error('Invalid ModLoader64 pak file table');
-  }
-
-  const entries: PakEntry[] = [];
-
-  for (let i = 0; i < count; ++i) {
-    const offset = 0x10 + i * 0x10;
-    const compression = decoder.decode(data.subarray(offset, offset + 4));
-    const nameOffset = bufReadU32BE(data, offset + 4);
-    const dataStart = bufReadU32BE(data, offset + 8);
-    const dataEnd = bufReadU32BE(data, offset + 0x0c);
-
-    if (nameOffset < tableEnd || nameOffset >= data.length) {
-      throw new Error(`Invalid pak filename offset for file ${i}`);
-    }
-
-    if (dataStart > dataEnd || dataEnd > data.length) {
-      throw new Error(`Invalid pak data range for file ${i}`);
-    }
-
-    const nameEnd = findFilenameEnd(data, nameOffset);
-    const name = decoder.decode(data.subarray(nameOffset, nameEnd));
-
-    entries.push({
-      name,
-      compression,
-      dataStart,
-      dataEnd,
-    });
-  }
-
-  return entries;
-}
-
-async function decompress(entry: PakEntry, pak: Uint8Array, maxSize: number) {
-  const input = pak.subarray(entry.dataStart, entry.dataEnd);
-
-  if (entry.compression === 'DEFL') {
-    const blobInput = new Uint8Array(input);
-    const stream = new Blob([blobInput])
-        .stream()
-        .pipeThrough(new DecompressionStream('deflate'));
-
-    const output = new Uint8Array(await new Response(stream).arrayBuffer());
-
-    if (output.length > maxSize) {
-      throw new Error(`Pak file ${entry.name} is too large after decompression`);
-    }
-
-    return output;
-  }
-
-  if (
-      entry.compression === 'UNCO' ||
-      entry.compression === 'NONE' ||
-      entry.compression === 'RAW ' ||
-      entry.compression === '\0\0\0\0'
-  ) {
-    if (input.length > maxSize) {
-      throw new Error(`Pak file ${entry.name} is too large`);
-    }
-
-    return new Uint8Array(input);
-  }
-
-  throw new Error(
-      `Unsupported pak compression ${entry.compression} for ${entry.name}`
-  );
 }
 
 function readModelReference(value: unknown) {
@@ -648,27 +648,20 @@ function findProperty(value: Record<string, unknown>, names: string[]) {
   return undefined;
 }
 
-function getObject(value: unknown): Record<string, unknown> | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return null;
-  }
-  return value as Record<string, unknown>;
-}
-
 function packageHints(value: unknown) {
-  const root = getObject(value);
+  const root = objectValue(value);
   if (!root) {
     return [];
   }
 
-  const zzplayas = getObject(findProperty(root, ['zzplayas']));
+  const zzplayas = objectValue(findProperty(root, ['zzplayas']));
   if (!zzplayas) {
     return [];
   }
 
   const hints: Omit<ModelHint, 'order'>[] = [];
-  const oot = getObject(findProperty(zzplayas, ['OOT', 'OcarinaOfTime', 'OcarinaofTime']));
-  const mm = getObject(findProperty(zzplayas, ['MM', 'MajorasMask']));
+  const oot = objectValue(findProperty(zzplayas, ['OOT', 'OcarinaOfTime', 'OcarinaofTime']));
+  const mm = objectValue(findProperty(zzplayas, ['MM', 'MajorasMask']));
 
   if (oot) {
     for (const file of readModelReference(findProperty(oot, ['adult_model']))) {
@@ -692,35 +685,13 @@ function packageHints(value: unknown) {
 }
 
 export function isProcessedPlayerModel(data: Uint8Array) {
-  return data.length >= 0x5010 && bytesEqual(data, 0x5000, MODEL_MAGIC);
+  return data.length >= 0x5010 && bufMatches(data, 0x5000, MODEL_MAGIC);
 }
 
 export function classifyPlayerModel(data: Uint8Array): { game: PlayerModelGame | null, age: PlayerModelAge | null } {
-  if (isProcessedPlayerModel(data)) {
-    const type = data[0x500b];
-    const hierarchy = bufReadU32BE(data, 0x500c);
-
-    switch (type) {
-    case 0x00:
-      return { game: 'oot', age: 'adult' };
-    case 0x01:
-      return { game: 'oot', age: 'child' };
-    case 0x04:
-      return { game: 'mm', age: 'child' };
-    case 0x68:
-      return { game: 'mm', age: 'adult' };
-    }
-
-    if (hierarchy === 0x06005380) {
-      return { game: 'oot', age: 'adult' };
-    }
-    if (hierarchy === 0x060053a8) {
-      return { game: 'oot', age: 'child' };
-    }
-    if (hierarchy === 0x06005420) {
-      return { game: 'mm', age: null };
-    }
-  }
+  const processed = classifyProcessedPlayerModel(data);
+  if (processed)
+    return processed;
 
   const manifest = decoder.decode(data.subarray(Math.max(0, data.length - 0x4000)));
   if (!manifest.includes('!PlayAsManifest0')) {
@@ -791,10 +762,6 @@ function matchHint(entryName: string, hints: ModelHint[]) {
   return null;
 }
 
-export function isPlayerModelPak(data: Uint8Array) {
-  return bytesEqual(data, 0, PAK_MAGIC);
-}
-
 export async function readPakPlayerModels(data: Uint8Array): Promise<PakPlayerModel[]> {
   const entries = readPakEntries(data);
   const jsonEntries = entries.filter((entry) => basename(entry.name).toLowerCase() === 'package.json');
@@ -802,7 +769,7 @@ export async function readPakPlayerModels(data: Uint8Array): Promise<PakPlayerMo
   let order = 0;
 
   for (const entry of jsonEntries) {
-    const jsonData = await decompress(entry, data, MAX_JSON_SIZE);
+    const jsonData = await decompressPakEntry(entry, data, MAX_JSON_SIZE, 'model');
     let json: unknown;
 
     try {
@@ -835,7 +802,7 @@ export async function readPakPlayerModels(data: Uint8Array): Promise<PakPlayerMo
   const models: PakPlayerModel[] = [];
 
   for (const { entry, hint } of orderedEntries) {
-    const model = await decompress(entry, data, MAX_MODEL_SIZE);
+    const model = await decompressPakEntry(entry, data, MAX_MODEL_SIZE, 'model');
     const classified = classifyPlayerModel(model);
 
     models.push({
@@ -853,8 +820,6 @@ export async function readPakPlayerModels(data: Uint8Array): Promise<PakPlayerMo
   return models;
 }
 
-
-
 export type PakZobj = {
   name: string;
   data: Uint8Array;
@@ -868,14 +833,13 @@ export async function readPakZobjs(data: Uint8Array): Promise<PakZobj[]> {
   for (const entry of zobjEntries) {
     out.push({
       name: entry.name,
-      data: await decompress(entry, data, MAX_MODEL_SIZE),
+      data: await decompressPakEntry(entry, data, MAX_MODEL_SIZE, 'model'),
     });
   }
 
   return out;
 }
 
-/* model-input.ts */
 export type ResolvedPlayerModel = {
   name?: string;
   data: Uint8Array;
@@ -989,7 +953,6 @@ export function mergePlayerModelInputs(
   };
 }
 
-/* player-model-compat.ts */
 const CROSS_GAME_PLAYER_PIECES = new Set<string>([
   'Limb 1','Limb 3','Limb 4','Limb 5','Limb 6','Limb 7','Limb 8',
   'Limb 10','Limb 11','Limb 12','Limb 13','Limb 14','Limb 15',
@@ -997,7 +960,7 @@ const CROSS_GAME_PLAYER_PIECES = new Set<string>([
   'Waist','Thigh.R','Shin.R','Foot.R','Thigh.L','Shin.L','Foot.L',
   'Head','Hat','Collar','Shoulder.L','Forearm.L','Hand.L',
   'Shoulder.R','Forearm.R','Hand.R','Torso',
-  'Fist.L','Fist.R',
+  'Fist.L','Fist.R','Bottle.Hand.L',
 ]);
 
 export function isCrossGamePlayerPiece(name: string) {
@@ -1006,13 +969,13 @@ export function isCrossGamePlayerPiece(name: string) {
 
 export function crossGamePieceDefaultLimb(name: string): number | null {
   switch (name) {
-    case 'Fist.L': return 15;
-    case 'Fist.R': return 18;
-    default: return null;
+  case 'Fist.L':
+  case 'Bottle.Hand.L': return 15;
+  case 'Fist.R': return 18;
+  default: return null;
   }
 }
 
-/* player-model-retarget.ts */
 const SEGMENT_MODEL = 0x06;
 const SEGMENT_MATRIX = 0x0d;
 const LIMB_COUNT = 21;
@@ -1020,476 +983,523 @@ const LIMB_COUNT = 21;
 type Vec3 = [number, number, number];
 
 type Limb = {
-    recordOffset: number;
-    translation: Vec3;
-    child: number;
-    sibling: number;
-    dlistNear: number;
-    dlistFar: number;
+  recordOffset: number;
+  translation: Vec3;
+  child: number;
+  sibling: number;
+  dlistNear: number;
+  dlistFar: number;
 };
 
 type Skeleton = {
-    hierarchyOffset: number;
-    limbTableOffset: number;
-    dlistCount: number;
-    limbs: Limb[];
+  hierarchyOffset: number;
+  limbTableOffset: number;
+  dlistCount: number;
+  limbs: Limb[];
 };
 
 export type RetargetExtraList = {
-    address: number;
-    defaultLimb: number;
+  address: number;
+  defaultLimb: number;
 };
 
 function signed16(value: number) {
-    return value & 0x8000 ? value - 0x10000 : value;
+  return value & 0x8000 ? value - 0x10000 : value;
 }
 
 function unsigned16(value: number) {
-    return value & 0xffff;
+  return value & 0xffff;
 }
 
-function findSkeleton(data: Uint8Array): Skeleton {
-    for (let hierarchyOffset = 0; hierarchyOffset + 12 <= data.length; hierarchyOffset += 4) {
-        const limbTableAddress = bufReadU32BE(data, hierarchyOffset);
-        if ((limbTableAddress >>> 24) !== SEGMENT_MODEL) {
-            continue;
-        }
-        if (data[hierarchyOffset + 4] !== LIMB_COUNT) {
-            continue;
-        }
-        const headerDlistCount = data[hierarchyOffset + 8];
-        if (headerDlistCount === 0 || headerDlistCount > LIMB_COUNT) {
-            continue;
-        }
-
-        const limbTableOffset = limbTableAddress & 0x00ffffff;
-        if (limbTableOffset + LIMB_COUNT * 4 > data.length) {
-            continue;
-        }
-
-        const limbs: Limb[] = [];
-        let valid = true;
-
-        for (let i = 0; i < LIMB_COUNT; ++i) {
-            const limbAddress = bufReadU32BE(data, limbTableOffset + i * 4);
-            if ((limbAddress >>> 24) !== SEGMENT_MODEL) {
-                valid = false;
-                break;
-            }
-
-            const recordOffset = limbAddress & 0x00ffffff;
-            if (recordOffset + 0x10 > data.length) {
-                valid = false;
-                break;
-            }
-
-            const child = data[recordOffset + 6];
-            const sibling = data[recordOffset + 7];
-            const dlistNear = bufReadU32BE(data, recordOffset + 8);
-            const dlistFar = bufReadU32BE(data, recordOffset + 12);
-
-            if (
-                (child !== 0xff && child >= LIMB_COUNT) ||
-                (sibling !== 0xff && sibling >= LIMB_COUNT)
-            ) {
-                valid = false;
-                break;
-            }
-
-            for (const address of [dlistNear, dlistFar]) {
-                if (
-                    address !== 0 &&
-                    (
-                        (address >>> 24) !== SEGMENT_MODEL ||
-                        (address & 0x00ffffff) >= data.length
-                    )
-                ) {
-                    valid = false;
-                    break;
-                }
-            }
-            if (!valid) {
-                break;
-            }
-
-            limbs.push({
-                recordOffset,
-                translation: [
-                    signed16(bufReadU16BE(data, recordOffset + 0)),
-                    signed16(bufReadU16BE(data, recordOffset + 2)),
-                    signed16(bufReadU16BE(data, recordOffset + 4)),
-                ],
-                child,
-                sibling,
-                dlistNear,
-                dlistFar,
-            });
-        }
-
-        if (!valid) {
-            continue;
-        }
-
-        const actualDlistCount = limbs.filter(
-            (limb) => limb.dlistNear !== 0 || limb.dlistFar !== 0
-        ).length;
-        if (actualDlistCount === 0 || actualDlistCount > LIMB_COUNT) {
-            continue;
-        }
-
-        return {
-            hierarchyOffset,
-            limbTableOffset,
-            dlistCount: actualDlistCount,
-            limbs,
-        };
+function tryFindSkeleton(data: Uint8Array): Skeleton | undefined {
+  for (let hierarchyOffset = 0; hierarchyOffset + 12 <= data.length; hierarchyOffset += 4) {
+    const limbTableAddress = bufReadU32BE(data, hierarchyOffset);
+    if ((limbTableAddress >>> 24) !== SEGMENT_MODEL) {
+      continue;
+    }
+    if (data[hierarchyOffset + 4] !== LIMB_COUNT) {
+      continue;
+    }
+    const headerDlistCount = data[hierarchyOffset + 8];
+    if (headerDlistCount === 0 || headerDlistCount > LIMB_COUNT) {
+      continue;
     }
 
+    const limbTableOffset = limbTableAddress & 0x00ffffff;
+    if (limbTableOffset + LIMB_COUNT * 4 > data.length) {
+      continue;
+    }
+
+    const limbs: Limb[] = [];
+    let valid = true;
+
+    for (let i = 0; i < LIMB_COUNT; ++i) {
+      const limbAddress = bufReadU32BE(data, limbTableOffset + i * 4);
+      if ((limbAddress >>> 24) !== SEGMENT_MODEL) {
+        valid = false;
+        break;
+      }
+
+      const recordOffset = limbAddress & 0x00ffffff;
+      if (recordOffset + 0x10 > data.length) {
+        valid = false;
+        break;
+      }
+
+      const child = data[recordOffset + 6];
+      const sibling = data[recordOffset + 7];
+      const dlistNear = bufReadU32BE(data, recordOffset + 8);
+      const dlistFar = bufReadU32BE(data, recordOffset + 12);
+
+      if (
+        (child !== 0xff && child >= LIMB_COUNT) ||
+        (sibling !== 0xff && sibling >= LIMB_COUNT)
+      ) {
+        valid = false;
+        break;
+      }
+
+      for (const address of [dlistNear, dlistFar]) {
+        if (
+          address !== 0 &&
+          (
+            (address >>> 24) !== SEGMENT_MODEL ||
+            (address & 0x00ffffff) >= data.length
+          )
+        ) {
+          valid = false;
+          break;
+        }
+      }
+      if (!valid) {
+        break;
+      }
+
+      limbs.push({
+        recordOffset,
+        translation: [
+          signed16(bufReadU16BE(data, recordOffset + 0)),
+          signed16(bufReadU16BE(data, recordOffset + 2)),
+          signed16(bufReadU16BE(data, recordOffset + 4)),
+        ],
+        child,
+        sibling,
+        dlistNear,
+        dlistFar,
+      });
+    }
+
+    if (!valid) {
+      continue;
+    }
+
+    const actualDlistCount = limbs.filter(
+      (limb) => limb.dlistNear !== 0 || limb.dlistFar !== 0
+    ).length;
+    if (actualDlistCount === 0 || actualDlistCount > LIMB_COUNT) {
+      continue;
+    }
+
+    return {
+      hierarchyOffset,
+      limbTableOffset,
+      dlistCount: actualDlistCount,
+      limbs,
+    };
+  }
+
+  return undefined;
+}
+
+export function findSkeleton(data: Uint8Array): Skeleton {
+  const skeleton = tryFindSkeleton(data);
+  if (!skeleton)
     throw new Error('Failed to find valid 21-limb player flex skeleton');
+  return skeleton;
 }
 
 function makeParents(limbs: Limb[]) {
-    const parents = new Array<number | null>(limbs.length).fill(null);
-    const visited = new Set<number>();
+  const parents = new Array<number | null>(limbs.length).fill(null);
+  const visited = new Set<number>();
 
-    function walkChain(index: number, parent: number | null) {
-        let current = index;
+  function walkChain(index: number, parent: number | null) {
+    let current = index;
 
-        while (current !== 0xff) {
-            if (current < 0 || current >= limbs.length || visited.has(current)) {
-                return;
-            }
+    while (current !== 0xff) {
+      if (current < 0 || current >= limbs.length || visited.has(current)) {
+        return;
+      }
 
-            visited.add(current);
-            parents[current] = parent;
+      visited.add(current);
+      parents[current] = parent;
 
-            const child = limbs[current].child;
-            if (child !== 0xff) {
-                walkChain(child, current);
-            }
+      const child = limbs[current].child;
+      if (child !== 0xff) {
+        walkChain(child, current);
+      }
 
-            current = limbs[current].sibling;
-        }
+      current = limbs[current].sibling;
     }
+  }
 
-    walkChain(0, null);
-    return parents;
+  walkChain(0, null);
+  return parents;
 }
 
 function globalTranslations(translations: Vec3[], parents: Array<number | null>) {
-    const out: Vec3[] = [];
+  const out: Vec3[] = [];
 
-    for (let i = 0; i < translations.length; ++i) {
-        let x = 0;
-        let y = 0;
-        let z = 0;
-        let current: number | null = i;
-        const seen = new Set<number>();
+  for (let i = 0; i < translations.length; ++i) {
+    let x = 0;
+    let y = 0;
+    let z = 0;
+    let current: number | null = i;
+    const seen = new Set<number>();
 
-        while (current !== null) {
-            if (seen.has(current)) {
-                throw new Error('Invalid cyclic player skeleton');
-            }
-            seen.add(current);
+    while (current !== null) {
+      if (seen.has(current)) {
+        throw new Error('Invalid cyclic player skeleton');
+      }
+      seen.add(current);
 
-            const t = translations[current];
-            x += t[0];
-            y += t[1];
-            z += t[2];
-            current = parents[current];
-        }
-
-        out.push([x, y, z]);
+      const t = translations[current];
+      x += t[0];
+      y += t[1];
+      z += t[2];
+      current = parents[current];
     }
 
-    return out;
+    out.push([x, y, z]);
+  }
+
+  return out;
 }
 
 function matrixSlotToLimb(skeleton: Skeleton) {
-    const out: number[] = [];
+  const out: number[] = [];
 
-    for (let i = 0; i < skeleton.limbs.length; ++i) {
-        const limb = skeleton.limbs[i];
-        if (limb.dlistNear !== 0 || limb.dlistFar !== 0) {
-            out.push(i);
-        }
+  for (let i = 0; i < skeleton.limbs.length; ++i) {
+    const limb = skeleton.limbs[i];
+    if (limb.dlistNear !== 0 || limb.dlistFar !== 0) {
+      out.push(i);
     }
+  }
 
-    if (out.length !== skeleton.dlistCount) {
-        throw new Error(
-            `Unexpected player skeleton display-list count: ` +
-            `${out.length} != ${skeleton.dlistCount}`
-        );
-    }
+  if (out.length !== skeleton.dlistCount) {
+    throw new Error(
+      `Unexpected player skeleton display-list count: ` +
+      `${out.length} != ${skeleton.dlistCount}`
+    );
+  }
 
-    return out;
+  return out;
 }
 
 function matrixSlotByLimb(target: ReadonlyArray<number>) {
-    const out = new Map<number, number>();
+  const out = new Map<number, number>();
 
-    for (let slot = 0; slot < target.length; ++slot) {
-        const limb = target[slot];
-        if (!Number.isInteger(limb) || limb < 0 || limb >= LIMB_COUNT) {
-            throw new Error(`Invalid target player matrix-slot limb ${limb}`);
-        }
-        if (out.has(limb)) {
-            throw new Error(`Duplicate target player matrix-slot limb ${limb}`);
-        }
-        out.set(limb, slot);
+  for (let slot = 0; slot < target.length; ++slot) {
+    const limb = target[slot];
+    if (!Number.isInteger(limb) || limb < 0 || limb >= LIMB_COUNT) {
+      throw new Error(`Invalid target player matrix-slot limb ${limb}`);
     }
+    if (out.has(limb)) {
+      throw new Error(`Duplicate target player matrix-slot limb ${limb}`);
+    }
+    out.set(limb, slot);
+  }
 
-    return out;
+  return out;
 }
 
 function normalizeTargetTranslations(target: ReadonlyArray<ReadonlyArray<number>>) {
-    if (target.length !== LIMB_COUNT) {
-        throw new Error(`Expected ${LIMB_COUNT} target skeleton translations, got ${target.length}`);
+  if (target.length !== LIMB_COUNT) {
+    throw new Error(`Expected ${LIMB_COUNT} target skeleton translations, got ${target.length}`);
+  }
+
+  const out: Vec3[] = target.map((v, i) => {
+    if (v.length < 3) {
+      throw new Error(`Invalid target skeleton translation for limb ${i}`);
     }
+    return [signed16(v[0] & 0xffff), signed16(v[1] & 0xffff), signed16(v[2] & 0xffff)];
+  });
 
-    const out: Vec3[] = target.map((v, i) => {
-        if (v.length < 3) {
-            throw new Error(`Invalid target skeleton translation for limb ${i}`);
-        }
-        return [signed16(v[0] & 0xffff), signed16(v[1] & 0xffff), signed16(v[2] & 0xffff)];
-    });
-
-    return out;
+  return out;
 }
 
 export function readPlayerSkeletonTranslations(data: Uint8Array): Vec3[] {
-    return findSkeleton(data).limbs.map((limb) => [...limb.translation] as Vec3);
+  return findSkeleton(data).limbs.map((limb) => [...limb.translation] as Vec3);
 }
 
 export function readPlayerSkeletonMatrixSlotLimbs(data: Uint8Array): number[] {
-    return matrixSlotToLimb(findSkeleton(data));
+  return matrixSlotToLimb(findSkeleton(data));
+}
+
+const HUMAN_MATRIX_LIMBS = [1, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
+
+export function equipmentMatrixSlots(data: Uint8Array) {
+  const skeleton = tryFindSkeleton(data);
+  if (!skeleton)
+    return [];
+  return matrixSlotToLimb(skeleton).map(limb => HUMAN_MATRIX_LIMBS.indexOf(limb));
+}
+
+export function normalizePlayerMatrixSlots(data: Uint8Array) {
+  const skeleton = tryFindSkeleton(data);
+  if (!skeleton)
+    return data;
+  const slots = matrixSlotToLimb(skeleton);
+  if (slots.some(limb => !HUMAN_MATRIX_LIMBS.includes(limb)))
+    return data;
+  const missing = HUMAN_MATRIX_LIMBS.filter(i => {
+    const limb = skeleton.limbs[i];
+    return !limb.dlistNear || !limb.dlistFar;
+  });
+  if (!missing.length)
+    return data;
+
+  const output = retargetPlayerModelBindPose(data, skeleton.limbs.map(l => l.translation), [], HUMAN_MATRIX_LIMBS);
+  let end = PLAYER_MODEL_LUT_END;
+  while (end + 8 <= output.length && (bufReadU32BE(output, end) !== 0xdf000000 || bufReadU32BE(output, end + 4) !== 0))
+    end += 8;
+  if (end + 8 > output.length)
+    throw new Error('Missing player display list terminator');
+  for (const i of missing) {
+    const limb = skeleton.limbs[i];
+    for (const offset of [8, 12]) {
+      if (!bufReadU32BE(output, limb.recordOffset + offset))
+        bufWriteU32BE(output, limb.recordOffset + offset, 0x06000000 | end);
+    }
+  }
+  output[skeleton.hierarchyOffset + 8] = HUMAN_MATRIX_LIMBS.length;
+  return output;
 }
 
 export function retargetPlayerModelBindPose(
-    input: Uint8Array,
-    targetTranslationsInput: ReadonlyArray<ReadonlyArray<number>>,
-    extraLists: RetargetExtraList[] = [],
-    targetMatrixSlotLimbs?: ReadonlyArray<number>,
+  input: Uint8Array,
+  targetTranslationsInput: ReadonlyArray<ReadonlyArray<number>>,
+  extraLists: RetargetExtraList[] = [],
+  targetMatrixSlotLimbs?: ReadonlyArray<number>,
 ): Uint8Array {
-    const source = findSkeleton(input);
-    const sourceTranslations = source.limbs.map((limb) => [...limb.translation] as Vec3);
-    const targetTranslations = normalizeTargetTranslations(targetTranslationsInput);
-    const geometryTargetTranslations = targetTranslations.map((v) => [...v] as Vec3);
-    /* Root motion is not part of zzconvert's per-limb bind compensation. */
-    geometryTargetTranslations[0] = [...sourceTranslations[0]] as Vec3;
-    const parents = makeParents(source.limbs);
-    const sourceGlobals = globalTranslations(sourceTranslations, parents);
-    const targetGlobals = globalTranslations(geometryTargetTranslations, parents);
-    const slotToLimb = matrixSlotToLimb(source);
-    const targetSlotByLimb = targetMatrixSlotLimbs === undefined
-        ? null
-        : matrixSlotByLimb(targetMatrixSlotLimbs);
+  const source = findSkeleton(input);
+  const sourceTranslations = source.limbs.map((limb) => [...limb.translation] as Vec3);
+  const targetTranslations = normalizeTargetTranslations(targetTranslationsInput);
+  const geometryTargetTranslations = targetTranslations.map((v) => [...v] as Vec3);
+  geometryTargetTranslations[0] = [...sourceTranslations[0]] as Vec3;
+  const parents = makeParents(source.limbs);
+  const sourceGlobals = globalTranslations(sourceTranslations, parents);
+  const targetGlobals = globalTranslations(geometryTargetTranslations, parents);
+  const slotToLimb = matrixSlotToLimb(source);
+  const targetSlotByLimb = targetMatrixSlotLimbs === undefined
+    ? null
+    : matrixSlotByLimb(targetMatrixSlotLimbs);
 
-    const shifts: Vec3[] = sourceGlobals.map((sourcePos, limb) => [
-        sourcePos[0] - targetGlobals[limb][0],
-        sourcePos[1] - targetGlobals[limb][1],
-        sourcePos[2] - targetGlobals[limb][2],
-    ]);
+  const shifts: Vec3[] = sourceGlobals.map((sourcePos, limb) => [
+    sourcePos[0] - targetGlobals[limb][0],
+    sourcePos[1] - targetGlobals[limb][1],
+    sourcePos[2] - targetGlobals[limb][2],
+  ]);
 
-    type VertexUse = {
-        commandOffset: number;
-        sourceOffset: number;
-        length: number;
-        shift: Vec3;
-    };
+  type VertexUse = {
+    commandOffset: number;
+    sourceOffset: number;
+    length: number;
+    shift: Vec3;
+  };
 
-    const vertexUses: VertexUse[] = [];
-    const commandUse = new Map<number, string>();
-    const matrixSlotPatches = new Map<number, number>();
-    const recursion = new Set<string>();
+  const vertexUses: VertexUse[] = [];
+  const commandUse = new Map<number, string>();
+  const matrixSlotPatches = new Map<number, number>();
+  const recursion = new Set<string>();
 
-    function processList(address: number, initialLimb: number): number {
-        if ((address >>> 24) !== SEGMENT_MODEL) {
-            return initialLimb;
-        }
+  function processList(address: number, initialLimb: number): number {
+    if ((address >>> 24) !== SEGMENT_MODEL) {
+      return initialLimb;
+    }
 
-        let currentLimb = initialLimb;
-        let offset = address & 0x00ffffff;
-        const recursionKey = `${offset}:${initialLimb}`;
+    let currentLimb = initialLimb;
+    let offset = address & 0x00ffffff;
+    const recursionKey = `${offset}:${initialLimb}`;
 
-        if (recursion.has(recursionKey)) {
-            return currentLimb;
-        }
-        recursion.add(recursionKey);
+    if (recursion.has(recursionKey)) {
+      return currentLimb;
+    }
+    recursion.add(recursionKey);
 
-        for (let commandCount = 0; commandCount < 0x10000; ++commandCount) {
-            if (offset + 8 > input.length) {
-                throw new Error(`Player display list runs out of range at 0x${offset.toString(16)}`);
+    for (let commandCount = 0; commandCount < 0x10000; ++commandCount) {
+      if (offset + 8 > input.length) {
+        throw new Error(`Player display list runs out of range at 0x${offset.toString(16)}`);
+      }
+
+      const op = input[offset];
+      const target = bufReadU32BE(input, offset + 4);
+
+      if (op === 0xda && (target >>> 24) === SEGMENT_MATRIX) {
+        const matrixOffset = target & 0x00ffffff;
+        if ((matrixOffset & 0x3f) === 0) {
+          const slot = matrixOffset >>> 6;
+          if (slot < slotToLimb.length) {
+            currentLimb = slotToLimb[slot];
+            if (targetSlotByLimb !== null) {
+              const targetSlot = targetSlotByLimb.get(currentLimb);
+              if (targetSlot === undefined) {
+                throw new Error(
+                  `Target player skeleton has no matrix slot for source limb ${currentLimb}`
+                );
+              }
+
+              const previous = matrixSlotPatches.get(offset);
+              if (previous !== undefined && previous !== targetSlot) {
+                throw new Error(
+                  `Cross-game matrix command 0x${offset.toString(16)} ` +
+                  `maps to incompatible target slots`
+                );
+              }
+              matrixSlotPatches.set(offset, targetSlot);
             }
+          }
+        }
+      } else if (op === 0x01 && (target >>> 24) === SEGMENT_MODEL) {
+        const length = bufReadU16BE(input, offset + 1);
+        const sourceOffset = target & 0x00ffffff;
 
-            const op = input[offset];
-            const target = bufReadU32BE(input, offset + 4);
-
-            if (op === 0xda && (target >>> 24) === SEGMENT_MATRIX) {
-                const matrixOffset = target & 0x00ffffff;
-                if ((matrixOffset & 0x3f) === 0) {
-                    const slot = matrixOffset >>> 6;
-                    if (slot < slotToLimb.length) {
-                        currentLimb = slotToLimb[slot];
-                        if (targetSlotByLimb !== null) {
-                            const targetSlot = targetSlotByLimb.get(currentLimb);
-                            if (targetSlot === undefined) {
-                                throw new Error(
-                                    `Target player skeleton has no matrix slot for source limb ${currentLimb}`
-                                );
-                            }
-
-                            const previous = matrixSlotPatches.get(offset);
-                            if (previous !== undefined && previous !== targetSlot) {
-                                throw new Error(
-                                    `Cross-game matrix command 0x${offset.toString(16)} ` +
-                                    `maps to incompatible target slots`
-                                );
-                            }
-                            matrixSlotPatches.set(offset, targetSlot);
-                        }
-                    }
-                }
-            } else if (op === 0x01 && (target >>> 24) === SEGMENT_MODEL) {
-                const length = bufReadU16BE(input, offset + 1);
-                const sourceOffset = target & 0x00ffffff;
-
-                if (length === 0 || (length & 0x0f) !== 0 || sourceOffset + length > input.length) {
-                    throw new Error(`Invalid player vertex load at 0x${offset.toString(16)}`);
-                }
-
-                const shift = shifts[currentLimb];
-                const useKey = `${sourceOffset}:${length}:${shift[0]}:${shift[1]}:${shift[2]}`;
-                const previous = commandUse.get(offset);
-
-                if (previous !== undefined && previous !== useKey) {
-                    throw new Error(
-                        `Cross-game model reuses display-list command 0x${offset.toString(16)} with incompatible limb matrices`,
-                    );
-                }
-
-                if (previous === undefined) {
-                    commandUse.set(offset, useKey);
-                    vertexUses.push({ commandOffset: offset, sourceOffset, length, shift });
-                }
-            } else if (op === 0xde && (target >>> 24) === SEGMENT_MODEL) {
-                currentLimb = processList(target, currentLimb);
-
-                if (input[offset + 1] === 0x01) {
-                    break;
-                }
-            } else if (op === 0xdf) {
-                break;
-            }
-
-            offset += 8;
+        if (length === 0 || (length & 0x0f) !== 0 || sourceOffset + length > input.length) {
+          throw new Error(`Invalid player vertex load at 0x${offset.toString(16)}`);
         }
 
-        recursion.delete(recursionKey);
-        return currentLimb;
-    }
+        const shift = shifts[currentLimb];
+        const useKey = `${sourceOffset}:${length}:${shift[0]}:${shift[1]}:${shift[2]}`;
+        const previous = commandUse.get(offset);
 
-    for (let limbIndex = 0; limbIndex < source.limbs.length; ++limbIndex) {
-        const limb = source.limbs[limbIndex];
-        const lists = new Set<number>();
-
-        if (limb.dlistNear !== 0) lists.add(limb.dlistNear);
-        if (limb.dlistFar !== 0) lists.add(limb.dlistFar);
-
-        for (const address of lists) {
-            processList(address, limbIndex);
-        }
-    }
-
-    for (const extra of extraLists) {
-        if (extra.address !== 0) {
-            processList(extra.address, extra.defaultLimb);
-        }
-    }
-
-    const cloneOffsets = new Map<string, number>();
-    const cloneBlocks: Array<{ offset: number; sourceOffset: number; length: number; shift: Vec3 }> = [];
-    let outputLength = (input.length + 0x0f) & ~0x0f;
-
-    for (const use of vertexUses) {
-        const { shift } = use;
-        if (shift[0] === 0 && shift[1] === 0 && shift[2] === 0) {
-            continue;
+        if (previous !== undefined && previous !== useKey) {
+          throw new Error(
+            `Cross-game model reuses display-list command 0x${offset.toString(16)} with incompatible limb matrices`,
+          );
         }
 
-        const key = `${use.sourceOffset}:${use.length}:${shift[0]}:${shift[1]}:${shift[2]}`;
-        if (!cloneOffsets.has(key)) {
-            if (outputLength + use.length >= 0x01000000) {
-                throw new Error('Cross-game player model exceeds segment 0x06 address space');
-            }
-
-            cloneOffsets.set(key, outputLength);
-            cloneBlocks.push({
-                offset: outputLength,
-                sourceOffset: use.sourceOffset,
-                length: use.length,
-                shift,
-            });
-            outputLength = (outputLength + use.length + 0x0f) & ~0x0f;
+        if (previous === undefined) {
+          commandUse.set(offset, useKey);
+          vertexUses.push({ commandOffset: offset, sourceOffset, length, shift });
         }
-    }
+      } else if (op === 0xde && (target >>> 24) === SEGMENT_MODEL) {
+        currentLimb = processList(target, currentLimb);
 
-    const output = new Uint8Array(outputLength);
-    output.set(input);
-
-    for (const [commandOffset, targetSlot] of matrixSlotPatches) {
-        bufWriteU32BE(
-            output,
-            commandOffset + 4,
-            (SEGMENT_MATRIX << 24) | (targetSlot << 6),
-        );
-    }
-
-    for (const block of cloneBlocks) {
-        output.set(input.subarray(block.sourceOffset, block.sourceOffset + block.length), block.offset);
-
-        for (let i = 0; i < block.length; i += 0x10) {
-            const vertexOffset = block.offset + i;
-            const x = signed16(bufReadU16BE(output, vertexOffset + 0)) + block.shift[0];
-            const y = signed16(bufReadU16BE(output, vertexOffset + 2)) + block.shift[1];
-            const z = signed16(bufReadU16BE(output, vertexOffset + 4)) + block.shift[2];
-
-            if (x < -0x8000 || x > 0x7fff || y < -0x8000 || y > 0x7fff || z < -0x8000 || z > 0x7fff) {
-                throw new Error('Cross-game player vertex translation overflows s16');
-            }
-
-            bufWriteU16BE(output, vertexOffset + 0, unsigned16(x));
-            bufWriteU16BE(output, vertexOffset + 2, unsigned16(y));
-            bufWriteU16BE(output, vertexOffset + 4, unsigned16(z));
+        if (input[offset + 1] === 0x01) {
+          break;
         }
+      } else if (op === 0xdf) {
+        break;
+      }
+
+      offset += 8;
     }
 
-    for (const use of vertexUses) {
-        const { shift } = use;
-        if (shift[0] === 0 && shift[1] === 0 && shift[2] === 0) {
-            continue;
-        }
+    recursion.delete(recursionKey);
+    return currentLimb;
+  }
 
-        const key = `${use.sourceOffset}:${use.length}:${shift[0]}:${shift[1]}:${shift[2]}`;
-        const cloneOffset = cloneOffsets.get(key);
-        if (cloneOffset === undefined) {
-            throw new Error('Internal cross-game vertex relocation failure');
-        }
+  for (let limbIndex = 0; limbIndex < source.limbs.length; ++limbIndex) {
+    const limb = source.limbs[limbIndex];
+    const lists = new Set<number>();
 
-        bufWriteU32BE(output, use.commandOffset + 4, 0x06000000 | cloneOffset);
+    if (limb.dlistNear !== 0)
+      lists.add(limb.dlistNear);
+    if (limb.dlistFar !== 0)
+      lists.add(limb.dlistFar);
+
+    for (const address of lists) {
+      processList(address, limbIndex);
+    }
+  }
+
+  for (const extra of extraLists) {
+    if (extra.address !== 0) {
+      processList(extra.address, extra.defaultLimb);
+    }
+  }
+
+  const cloneOffsets = new Map<string, number>();
+  const cloneBlocks: Array<{ offset: number; sourceOffset: number; length: number; shift: Vec3 }> = [];
+  let outputLength = (input.length + 0x0f) & ~0x0f;
+
+  for (const use of vertexUses) {
+    const { shift } = use;
+    if (shift[0] === 0 && shift[1] === 0 && shift[2] === 0) {
+      continue;
     }
 
-    for (let i = 0; i < source.limbs.length; ++i) {
-        const recordOffset = source.limbs[i].recordOffset;
-        bufWriteU16BE(output, recordOffset + 0, unsigned16(targetTranslations[i][0]));
-        bufWriteU16BE(output, recordOffset + 2, unsigned16(targetTranslations[i][1]));
-        bufWriteU16BE(output, recordOffset + 4, unsigned16(targetTranslations[i][2]));
+    const key = `${use.sourceOffset}:${use.length}:${shift[0]}:${shift[1]}:${shift[2]}`;
+    if (!cloneOffsets.has(key)) {
+      if (outputLength + use.length >= 0x01000000) {
+        throw new Error('Cross-game player model exceeds segment 0x06 address space');
+      }
+
+      cloneOffsets.set(key, outputLength);
+      cloneBlocks.push({
+        offset: outputLength,
+        sourceOffset: use.sourceOffset,
+        length: use.length,
+        shift,
+      });
+      outputLength = (outputLength + use.length + 0x0f) & ~0x0f;
+    }
+  }
+
+  const output = new Uint8Array(outputLength);
+  output.set(input);
+
+  for (const [commandOffset, targetSlot] of matrixSlotPatches) {
+    bufWriteU32BE(
+      output,
+      commandOffset + 4,
+      (SEGMENT_MATRIX << 24) | (targetSlot << 6),
+    );
+  }
+
+  for (const block of cloneBlocks) {
+    output.set(input.subarray(block.sourceOffset, block.sourceOffset + block.length), block.offset);
+
+    for (let i = 0; i < block.length; i += 0x10) {
+      const vertexOffset = block.offset + i;
+      const x = signed16(bufReadU16BE(output, vertexOffset + 0)) + block.shift[0];
+      const y = signed16(bufReadU16BE(output, vertexOffset + 2)) + block.shift[1];
+      const z = signed16(bufReadU16BE(output, vertexOffset + 4)) + block.shift[2];
+
+      if (x < -0x8000 || x > 0x7fff || y < -0x8000 || y > 0x7fff || z < -0x8000 || z > 0x7fff) {
+        throw new Error('Cross-game player vertex translation overflows s16');
+      }
+
+      bufWriteU16BE(output, vertexOffset + 0, unsigned16(x));
+      bufWriteU16BE(output, vertexOffset + 2, unsigned16(y));
+      bufWriteU16BE(output, vertexOffset + 4, unsigned16(z));
+    }
+  }
+
+  for (const use of vertexUses) {
+    const { shift } = use;
+    if (shift[0] === 0 && shift[1] === 0 && shift[2] === 0) {
+      continue;
     }
 
-    return output;
+    const key = `${use.sourceOffset}:${use.length}:${shift[0]}:${shift[1]}:${shift[2]}`;
+    const cloneOffset = cloneOffsets.get(key);
+    if (cloneOffset === undefined) {
+      throw new Error('Internal cross-game vertex relocation failure');
+    }
+
+    bufWriteU32BE(output, use.commandOffset + 4, 0x06000000 | cloneOffset);
+  }
+
+  for (let i = 0; i < source.limbs.length; ++i) {
+    const recordOffset = source.limbs[i].recordOffset;
+    bufWriteU16BE(output, recordOffset + 0, unsigned16(targetTranslations[i][0]));
+    bufWriteU16BE(output, recordOffset + 2, unsigned16(targetTranslations[i][1]));
+    bufWriteU16BE(output, recordOffset + 4, unsigned16(targetTranslations[i][2]));
+  }
+
+  return output;
 }
 
-/* player-model-compactor.ts */
 export type PlayerModelByteRange = {
   start: number;
   end: number;
@@ -1644,22 +1654,93 @@ const G_IM_SIZ_4B = 0;
 const G_IM_SIZ_8B = 1;
 const G_IM_SIZ_16B = 2;
 
-function align16(value: number) {
-  return (value + 0x0f) & ~0x0f;
-}
-
-function readU16BE(data: Uint8Array, offset: number) {
-  return (data[offset] << 8) | data[offset + 1];
-}
-
-function writeU16BE(data: Uint8Array, offset: number, value: number) {
-  data[offset] = (value >>> 8) & 0xff;
-  data[offset + 1] = value & 0xff;
-}
-
 function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
 }
+
+export const PLAYER_MODEL_LUT_END = 0x5800;
+
+export function collectPlayerModelSkeleton(
+  graph: PlayerModelGraphCompactor,
+  data: Uint8Array,
+  hierarchyOffset: number,
+  label: string,
+  limbOptions: (limb: number) => PlayerModelGraphRootOptions,
+) {
+  if (hierarchyOffset < 0 || hierarchyOffset + 0x0c > data.length) {
+    throw new Error(`Invalid ${label} hierarchy while compacting`);
+  }
+
+  const tableAddress = bufReadU32BE(data, hierarchyOffset);
+  const count = data[hierarchyOffset + 4];
+  if ((tableAddress >>> 24) !== 0x06 || count === 0 || count > 0x40) {
+    throw new Error(`Invalid ${label} limb table while compacting`);
+  }
+
+  const tableOffset = tableAddress & 0x00ffffff;
+  if (tableOffset + count * 4 > data.length) {
+    throw new Error(`Out-of-range ${label} limb table while compacting`);
+  }
+
+  const limbs: Uint8Array[] = [];
+  for (let i = 0; i < count; ++i) {
+    const limbAddress = bufReadU32BE(data, tableOffset + i * 4);
+    if ((limbAddress >>> 24) !== 0x06) {
+      throw new Error(`Invalid ${label} limb ${i} while compacting`);
+    }
+
+    const limbOffset = limbAddress & 0x00ffffff;
+    if (limbOffset + 0x10 > data.length) {
+      throw new Error(`Out-of-range ${label} limb ${i} while compacting`);
+    }
+
+    const limb = new Uint8Array(data.subarray(limbOffset, limbOffset + 0x10));
+
+    for (const pointerOffset of [0x08, 0x0c]) {
+      const address = bufReadU32BE(limb, pointerOffset);
+
+      if (address !== 0 && (address >>> 24) === 0x06) {
+        graph.addDisplayListRoot(address, limbOptions(i));
+      }
+    }
+
+    limbs.push(limb);
+  }
+
+  return { limbs, count };
+}
+
+export function writeCompactedPlayerModel(
+  output: Uint8Array,
+  source: Uint8Array,
+  packed: ReturnType<PlayerModelGraphCompactor['build']>,
+  limbs: Uint8Array[],
+  skeletonStart: number,
+  tableStart: number,
+) {
+  output.set(source.subarray(0, PLAYER_MODEL_LUT_END), 0);
+  output.set(packed.data, PLAYER_MODEL_LUT_END);
+  for (const patch of packed.fixedDataPatches) {
+    output.set(patch.data, patch.offset);
+  }
+  for (const patch of packed.fixedPointerPatches) {
+    bufWriteU32BE(output, patch.offset, patch.value);
+  }
+
+  for (let i = 0; i < limbs.length; ++i) {
+    const limbOffset = skeletonStart + i * 0x10;
+    output.set(limbs[i], limbOffset);
+    for (const pointerOffset of [0x08, 0x0c]) {
+      const offset = limbOffset + pointerOffset;
+      const address = bufReadU32BE(output, offset);
+      if ((address >>> 24) === 0x06) {
+        bufWriteU32BE(output, offset, packed.mapAddress(address));
+      }
+    }
+    bufWriteU32BE(output, tableStart + i * 4, 0x06000000 | limbOffset);
+  }
+}
+
 export class PlayerModelGraphCompactor {
   private readonly source: Uint8Array;
   private readonly preserveBefore: number;
@@ -1706,11 +1787,10 @@ export class PlayerModelGraphCompactor {
   private geometryCompactedLists = new Set<number>();
 
   constructor(
-      source: Uint8Array,
-      preserveBefore: number,
-      options: PlayerModelGraphCompactorOptions = {},
+    source: Uint8Array,
+    preserveBefore: number,
+    options: PlayerModelGraphCompactorOptions = {},
   ) {
-    /* Work on a private clone because CI4 conversion rewrites texture data and GBI. */
     this.source = new Uint8Array(source);
     this.preserveBefore = preserveBefore;
     this.options = {
@@ -1730,15 +1810,48 @@ export class PlayerModelGraphCompactor {
   }
 
   addDisplayListRoot(
-      address: number,
-      options: PlayerModelGraphRootOptions = {},
+    address: number,
+    options: PlayerModelGraphRootOptions = {},
   ) {
     this.visitDisplayList(
-        address,
-        options.preserveCi8 ?? false,
-        options.preserveTextureDimensions ?? false,
-        options.preserveGeometry ?? false,
+      address,
+      options.preserveCi8 ?? false,
+      options.preserveTextureDimensions ?? false,
+      options.preserveGeometry ?? false,
     );
+  }
+
+  preserveImagesAcrossPoolWrite(start: number, end: number) {
+    const data = this.source;
+    const images = [...this.textureReferences, ...this.paletteReferences.map(ref => ({
+      ...ref, byteLength: ref.count * 2,
+    }))];
+    const ranges = this.mergeRanges(images.map(ref => ({
+      start: ref.address & 0xffffff,
+      end: (ref.address & 0xffffff) + ref.byteLength,
+    })).filter(r => r.start < end && r.end > start));
+    if (!ranges.length)
+      return data;
+
+    let size = align16(data.length);
+    const copies = ranges.map(range => {
+      if (range.end > data.length)
+        throw new Error('Player model image extends beyond its object');
+      const dest = size;
+      size = align16(size + range.end - range.start);
+      return { ...range, dest };
+    });
+    const out = new Uint8Array(size);
+    out.set(data);
+    for (const range of copies)
+      out.set(data.subarray(range.start, range.end), range.dest);
+    for (const ref of images) {
+      const offset = ref.address & 0xffffff;
+      const range = copies.find(r => offset >= r.start && offset + ref.byteLength <= r.end);
+      if (range)
+        bufWriteU32BE(out, ref.commandOffset + 4, 0x06000000 + range.dest + offset - range.start);
+    }
+    return out;
   }
 
   private segmentOffset(address: number) {
@@ -1802,63 +1915,11 @@ export class PlayerModelGraphCompactor {
     throw new Error(`Unterminated player display list at 0x${address.toString(16)}`);
   }
 
-  private textureByteLength(command: number, end: number) {
-    const setImage = bufReadU32BE(this.source, command);
-    const sizeCode = (setImage >>> 19) & 3;
-    const bpp = [4, 8, 16, 32][sizeCode];
-
-    const scanEnd = Math.min(end, command + 0x80);
-    for (let offset = command + 8; offset + 8 <= scanEnd; offset += 8) {
-      const op = this.source[offset];
-
-      if (op === 0xfd) {
-        break;
-      }
-
-      if (op === 0xf3) {
-        const load = bufReadU32BE(this.source, offset + 4);
-        const lrs = (load >>> 12) & 0xfff;
-        return Math.max(Math.ceil(((lrs + 1) * bpp) / 8), 8);
-      }
-    }
-    if (command + 0x38 <= end) {
-      const renderTile = bufReadU32BE(this.source, command + 0x28);
-      const renderSizeCode = (renderTile >>> 19) & 3;
-      const renderBpp = [4, 8, 16, 32][renderSizeCode];
-      const dimensions = bufReadU32BE(this.source, command + 0x34);
-      const width = (((dimensions >>> 12) & 0xfff) / 4) + 1;
-      const height = ((dimensions & 0xfff) / 4) + 1;
-      return Math.max(Math.ceil((width * height * renderBpp) / 8), 8);
-    }
-
-    throw new Error(`Unable to determine texture size at 0x${command.toString(16)}`);
-  }
-
-  private paletteCount(command: number, end: number) {
-    const scanEnd = Math.min(end, command + 0x80);
-    for (let offset = command + 8; offset + 8 <= scanEnd; offset += 8) {
-      const op = this.source[offset];
-
-      if (op === 0xfd) {
-        break;
-      }
-
-      if (op === 0xf0) {
-        return ((bufReadU32BE(this.source, offset + 4) >>> 14) & 0x3ff) + 1;
-      }
-    }
-
-    if (command + 0x28 <= end) {
-      return ((bufReadU32BE(this.source, command + 0x24) & 0xffffff) >> 14) + 1;
-    }
-
-    throw new Error(`Unable to determine palette size at 0x${command.toString(16)}`);
-  }
-
   private tryParseCi8Pair(
-      listOffset: number,
-      command: number,
-      end: number,
+    listOffset: number,
+    command: number,
+    end: number,
+    textureByteLength: number,
   ): Ci8Pair | null {
     const prefix = [0xfd, 0xf5, 0xe6, 0xf3, 0xe7, 0xf5];
     if (command + prefix.length * 8 > end) {
@@ -1906,12 +1967,12 @@ export class PlayerModelGraphCompactor {
     const paletteSize = (paletteWord >>> 19) & 3;
 
     if (
-        textureFormat !== G_IM_FMT_CI ||
-        textureLoadSize !== G_IM_SIZ_16B ||
-        renderFormat !== G_IM_FMT_CI ||
-        renderSize !== G_IM_SIZ_8B ||
-        paletteFormat !== G_IM_FMT_RGBA ||
-        paletteSize !== G_IM_SIZ_16B
+      textureFormat !== G_IM_FMT_CI ||
+      textureLoadSize !== G_IM_SIZ_16B ||
+      renderFormat !== G_IM_FMT_CI ||
+      renderSize !== G_IM_SIZ_8B ||
+      paletteFormat !== G_IM_FMT_RGBA ||
+      paletteSize !== G_IM_SIZ_16B
     ) {
       return null;
     }
@@ -1923,12 +1984,10 @@ export class PlayerModelGraphCompactor {
     }
 
     const paletteCount =
-        ((bufReadU32BE(this.source, loadTlutCommand + 4) >>> 14) & 0x3ff) + 1;
+      ((bufReadU32BE(this.source, loadTlutCommand + 4) >>> 14) & 0x3ff) + 1;
     if (paletteCount !== 256) {
       return null;
     }
-
-    const textureByteLength = this.textureByteLength(textureCommand, end);
 
     let width: number;
     let height: number;
@@ -1954,11 +2013,11 @@ export class PlayerModelGraphCompactor {
     }
 
     if (
-        width <= 0 ||
-        height <= 0 ||
-        !Number.isInteger(width) ||
-        !Number.isInteger(height) ||
-        width * height > textureByteLength
+      width <= 0 ||
+      height <= 0 ||
+      !Number.isInteger(width) ||
+      !Number.isInteger(height) ||
+      width * height > textureByteLength
     ) {
       return null;
     }
@@ -1981,9 +2040,10 @@ export class PlayerModelGraphCompactor {
   }
 
   private tryParseStandardTexturePair(
-      listOffset: number,
-      command: number,
-      end: number,
+    listOffset: number,
+    command: number,
+    end: number,
+    textureByteLength: number,
   ): StandardTexturePair | null {
     const prefix = [0xfd, 0xf5, 0xe6, 0xf3, 0xe7, 0xf5];
     if (command + prefix.length * 8 > end) {
@@ -2000,7 +2060,6 @@ export class PlayerModelGraphCompactor {
       return null;
     }
 
-    const textureByteLength = this.textureByteLength(command, end);
     const renderTileCommand = command + 5 * 8;
     const renderTileWord = bufReadU32BE(this.source, renderTileCommand);
     const renderSize = (renderTileWord >>> 19) & 3;
@@ -2060,9 +2119,10 @@ export class PlayerModelGraphCompactor {
   }
 
   private tryParseDirectTexturePair(
-      listOffset: number,
-      command: number,
-      end: number,
+    listOffset: number,
+    command: number,
+    end: number,
+    textureByteLength: number,
   ): DirectTexturePair | null {
     const prefix = [0xfd, 0xf5, 0xe6, 0xf3, 0xe7, 0xf5];
     if (command + prefix.length * 8 > end) {
@@ -2104,7 +2164,6 @@ export class PlayerModelGraphCompactor {
       return null;
     }
 
-    const textureByteLength = this.textureByteLength(textureCommand, end);
     const sourceBpp = [4, 8, 16, 32][sourceSize];
 
     let width: number;
@@ -2170,19 +2229,19 @@ export class PlayerModelGraphCompactor {
 
     const oldLoad = bufReadU32BE(this.source, pair.loadBlockCommand + 4);
     bufWriteU32BE(
-        this.source,
-        pair.loadBlockCommand + 4,
-        (oldLoad & 0xff000000) | ((newLrs & 0xfff) << 12) | (newDxt & 0xfff),
+      this.source,
+      pair.loadBlockCommand + 4,
+      (oldLoad & 0xff000000) | ((newLrs & 0xfff) << 12) | (newDxt & 0xfff),
     );
 
     const oldRender0 = bufReadU32BE(this.source, pair.renderTileCommand);
     const line = Math.max(1, Math.ceil((pair.width * targetBpp) / 64)) & 0x1ff;
     bufWriteU32BE(
-        this.source,
-        pair.renderTileCommand,
-        (oldRender0 & ~((3 << 19) | (0x1ff << 9))) |
-        ((pair.targetSize & 3) << 19) |
-        (line << 9),
+      this.source,
+      pair.renderTileCommand,
+      (oldRender0 & ~((3 << 19) | (0x1ff << 9))) |
+      ((pair.targetSize & 3) << 19) |
+      (line << 9),
     );
   }
 
@@ -2251,10 +2310,10 @@ export class PlayerModelGraphCompactor {
   }
 
   private visitDisplayList(
-      address: number,
-      preserveCi8: boolean,
-      preserveTextureDimensions: boolean,
-      preserveGeometry: boolean,
+    address: number,
+    preserveCi8: boolean,
+    preserveTextureDimensions: boolean,
+    preserveGeometry: boolean,
   ) {
     if (!this.isLocalAddress(address)) {
       return;
@@ -2335,41 +2394,36 @@ export class PlayerModelGraphCompactor {
         throw new Error(`Truncated texture command at 0x${command.toString(16)}`);
       }
 
-      const nextOp = this.source[command + 8];
-      if (nextOp === 0xf5) {
+      const image = modelImageLoad(this.source, command, end);
+      if (!image.palette) {
         this.textureReferences.push({
           listOffset: offset,
           commandOffset: command,
           address: target,
-          byteLength: this.textureByteLength(command, end),
+          byteLength: image.byteLength,
         });
 
-        const pair = this.tryParseCi8Pair(offset, command, end);
+        const pair = this.tryParseCi8Pair(offset, command, end, image.byteLength);
         if (pair !== null) {
           this.ci8Pairs.push(pair);
         }
 
-        const directPair = this.tryParseDirectTexturePair(offset, command, end);
+        const directPair = this.tryParseDirectTexturePair(offset, command, end, image.byteLength);
         if (directPair !== null) {
           this.directTexturePairs.push(directPair);
         }
 
-        const standardPair = this.tryParseStandardTexturePair(offset, command, end);
+        const standardPair = this.tryParseStandardTexturePair(offset, command, end, image.byteLength);
         if (standardPair !== null) {
           this.standardTexturePairs.push(standardPair);
         }
-      } else if (nextOp === 0xe8) {
+      } else {
         this.paletteReferences.push({
           listOffset: offset,
           commandOffset: command,
           address: target,
-          count: this.paletteCount(command, end),
+          count: image.byteLength / 2,
         });
-      } else {
-        throw new Error(
-            `Unsupported segment-06 texture reference at 0x${command.toString(16)} ` +
-            `(next opcode 0x${nextOp.toString(16)})`,
-        );
       }
     }
 
@@ -2389,10 +2443,10 @@ export class PlayerModelGraphCompactor {
 
   private encodeColor(r: number, g: number, b: number, a: number) {
     return (
-        (clamp(Math.round(r), 0, 31) << 11) |
-        (clamp(Math.round(g), 0, 31) << 6) |
-        (clamp(Math.round(b), 0, 31) << 1) |
-        (a ? 1 : 0)
+      (clamp(Math.round(r), 0, 31) << 11) |
+      (clamp(Math.round(g), 0, 31) << 6) |
+      (clamp(Math.round(b), 0, 31) << 1) |
+      (a ? 1 : 0)
     );
   }
 
@@ -2433,16 +2487,16 @@ export class PlayerModelGraphCompactor {
     }
 
     return this.encodeColor(
-        r / total,
-        g / total,
-        b / total,
-        alphaWeight * 2 >= total ? 1 : 0,
+      r / total,
+      g / total,
+      b / total,
+      alphaWeight * 2 >= total ? 1 : 0,
     );
   }
 
   private makePalette(histogram: Map<number, number>) {
     const colors = [...histogram.entries()].map(([value, weight]) =>
-        this.decodeColor(value, weight),
+      this.decodeColor(value, weight),
     );
 
     if (colors.length === 0) {
@@ -2451,8 +2505,8 @@ export class PlayerModelGraphCompactor {
 
     if (colors.length <= 16) {
       const palette = colors
-          .sort((a, b) => b.weight - a.weight || a.value - b.value)
-          .map((color) => color.value);
+        .sort((a, b) => b.weight - a.weight || a.value - b.value)
+        .map((color) => color.value);
       while (palette.length < 16) {
         palette.push(palette[0]);
       }
@@ -2582,28 +2636,28 @@ export class PlayerModelGraphCompactor {
 
     const oldLoad = bufReadU32BE(this.source, pair.loadBlockCommand + 4);
     const newLoad =
-        (oldLoad & 0xff000000) |
-        ((newLrs & 0xfff) << 12) |
-        (newDxt & 0xfff);
+      (oldLoad & 0xff000000) |
+      ((newLrs & 0xfff) << 12) |
+      (newDxt & 0xfff);
     bufWriteU32BE(this.source, pair.loadBlockCommand + 4, newLoad);
     const oldRender0 = bufReadU32BE(this.source, pair.renderTileCommand);
     const ci4Line = (((pair.width >>> 1) + 7) >>> 3) & 0x1ff;
     const newRender0 =
-        (oldRender0 & ~((3 << 19) | (0x1ff << 9))) |
-        (G_IM_SIZ_4B << 19) |
-        (ci4Line << 9);
+      (oldRender0 & ~((3 << 19) | (0x1ff << 9))) |
+      (G_IM_SIZ_4B << 19) |
+      (ci4Line << 9);
     bufWriteU32BE(this.source, pair.renderTileCommand, newRender0);
     const oldRender1 = bufReadU32BE(this.source, pair.renderTileCommand + 4);
     bufWriteU32BE(
-        this.source,
-        pair.renderTileCommand + 4,
-        oldRender1 & ~(0xf << 20),
+      this.source,
+      pair.renderTileCommand + 4,
+      oldRender1 & ~(0xf << 20),
     );
     const oldPaletteTile0 = bufReadU32BE(this.source, pair.paletteTileCommand);
     bufWriteU32BE(
-        this.source,
-        pair.paletteTileCommand,
-        (oldPaletteTile0 & ~0x1ff) | 0x100,
+      this.source,
+      pair.paletteTileCommand,
+      (oldPaletteTile0 & ~0x1ff) | 0x100,
     );
 
     const oldTlut = bufReadU32BE(this.source, pair.loadTlutCommand + 4);
@@ -2626,12 +2680,12 @@ export class PlayerModelGraphCompactor {
   }
 
   private downsampleNearest(
-      address: number,
-      format: number,
-      size: number,
-      width: number,
-      height: number,
-      levels: number,
+    address: number,
+    format: number,
+    size: number,
+    width: number,
+    height: number,
+    levels: number,
   ) {
     const factor = 1 << levels;
     const newWidth = width / factor;
@@ -2664,7 +2718,6 @@ export class PlayerModelGraphCompactor {
           output[dstPixel * 2] = input[srcPixel * 2];
           output[dstPixel * 2 + 1] = input[srcPixel * 2 + 1];
         } else {
-          /* RGBA32 and other 32-bit player textures are left untouched. */
           return null;
         }
       }
@@ -2679,7 +2732,6 @@ export class PlayerModelGraphCompactor {
     const maskS = (word >>> 4) & 0x0f;
     const shiftS = word & 0x0f;
 
-    /* Values above 10 are the special left-shift encoding. Don't guess. */
     if (shiftS > 10 - levels || shiftT > 10 - levels) {
       return null;
     }
@@ -2690,39 +2742,39 @@ export class PlayerModelGraphCompactor {
     const newShiftS = shiftS + levels;
 
     return (
-        (word & ~((0x0f << 14) | (0x0f << 10) | (0x0f << 4) | 0x0f)) |
-        (newMaskT << 14) |
-        (newShiftT << 10) |
-        (newMaskS << 4) |
-        newShiftS
+      (word & ~((0x0f << 14) | (0x0f << 10) | (0x0f << 4) | 0x0f)) |
+      (newMaskT << 14) |
+      (newShiftT << 10) |
+      (newMaskS << 4) |
+      newShiftS
     ) >>> 0;
   }
 
   private rewriteDownsampledPair(
-      pair: StandardTexturePair,
-      width: number,
-      height: number,
-      byteLength: number,
-      size: number,
-      levels: number,
+    pair: StandardTexturePair,
+    width: number,
+    height: number,
+    byteLength: number,
+    size: number,
+    levels: number,
   ) {
     const bpp = [4, 8, 16, 32][size];
     const loadUnits16 = Math.max(1, Math.ceil(byteLength / 2));
     const oldLoad = bufReadU32BE(this.source, pair.loadBlockCommand + 4);
     bufWriteU32BE(
-        this.source,
-        pair.loadBlockCommand + 4,
-        (oldLoad & 0xff000000) |
-        (((loadUnits16 - 1) & 0xfff) << 12) |
-        (this.calcDxt(width, bpp) & 0xfff),
+      this.source,
+      pair.loadBlockCommand + 4,
+      (oldLoad & 0xff000000) |
+      (((loadUnits16 - 1) & 0xfff) << 12) |
+      (this.calcDxt(width, bpp) & 0xfff),
     );
 
     const oldRender0 = bufReadU32BE(this.source, pair.renderTileCommand);
     const line = Math.max(1, Math.ceil((width * bpp) / 64)) & 0x1ff;
     bufWriteU32BE(
-        this.source,
-        pair.renderTileCommand,
-        (oldRender0 & ~(0x1ff << 9)) | (line << 9),
+      this.source,
+      pair.renderTileCommand,
+      (oldRender0 & ~(0x1ff << 9)) | (line << 9),
     );
 
     const oldRender1 = bufReadU32BE(this.source, pair.renderTileCommand + 4);
@@ -2737,16 +2789,16 @@ export class PlayerModelGraphCompactor {
       const rawWidth = ((width - 1) << 2) & 0xfff;
       const rawHeight = ((height - 1) << 2) & 0xfff;
       bufWriteU32BE(
-          this.source,
-          pair.tileSizeCommand + 4,
-          (oldSize1 & 0xff000000) | (rawWidth << 12) | rawHeight,
+        this.source,
+        pair.tileSizeCommand + 4,
+        (oldSize1 & 0xff000000) | (rawWidth << 12) | rawHeight,
       );
     }
     return true;
   }
 
   private readS16BE(offset: number) {
-    const value = readU16BE(this.source, offset);
+    const value = bufReadU16BE(this.source, offset);
     return (value & 0x8000) !== 0 ? value - 0x10000 : value;
   }
 
@@ -2760,18 +2812,6 @@ export class PlayerModelGraphCompactor {
     ) >>> 0;
   }
 
-  /**
-   * Emergency lossy geometry compaction for leaf display lists.
-   *
-   * N64 vertices are fixed at 16 bytes, so texture pressure cannot reclaim
-   * geometry RAM. This pass merges nearby vertices inside each G_VTX load,
-   * keeps one original vertex as the representative, and rewrites TRI1/TRI2
-   * cache indices to that representative. G_VTX starts are not moved, only
-   * counts shrink, so later cache-overwrite behavior remains conservative.
-   *
-   * Lists that call another display list, use unusual vertex-dependent GBI,
-   * share/overlap a vertex block, or are explicitly protected are left alone.
-   */
   private finalizeGeometry() {
     if (this.geometryFinalized) {
       return;
@@ -2793,7 +2833,6 @@ export class PlayerModelGraphCompactor {
       refsByList.set(ref.listOffset, list);
     }
 
-    /* Mutating a shared vertex source would affect another load. */
     const unsafeRefs = new Set<VertexReference>();
     for (let i = 0; i < this.vertexReferences.length; ++i) {
       const a = this.vertexReferences[i];
@@ -2824,7 +2863,6 @@ export class PlayerModelGraphCompactor {
       let unsupported = false;
       for (let command = listOffset; command < listOffset + listSize; command += 8) {
         const op = this.source[command];
-        /* MODIFYVTX/CULLDL/BRANCH_Z/QUAD/LINE3D make cache remapping risky. */
         if (op === 0x02 || op === 0x03 || op === 0x04 || op === 0x07 || op === 0x08 || op === 0xb1 || op === 0xbf) {
           unsupported = true;
           break;
@@ -2875,7 +2913,6 @@ export class PlayerModelGraphCompactor {
         continue;
       }
 
-      /* Build triangle patches from the ORIGINAL cache ownership. */
       const cache: Array<{ ref: VertexReference; sourceIndex: number } | null> = new Array(32).fill(null);
       const trianglePatches: Array<{ offset: number; value: number }> = [];
       let valid = true;
@@ -2942,8 +2979,8 @@ export class PlayerModelGraphCompactor {
             break;
           }
           trianglePatches.push(
-              { offset: command, value: this.rewriteTriangleWord(word0, first.map(remapIndex)) },
-              { offset: command + 4, value: this.rewriteTriangleWord(word1, second.map(remapIndex)) },
+            { offset: command, value: this.rewriteTriangleWord(word0, first.map(remapIndex)) },
+            { offset: command + 4, value: this.rewriteTriangleWord(word1, second.map(remapIndex)) },
           );
         }
       }
@@ -2972,9 +3009,9 @@ export class PlayerModelGraphCompactor {
         const fieldMask = ((0xff << 12) | (0x7f << 1)) >>> 0;
         const vend = ref.v0 + newCount;
         bufWriteU32BE(
-            this.source,
-            ref.commandOffset,
-            ((word & ~fieldMask) | ((newCount & 0xff) << 12) | ((vend & 0x7f) << 1)) >>> 0,
+          this.source,
+          ref.commandOffset,
+          ((word & ~fieldMask) | ((newCount & 0xff) << 12) | ((vend & 0x7f) << 1)) >>> 0,
         );
 
         this.vertexBytesSaved += (oldCount - newCount) * 16;
@@ -3047,8 +3084,8 @@ export class PlayerModelGraphCompactor {
         }
 
         const mayConvertSmallProtected =
-            this.options.allowProtectedCi4UpToBytes > 0 &&
-            pair.textureByteLength <= this.options.allowProtectedCi4UpToBytes;
+          this.options.allowProtectedCi4UpToBytes > 0 &&
+          pair.textureByteLength <= this.options.allowProtectedCi4UpToBytes;
 
         if (!mayConvertSmallProtected) {
           protectedTextures.add(pair.textureAddress);
@@ -3061,12 +3098,12 @@ export class PlayerModelGraphCompactor {
         const textureOffset = this.segmentOffset(pair.textureAddress);
         const paletteOffset = this.segmentOffset(pair.paletteAddress);
         if (
-            textureOffset < this.preserveBefore ||
-            paletteOffset < this.preserveBefore ||
-            unsafeTextures.has(pair.textureAddress) ||
-            unsafePalettes.has(pair.paletteAddress) ||
-            protectedTextures.has(pair.textureAddress) ||
-            protectedPalettes.has(pair.paletteAddress)
+          textureOffset < this.preserveBefore ||
+          paletteOffset < this.preserveBefore ||
+          unsafeTextures.has(pair.textureAddress) ||
+          unsafePalettes.has(pair.paletteAddress) ||
+          protectedTextures.has(pair.textureAddress) ||
+          protectedPalettes.has(pair.paletteAddress)
         ) {
           continue;
         }
@@ -3083,10 +3120,10 @@ export class PlayerModelGraphCompactor {
         for (const pair of pairs) {
           const previous = textures.get(pair.textureAddress);
           if (
-              previous &&
-              (previous.width !== pair.width ||
-                  previous.height !== pair.height ||
-                  previous.textureByteLength !== pair.textureByteLength)
+            previous &&
+            (previous.width !== pair.width ||
+              previous.height !== pair.height ||
+              previous.textureByteLength !== pair.textureByteLength)
           ) {
             compatible = false;
             break;
@@ -3105,7 +3142,7 @@ export class PlayerModelGraphCompactor {
 
         const sourcePalette = new Array<number>(256);
         for (let i = 0; i < 256; ++i) {
-          sourcePalette[i] = readU16BE(this.source, paletteOffset + i * 2);
+          sourcePalette[i] = bufReadU16BE(this.source, paletteOffset + i * 2);
         }
 
         const histogram = new Map<number, number>();
@@ -3147,7 +3184,7 @@ export class PlayerModelGraphCompactor {
         }
 
         for (let i = 0; i < 16; ++i) {
-          writeU16BE(this.source, paletteOffset + i * 2, newPalette[i]);
+          bufWriteU16BE(this.source, paletteOffset + i * 2, newPalette[i]);
         }
         paletteSizes.set(paletteAddress, 0x20);
         this.textureBytesSaved += 0x1e0;
@@ -3161,9 +3198,9 @@ export class PlayerModelGraphCompactor {
           for (let pixel = 0; pixel < pixelCount; pixel += 2) {
             const hi = remap[this.source[textureOffset + pixel]] & 0x0f;
             const lo =
-                pixel + 1 < pixelCount
-                    ? remap[this.source[textureOffset + pixel + 1]] & 0x0f
-                    : 0;
+              pixel + 1 < pixelCount
+                ? remap[this.source[textureOffset + pixel + 1]] & 0x0f
+                : 0;
             packed[pixel >>> 1] = (hi << 4) | lo;
           }
 
@@ -3209,24 +3246,20 @@ export class PlayerModelGraphCompactor {
         if (this.segmentOffset(address) < this.preserveBefore) {
           continue;
         }
-        /* A protected root is expected to remain visually exact. CI8 and
-         * downsampling already honor root protection; do the same for IA/I
-         * reductions so imported equipment cannot be altered by a pressure
-         * pass. */
         if (this.textureReferences.some(ref =>
-            ref.address === address &&
-            (this.protectedLists.has(ref.listOffset) ||
-             this.dimensionProtectedLists.has(ref.listOffset)))) {
+          ref.address === address &&
+          (this.protectedLists.has(ref.listOffset) ||
+            this.dimensionProtectedLists.has(ref.listOffset)))) {
           continue;
         }
         const first = pairs[0];
         if (!pairs.every(pair =>
-            pair.format === first.format &&
-            pair.sourceSize === first.sourceSize &&
-            pair.targetSize === first.targetSize &&
-            pair.width === first.width &&
-            pair.height === first.height &&
-            pair.textureByteLength === first.textureByteLength
+          pair.format === first.format &&
+          pair.sourceSize === first.sourceSize &&
+          pair.targetSize === first.targetSize &&
+          pair.width === first.width &&
+          pair.height === first.height &&
+          pair.textureByteLength === first.textureByteLength
         )) {
           continue;
         }
@@ -3290,7 +3323,7 @@ export class PlayerModelGraphCompactor {
           continue;
         }
         if (this.textureReferences.some(ref =>
-            ref.address === address && this.dimensionProtectedLists.has(ref.listOffset))) {
+          ref.address === address && this.dimensionProtectedLists.has(ref.listOffset))) {
           continue;
         }
 
@@ -3322,30 +3355,29 @@ export class PlayerModelGraphCompactor {
 
         const factor = 1 << this.options.downsampleTextureLevels;
         if (
-            first.width % factor !== 0 || first.height % factor !== 0 ||
-            first.width / factor < this.options.downsampleMinDimension ||
-            first.height / factor < this.options.downsampleMinDimension
+          first.width % factor !== 0 || first.height % factor !== 0 ||
+          first.width / factor < this.options.downsampleMinDimension ||
+          first.height / factor < this.options.downsampleMinDimension
         ) {
           continue;
         }
 
-        /* Verify all tile shifts can be compensated before mutating the texture. */
         if (pairs.some(pair =>
-            this.shiftedTileWord(
-                bufReadU32BE(this.source, pair.renderTileCommand + 4),
-                this.options.downsampleTextureLevels,
-            ) === null
+          this.shiftedTileWord(
+            bufReadU32BE(this.source, pair.renderTileCommand + 4),
+            this.options.downsampleTextureLevels,
+          ) === null
         )) {
           continue;
         }
 
         const reduced = this.downsampleNearest(
-            address,
-            format,
-            size,
-            first.width,
-            first.height,
-            this.options.downsampleTextureLevels,
+          address,
+          format,
+          size,
+          first.width,
+          first.height,
+          this.options.downsampleTextureLevels,
         );
         if (!reduced || reduced.data.length >= currentBytes) {
           continue;
@@ -3364,8 +3396,8 @@ export class PlayerModelGraphCompactor {
       let selectedSavings = 0;
       for (const candidate of candidates) {
         if (
-            this.options.downsampleTargetBytesToSave > 0 &&
-            selectedSavings >= this.options.downsampleTargetBytesToSave
+          this.options.downsampleTargetBytesToSave > 0 &&
+          selectedSavings >= this.options.downsampleTargetBytesToSave
         ) {
           break;
         }
@@ -3376,12 +3408,12 @@ export class PlayerModelGraphCompactor {
         textureSizes.set(address, reduced.data.length);
         for (const pair of pairs) {
           this.rewriteDownsampledPair(
-              pair,
-              reduced.newWidth,
-              reduced.newHeight,
-              reduced.data.length,
-              size,
-              this.options.downsampleTextureLevels,
+            pair,
+            reduced.newWidth,
+            reduced.newHeight,
+            reduced.data.length,
+            size,
+            this.options.downsampleTextureLevels,
           );
         }
         this.downsampledTextureCount++;
@@ -3391,16 +3423,16 @@ export class PlayerModelGraphCompactor {
     }
     for (const ref of this.textureReferences) {
       this.addRange(
-          ref.address,
-          textureSizes.get(ref.address) ?? ref.byteLength,
-          'texture',
+        ref.address,
+        textureSizes.get(ref.address) ?? ref.byteLength,
+        'texture',
       );
     }
     for (const ref of this.paletteReferences) {
       this.addRange(
-          ref.address,
-          paletteSizes.get(ref.address) ?? ref.count * 2,
-          'palette',
+        ref.address,
+        paletteSizes.get(ref.address) ?? ref.count * 2,
+        'palette',
       );
     }
   }
@@ -3498,16 +3530,16 @@ export class PlayerModelGraphCompactor {
 
   private mergeRanges(ranges: ByteRange[], mergeAdjacent = true) {
     const sorted = ranges
-        .filter((range) => range.end > range.start)
-        .sort((a, b) => a.start - b.start || a.end - b.end);
+      .filter((range) => range.end > range.start)
+      .sort((a, b) => a.start - b.start || a.end - b.end);
 
     const merged: ByteRange[] = [];
     for (const range of sorted) {
       const last = merged[merged.length - 1];
 
       const separated = mergeAdjacent
-          ? range.start > (last?.end ?? -1)
-          : range.start >= (last?.end ?? -1);
+        ? range.start > (last?.end ?? -1)
+        : range.start >= (last?.end ?? -1);
 
       if (!last || separated) {
         merged.push({ ...range });
@@ -3519,8 +3551,8 @@ export class PlayerModelGraphCompactor {
   }
 
   private clippedPreservedOccupancy(
-      aliases: AliasRange[],
-      outBase: number,
+    aliases: AliasRange[],
+    outBase: number,
   ) {
     const aliasedKeys = new Set(aliases.map((alias) => this.rangeKey(alias)));
 
@@ -3589,7 +3621,7 @@ export class PlayerModelGraphCompactor {
     for (const alias of aliases) {
       const previous = aliasByExactStart.get(alias.start);
       if (!previous ||
-          (previous.end - previous.start) <= (alias.end - alias.start)) {
+        (previous.end - previous.start) <= (alias.end - alias.start)) {
         aliasByExactStart.set(alias.start, alias);
       }
       if (alias.kind === 'list') {
@@ -3602,17 +3634,17 @@ export class PlayerModelGraphCompactor {
     }
 
     const activeRanges = this.ranges.filter(
-        (range) => !aliasedKeys.has(this.rangeKey(range)),
+      (range) => !aliasedKeys.has(this.rangeKey(range)),
     );
 
     const movable = this.mergeRanges(
-        activeRanges
-            .filter((range) => range.end > this.preserveBefore)
-            .map((range) => ({
-              start: Math.max(range.start, this.preserveBefore),
-              end: range.end,
-            })),
-        !this.options.packIntoPreservedHoles,
+      activeRanges
+        .filter((range) => range.end > this.preserveBefore)
+        .map((range) => ({
+          start: Math.max(range.start, this.preserveBefore),
+          end: range.end,
+        })),
+      !this.options.packIntoPreservedHoles,
     );
 
     const placements = new Map<number, number>();
@@ -3670,12 +3702,12 @@ export class PlayerModelGraphCompactor {
     const data = new Uint8Array(Math.max(0, cursor - outBase));
     const fixedDataPatches: PlayerModelDataPatch[] = [];
     for (const range of this.mergeRanges(
-        activeRanges
-            .filter((range) => range.start < outBase && range.end > 0)
-            .map((range) => ({
-              start: Math.max(0, range.start),
-              end: Math.min(outBase, range.end),
-            })),
+      activeRanges
+        .filter((range) => range.start < outBase && range.end > 0)
+        .map((range) => ({
+          start: Math.max(0, range.start),
+          end: Math.min(outBase, range.end),
+        })),
     )) {
       fixedDataPatches.push({
         offset: range.start,
@@ -3725,7 +3757,7 @@ export class PlayerModelGraphCompactor {
       }
 
       throw new Error(
-          `Reachable player-model data at 0x${inputOffset.toString(16)} was not packed`,
+        `Reachable player-model data at 0x${inputOffset.toString(16)} was not packed`,
       );
     };
 

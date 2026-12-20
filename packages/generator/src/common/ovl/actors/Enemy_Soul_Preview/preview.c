@@ -14,13 +14,15 @@
 #define PreviewFree ((void (*)(void*))0x80102ce0)
 #define PreviewToMtx ((Mtx* (*)(Mtx*))0x80181a18)
 #endif
-typedef struct PreviewMesh {
+typedef struct PreviewMesh
+{
     struct PreviewMesh* next;
-    u32 vrom, size, refs, pinnedUntil;
-    u32 padding[3];
+    u32 vrom, refs, pinnedUntil;
     u8 data[];
 } PreviewMesh;
-typedef struct Preview {
+_Static_assert(__builtin_offsetof(PreviewMesh, data) == 16, "preview mesh data must stay DMA and RSP aligned");
+typedef struct Preview
+{
     struct Preview* next;
     PreviewMesh* mesh;
     Vec3f position;
@@ -29,7 +31,8 @@ typedef struct Preview {
     s8 room;
     u8 sourceGame, soulGame;
 } Preview;
-typedef struct {
+typedef struct
+{
     u16 game, id;
     u32 vrom, size;
 } PreviewEntry;
@@ -115,7 +118,6 @@ static PreviewMesh* previewMesh(const PreviewEntry* entry)
         return NULL;
     }
     mesh->vrom = entry->vrom;
-    mesh->size = entry->size;
     mesh->refs = 0;
     mesh->pinnedUntil = 0;
     mesh->next = sMeshes;
@@ -160,7 +162,8 @@ static int previewRecord(EnemySoulPreviewRequest* request)
     if (sCount >= 255)
         return 0;
     PreviewEntry entry;
-    if (!previewEntry(game, id, &entry))
+    s16 modelId = id == ACTOR_ENEMY_BOSS_REMAINS && params < 4 ? id | (params << 10) : id;
+    if (!previewEntry(game, modelId, &entry))
         return 0;
     Preview* p = comboEnemyArenaAlloc(sizeof(*p));
     if (!p)
@@ -212,6 +215,8 @@ static void previewReset(void)
 
 static void previewDraw(PlayState* play)
 {
+    static const Lights1 lights = gdSPDefLights1(145, 145, 145, 95, 95, 95, 40, 65, 94);
+
     if (!Config_Flag(CFG_SOULS_ENEMY_LENS))
         return;
 #if defined(GAME_OOT)
@@ -294,9 +299,10 @@ static void previewDraw(PlayState* play)
         }
         Gfx_SetupDL25_Xlu(play->state.gfxCtx);
         gDPPipeSync(POLY_XLU_DISP++);
+        gSPSetLights1(POLY_XLU_DISP++, lights);
         gSPClearGeometryMode(POLY_XLU_DISP++, G_FOG);
-        gDPSetCycleType(POLY_XLU_DISP++, G_CYC_2CYCLE);
-        gDPSetRenderMode(POLY_XLU_DISP++, G_RM_PASS, G_RM_AA_ZB_XLU_SURF2);
+        gDPSetRenderMode(POLY_XLU_DISP++, G_RM_PASS, G_RM_AA_ZB_XLU_SURF2 | Z_UPD);
+        gDPSetAlphaCompare(POLY_XLU_DISP++, G_AC_THRESHOLD);
         gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, 255, 255, 255, 255);
         gDPSetEnvColor(POLY_XLU_DISP++, 255, 255, 255, 220);
         gDPSetCombineLERP(POLY_XLU_DISP++, TEXEL0, 0, SHADE, 0, 0, 0, 0, TEXEL0, 0, 0, 0, COMBINED, COMBINED, 0,
@@ -313,7 +319,7 @@ static void previewDraw(PlayState* play)
     CLOSE_DISPS();
 }
 
-static int goldFloorAt(PlayState* play, Actor* actor, Vec3f* position, f32 height)
+static int goldSkulltulaFloorAt(PlayState* play, Actor* actor, Vec3f* position, f32 height)
 {
     Vec3f probe = *position;
     CollisionPoly* poly = NULL;
@@ -342,26 +348,24 @@ static int goldFloorAt(PlayState* play, Actor* actor, Vec3f* position, f32 heigh
         return 0;
     Vec3f feet = { position->x, y + 2.f, position->z };
     Vec3f head = { position->x, y + height + 80.f, position->z }, hit;
-    if (BgCheck_EntityLineTest1(&play->colCtx, &feet, &head, &hit, &poly, 1, 0, 1, 0, &bgId))
+    if (BgCheck_EntityLineTest1(&play->colCtx, &feet, &head, &hit, &poly, 1, 1, 1, 0, &bgId))
         return 0;
     position->y = y + height;
     return 1;
 }
 
-static int goldFloor(PlayState* play, Actor* actor, Vec3f* position, f32 height, u16 maxRadius, int grounded)
+static int goldSkulltulaFloor(PlayState* play, Actor* actor, Vec3f* position, f32 height, u16 maxRadius, int grounded)
 {
     Vec3f origin = *position;
     f32 searchY = origin.y;
     if (grounded)
     {
-        /* An authored hanging actor can sit exactly on the ceiling. Start
-         * below that surface, without lowering already-grounded entries. */
         Vec3f below = { origin.x, origin.y - 16.f, origin.z };
         Vec3f above = { origin.x, origin.y + 2.f, origin.z }, hit;
         CollisionPoly* ceiling;
         s32 bgId;
         if (BgCheck_EntityLineTest1(&play->colCtx, &below, &above, &hit, &ceiling, 0, 0, 1, 0, &bgId))
-            searchY -= 16.f;
+            searchY = hit.y - 4.f;
     }
     for (int radius = 0; radius <= maxRadius; radius += maxRadius <= 150 ? 5 : 64)
     {
@@ -371,7 +375,7 @@ static int goldFloor(PlayState* play, Actor* actor, Vec3f* position, f32 height,
             Vec3f candidate = { origin.x + radius * Math_SinS(yaw), searchY, origin.z + radius * Math_CosS(yaw) };
             if (grounded)
                 candidate.y -= 78.f;
-            if (!goldFloorAt(play, actor, &candidate, height))
+            if (!goldSkulltulaFloorAt(play, actor, &candidate, height))
                 continue;
             if (grounded)
             {
@@ -405,7 +409,7 @@ static int goldFloor(PlayState* play, Actor* actor, Vec3f* position, f32 height,
             CollisionPoly* wall;
             s32 bgId;
             if (grounded && radius && (BgCheck_EntityLineTest1(&play->colCtx, &from, &to, &hit, &wall, 1, 0, 0, 0, &bgId) ||
-                BgCheck_EntityLineTest1(&play->colCtx, &to, &feet, &hit, &wall, 1, 0, 1, 0, &bgId)))
+                BgCheck_EntityLineTest1(&play->colCtx, &to, &feet, &hit, &wall, 1, 1, 1, 0, &bgId)))
                 continue;
 
             for (int side = 0; side < 8; ++side)
@@ -424,7 +428,7 @@ static int goldFloor(PlayState* play, Actor* actor, Vec3f* position, f32 height,
                         break;
                     }
                 }
-                if (!safe || !goldFloorAt(play, actor, &edge, height) || edge.y < candidate.y - 30.f ||
+                if (!safe || !goldSkulltulaFloorAt(play, actor, &edge, height) || edge.y < candidate.y - 30.f ||
                     edge.y > candidate.y + 30.f)
                 {
                     safe = 0;
@@ -442,7 +446,7 @@ static int goldFloor(PlayState* play, Actor* actor, Vec3f* position, f32 height,
     if (actor && (origin.x != actor->world.pos.x || origin.y != actor->world.pos.y || origin.z != actor->world.pos.z))
     {
         Vec3f fallback = actor->world.pos;
-        if (goldFloor(play, actor, &fallback, height, maxRadius, grounded))
+        if (goldSkulltulaFloor(play, actor, &fallback, height, maxRadius, grounded))
         {
             *position = fallback;
             return 1;
@@ -462,7 +466,7 @@ static int previewDispatch(int operation, EnemySoulPreviewRequest* request)
     else if (operation == 4)
         return previewBlocked(request);
     else
-        return goldFloor(request->play, request->actor, request->position, request->height, request->radius,
+        return goldSkulltulaFloor(request->play, request->actor, request->position, request->height, request->radius,
                          operation == 5);
     return 0;
 }

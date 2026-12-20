@@ -9,6 +9,7 @@ export type ItemSharedDef = {
 
 const SOULS_ENEMY: ItemSharedDef[] = [
   { shared: Items.SHARED_SOUL_ENEMY_GARAHNA, oot: Items.OOT_SOUL_ENEMY_GARAHNA, mm: Items.MM_SOUL_ENEMY_GARAHNA },
+  { shared: Items.SHARED_SOUL_ENEMY_SHABOM, oot: Items.OOT_SOUL_ENEMY_SHABOM, mm: Items.MM_SOUL_ENEMY_SHABOM },
   { shared: Items.SHARED_SOUL_ENEMY_MOTH, oot: Items.OOT_SOUL_ENEMY_MOTH, mm: Items.MM_SOUL_ENEMY_MOTH },
   { shared: Items.SHARED_SOUL_ENEMY_BAD_BAT, oot: Items.OOT_SOUL_ENEMY_BAD_BAT, mm: Items.MM_SOUL_ENEMY_BAD_BAT },
   { shared: Items.SHARED_SOUL_ENEMY_BIO_BABA, oot: Items.OOT_SOUL_ENEMY_BIO_BABA, mm: Items.MM_SOUL_ENEMY_BIO_BABA },
@@ -54,6 +55,10 @@ const SOULS_ENEMY: ItemSharedDef[] = [
   { shared: Items.SHARED_SOUL_ENEMY_TEKTITE,            oot: Items.OOT_SOUL_ENEMY_TEKTITE,            mm: Items.MM_SOUL_ENEMY_TEKTITE },
   { shared: Items.SHARED_SOUL_ENEMY_PEAHAT,             oot: Items.OOT_SOUL_ENEMY_PEAHAT,             mm: Items.MM_SOUL_ENEMY_PEAHAT },
   { shared: Items.SHARED_SOUL_ENEMY_DINOLFOS, oot: Items.OOT_SOUL_ENEMY_DINOLFOS, mm: Items.MM_SOUL_ENEMY_DINOLFOS },
+  { shared: Items.SHARED_SOUL_ENEMY_BOSS_REMAINS, oot: Items.OOT_SOUL_ENEMY_BOSS_REMAINS, mm: Items.MM_SOUL_ENEMY_BOSS_REMAINS },
+  { shared: Items.SHARED_SOUL_ENEMY_ODOLWA_BUG, oot: Items.OOT_SOUL_ENEMY_ODOLWA_BUG, mm: Items.MM_SOUL_ENEMY_ODOLWA_BUG },
+  { shared: Items.SHARED_SOUL_ENEMY_SWAMP_BIG_OCTO, oot: Items.OOT_SOUL_ENEMY_SWAMP_BIG_OCTO, mm: Items.MM_SOUL_ENEMY_SWAMP_BIG_OCTO },
+  { shared: Items.SHARED_SOUL_ENEMY_JABU_BIG_OCTO, oot: Items.OOT_SOUL_ENEMY_JABU_BIG_OCTO, mm: Items.MM_SOUL_ENEMY_JABU_BIG_OCTO },
   { shared: Items.SHARED_SOUL_ENEMY_ARWING, oot: Items.OOT_SOUL_ENEMY_ARWING, mm: Items.MM_SOUL_ENEMY_ARWING },
   { shared: Items.SHARED_SOUL_ENEMY_SKULLTULA,          oot: Items.OOT_SOUL_ENEMY_SKULLTULA,          mm: Items.MM_SOUL_ENEMY_SKULLTULA },
   { shared: Items.SHARED_SOUL_ENEMY_ARMOS,              oot: Items.OOT_SOUL_ENEMY_ARMOS,              mm: Items.MM_SOUL_ENEMY_ARMOS },

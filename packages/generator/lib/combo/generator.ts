@@ -10,7 +10,7 @@ import { pack } from './pack';
 import { buildPatchfiles } from './patch-build';
 import { Patchfile } from './patch-build/patchfile';
 import { makeAddresses } from './addresses';
-import { makeEnemySpoilerLog, makeSpoilerLog } from './spoiler';
+import { makeEnemySpoilerLog, makeEntranceSpoilerLog, makeSpoilerLog } from './spoiler';
 import { versusPatchMode } from './randomizer/custom-versus';
 import { loadPrankSkies } from './pranks';
 
@@ -133,7 +133,8 @@ export class Generator {
       const mmModelReserve = mmModelEnemyReserve(this.opts.cosmetics) && this.opts.settings.games !== 'oot'
         && (this.opts.settings.enemyShuffleMm || this.opts.settings.enemyShuffleMmMinibossOnly || this.opts.settings.enemyShuffleGoldSkulltulas)
         ? await measureMmModelGrowth(this.monitor, this.opts, roms, patchfile) : 0;
-      if (mmModelReserve) this.monitor.log(`Reserving ${mmModelReserve} bytes for MM player cosmetics during enemy placement`);
+      if (mmModelReserve)
+        this.monitor.log(`Reserving ${mmModelReserve} bytes for MM player cosmetics during enemy placement`);
       const logicResult = await logic(this.monitor, { ...this.opts, mmModelReserve });
       patchfile.setHash(logicResult.hash);
       patchfiles = await buildPatchfiles({
@@ -150,10 +151,13 @@ export class Generator {
       const hash = patchfiles[0].hash;
       const hashFileName = isDev ? undefined : hash;
 
-      /* Generate spoiler log */
+      /* Generate spoiler logs */
       if (this.opts.settings.generateSpoilerLog) {
         const log = makeSpoilerLog(logicResult, this.opts);
         files.push(makeFile({ name: 'Spoiler', hash: hashFileName, data: log, mime: 'text/plain', ext: 'txt' }));
+        const entranceLog = makeEntranceSpoilerLog(logicResult, this.opts);
+        if (entranceLog)
+          files.push(makeFile({ name: 'Entrance-Spoiler', hash: hashFileName, data: entranceLog, mime: 'text/plain', ext: 'txt' }));
         const enemyLog = makeEnemySpoilerLog(logicResult, this.opts);
         if (enemyLog)
           files.push(makeFile({ name: 'Enemy-Spoiler', hash: hashFileName, data: enemyLog, mime: 'text/plain', ext: 'txt' }));

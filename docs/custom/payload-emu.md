@@ -30,7 +30,7 @@ python3 -m venv /tmp/pe && /tmp/pe/bin/pip install unicorn pyelftools   # once
 `dump` needs the Release build of the ROM's commit in `packages/generator` (`cloud-toolchain.md`) and the compiler on
 `PATH` (it compiles the Elegy overlay's struct to find its fields). For each game it saves:
 
-- the item name table as the build stores it (the ROM file, checked against the build; or `kItemNames` in older builds);
+- the item name table as the build stores it (upstream's name bank since 2026-12-17, or the fork's 2026-12-01 ROM file, checked against the build; or `kItemNames` in older builds);
 - `comboTextAppendItemNameEx` for item ids 0 to `GI_COUNT + 1`, every text flag, every hint importance, under the seed's
   config, all config flags off and all on (about 106,000 calls);
 - `comboTextAppendItemNameOverrideEx` for every item: your world, another world, cloaked, with a sender's name;

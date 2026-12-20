@@ -1,9 +1,11 @@
 #include <combo.h>
 #include <combo/enemy_native.h>
+#include <combo/enemy_placement.h>
 
 #if defined(GAME_OOT)
 
-typedef struct {
+typedef struct
+{
     Actor actor;
     SkelAnime skeleton;
     ActorFunc action;
@@ -28,7 +30,8 @@ typedef struct {
 _Static_assert(__builtin_offsetof(NativeBigPoe, action) == 0x180, "Big Poe action");
 _Static_assert(__builtin_offsetof(NativeBigPoe, body) == 0x234, "Big Poe body");
 
-typedef struct {
+typedef struct
+{
     s32 count;
     Vec3s position;
     u8 flag;
@@ -165,7 +168,7 @@ static void bigPoeHover(Actor* actor, PlayState* play)
     poe->hoverYaw = yaw;
     actor->world.rot.y = actor->shape.rot.y;
     bigPoeMove(actor, play, poe->hoverHeight + 10.f * Math_SinS((s16)(poe->hoverPhase * (65536.f / 40.f))));
-    if (!poe->timer)
+    if (!poe->timer && comboEnemyFlyingAttackInRange(actor, play, ENEMY_FLYING_ENGAGEMENT_RANGE))
     {
         poe->body.base.colMaterial = COL_MATERIAL_METAL;
         poe->body.base.acFlags |= AC_HARD;
@@ -355,18 +358,33 @@ Actor* comboEnemyNativeBigPoeSpawn(ActorContext* ctx, ActorEntry* entry, PlaySta
 
 EXPORT_SYMBOL(ENEMY_NATIVE_BIG_POE_SWITCH_V1, comboEnemyNativeBigPoeSwitch);
 #elif defined(GAME_MM)
-typedef struct {
+typedef struct
+{
     Actor actor;
     SkelAnime skeleton;
     Vec3s joints[10], morph[10];
     ActorFunc action;
     u8 storePrevBgm;
-    u8 padding[0x290 - 0x205];
+    s16 idleTimer;
+    u8 padding[0x290 - 0x208];
     Color_RGBA8 mainColor;
 } NativeBigPoe;
 _Static_assert(__builtin_offsetof(NativeBigPoe, action) == 0x200, "Big Poe action");
+_Static_assert(__builtin_offsetof(NativeBigPoe, idleTimer) == 0x206, "Big Poe idle timer");
 _Static_assert(__builtin_offsetof(NativeBigPoe, mainColor) == 0x290, "Big Poe color");
 #define NativeBigPoeSpawnEntry ((Actor* (*)(ActorContext*, ActorEntry*, PlayState*))0x800bb2d0)
+
+static void bigPoeUpdate(Actor* actor, PlayState* play)
+{
+    NativeBigPoe* poe = (NativeBigPoe*)actor;
+    ActorFunc update = actorAddr(0x208, 0x80b63ed4);
+    ActorFunc hover = actorAddr(0x208, 0x80b6259c);
+    if (poe->action == hover && poe->idleTimer <= 1 &&
+        !comboEnemyFlyingAttackInRange(actor, play, ENEMY_FLYING_ENGAGEMENT_RANGE))
+        poe->idleTimer = 2;
+    update(actor, play);
+}
+
 static void bigPoeActivate(Actor* actor, PlayState* play)
 {
     NativeBigPoe* poe = (NativeBigPoe*)actor;
@@ -389,6 +407,7 @@ static void bigPoeActivate(Actor* actor, PlayState* play)
     actor->draw = actorAddr(0x208, 0x80b64470);
     Actor_SetScale(actor, .014f);
     idle(poe);
+    actor->update = bigPoeUpdate;
     gSegments[6] = previousSegment;
 }
 

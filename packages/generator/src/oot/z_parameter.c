@@ -171,7 +171,7 @@ void Interface_CustomDrawAmmoCount(PlayState* play, s16 button, s16 alpha) {
         maxAmmo = 1;
         break;
     case ITEM_OOT_GUN: /* Fork: the Gun */
-        ammo = gOotExtraAmmo.gunBullets;
+        ammo = gSharedCustomSave.gunBulletsOot;
         maxAmmo = 20; /* GUN_BULLETS_MAX */
         break;
     case ITEM_OOT_BOMBCHU_10:
