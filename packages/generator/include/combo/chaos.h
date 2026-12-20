@@ -398,7 +398,89 @@ typedef struct PlayState PlayState;
 #define CHAOS_SHARP_SWORD               369
 #define CHAOS_FREE_SHOPPING             370
 #define CHAOS_BODYGUARD_FAIRY           371
-#define CHAOS_MAX               372
+#define CHAOS_TO_BE_CONTINUED           372
+#define CHAOS_MUCH_WOW                  373
+#define CHAOS_EMERGENCY_MEETING         374
+#define CHAOS_WIDE_LINK                 375
+#define CHAOS_STONKS                    376
+#define CHAOS_THATS_ILLEGAL             377
+#define CHAOS_POWER_LEVEL               378
+#define CHAOS_DIRECTED_BY               379
+#define CHAOS_DEEP_FRIED                380
+#define CHAOS_TOUCH_GRASS               381
+#define CHAOS_UNSKIPPABLE               382
+#define CHAOS_BLUE_SHELL                383
+#define CHAOS_BANANA_PEELS              384
+#define CHAOS_BULLET_BILL               385
+#define CHAOS_KATAMARI                  386
+#define CHAOS_FINISH_HIM                387
+#define CHAOS_SMASH_PERCENT             388
+#define CHAOS_SPIN_DASH                 389
+#define CHAOS_CARDBOARD_BOX             390
+#define CHAOS_WILD_ENCOUNTER            391
+#define CHAOS_INVASION                  392
+#define CHAOS_HONK                      393
+#define CHAOS_HEARTBEAT                 394
+#define CHAOS_COMIC_BOOK                395
+#define CHAOS_DIGITAL_RAIN              396
+#define CHAOS_CAMCORDER                 397
+#define CHAOS_SHRINKING_SCREEN          398
+#define CHAOS_GIANT_HUD                 399
+#define CHAOS_SPEEDING_TICKET           400
+#define CHAOS_COMMERCIAL_BREAK          401
+#define CHAOS_MOTION_BLUR               402
+#define CHAOS_OVER_THE_SHOULDER         403
+#define CHAOS_JUMP_CUTS                 404
+#define CHAOS_FLASHLIGHT                405
+#define CHAOS_NEWS_TICKER               406
+#define CHAOS_GAME_BOY                  407
+#define CHAOS_DOUBLE_JUMP               408
+#define CHAOS_BLJ                       409
+#define CHAOS_MOMENTUM                  410
+#define CHAOS_WIDE_TURNS                411
+#define CHAOS_CRAB_WALK                 412
+#define CHAOS_SIDEHOPS                  413
+#define CHAOS_HYDRA                     414
+#define CHAOS_BULLET_HELL               415
+#define CHAOS_PICKPOCKETS               416
+#define CHAOS_PRICE_SURGE               417
+#define CHAOS_PANIC_MODE                418
+#define CHAOS_TRASH_TALK                419
+#define CHAOS_TINY_ARMY                 420
+#define CHAOS_FLOATING_ENEMIES          421
+#define CHAOS_MAGNETIC_ENEMIES          422
+#define CHAOS_LOVESTRUCK                423
+#define CHAOS_GIANT_NPCS                424
+#define CHAOS_WRONG_LINES               425
+#define CHAOS_SPREAD_SHOT               426
+#define CHAOS_NEGATIVE_RUPEES           427
+#define CHAOS_SWORD_TOSS                428
+#define CHAOS_BLOOD_MAGIC               429
+#define CHAOS_RUSTY_SWORD               430
+#define CHAOS_BOMBCHU_SWAP              431
+#define CHAOS_LONGEST_HOOKSHOT          432
+#define CHAOS_STUCK_MASK                433
+#define CHAOS_HOT_POTATO                434
+#define CHAOS_ELECTRIC_WALLS            435
+#define CHAOS_DONT_STOP                 436
+#define CHAOS_BLOODLUST                 437
+#define CHAOS_GLASS_CANNON              438
+#define CHAOS_SNIPER_DOT                439
+#define CHAOS_GET_OUT                   440
+#define CHAOS_NO_HEALING                441
+#define CHAOS_HOLD_IT                   442
+#define CHAOS_CURSED_TRAIL              443
+#define CHAOS_MINE_FIELD                444
+#define CHAOS_FORBIDDEN_BUTTON          445
+#define CHAOS_MEDUSA                    446
+#define CHAOS_STALKER                   447
+#define CHAOS_RUPEE_ARMOR               448
+#define CHAOS_BOMB_PROOF                449
+#define CHAOS_BIG_HEARTS                450
+#define CHAOS_THREE_HIT_SHIELD          451
+#define CHAOS_SLOW_ENEMIES              452
+#define CHAOS_UNSHAKABLE                453
+#define CHAOS_MAX               454
 
 /* Words of ChaosConfig.effects: room for CHAOS_MAX effects, one bit each */
 #define CHAOS_WORDS             ((CHAOS_MAX + 31) / 32)
@@ -448,9 +530,11 @@ extern const ChaosApi*  gChaos;     /* NULL until the module is loaded (Chaos_Lo
  * The generator fills gChaosPacks (CHAOS_PACKS_OOT, CHAOS_PACKS_MM): pack i
  * is the overlay of type 0x12 whose id is i.
  */
-#define CHAOS_PACKS             2
+#define CHAOS_PACKS             4
 #define CHAOS_PACK_FUN          0       /* Custom_Chaos_Fun: the effects from CHAOS_T_POSE to CHAOS_SLIP_N_SLIDE */
 #define CHAOS_PACK_PLUS         1       /* Custom_Chaos_Plus: the effects from CHAOS_FIRE_TRAIL to CHAOS_BODYGUARD_FAIRY */
+#define CHAOS_PACK_MEME         2       /* Custom_Chaos_Meme: the effects from CHAOS_TO_BE_CONTINUED to CHAOS_GAME_BOY */
+#define CHAOS_PACK_DARE         3       /* Custom_Chaos_Dare: the effects from CHAOS_DOUBLE_JUMP to CHAOS_UNSHAKABLE */
 
 typedef struct
 {

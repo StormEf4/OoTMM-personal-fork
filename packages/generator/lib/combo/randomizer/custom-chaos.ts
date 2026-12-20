@@ -23,7 +23,7 @@ export const OVL_TYPE_CHAOS = 0x11;
 export const OVL_TYPE_CHAOS_PACK = 0x12;
 
 /* CHAOS_PACKS in include/combo/chaos.h: room for that many in the payload (gChaosPacks) */
-const CHAOS_PACKS = 2;
+const CHAOS_PACKS = 4;
 
 /* CHAOS_CONFIG_VROM in include/combo/chaos.h */
 const CHAOS_CONFIG_VROM = 0xf1600000;
