@@ -18,6 +18,7 @@ import { bufReadU16BE, bufReadU32BE, bufWriteU32BE } from '../util/buffer';
 import { FileResolver } from '../file-resolver';
 import { archiveEnemyPort } from '../enemies/overlay';
 import { OVL_TYPE_PRANKS, patchPranksModule, patchPrankSkies } from '../pranks';
+import { OVL_TYPE_CHAOS, OVL_TYPE_CHAOS_PACK, patchChaosModule, patchChaosPacks } from '../randomizer/custom-chaos';
 
 export type BuildPatchfileIn = {
   patch: Patchfile;
@@ -165,6 +166,7 @@ export async function buildPatchfiles(args: BuildPatchfileIn): Promise<Patchfile
       const formBanks = new Uint8Array(4 * 32);
       const foundFormBanks = new Set<number>();
       const actorSlots = new Map<number, string>();
+      const chaosPacks = new Map<number, [number, number, number, number, number]>();
       for (const ov of overlays) {
         /* Resolve and inject the new overlay */
         const raw = await fileResolver.fetch(ov);
@@ -217,6 +219,13 @@ export async function buildPatchfiles(args: BuildPatchfileIn): Promise<Patchfile
         /* Fork: the Versus module (Host Pranks, Rupee Sabotage Shop, Fairy Companion) is in every seed: the Fairy Companion is a cosmetic */
         if (type === OVL_TYPE_PRANKS) {
           patchPranksModule(p, game, args.settings, [vromStart, vromEnd, vramStart, vramEnd, bufReadU32BE(header, 0x08)], args.prankSkies?.length ?? 0);
+        }
+        /* Fork: the Chaos Mode module, in every seed (the payload only loads it with Chaos Mode on), and its effect packs */
+        if (type === OVL_TYPE_CHAOS) {
+          patchChaosModule(p, game, [vromStart, vromEnd, vramStart, vramEnd, bufReadU32BE(header, 0x08)]);
+        }
+        if (type === OVL_TYPE_CHAOS_PACK) {
+          chaosPacks.set(bufReadU32BE(header, 0x04), [vromStart, vromEnd, vramStart, vramEnd, bufReadU32BE(header, 0x08)]);
         }
         if (type === 0x05) {
           const profile = bufReadU32BE(header, 8) - vramStart;
@@ -339,6 +348,9 @@ export async function buildPatchfiles(args: BuildPatchfileIn): Promise<Patchfile
           p.addPatch(fileAddr.name, fileAddr.offset, patch);
         }
       }
+
+      /* Fork: where the Chaos Mode effect packs are, for the Chaos module */
+      patchChaosPacks(p, game, chaosPacks);
 
       if (game === 'oot') {
         if (foundFormBanks.size !== OOT_FORM_BANKS.length || actorSlots.has(0x7e) ||

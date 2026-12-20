@@ -21,6 +21,7 @@
 #include <combo/mm/adultmask.h>
 #include <combo/mm/giant_mask.h>
 #include "combo/age.h"
+#include <combo/chaos.h>
 
 void ArrowCycle_Handle(Player* link, PlayState* play);
 
@@ -1596,7 +1597,8 @@ static Color_RGB8 sGauntletColors[] = {
 static Vec3s sHoverBootsRot = { 0, 0, 0 };
 static s32 sHoverBootCircleAlpha = 255;
 
-static Color_RGB8 sTunicColors[4] = {
+/* Fork: not static, Chaos Mode's Rainbow Tunic changes it while Link is drawn */
+Color_RGB8 sTunicColors[4] = {
     { 30, 105, 27 }, /* PLAYER_TUNIC_NONE (default in MM) */
     { 30, 105, 27 }, /* PLAYER_TUNIC_KOKIRI (will not be used) */
     { 100, 20, 0 },  /* PLAYER_TUNIC_GORON */
@@ -2039,9 +2041,10 @@ static int Player_IsCustomSlingshotZTargetAiming(PlayState* play, Player* player
            );
 }
 
-int Player_OverrideLimbWrapper(PlayState* play, s32 limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot, void* unk)
+static int Player_OverrideLimbGame(PlayState* play, s32 limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot, void* unk)
 {
     Player* player = GET_PLAYER(play);
+
     if (Player_IsUsingCustomSlingshot(player) &&
             sPlayerOverrideLimb == Player_OverrideLimbDrawGameplayFirstPerson)
     {
@@ -2264,6 +2267,16 @@ int Player_OverrideLimbWrapper(PlayState* play, s32 limbIndex, Gfx** dList, Vec3
         player->transformation == MM_PLAYER_FORM_HUMAN && player->unk_AA5 == 3 &&
         limbIndex == PLAYER_LIMB_RIGHT_FOREARM)
         *dList = (Gfx*)sFirstPersonForearms[!!comboIsLinkAdult()];
+    return result;
+}
+
+int Player_OverrideLimbWrapper(PlayState* play, s32 limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot, void* unk)
+{
+    s32 result = Player_OverrideLimbGame(play, limbIndex, dList, pos, rot, unk);
+
+    /* Fork: Chaos Mode's effects on Link's limbs (Big Head Mode, T-Pose...), after the game's own changes */
+    if (!result && gChaosInfo.limbHook)
+        Chaos_Limb(play, limbIndex, dList, pos, rot);
     return result;
 }
 

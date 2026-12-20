@@ -4,6 +4,7 @@
 #include <combo/dungeon.h>
 #include <combo/sabotage.h>
 #include <combo/pranks.h>
+#include <combo/chaos.h>
 #include "multi.h"
 
 #define HELLO_MAGIC "OoTMM\x7f\x01\x00"
@@ -429,6 +430,7 @@ static void Multi_QueryWal(void)
 void Multi_Update(PlayState* play)
 {
     Pranks_Update(play); /* Fork: Host Pranks and Rupee Sabotage Shop, first so the module is loaded before any message comes in */
+    Chaos_Update(play); /* Fork: Chaos Mode */
 
     /* Ignore non-play */
     /* Decrease TTL, if any */

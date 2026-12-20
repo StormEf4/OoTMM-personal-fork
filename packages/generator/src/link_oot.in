@@ -74,6 +74,7 @@ InitDmaManager = 0x80000e6c;
 gSaveContext = 0x8011a5d0;
 Play_Init = 0x8009a750;
 Play_Main = 0x8009cac8;
+Play_Draw = 0x8009c0a8;
 
 PlayMusic = 0x800c6b54;
 Actor_OfferGetItem = 0x80022bd4;
@@ -190,6 +191,7 @@ LoadObject = 0x800812f0;
 Object_GetSlot = 0x80081628;
 Object_IsLoaded = 0x80081688;
 BgCheck_EntityCheckCeiling = 0x80030224;
+BgCheck_EntityRaycastFloor1 = 0x8002f3a4;
 BgCheck_CameraLineTest1 = 0x8003079c;
 BgCheck_CameraRaycastDown2 = 0x8002f7b0;
 Camera_AddVecGeoToVec3f = 0x800359a8;

@@ -45,7 +45,7 @@ A new setting is only a control until code reads it. There are three places code
 - **C patches** (`packages/generator/src/oot/`, `src/mm/`, `src/common/`): toggles and drop-downs on the Custom page are sent to the game automatically.
   - A toggle `fasterEpona` is `Config_Flag(CFG_CUSTOM_FASTER_EPONA)`.
   - A drop-down `eponaSpeed` set to `double` is `Config_Flag(CFG_CUSTOM_EPONA_SPEED_DOUBLE)`.
-  - The game has room for about 149 more flags in total (counted 2026-11-25), and each drop-down option uses one. Numbers and multi-selects don't use any; read those from TypeScript.
+  - The game has room for about 149 more flags in total (counted 2026-11-25; 88 on 2026-12-19), and each drop-down option uses one. Numbers and multi-selects don't use any; read those from TypeScript. A toggle the game reads another way can skip its flag with `confvar: false` (the Chaos page's switches, read from `CHAOS_CONFIG`).
 - **Logic YAML** (`data/world/`, `data/macros/`): `setting(fasterEpona)` or `setting(eponaSpeed, double)`.
 - **TypeScript generator or logic** (`packages/generator/lib/`, `packages/logic/src/`): `settings.fasterEpona`.
 
@@ -62,6 +62,7 @@ More reference notes live in `docs/custom/`:
 - [upstream-sync.md](docs/custom/upstream-sync.md): bringing upstream OoTMM into the fork, the spots that conflict every time, and how much game code space (payload) is left.
 - [sabotage-shop.md](docs/custom/sabotage-shop.md): the Rupee Sabotage Shop for 1v1 races (Custom > Versus): how to play it on a Singleplayer or Multiworld seed, the effects, how purchases travel through the multiplayer client, and the known limits.
 - [pranks.md](docs/custom/pranks.md): Host Pranks for 1v1 (Custom > Versus): the host code and host menu, the Comedy pranks (Hey! Listen! voice, Custom Sky pictures, Navi Message), the Versus module that keeps them, the Sabotage Shop and the Fairy Companion out of the full MM code area, how they stay out of the spoiler log, and how to add a prank.
+- [chaos-mode.md](docs/custom/chaos-mode.md): Chaos Mode (Custom > General, and the Custom > Chaos page shown while it is on, with a switch and a length for each effect): a random effect every few seconds like GTA V's Chaos Mod, the 287 effects (and the ones not built yet), the effect packs that hold the newer ones, the settings and their file in the ROM, the Chaos module and its hooks, how it changes controls, Link, the picture and the world and puts them back, and how to add an effect (a new effect always goes on the Chaos page too).
 - [elegy-hints.md](docs/custom/elegy-hints.md): Elegy Statue Hints (Custom > General): the item list an Elegy statue offers, the ROM table the generator writes, the tiny payload spawn hook, and the overlay actor that runs the talk.
 - [code-space.md](docs/custom/code-space.md): the payload (each game's resident code) and its limit, measuring it (`scripts/payload-usage.py`), what was moved out of it, and where new features should go instead. MM has about 5 KB left (2026-12-18).
 - [payload-emu.md](docs/custom/payload-emu.md): checking game text without playing: `scripts/payload-emu/` runs the payload's compiled code out of a ROM in a CPU emulator, and `item_names.py` writes every text that names an item, for every item, so two builds can be diffed.
