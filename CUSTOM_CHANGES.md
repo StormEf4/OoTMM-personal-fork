@@ -4,6 +4,13 @@ Every change made in this fork, newest first. Each entry says where the change s
 
 <!-- new entries go below this line -->
 
+## 2026-12-20: Chaos Mode: every effect works in both games
+
+- Where in the app: Custom > Chaos (shown while Chaos Mode is on): Rewind Hour and Motion Blur lose their "(MM)" tag, and the descriptions of Arwing Attack, Stalchild Rise, Day/Night Flip, Moon Tremors, Time Skip, Bees, I Need Glasses, Rewind Hour and Motion Blur no longer say "only" and say what each does in the other game.
+- What it does: Elijah asked whether every effect works in both games and, if not, to make them. The 9 that were one game's only now work in both. Majora's Mask: Arwing Attack is a red and cream fighter ship of our own design (3D) that makes strafing runs and fires twin lasers, outdoors only, brought down by two hits from an arrow, the hookshot or the sword; Stalchild Rise raises Stalchildren where they appear (Ikana Graveyard); Day/Night Flip jumps the clock to just before the next 6 PM or 6 AM, like the Song of Double Time, never on the final night. Ocarina of Time: Bees is a swarm of five bees of our own (3D) that sting for a quarter heart and can be swatted; Moon Tremors shakes the ground and Ganon roars in place of the moon; Time Skip and Rewind Hour move the clock an hour where time goes by; I Need Glasses and Motion Blur draw the last frame over the new one (some emulators may not show it).
+- How: Bees (OoT) and Arwing Attack (MM) are done by the Dare pack in that game only (`PACK_BORROWED` in `Custom_Chaos/chaos.c`), in the new `Custom_Chaos_Dare/crossover.c`. The OoT blur is in `Custom_Chaos/screen.c`, before the HUD. Files: `include/combo/chaos.h`, `src/common/ovl/actors/Custom_Chaos/` (`chaos.c`, `chaos_local.h`, `screen.c`, `world.c`), `Custom_Chaos_Dare/` (`crossover.c`, `dare.c`, `dare_local.h`), `Custom_Chaos_Meme/tv.c`, `Custom_Chaos_Plus/sky.c`, `packages/core/src/settings/custom.ts`, `docs/custom/chaos-mode.md`.
+- Checked: both games build clean with the app's compiler, and the app builds; no pack uses anything of the Chaos module by name; MM payload still 4,456 bytes free. A seed with Chaos Mode on: the settings file is in the ROM exactly as expected, once. `pnpm typecheck`, `pnpm test` (262 tests). Not played in game.
+
 ## 2026-12-20: Chaos Mode polish: simplified effects rebuilt as pitched, and Trivia Time
 
 - Where in the app: Custom > Chaos (shown while Chaos Mode is on): a new row, Trivia Time (Mini-Games card, 15 s); Din's Fire Hiccups, Invasion and Stuck Mask lose their "(OoT)" / "(MM)" tags; the descriptions of the effects below say what they do now.

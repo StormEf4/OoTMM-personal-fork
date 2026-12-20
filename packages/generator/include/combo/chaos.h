@@ -614,7 +614,7 @@ extern const ChaosApi*  gChaos;     /* NULL until the module is loaded (Chaos_Lo
 #define CHAOS_PACK_FUN          0       /* Custom_Chaos_Fun: the effects from CHAOS_T_POSE to CHAOS_SLIP_N_SLIDE */
 #define CHAOS_PACK_PLUS         1       /* Custom_Chaos_Plus: the effects from CHAOS_FIRE_TRAIL to CHAOS_BODYGUARD_FAIRY */
 #define CHAOS_PACK_MEME         2       /* Custom_Chaos_Meme: the effects from CHAOS_TO_BE_CONTINUED to CHAOS_GAME_BOY */
-#define CHAOS_PACK_DARE         3       /* Custom_Chaos_Dare: the effects from CHAOS_DOUBLE_JUMP to CHAOS_UNSHAKABLE */
+#define CHAOS_PACK_DARE         3       /* Custom_Chaos_Dare: the effects from CHAOS_DOUBLE_JUMP to CHAOS_UNSHAKABLE, and Bees (OoT) and Arwing Attack (MM) */
 #define CHAOS_PACK_SHOW         4       /* Custom_Chaos_Show: the effects from CHAOS_PRESS_F to CHAOS_JUMPSCARE */
 #define CHAOS_PACK_BRAWL        5       /* Custom_Chaos_Brawl: the effects from CHAOS_GIGACHAD to CHAOS_CLOWN_SHOES */
 

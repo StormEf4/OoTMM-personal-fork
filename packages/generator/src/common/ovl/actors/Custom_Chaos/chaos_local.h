@@ -82,13 +82,15 @@ void EffectSsDust_Spawn(PlayState* play, u16 drawFlags, Vec3f* pos, Vec3f* veloc
 #endif
 #if defined(GAME_MM)
 # define SFX_MOON_CRY   0x28b5          /* NA_SE_EV_MOON_CRY */
+#else
+# define SFX_MOON_CRY   0x398f          /* NA_SE_EN_MGANON_ROAR: OoT has no moon to cry, Ganon roars instead */
 #endif
 
 /* An effect's kind */
 #define F_TIMED         0x01            /* Lasts its length on the Chaos page */
 #define F_SAFE          0x02            /* Happens once, when Link is free to get an item (like the Sabotage Shop's bombs) */
-#define F_OOT           0x04            /* Ocarina of Time only */
-#define F_MM            0x08            /* Majora's Mask only */
+#define F_OOT           0x04            /* Ocarina of Time only (none now: each effect works in both games) */
+#define F_MM            0x08            /* Majora's Mask only (none now) */
 #define F_TOP           0x10            /* Only picked by the timer, never by another effect (Double Trouble...) */
 
 /* Effects of one group change the same thing: picking one ends the others */

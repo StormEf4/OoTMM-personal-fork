@@ -4,7 +4,9 @@
 /*
  * Fork: Chaos Mode's effect pack "Dare" (CHAOS_PACK_DARE): how Link moves,
  * the enemies and people, the gear, the dares and punishments and the lucky
- * breaks of the fifth list, CHAOS_DOUBLE_JUMP to CHAOS_UNSHAKABLE. The Chaos
+ * breaks of the fifth list, CHAOS_DOUBLE_JUMP to CHAOS_UNSHAKABLE, and two of
+ * the module's own effects in the game that has nothing of its own for them
+ * (Bees in Ocarina of Time, Arwing Attack in Majora's Mask). The Chaos
  * module (src/common/ovl/actors/Custom_Chaos/) loads this pack only while one
  * of them is on, and frees it a little after the last one ends.
  *
@@ -17,6 +19,7 @@
  * items.c   the gear: Spread Shot, Sword Toss, Blood Magic...
  * dares.c   the dares and punishments: Hot Potato, Get Out, Medusa...
  * luck.c    the lucky breaks: Rupee Armor, Three-Hit Shield...
+ * crossover.c  Bees (OoT) and Arwing Attack (MM), built of our own
  *
  * Each file gives its hooks in a DarePart (any of them may be NULL), which
  * dare.c calls in turn.
@@ -50,6 +53,7 @@ extern const DarePart kDareMobs;
 extern const DarePart kDareItems;
 extern const DarePart kDareDares;
 extern const DarePart kDareLuck;
+extern const DarePart kDareCrossover;
 
 #define QUARTER_HEART   0x04
 #define HALF_HEART      0x08

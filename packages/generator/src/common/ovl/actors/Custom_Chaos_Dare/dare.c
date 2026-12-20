@@ -26,6 +26,7 @@ static const DarePart* const kParts[] = {
     &kDareItems,
     &kDareDares,
     &kDareLuck,
+    &kDareCrossover,
 };
 
 #define PART_COUNT  ((int)ARRAY_COUNT(kParts))

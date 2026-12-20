@@ -81,8 +81,11 @@ per effect, 1,140 bytes with 534 effects), which the module reads the first time
 - An effect that can't do anything is not picked: Anti-Magic without magic, Rupee Tax under 4 rupees, Full Heal at full
   health, an enemy effect with no enemies around, a cucco storm where there is no cucco, Carousel with fewer than 2
   items on the C buttons, and so on (each effect's `CanPick` rule in its file).
-- Ocarina of Time only: Arwing Attack, Stalchild Rise, Day/Night Flip. Majora's Mask only: Moon Tremors, Time Skip,
-  Bees, I Need Glasses, Rewind Hour, Motion Blur. The other game never picks them (they still have their switch).
+- Every effect works in both games (since 2026-12-20; before, 9 were one game's only). Where one game has nothing of
+  its own for an effect, it is built for it: Majora's Mask's Arwing Attack is a fighter ship of our own design and
+  Ocarina of Time's Bees a swarm of our own (`Custom_Chaos_Dare/crossover.c`); Ocarina of Time's blur (I Need Glasses,
+  Motion Blur) draws the last frame over the new one; Moon Tremors in Ocarina of Time has Ganon roar in place of the
+  moon. Ocarina of Time's clock effects (Time Skip, Rewind Hour, Day/Night Flip) only happen where time goes by.
 
 ### Effects (534)
 
@@ -239,7 +242,7 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Static | 20 s | TV static flickers over the picture. |
 | Portrait Mode | 30 s | Black bars on the left and right squeeze the view into a tall strip. |
 | No Minimap | 60 s | The minimap is gone. |
-| I Need Glasses | 20 s | The picture goes blurry. Majora's Mask only. |
+| I Need Glasses | 20 s | The picture goes blurry. In Ocarina of Time some emulators may not show the blur. |
 | Roll Credits | 30 s | Credits scroll over the screen while you keep playing. |
 | Speed Lines | 30 s | Anime speed lines streak across the screen while Link runs. |
 | Confetti Rain | 20 s | Confetti falls from the sky everywhere. |
@@ -258,7 +261,7 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Giant HUD | 30 s | Hearts, rupees, magic and buttons are drawn three times bigger and cover much of the screen. |
 | Speeding Ticket | 45 s | A speedometer shows Link's speed; going over the limit flashes "SPEEDING" and fines him 10 rupees and a quarter heart every 2 seconds. |
 | Commercial Break | once | Everything stops for a fake commercial: "We'll be right back", then an ad for a made-up product from the world of Zelda. |
-| Motion Blur (MM) | 30 s | Everything leaves a blurry smear behind it as it moves. Majora's Mask only. |
+| Motion Blur | 30 s | Everything leaves a blurry smear behind it as it moves. In Ocarina of Time some emulators may not show the blur. |
 | Flashlight | 30 s | Everything is dark except a beam of light in front of Link. |
 | News Ticker | 45 s | A news ticker scrolls along the bottom with headlines about what Link is doing: "LOCAL HERO ROLLS INTO WALL". |
 | Game Boy | 30 s | The picture turns shades of green, smaller, inside a chunky handheld's frame. |
@@ -377,12 +380,12 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Free Fairy | once | A healing fairy appears. |
 | Bombchu Panic | once | Three lit Bombchus scurry off around Link. |
 | Cucco Storm | once | Six angry cuccos swoop in. Only where the scene has a cucco. |
-| Arwing Attack | once | Ocarina of Time only. An Arwing, Ocarina of Time's hidden Star Fox ship, flies in and shoots at Link. |
+| Arwing Attack | once | In Ocarina of Time, its hidden Arwing flies in and shoots at Link. Majora's Mask has none: there a red and cream fighter ship of our own design makes strafing runs and fires twin lasers (half a heart a hit), outdoors only. Two hits from an arrow, the hookshot or the sword bring it down; after 20 seconds it flies off. |
 | Like Like Hug | once | A Like Like appears in front of Link. Only where the scene has Like Likes. |
 | ReDead Stare | once | A ReDead appears behind Link. Only where the scene has ReDeads or Gibdos. |
-| Stalchild Rise | once | Ocarina of Time only. Three Stalchildren rise around Link. Only where they already appear (Hyrule Field at night). |
+| Stalchild Rise | once | Three Stalchildren rise around Link. Only where they already appear (Hyrule Field at night in Ocarina of Time, Ikana Graveyard in Majora's Mask). |
 | Fish Rain | once | Fish fall from the sky and flop around. |
-| Bees | once | A swarm of bees chases Link. Majora's Mask only, where there are beehives. |
+| Bees | once | A swarm of bees chases Link and stings. In Majora's Mask the beehives' own bees, where there are beehives; Ocarina of Time has no bees, so five of our own chase him for 12 seconds (a quarter heart a sting; a sword swing or anything he shoots swats them). |
 
 **Enemies** (53)
 
@@ -469,11 +472,11 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | --- | --- | --- |
 | Fast Clock | 30 s | Time runs ten times faster in Ocarina of Time, four times in Majora's Mask (never past 6:00 AM there). Only where time goes by. |
 | Frozen Clock | 60 s | Time stops. |
-| Day/Night Flip | once | Ocarina of Time only. Day becomes night, or night becomes day. Only where time goes by. |
-| Moon Tremors | 30 s | Majora's Mask only. Every few seconds the ground shakes and the moon cries out. |
-| Time Skip | once | Majora's Mask only. The clock jumps one hour ahead (never past 6:00 AM). |
+| Day/Night Flip | once | Day becomes night, or night becomes day. In Ocarina of Time only where time goes by. In Majora's Mask the clock jumps to just before the next 6 PM or 6 AM, like the Song of Double Time, and never on the final night. |
+| Moon Tremors | 30 s | Every few seconds the ground shakes and the moon cries out. Ocarina of Time has no moon to fall: Ganon roars instead. |
+| Time Skip | once | The clock jumps one hour ahead. In Majora's Mask never past 6:00 AM; in Ocarina of Time only where time goes by. |
 | Bullet Time | 15 s | Everything moves at half speed, Link included. |
-| Rewind Hour (MM) | once | The three-day clock goes back one hour (never into the day before, nor back over 6 PM). Majora's Mask only. |
+| Rewind Hour | once | The clock goes back one hour (never back over 6 AM or 6 PM, so never into the day before). In Ocarina of Time only where time goes by. |
 
 **Fake-Outs and Fairy Talk** (9)
 
@@ -883,8 +886,10 @@ choices below). From the sixth list, all 79 were built too (see Sixth-list choic
   of the fourth list, `CHAOS_FIRE_TRAIL` to `CHAOS_BODYGUARD_FAIRY` (about 80 KB). Pack 2, **Meme**
   (`Custom_Chaos_Meme`), holds the fifth list's 36 memes, effects borrowed from other games and screen effects,
   `CHAOS_TO_BE_CONTINUED` to `CHAOS_GAME_BOY` (about 76 KB). Pack 3, **Dare** (`Custom_Chaos_Dare`), holds its other 46
-  (moves, enemies and people, gear, dares and punishments, lucky breaks), `CHAOS_DOUBLE_JUMP` to `CHAOS_UNSHAKABLE`
-  (about 52 KB). Pack 4, **Show** (`Custom_Chaos_Show`), holds the sixth list's 38 memes, effects borrowed from other
+  (moves, enemies and people, gear, dares and punishments, lucky breaks), `CHAOS_DOUBLE_JUMP` to `CHAOS_UNSHAKABLE`,
+  and two of the module's own effects in the game that has nothing of its own for them: Bees in Ocarina of Time and
+  Arwing Attack in Majora's Mask (`PACK_BORROWED` in `chaos.c`: `Chaos_PackOf` sends that one effect to the Dare
+  pack, in that game only) (about 56 KB in OoT, 58 KB in MM). Pack 4, **Show** (`Custom_Chaos_Show`), holds the sixth list's 38 memes, effects borrowed from other
   games, fake cutscenes and screen effects, `CHAOS_PRESS_F` to `CHAOS_JUMPSCARE` (about 76 KB). Pack 5, **Brawl**
   (`Custom_Chaos_Brawl`), holds its other 41 (enemies and people, items, dares, Link's body), `CHAOS_GIGACHAD` to
   `CHAOS_CLOWN_SHOES`, and Trivia Time, built later (`CHAOS_TRIVIA_TIME`, the last number) (about 68 KB). The module
@@ -944,7 +949,9 @@ choices below). From the sixth list, all 79 were built too (see Sixth-list choic
     the game's own HUD and draws its own (the item icons are the game's, from the interface's icon segment).
   - `Custom_Chaos_Dare`: `dare.c` (entry points; what its files share: the stick and buttons, enemies held still or
     copied, Link's colors, a banner, drawing), `moves.c` (how Link moves), `mobs.c` (enemies and people), `items.c`
-    (gear), `dares.c` (dares and punishments), `luck.c` (lucky breaks).
+    (gear), `dares.c` (dares and punishments), `luck.c` (lucky breaks), `crossover.c` (Bees in Ocarina of Time, a
+    swarm of five drawn with the 3D kit; Arwing Attack in Majora's Mask, a fighter ship of our own with the 3D kit,
+    its lasers `K3_Beam`s that hurt when one reaches Link's chest).
   - `Custom_Chaos_Show`: `show.c` (entry points; what its files share: the view and the black and white filter
     changed for one frame, the stick and buttons, enemies held still, a banner, text boxes of its own, drawing),
     `memes.c`, `games.c` (borrowed from other games), `scenes.c` (the fake cutscenes), `screen.c` (the picture and the
@@ -1020,6 +1027,12 @@ the MM decomp. Fixed in the fork (with `Quake_GetTimeLeft` 0x8012a940 added). Up
   free (all the work is in the module and packs). A seed with Chaos Mode on and some effects off and lengths changed:
   the settings file, now 1,140 bytes with 534 effects, is in the ROM exactly as expected, once. `pnpm typecheck`,
   `pnpm test` (262 tests).
+- Both games for every effect (2026-12-20): both games build clean, the app too (forced past the build cache); no pack
+  uses anything of the module by name and no two share a global name; MM payload still 4,456 bytes free; the Dare
+  pack is about 56 KB in OoT and 58 KB in MM. A seed with Chaos Mode on: the settings file (1,140 bytes) is in the ROM
+  exactly as expected, once. `pnpm typecheck`, `pnpm test` (262 tests). Ocarina of Time's blur is the technique
+  upstream's form masks use for their transformation, so on an emulator that doesn't keep the last frame in memory it
+  may not show.
 - **Not played in game.** The 92 effects of the first list, the 82 of the second, the 77 of the third, the 85 of the
   fourth, the 82 of the fifth and the 79 of the sixth are the least tested: the ones
   that change Link's drawing, the camera, the C buttons, the clock, enemies' drawing, ammo and the shots are the
@@ -1085,7 +1098,8 @@ the MM decomp. Fixed in the fork (with `Quake_GetTimeLeft` 0x8012a940 added). Up
   - Honk's cucco, the Blue Shell, the Bullet Bill, the banana peels and the Cardboard Box are 3D models in the world.
   - Katamari: small enemies (4 health or less), bombs, pots, grass and rocks stick to Link and circle him, held still
     (a stuck bomb doesn't go off) until the effect ends.
-  - Motion Blur is Majora's Mask only (the game's own blur; OoT has none).
+  - Motion Blur uses Majora's Mask's own blur; Ocarina of Time has none, so there the module draws it (see "How it is
+    built", `screen.c`).
   - Get Out: if Link is still in the room when the time runs out, he is sent to the file select screen (what wasn't
     saved is lost). It is never picked in a room with a boss in it.
   - Wrong Lines: canned lines replace what people say (not enemies, signs or the fairy).

@@ -2,7 +2,7 @@
  * Fork: Chaos Mode's effect pack "Meme" (see meme_local.h): the picture, the
  * HUD and the camera. Heartbeat, Comic Book, Digital Rain, Camcorder,
  * Shrinking Screen, Giant HUD, Speeding Ticket, Commercial Break, Motion
- * Blur (MM), Over the Shoulder, Jump Cuts, Flashlight, News Ticker and
+ * Blur, Over the Shoulder, Jump Cuts, Flashlight, News Ticker and
  * Game Boy.
  *
  * Notes: docs/custom/chaos-mode.md.
@@ -1234,10 +1234,6 @@ static int Tv_CanPick(PlayState* play, int effect)
     {
     case CHAOS_COMMERCIAL_BREAK:
         return link && Pack_Standing(link) && !sTv.adStep;
-#if defined(GAME_OOT)
-    case CHAOS_MOTION_BLUR:
-        return 0;
-#endif
     }
     return 1;
 }
@@ -1323,6 +1319,8 @@ static void Tv_Update(PlayState* play, Player* link)
     if (Pack_Running(CHAOS_MOTION_BLUR))
         Play_EnableMotionBlur(BLUR_ALPHA);
 #endif
+    /* Ocarina of Time has no blur of its own: the Chaos module draws one
+     * (ChaosScreen_PreDraw), for I Need Glasses too */
     if (Pack_Running(CHAOS_OVER_THE_SHOULDER))
     {
         diff = (s16)(link->actor.shape.rot.y - sTv.shoulderYaw);

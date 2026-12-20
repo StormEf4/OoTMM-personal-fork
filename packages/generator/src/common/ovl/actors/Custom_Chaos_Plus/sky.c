@@ -13,6 +13,7 @@
 #include "plus_local.h"
 #if defined(GAME_OOT)
 # include <combo/oot/form.h>
+# include <combo/oot/environment.h>
 #endif
 
 #define SFX_THUNDER     0x282e          /* NA_SE_EV_LIGHTNING */
@@ -23,9 +24,14 @@
 #define CIRCLE_END      120.f
 #define CIRCLE_POSTS    32
 #define FOOD_MAX        1000
-#define DAWN            0x4000          /* MM: 6:00 */
-#define DUSK            0xc000          /* MM: 18:00 */
+#define DAWN            0x4000          /* 6:00 */
+#define DUSK            0xc000          /* 18:00 */
 #define HOUR            0xaab
+#if defined(GAME_OOT)
+# define CLOCK          (gSave.dayTime)
+#else
+# define CLOCK          (gSave.time)
+#endif
 
 typedef struct
 {
@@ -878,11 +884,14 @@ static int Sky_CanPick(PlayState* play, int effect)
         return link && !Sky_HeatSafe(link);
     case CHAOS_QUICKSAND:
         return link && Pack_Standing(link);
-#if defined(GAME_MM)
     case CHAOS_REWIND_HOUR:
-        /* Never back into the day before, or over 18:00 (night would stay night) */
-        return (u16)(gSave.time - DAWN) > HOUR + 0x100 && (u16)(gSave.time - DUSK) > HOUR + 0x100;
+#if defined(GAME_OOT)
+        /* Only where time goes by: not indoors or in dungeons */
+        if (!gTimeSpeed)
+            return 0;
 #endif
+        /* Never back into the day before, or over 18:00 (night would stay night) */
+        return (u16)(CLOCK - DAWN) > HOUR + 0x100 && (u16)(CLOCK - DUSK) > HOUR + 0x100;
     }
     return 1;
 }
@@ -950,21 +959,22 @@ static void Sky_End(PlayState* play, int effect)
 
 static int Sky_Fire(PlayState* play, Player* link, int effect)
 {
-#if defined(GAME_MM)
     Vec3f pos;
 
     if (effect == CHAOS_REWIND_HOUR)
     {
-        if ((u16)(gSave.time - DAWN) <= HOUR || (u16)(gSave.time - DUSK) <= HOUR)
+        if ((u16)(CLOCK - DAWN) <= HOUR || (u16)(CLOCK - DUSK) <= HOUR)
             return 1;
-        gSave.time -= HOUR;
+        CLOCK -= HOUR;
+#if defined(GAME_OOT)
+        gSaveContext.skyboxTime = CLOCK;
+#endif
         PlaySound(SFX_HEAVEN);
         pos = link->actor.world.pos;
         pos.y += 70.f;
         Pack_FloatText(&pos, "-1 hour", 0x80c0ffff, 1);
         return 1;
     }
-#endif
     return -1;
 }
 

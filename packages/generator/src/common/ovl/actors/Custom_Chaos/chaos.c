@@ -152,7 +152,7 @@ const ChaosEffect kChaosEffects[CHAOS_MAX] = {
     [CHAOS_ITEM_ROULETTE]       = { "Item Roulette",      F_TIMED, G_CITEMS },
     [CHAOS_DEKU_FLASH]          = { "Deku Flash",         0,       G_NONE },
     [CHAOS_CUCCO_STORM]         = { "Cucco Storm",        F_SAFE,  G_NONE },
-    [CHAOS_ARWING]              = { "Arwing Attack",      F_SAFE | F_OOT, G_NONE },
+    [CHAOS_ARWING]              = { "Arwing Attack",      F_SAFE,  G_NONE },
     [CHAOS_GIANT_ENEMIES]       = { "Giant Enemies",      F_TIMED, G_ENEMY_SIZE },
     [CHAOS_TINY_ENEMIES]        = { "Tiny Enemies",       F_TIMED, G_ENEMY_SIZE },
     [CHAOS_IRON_ENEMIES]        = { "Iron Enemies",       F_TIMED, G_IRON },
@@ -160,12 +160,12 @@ const ChaosEffect kChaosEffects[CHAOS_MAX] = {
     [CHAOS_FREEZE_TAG]          = { "Freeze Tag",         F_TIMED, G_NONE },
     [CHAOS_LIKE_LIKE]           = { "Like Like Hug",      F_SAFE,  G_NONE },
     [CHAOS_REDEAD]              = { "ReDead Stare",       F_SAFE,  G_NONE },
-    [CHAOS_STALCHILD]           = { "Stalchild Rise",     F_SAFE | F_OOT, G_NONE },
+    [CHAOS_STALCHILD]           = { "Stalchild Rise",     F_SAFE,  G_NONE },
     [CHAOS_FAST_CLOCK]          = { "Fast Clock",         F_TIMED, G_CLOCK },
     [CHAOS_FROZEN_CLOCK]        = { "Frozen Clock",       F_TIMED, G_CLOCK },
-    [CHAOS_DAY_NIGHT_FLIP]      = { "Day/Night Flip",     F_OOT,   G_NONE },
-    [CHAOS_MOON_TREMORS]        = { "Moon Tremors",       F_TIMED | F_MM, G_QUAKE },
-    [CHAOS_TIME_SKIP]           = { "Time Skip",          F_MM,    G_NONE },
+    [CHAOS_DAY_NIGHT_FLIP]      = { "Day/Night Flip",     0,       G_NONE },
+    [CHAOS_MOON_TREMORS]        = { "Moon Tremors",       F_TIMED, G_QUAKE },
+    [CHAOS_TIME_SKIP]           = { "Time Skip",          0,       G_NONE },
     [CHAOS_FAKE_CRASH]          = { "Fake Crash",         F_TIMED, G_FAKE },
     [CHAOS_FAKE_GAME_OVER]      = { "Fake Game Over",     F_TIMED, G_FAKE },
     [CHAOS_RUDE_NAVI]           = { "Rude " FAIRY_NAME,   0,       G_NONE },
@@ -233,7 +233,7 @@ const ChaosEffect kChaosEffects[CHAOS_MAX] = {
     [CHAOS_STORMY_WEATHER]      = { "Stormy Weather",     F_TIMED, G_LIGHT },
     [CHAOS_AIRSTRIKE]           = { "Airstrike",          F_SAFE,  G_NONE },
     [CHAOS_FIREWORKS]           = { "Fireworks",          F_TIMED, G_NONE },
-    [CHAOS_BEES]                = { "Bees",               F_SAFE | F_MM, G_NONE },
+    [CHAOS_BEES]                = { "Bees",               F_SAFE,  G_NONE },
     [CHAOS_SNOW]                = { "Snow",               F_TIMED, G_LIGHT },
     [CHAOS_JUMPY_POTS]          = { "Jumpy Pots",         F_TIMED, G_POTS },
     [CHAOS_FLYING_POTS]         = { "Flying Pots",        F_TIMED, G_POTS },
@@ -249,7 +249,7 @@ const ChaosEffect kChaosEffects[CHAOS_MAX] = {
     [CHAOS_BINOCULARS]          = { "Binoculars",         F_TIMED, G_FOV },
     [CHAOS_LOCK_CAMERA]         = { "Lock Camera",        F_TIMED, G_CAMERA },
     [CHAOS_NO_MINIMAP]          = { "No Minimap",         F_TIMED, G_NONE },
-    [CHAOS_NEED_GLASSES]        = { "I Need Glasses",     F_TIMED | F_MM, G_NONE },
+    [CHAOS_NEED_GLASSES]        = { "I Need Glasses",     F_TIMED, G_NONE },
     [CHAOS_DVD_SCREENSAVER]     = { "DVD Screensaver",    F_TIMED, G_NONE },
     [CHAOS_ROLL_CREDITS]        = { "Roll Credits",       F_TIMED, G_NONE },
     [CHAOS_BULLET_TIME]         = { "Bullet Time",        F_TIMED, G_SPEED },
@@ -355,7 +355,7 @@ const ChaosEffect kChaosEffects[CHAOS_MAX] = {
     [CHAOS_QUICKSAND]              = { "Quicksand",                 F_TIMED,           G_NONE },
     [CHAOS_NORTHERN_LIGHTS]        = { "Northern Lights",           F_TIMED,           G_LIGHT },
     [CHAOS_ECLIPSE]                = { "Eclipse",                   F_TIMED,           G_LIGHT },
-    [CHAOS_REWIND_HOUR]            = { "Rewind Hour (MM)",          F_MM,              G_NONE },
+    [CHAOS_REWIND_HOUR]            = { "Rewind Hour",               0,                 G_NONE },
     [CHAOS_HAUNTED_ROOM]           = { "Haunted Room",              F_TIMED,           G_LIGHT },
     [CHAOS_HAILSTORM]              = { "Hailstorm",                 F_TIMED,           G_NONE },
     [CHAOS_METEOR_SHOWER]          = { "Meteor Shower",             F_TIMED,           G_NONE },
@@ -453,7 +453,7 @@ const ChaosEffect kChaosEffects[CHAOS_MAX] = {
     [CHAOS_GIANT_HUD]              = { "Giant HUD",                 F_TIMED,           G_NONE },
     [CHAOS_SPEEDING_TICKET]        = { "Speeding Ticket",           F_TIMED,           G_NONE },
     [CHAOS_COMMERCIAL_BREAK]       = { "Commercial Break",          0,                 G_NONE },
-    [CHAOS_MOTION_BLUR]            = { "Motion Blur (MM)",          F_TIMED | F_MM,    G_NONE },
+    [CHAOS_MOTION_BLUR]            = { "Motion Blur",               F_TIMED,           G_NONE },
     [CHAOS_OVER_THE_SHOULDER]      = { "Over the Shoulder",         F_TIMED,           G_CAMERA },
     [CHAOS_JUMP_CUTS]              = { "Jump Cuts",                 F_TIMED,           G_CAMERA },
     [CHAOS_FLASHLIGHT]             = { "Flashlight",                F_TIMED,           G_NONE },
@@ -619,8 +619,19 @@ static const ChaosCore kChaosCore = {
     ChaosScreen_Flash,
 };
 
+/* One of the module's own effects that a pack does in one game, where that
+ * game has nothing of its own to do it with: Ocarina of Time has no bees and
+ * Majora's Mask no Arwing (Custom_Chaos_Dare/crossover.c builds them) */
+#if defined(GAME_OOT)
+# define PACK_BORROWED      CHAOS_BEES
+#else
+# define PACK_BORROWED      CHAOS_ARWING
+#endif
+
 static int Chaos_PackOf(int effect)
 {
+    if (effect == PACK_BORROWED)
+        return CHAOS_PACK_DARE;
     for (int i = 0; i < CHAOS_PACKS; ++i)
     {
         if (effect >= kPackFirst[i] && effect < kPackFirst[i + 1])
