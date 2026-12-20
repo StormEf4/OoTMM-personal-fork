@@ -480,7 +480,86 @@ typedef struct PlayState PlayState;
 #define CHAOS_THREE_HIT_SHIELD          451
 #define CHAOS_SLOW_ENEMIES              452
 #define CHAOS_UNSHAKABLE                453
-#define CHAOS_MAX               454
+#define CHAOS_PRESS_F                 454
+#define CHAOS_SUS                     455
+#define CHAOS_HEAD_OUT                456
+#define CHAOS_UNO_REVERSE             457
+#define CHAOS_ONLY_IN_OHIO            458
+#define CHAOS_POV                     459
+#define CHAOS_CLICKBAIT               460
+#define CHAOS_YEET                    461
+#define CHAOS_CREEPER                 462
+#define CHAOS_TETRIS                  463
+#define CHAOS_WEAPON_DURABILITY       464
+#define CHAOS_DOOM_FACE               465
+#define CHAOS_GRUNT_BIRTHDAY          466
+#define CHAOS_HOTLINE                 467
+#define CHAOS_KIRBY                   468
+#define CHAOS_BATTLE_SCREEN           469
+#define CHAOS_RING_LOSS               470
+#define CHAOS_SMASH_BALL              471
+#define CHAOS_NOOK_LOAN               472
+#define CHAOS_GETTING_OVER_IT         473
+#define CHAOS_QWOP                    474
+#define CHAOS_FLASHBACK               475
+#define CHAOS_PLOT_TWIST              476
+#define CHAOS_STUDIO_AUDIENCE         477
+#define CHAOS_PREVIOUSLY_ON           478
+#define CHAOS_DRAMATIC_DEATH          479
+#define CHAOS_DREAM_SEQUENCE          480
+#define CHAOS_VILLAIN_MONOLOGUE       481
+#define CHAOS_CLIFFHANGER             482
+#define CHAOS_BEHIND_THE_SCENES       483
+#define CHAOS_OPENING_CREDITS         484
+#define CHAOS_COOL_GUYS               485
+#define CHAOS_PHOTO_FILTERS           486
+#define CHAOS_STREAMER_MODE           487
+#define CHAOS_HELPFUL_ASSISTANT       488
+#define CHAOS_HELMET_CAM              489
+#define CHAOS_FILM_NOIR               490
+#define CHAOS_JUMPSCARE               491
+#define CHAOS_GIGACHAD                492
+#define CHAOS_ENEMY_SHIELDS           493
+#define CHAOS_TWINS                   494
+#define CHAOS_HUNGRY_ENEMIES          495
+#define CHAOS_SORE_LOSERS             496
+#define CHAOS_HECKLERS                497
+#define CHAOS_BOUNTY_TARGET           498
+#define CHAOS_PACK_TACTICS            499
+#define CHAOS_GRUDGE_HOLDER           500
+#define CHAOS_HEALERS                 501
+#define CHAOS_ADAPTIVE_ENEMIES        502
+#define CHAOS_REVENGE                 503
+#define CHAOS_HIT_AND_RUN             504
+#define CHAOS_FRONT_ARMOR             505
+#define CHAOS_ELEMENTAL_ENEMIES       506
+#define CHAOS_MEGA_ARROWS             507
+#define CHAOS_STICKY_BOMBS            508
+#define CHAOS_HOMING_BOMBCHUS         509
+#define CHAOS_BOOMERANG_THROWS        510
+#define CHAOS_HEAVY_SWORD             511
+#define CHAOS_MYSTERY_ARROWS          512
+#define CHAOS_ITEM_COOLDOWN           513
+#define CHAOS_LOOT_BOXES              514
+#define CHAOS_PAY_TO_WIN              515
+#define CHAOS_DLC_ITEMS               516
+#define CHAOS_TRIPLE_BOMBS            517
+#define CHAOS_MIRROR_DAMAGE           518
+#define CHAOS_EXPLODING_DOORS         519
+#define CHAOS_LASER_GRID              520
+#define CHAOS_SQUARE_ONE              521
+#define CHAOS_VAMPIRE                 522
+#define CHAOS_NO_PAUSE                523
+#define CHAOS_CURSED_BLADE            524
+#define CHAOS_OVERHEAT                525
+#define CHAOS_ANKLE_WEIGHTS           526
+#define CHAOS_MUSCLE_LINK             527
+#define CHAOS_PUPPET_STRINGS          528
+#define CHAOS_CUCCO_HEAD              529
+#define CHAOS_ANIME_RUN               530
+#define CHAOS_SWEATY_LINK             531
+#define CHAOS_CLOWN_SHOES             532
+#define CHAOS_MAX               533
 
 /* Words of ChaosConfig.effects: room for CHAOS_MAX effects, one bit each */
 #define CHAOS_WORDS             ((CHAOS_MAX + 31) / 32)
@@ -530,11 +609,13 @@ extern const ChaosApi*  gChaos;     /* NULL until the module is loaded (Chaos_Lo
  * The generator fills gChaosPacks (CHAOS_PACKS_OOT, CHAOS_PACKS_MM): pack i
  * is the overlay of type 0x12 whose id is i.
  */
-#define CHAOS_PACKS             4
+#define CHAOS_PACKS             6
 #define CHAOS_PACK_FUN          0       /* Custom_Chaos_Fun: the effects from CHAOS_T_POSE to CHAOS_SLIP_N_SLIDE */
 #define CHAOS_PACK_PLUS         1       /* Custom_Chaos_Plus: the effects from CHAOS_FIRE_TRAIL to CHAOS_BODYGUARD_FAIRY */
 #define CHAOS_PACK_MEME         2       /* Custom_Chaos_Meme: the effects from CHAOS_TO_BE_CONTINUED to CHAOS_GAME_BOY */
 #define CHAOS_PACK_DARE         3       /* Custom_Chaos_Dare: the effects from CHAOS_DOUBLE_JUMP to CHAOS_UNSHAKABLE */
+#define CHAOS_PACK_SHOW         4       /* Custom_Chaos_Show: the effects from CHAOS_PRESS_F to CHAOS_JUMPSCARE */
+#define CHAOS_PACK_BRAWL        5       /* Custom_Chaos_Brawl: the effects from CHAOS_GIGACHAD to CHAOS_CLOWN_SHOES */
 
 typedef struct
 {
