@@ -286,7 +286,7 @@ def listing(path, out):
 if __name__ == '__main__':
     cmd = sys.argv[1] if len(sys.argv) > 1 else ''
     if cmd == 'dump' and len(sys.argv) >= 5:
-        dump(sys.argv[2], sys.argv[3], sys.argv[4], '--stack' in sys.argv)
+        dump(sys.argv[2], os.path.abspath(sys.argv[3]), sys.argv[4], '--stack' in sys.argv)
     elif cmd == 'diff' and len(sys.argv) == 4:
         sys.exit(diff(sys.argv[2], sys.argv[3]))
     elif cmd == 'list' and len(sys.argv) == 4:

@@ -4,6 +4,14 @@ Every change made in this fork, newest first. Each entry says where the change s
 
 <!-- new entries go below this line -->
 
+## 2026-12-18: More MM code space, with no change in game
+
+- Where in the app: nowhere (no setting: it is how the game code is compiled, and nothing in the game changes)
+- What it does: the game code of both games (the payload, not the actors or the Versus module) is compiled with four more size options: switches as compare chains instead of address tables, register saves at function entry instead of on each path, and small functions called instead of copied into their callers or split. The code does the same things, a few cycles slower at most. Room left: MM from 1,064 bytes to 5,256, OoT from 171,744 to 177,936
+- Checked: the same seed with enemy shuffle in both games (Cross-Game enemies on) and most customs on (Giant's Mask in both games, Gun, Elegy hints, Pot God, Magic Hookshots, infinite magic, Sabotage Shop, pranks) gives the same seed hash and the same spoiler, enemy and entrance logs before and after; all 257,318 item-name texts of that seed came out identical in `scripts/payload-emu`, with the same stack use; every actor and enemy overlay is compiled exactly as before, so the enemy randomizer's memory numbers didn't move; no function's stack frame grew by more than 24 bytes (a few took over the frame of a part the compiler no longer splits off) and the largest frame is unchanged. Not played in game
+- For later additions: MM has about 5 KB again, but new MM or shared code should still go in the Versus module or an overlay when it can. The next big block that could leave the payload is MM's Giant's Mask (about 7.4 KB). What was tried and left out: `docs/custom/code-space.md`
+- Files: `packages/generator/CMakeLists.txt`, `scripts/payload-emu/item_names.py` (accepts a relative build path), `docs/custom/code-space.md`, `docs/custom/upstream-sync.md`, `CUSTOMIZING.md`
+
 ## 2026-12-17: Upstream's newer enemy randomizer, with upstream's OoT transformation masks
 
 - Where in the app: Enemies (upstream's settings, unchanged place); Items > Extended Items > Cross-Game Masks now shows upstream's Deku, Goron, Zora and Fierce Deity options for OoT (plus Items > Ageless); the fork's MM Goron and MM Zora Transformation Mask options are gone from the app. The Giant's Mask, Sabotage Shop, Host Pranks, Fairy Companion, Gun, Elegy hints and the other customs stay where they were
