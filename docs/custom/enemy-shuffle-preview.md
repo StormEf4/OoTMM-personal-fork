@@ -102,6 +102,19 @@ Re-merges so far: 2026-11-26, `afc74a6c` -> `d5e19be6` (9 commits: death crash f
 3. Build with the ROMs, generate seeds with the enemy shuffle on, then restore `enemy-memory-data.ts`.
 4. Optionally run "Build My App" on the branch for a test pre-release, then open a PR to master.
 
+## Upstream's preview on 2026-12-17 (not merged yet)
+
+Upstream force-pushed `preview/enemy-shuffle` again: head `1bff33a` is upstream `master` `d1f831d` plus 72 commits (the fork has `1d0362b`, no longer an ancestor, so re-merge with the synthetic base above). Upstream `master` itself was synced on 2026-12-17 without it; that sync updated six of the preview's rule tables by hand (`upstream-sync.md`, "Enemy randomizer rule tables").
+
+Besides enemy fixes, door randomizer options, permadeath and gloom hearts, it now has upstream's own OoT transformation forms (Deku, Goron, Zora, Fierce Deity; `src/oot/player_forms.c`, `Form_Strike_*` actors), which overlap the fork's OoT masks:
+
+- Settings: upstream adds `dekuMaskOot`, `sharedMaskDeku`, `fierceDeityMaskOot` and `sharedMaskFierceDeity`, the same keys as the fork's in `custom.ts`, plus `goronMaskOot`, `zoraMaskOot` and `ageless*` options.
+- OoT item ids: upstream's `ITEM_OOT_FORM_DEKU` .. `ITEM_OOT_FORM_FIERCE_DEITY` take `0xaa`-`0xad`, the numbers of the fork's Giant's, Fierce Deity, Deku and MM Goron masks.
+- `ComboContext` (`include/combo/context.h`): upstream adds `musicDungeon` and `waterReturn` where the Host Pranks keep `prank[3]`.
+- Elegy fixes in `Custom_Torch2.c`, where Elegy Statue Hints hook in; new soul pages in `include/combo/menu.h` (keep `MENU_SABOTAGE`/`MENU_PRANKS` above `MENU_MAX`); a new OoT payload size formula in `include/combo/defs.h`.
+
+A trial re-merge on top of the 2026-12-17 sync had 68 conflicting files. Before it, decide what happens to the fork's OoT Deku, Goron, Zora and Fierce Deity masks.
+
 ## What to test in game
 
 Nothing here has been played yet. Most useful first:
