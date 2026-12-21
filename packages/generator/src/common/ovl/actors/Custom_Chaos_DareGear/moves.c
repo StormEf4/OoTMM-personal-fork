@@ -5,7 +5,7 @@
  *
  * Notes: docs/custom/chaos-mode.md.
  */
-#include "dare_local.h"
+#include "../Custom_Chaos_Dare/dare_local.h"
 
 #define JUMP_SPEED      9.f
 #define BLJ_GAIN        0.6f

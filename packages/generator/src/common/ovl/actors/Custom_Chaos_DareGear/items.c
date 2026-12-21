@@ -5,7 +5,7 @@
  *
  * Notes: docs/custom/chaos-mode.md.
  */
-#include "dare_local.h"
+#include "../Custom_Chaos_Dare/dare_local.h"
 #include <combo/inventory.h>
 #if defined(GAME_OOT)
 # include <combo/oot/form.h>

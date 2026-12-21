@@ -41,6 +41,8 @@ set(TOOL_ZOVL "${TOOL_DIR}/zovl")
 # Linker scripts
 set(LDSCRIPT_IN "${CMAKE_SOURCE_DIR}/src/link.ld.in")
 set(LDSCRIPT_OVL "${CMAKE_SOURCE_DIR}/src/link_ovl.ld")
+# Fork: the Chaos Mode module and its effect packs keep only the code they use (src/link_ovl_gc.ld)
+set(LDSCRIPT_OVL_GC "${CMAKE_SOURCE_DIR}/src/link_ovl_gc.ld")
 
 function(build game)
   # Includes for OVLs
@@ -96,19 +98,31 @@ function(build game)
       target_compile_definitions(${target_name} PRIVATE ${game_define})
       target_include_directories(${target_name} PRIVATE ${OVL_INCLUDE_DIRS})
 
+      # Fork: Chaos Mode's module and effect packs share code, each keeps only what it uses
+      # (unused functions dropped, its own names made local so two packs may share them)
+      set(ovl_ldscript "${LDSCRIPT_OVL}")
+      set(ovl_ldflags "")
+      set(ovl_objcopy_flags "")
+      if(ovl MATCHES "^Custom_Chaos")
+        target_compile_options(${target_name} PRIVATE "-ffunction-sections" "-fdata-sections" "-fvisibility=hidden")
+        set(ovl_ldscript "${LDSCRIPT_OVL_GC}")
+        set(ovl_ldflags "--gc-sections" "--gc-keep-exported")
+        set(ovl_objcopy_flags "--localize-hidden")
+      endif()
+
       # Merge the objects into a single file, with fixed segments
       set(target_file "${CMAKE_BINARY_DIR}/${game}_ovl_${ovl}.o")
       add_custom_command(
         OUTPUT "${target_file}"
-        COMMAND "${ARCH}-ld" -r -o "${target_file}" "-T${LDSCRIPT_OVL}" $<TARGET_OBJECTS:${target_name}>
-        COMMAND "${ARCH}-objcopy"
+        COMMAND "${ARCH}-ld" -r ${ovl_ldflags} -o "${target_file}" "-T${ovl_ldscript}" $<TARGET_OBJECTS:${target_name}>
+        COMMAND "${ARCH}-objcopy" ${ovl_objcopy_flags}
           --rename-section .text=.${ovl}.text
           --rename-section .data=.${ovl}.data
           --rename-section .rodata=.${ovl}.rodata
           --rename-section .bss=.${ovl}.bss
           --rename-section .meta=.${ovl}.meta
           "${target_file}"
-        DEPENDS ${target_name} $<TARGET_OBJECTS:${target_name}> "${LDSCRIPT_OVL}"
+        DEPENDS ${target_name} $<TARGET_OBJECTS:${target_name}> "${ovl_ldscript}"
         COMMENT "Merging objects for ${ovl}"
         VERBATIM
         COMMAND_EXPAND_LISTS

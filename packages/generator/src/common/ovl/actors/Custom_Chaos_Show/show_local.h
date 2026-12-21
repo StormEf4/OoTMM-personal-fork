@@ -23,6 +23,12 @@
  * Each file gives its hooks in a ShowPart (any of them may be NULL), which
  * show.c calls in turn.
  *
+ * The files are split in packs small enough to load in MM's heap, each with
+ * its own copy of show.c (which says at its top which files it calls):
+ *   Custom_Chaos_Show: games.c
+ *   Custom_Chaos_ShowMemes: memes.c, screen.c
+ *   Custom_Chaos_ShowScenes: scenes.c
+ *
  * Notes: docs/custom/chaos-mode.md.
  */
 #define PACK_NAME Show

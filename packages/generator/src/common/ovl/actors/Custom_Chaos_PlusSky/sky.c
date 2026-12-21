@@ -10,7 +10,7 @@
  *
  * Notes: docs/custom/chaos-mode.md.
  */
-#include "plus_local.h"
+#include "../Custom_Chaos_Plus/plus_local.h"
 #if defined(GAME_OOT)
 # include <combo/oot/form.h>
 # include <combo/oot/environment.h>

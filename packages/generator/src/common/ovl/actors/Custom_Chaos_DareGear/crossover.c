@@ -16,7 +16,7 @@
  *
  * Notes: docs/custom/chaos-mode.md.
  */
-#include "dare_local.h"
+#include "../Custom_Chaos_Dare/dare_local.h"
 
 /* The game's own fixed-size hit mark (linked in both games). */
 void EnemyNativeFixedHitMark(PlayState* play, s32 type, Vec3f* pos);

@@ -25,6 +25,11 @@
  * Each file gives its hooks in a BrawlPart (any of them may be NULL), which
  * brawl.c calls in turn.
  *
+ * The files are split in packs small enough to load in MM's heap, each with
+ * its own copy of brawl.c (which says at its top which files it calls):
+ *   Custom_Chaos_Brawl: foes.c, trivia.c
+ *   Custom_Chaos_BrawlGear: gear.c, body.c, dares.c
+ *
  * Notes: docs/custom/chaos-mode.md.
  */
 #define PACK_NAME Brawl

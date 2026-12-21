@@ -5,7 +5,7 @@
  *
  * Notes: docs/custom/chaos-mode.md.
  */
-#include "plus_local.h"
+#include "../Custom_Chaos_Plus/plus_local.h"
 
 #define MOTION_STEP     4               /* Stop Motion: a new pose every 4 frames (15 a second) */
 #define MAX_JOINTS      32

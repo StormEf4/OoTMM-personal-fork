@@ -12,7 +12,7 @@
  *
  * Notes: docs/custom/chaos-mode.md.
  */
-#include "brawl_local.h"
+#include "../Custom_Chaos_Brawl/brawl_local.h"
 
 #define CLUCK_MIN       (3 * FPS)
 #define CLUCK_MAX       (6 * FPS)

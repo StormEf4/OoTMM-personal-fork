@@ -6,7 +6,7 @@
  *
  * Notes: docs/custom/chaos-mode.md.
  */
-#include "show_local.h"
+#include "../Custom_Chaos_Show/show_local.h"
 
 #define FLASHBACK_TIME  (5 * FPS / 2)
 #define TWIST_TIME      (9 * FPS / 2)

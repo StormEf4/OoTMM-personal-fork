@@ -5,6 +5,18 @@
  * Notes: docs/custom/chaos-mode.md.
  */
 #include "brawl_local.h"
+
+/*
+ * The files of this pack (kParts), and its number: Custom_Chaos_Brawl's own,
+ * unless another pack of the Brawl family includes this file with its own
+ * (the Brawl effects are split in packs small enough for MM's heap, each
+ * pack with a copy of what the files share)
+ */
+#if !defined(BRAWL_PACK)
+# define BRAWL_PACK      CHAOS_PACK_BRAWL
+# define BRAWL_PARTS     &kBrawlFoes, &kBrawlTrivia
+# define BRAWL_TRIVIA    1      /* Trivia Time is in this one */
+#endif
 #include "../Custom_Chaos/chaos_pack.inc"
 #include "../Custom_Chaos/chaos_3d.inc"
 
@@ -53,11 +65,7 @@ static struct
 sBrawl;
 
 static const BrawlPart* const kParts[] = {
-    &kBrawlFoes,
-    &kBrawlGear,
-    &kBrawlDares,
-    &kBrawlBody,
-    &kBrawlTrivia,
+    BRAWL_PARTS
 };
 
 #define PART_COUNT  ((int)ARRAY_COUNT(kParts))
@@ -677,7 +685,11 @@ static int Brawl_Fire(PlayState* play, Player* link, int effect)
 
 static int Brawl_Busy(void)
 {
-    return sBrawl.bannerLeft != 0 || BrawlTrivia_Busy();
+#if defined(BRAWL_TRIVIA)
+    if (BrawlTrivia_Busy())
+        return 1;
+#endif
+    return sBrawl.bannerLeft != 0;
 }
 
 static void Brawl_Update(PlayState* play, Player* link)
@@ -806,5 +818,5 @@ static const ChaosPackApi kBrawlApi = {
     Brawl_DrawWorld,
 };
 
-/* Type 0x12: a Chaos Mode effect pack, its id its number (CHAOS_PACK_BRAWL), not an actor (lib/combo/patch-build/index.ts) */
-__attribute__((section(".meta"), used)) static OvlInfoMetaActor __meta = { { 0x12 }, CHAOS_PACK_BRAWL, (void*)&kBrawlApi };
+/* Type 0x12: a Chaos Mode effect pack, its id its number (BRAWL_PACK), not an actor (lib/combo/patch-build/index.ts) */
+__attribute__((section(".meta"), used)) static OvlInfoMetaActor __meta = { { 0x12 }, BRAWL_PACK, (void*)&kBrawlApi };

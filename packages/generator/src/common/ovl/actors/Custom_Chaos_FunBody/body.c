@@ -9,7 +9,7 @@
  *
  * Notes: docs/custom/chaos-mode.md.
  */
-#include "fun_local.h"
+#include "../Custom_Chaos_Fun/fun_local.h"
 #include <combo/common/animation.h>
 
 #define S(x)            ((s16)(x))

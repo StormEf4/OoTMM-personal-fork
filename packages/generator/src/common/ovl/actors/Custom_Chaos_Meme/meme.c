@@ -5,6 +5,17 @@
  * Notes: docs/custom/chaos-mode.md.
  */
 #include "meme_local.h"
+
+/*
+ * The files of this pack (kParts), and its number: Custom_Chaos_Meme's own,
+ * unless another pack of the Meme family includes this file with its own
+ * (the Meme effects are split in packs small enough for MM's heap, each
+ * pack with a copy of what the files share)
+ */
+#if !defined(MEME_PACK)
+# define MEME_PACK      CHAOS_PACK_MEME
+# define MEME_PARTS     &kMemeGames
+#endif
 #include "../Custom_Chaos/chaos_pack.inc"
 #include "../Custom_Chaos/chaos_3d.inc"
 
@@ -42,9 +53,7 @@ static struct
 sMeme;
 
 static const MemePart* const kParts[] = {
-    &kMemeJokes,
-    &kMemeGames,
-    &kMemeTv,
+    MEME_PARTS
 };
 
 #define PART_COUNT  ((int)ARRAY_COUNT(kParts))
@@ -624,5 +633,5 @@ static const ChaosPackApi kMemeApi = {
     Meme_DrawWorld,
 };
 
-/* Type 0x12: a Chaos Mode effect pack, its id its number (CHAOS_PACK_MEME), not an actor (lib/combo/patch-build/index.ts) */
-__attribute__((section(".meta"), used)) static OvlInfoMetaActor __meta = { { 0x12 }, CHAOS_PACK_MEME, (void*)&kMemeApi };
+/* Type 0x12: a Chaos Mode effect pack, its id its number (MEME_PACK), not an actor (lib/combo/patch-build/index.ts) */
+__attribute__((section(".meta"), used)) static OvlInfoMetaActor __meta = { { 0x12 }, MEME_PACK, (void*)&kMemeApi };

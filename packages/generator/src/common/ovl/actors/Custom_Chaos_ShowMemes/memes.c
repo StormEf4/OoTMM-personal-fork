@@ -5,7 +5,7 @@
  *
  * Notes: docs/custom/chaos-mode.md.
  */
-#include "show_local.h"
+#include "../Custom_Chaos_Show/show_local.h"
 
 #define MAX_LEAVERS     16
 #define MAX_YEETS       4

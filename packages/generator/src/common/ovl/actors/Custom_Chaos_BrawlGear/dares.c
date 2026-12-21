@@ -5,7 +5,7 @@
  *
  * Notes: docs/custom/chaos-mode.md.
  */
-#include "brawl_local.h"
+#include "../Custom_Chaos_Brawl/brawl_local.h"
 
 #define DOOR_WAIT       (3 * FPS)       /* The same door does not blow up twice in a row */
 #define LASER_REACH     180.f           /* Half a beam's length */

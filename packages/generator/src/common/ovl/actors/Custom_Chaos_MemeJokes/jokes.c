@@ -6,7 +6,7 @@
  *
  * Notes: docs/custom/chaos-mode.md.
  */
-#include "meme_local.h"
+#include "../Custom_Chaos_Meme/meme_local.h"
 
 #define TBC_FREEZE      (5 * FPS)
 #define WOW_MAX         8

@@ -7,7 +7,7 @@
  *
  * Notes: docs/custom/chaos-mode.md.
  */
-#include "meme_local.h"
+#include "../Custom_Chaos_Meme/meme_local.h"
 #include <combo/draw.h>
 
 #define MAX_BURSTS      6

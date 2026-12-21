@@ -20,6 +20,12 @@
  * Each file gives its hooks in a MemePart (any of them may be NULL), which
  * meme.c calls in turn.
  *
+ * The files are split in packs small enough to load in MM's heap, each with
+ * its own copy of meme.c (which says at its top which files it calls):
+ *   Custom_Chaos_Meme: games.c
+ *   Custom_Chaos_MemeJokes: jokes.c
+ *   Custom_Chaos_MemeTv: tv.c
+ *
  * Notes: docs/custom/chaos-mode.md.
  */
 #define PACK_NAME Meme

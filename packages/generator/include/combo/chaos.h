@@ -610,13 +610,22 @@ extern const ChaosApi*  gChaos;     /* NULL until the module is loaded (Chaos_Lo
  * The generator fills gChaosPacks (CHAOS_PACKS_OOT, CHAOS_PACKS_MM): pack i
  * is the overlay of type 0x12 whose id is i.
  */
-#define CHAOS_PACKS             6
-#define CHAOS_PACK_FUN          0       /* Custom_Chaos_Fun: the effects from CHAOS_T_POSE to CHAOS_SLIP_N_SLIDE */
-#define CHAOS_PACK_PLUS         1       /* Custom_Chaos_Plus: the effects from CHAOS_FIRE_TRAIL to CHAOS_BODYGUARD_FAIRY */
-#define CHAOS_PACK_MEME         2       /* Custom_Chaos_Meme: the effects from CHAOS_TO_BE_CONTINUED to CHAOS_GAME_BOY */
-#define CHAOS_PACK_DARE         3       /* Custom_Chaos_Dare: the effects from CHAOS_DOUBLE_JUMP to CHAOS_UNSHAKABLE, and Bees (OoT) and Arwing Attack (MM) */
-#define CHAOS_PACK_SHOW         4       /* Custom_Chaos_Show: the effects from CHAOS_PRESS_F to CHAOS_JUMPSCARE */
-#define CHAOS_PACK_BRAWL        5       /* Custom_Chaos_Brawl: the effects from CHAOS_GIGACHAD to CHAOS_CLOWN_SHOES */
+#define CHAOS_PACKS             15
+#define CHAOS_PACK_FUN          0       /* Custom_Chaos_Fun: gags.c and moves.c of the third list */
+#define CHAOS_PACK_PLUS         1       /* Custom_Chaos_Plus: gear.c and view.c of the fourth list */
+#define CHAOS_PACK_MEME         2       /* Custom_Chaos_Meme: games.c of the fifth list */
+#define CHAOS_PACK_DARE         3       /* Custom_Chaos_Dare: mobs.c and dares.c of the fifth list */
+#define CHAOS_PACK_SHOW         4       /* Custom_Chaos_Show: games.c of the sixth list */
+#define CHAOS_PACK_BRAWL        5       /* Custom_Chaos_Brawl: foes.c and trivia.c of the sixth list */
+#define CHAOS_PACK_FUN_BODY     6       /* Custom_Chaos_FunBody: body.c and props.c of the third list */
+#define CHAOS_PACK_PLUS_SKY     7       /* Custom_Chaos_PlusSky: sky.c and foes.c of the fourth list */
+#define CHAOS_PACK_PLUS_ARCADE  8       /* Custom_Chaos_PlusArcade: arcade.c, motion.c and trials.c of the fourth list */
+#define CHAOS_PACK_MEME_JOKES   9       /* Custom_Chaos_MemeJokes: jokes.c of the fifth list */
+#define CHAOS_PACK_MEME_TV      10      /* Custom_Chaos_MemeTv: tv.c of the fifth list */
+#define CHAOS_PACK_DARE_GEAR    11      /* Custom_Chaos_DareGear: moves.c, items.c, luck.c of the fifth list, and crossover.c (Bees in OoT, Arwing Attack in MM) */
+#define CHAOS_PACK_SHOW_MEMES   12      /* Custom_Chaos_ShowMemes: memes.c and screen.c of the sixth list */
+#define CHAOS_PACK_SHOW_SCENES  13      /* Custom_Chaos_ShowScenes: scenes.c of the sixth list */
+#define CHAOS_PACK_BRAWL_GEAR   14      /* Custom_Chaos_BrawlGear: gear.c, body.c and dares.c of the sixth list */
 
 typedef struct
 {

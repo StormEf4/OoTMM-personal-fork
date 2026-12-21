@@ -7,7 +7,7 @@
  *
  * Notes: docs/custom/chaos-mode.md.
  */
-#include "plus_local.h"
+#include "../Custom_Chaos_Plus/plus_local.h"
 
 #define SFX_THUNDER     0x282e          /* NA_SE_EV_LIGHTNING */
 #define CRATE_FALL      15

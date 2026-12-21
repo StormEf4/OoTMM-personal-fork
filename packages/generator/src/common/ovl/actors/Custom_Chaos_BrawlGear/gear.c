@@ -6,7 +6,7 @@
  *
  * Notes: docs/custom/chaos-mode.md.
  */
-#include "brawl_local.h"
+#include "../Custom_Chaos_Brawl/brawl_local.h"
 
 #define MAX_SHOTS       6
 #define MAX_STICKY      6

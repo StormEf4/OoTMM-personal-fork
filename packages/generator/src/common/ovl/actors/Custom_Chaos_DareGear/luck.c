@@ -5,7 +5,7 @@
  *
  * Notes: docs/custom/chaos-mode.md.
  */
-#include "dare_local.h"
+#include "../Custom_Chaos_Dare/dare_local.h"
 
 #define RUPEES_PER_QUARTER  10
 #define SHIELD_HITS         3

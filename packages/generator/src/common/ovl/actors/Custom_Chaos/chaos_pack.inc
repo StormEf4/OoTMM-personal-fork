@@ -62,6 +62,7 @@ static struct
     s8          lastRoom;
     u8          lastTalk;
     u8          newScene;
+    u8          primed;         /* The pack has seen a frame: its "last frame" values are real */
     f32         peakY;
     u8          air;
 
@@ -475,6 +476,21 @@ static void Pack_Events(PlayState* play, Player* link)
     {
         gPackEv.enemyHits = 0;
         gPackEv.kills = 0;
+    }
+
+    /*
+     * A pack that just loaded has nothing to compare with yet (its rupees,
+     * room, health... of the last frame are zero): no events on its first
+     * frame, or Get Out would end at once as if Link had left the room, and
+     * every rupee he has would count as rupees he just got
+     */
+    if (!sPack.primed)
+    {
+        memset(&gPackEv, 0, sizeof(gPackEv));
+        gPackEv.ground = ground;
+        sPack.primed = 1;
+        sPack.newScene = 0;
+        sPack.lastRoom = play->roomCtx.curRoom.num;
     }
 
     sPack.wasGround = ground;
@@ -911,7 +927,8 @@ void Pack_LibInit(const ChaosCore* core)
 {
     gPackCore = core;
     sPack.lastRoom = -1;
-    sPack.newScene = 1;
+    sPack.newScene = 0;
+    sPack.primed = 0;
 }
 
 void Pack_LibUpdate(PlayState* play, Player* link)

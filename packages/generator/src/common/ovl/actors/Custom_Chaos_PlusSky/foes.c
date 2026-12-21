@@ -9,7 +9,7 @@
  *
  * Notes: docs/custom/chaos-mode.md.
  */
-#include "plus_local.h"
+#include "../Custom_Chaos_Plus/plus_local.h"
 
 #define SFX_WARP        0x2826          /* NA_SE_EV_LINK_WARP */
 #define MAX_SAVED       32

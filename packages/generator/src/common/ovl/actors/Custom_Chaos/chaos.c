@@ -597,12 +597,25 @@ static void Chaos_Pick(PlayState* play, int nested, u16 frames);
 /*
  * Effect packs: each one is loaded, into the custom heap, only while one of
  * its effects is on (or waiting), and freed a little after the last one
- * ends. Its effects are the numbers from kPackFirst[i] to kPackFirst[i + 1].
+ * ends. The effects from CHAOS_T_POSE on are each in one pack (kPackOf, from
+ * chaos_packs.h).
+ *
+ * Room left for the rest of the game when a pack loads: in MM the custom heap
+ * is 256 KB (the module takes about 95 of it, and the randomizer's own things
+ * about 60), so a pack may leave 16 KB there; OoT's heap is 1 MB
  */
 #define PACK_IDLE_FRAMES    (2 * FPS)
-#define PACK_RESERVE        0x8000
+#if defined(GAME_MM)
+# define PACK_RESERVE       0x4000
+#else
+# define PACK_RESERVE       0x8000
+#endif
 
-static const u16 kPackFirst[CHAOS_PACKS + 1] = { CHAOS_T_POSE, CHAOS_FIRE_TRAIL, CHAOS_TO_BE_CONTINUED, CHAOS_DOUBLE_JUMP, CHAOS_PRESS_F, CHAOS_GIGACHAD, CHAOS_MAX };
+#define PACK_OF(effect, pack)   [(effect) - CHAOS_T_POSE] = (pack),
+static const u8 kPackOf[CHAOS_MAX - CHAOS_T_POSE] = {
+#include "chaos_packs.h"
+};
+#undef PACK_OF
 
 static struct
 {
@@ -621,7 +634,7 @@ static const ChaosCore kChaosCore = {
 
 /* One of the module's own effects that a pack does in one game, where that
  * game has nothing of its own to do it with: Ocarina of Time has no bees and
- * Majora's Mask no Arwing (Custom_Chaos_Dare/crossover.c builds them) */
+ * Majora's Mask no Arwing (Custom_Chaos_DareGear/crossover.c builds them) */
 #if defined(GAME_OOT)
 # define PACK_BORROWED      CHAOS_BEES
 #else
@@ -631,12 +644,9 @@ static const ChaosCore kChaosCore = {
 static int Chaos_PackOf(int effect)
 {
     if (effect == PACK_BORROWED)
-        return CHAOS_PACK_DARE;
-    for (int i = 0; i < CHAOS_PACKS; ++i)
-    {
-        if (effect >= kPackFirst[i] && effect < kPackFirst[i + 1])
-            return i;
-    }
+        return CHAOS_PACK_DARE_GEAR;
+    if (effect >= CHAOS_T_POSE && effect < CHAOS_MAX)
+        return kPackOf[effect - CHAOS_T_POSE];
     return -1;
 }
 

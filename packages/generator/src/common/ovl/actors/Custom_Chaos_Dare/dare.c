@@ -5,6 +5,17 @@
  * Notes: docs/custom/chaos-mode.md.
  */
 #include "dare_local.h"
+
+/*
+ * The files of this pack (kParts), and its number: Custom_Chaos_Dare's own,
+ * unless another pack of the Dare family includes this file with its own
+ * (the Dare effects are split in packs small enough for MM's heap, each
+ * pack with a copy of what the files share)
+ */
+#if !defined(DARE_PACK)
+# define DARE_PACK      CHAOS_PACK_DARE
+# define DARE_PARTS     &kDareMobs, &kDareDares
+#endif
 #include "../Custom_Chaos/chaos_pack.inc"
 #include "../Custom_Chaos/chaos_3d.inc"
 
@@ -21,12 +32,7 @@ static struct
 sDare;
 
 static const DarePart* const kParts[] = {
-    &kDareMoves,
-    &kDareMobs,
-    &kDareItems,
-    &kDareDares,
-    &kDareLuck,
-    &kDareCrossover,
+    DARE_PARTS
 };
 
 #define PART_COUNT  ((int)ARRAY_COUNT(kParts))
@@ -632,5 +638,5 @@ static const ChaosPackApi kDareApi = {
     Dare_DrawWorld,
 };
 
-/* Type 0x12: a Chaos Mode effect pack, its id its number (CHAOS_PACK_DARE), not an actor (lib/combo/patch-build/index.ts) */
-__attribute__((section(".meta"), used)) static OvlInfoMetaActor __meta = { { 0x12 }, CHAOS_PACK_DARE, (void*)&kDareApi };
+/* Type 0x12: a Chaos Mode effect pack, its id its number (DARE_PACK), not an actor (lib/combo/patch-build/index.ts) */
+__attribute__((section(".meta"), used)) static OvlInfoMetaActor __meta = { { 0x12 }, DARE_PACK, (void*)&kDareApi };

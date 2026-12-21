@@ -5,7 +5,7 @@
  *
  * Notes: docs/custom/chaos-mode.md.
  */
-#include "show_local.h"
+#include "../Custom_Chaos_Show/show_local.h"
 
 #define FILTER_TIME     (4 * FPS)
 #define CHAT_LINES      7

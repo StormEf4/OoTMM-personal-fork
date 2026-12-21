@@ -24,6 +24,11 @@
  * Each file gives its hooks in a DarePart (any of them may be NULL), which
  * dare.c calls in turn.
  *
+ * The files are split in packs small enough to load in MM's heap, each with
+ * its own copy of dare.c (which says at its top which files it calls):
+ *   Custom_Chaos_Dare: mobs.c, dares.c
+ *   Custom_Chaos_DareGear: moves.c, items.c, luck.c, crossover.c
+ *
  * Notes: docs/custom/chaos-mode.md.
  */
 #define PACK_NAME Dare

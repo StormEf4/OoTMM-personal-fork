@@ -8,7 +8,7 @@
  *
  * Notes: docs/custom/chaos-mode.md.
  */
-#include "fun_local.h"
+#include "../Custom_Chaos_Fun/fun_local.h"
 
 #define MAX_SAVED       48
 #define MAX_FLIGHTS     4

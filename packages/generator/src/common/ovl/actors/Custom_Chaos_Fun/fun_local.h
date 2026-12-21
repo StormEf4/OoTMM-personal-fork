@@ -17,6 +17,11 @@
  *          mini-games
  * moves.c  how Link moves, the camera, confetti and bubbles
  *
+ * The files are split in packs small enough to load in MM's heap, each with
+ * its own copy of fun.c (which says at its top which files it calls):
+ *   Custom_Chaos_Fun: gags.c, moves.c
+ *   Custom_Chaos_FunBody: body.c, props.c
+ *
  * Notes: docs/custom/chaos-mode.md.
  */
 #define PACK_NAME Fun
