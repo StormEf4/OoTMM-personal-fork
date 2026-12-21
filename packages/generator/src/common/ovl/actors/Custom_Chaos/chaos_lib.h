@@ -140,6 +140,7 @@ int         Pack_Free(Player* link);             /* Not climbing, riding, talkin
 f32         Pack_Floor(PlayState* play, const Vec3f* pos);
 void        Pack_FreezeAll(PlayState* play, u8 frames, int link);
 void        Pack_Blast(PlayState* play, const Vec3f* pos);   /* Looks and sounds like a bomb, hurts nothing */
+void        Pack_Push(f32 x, f32 z);             /* Pushes Link this frame (every effect's push adds up: PackLib_ApplyPush) */
 
 /* Drawing on the screen */
 int         Pack_Project(PlayState* play, const Vec3f* pos, f32* x, f32* y, f32* w);   /* 0: behind the camera */
@@ -179,6 +180,7 @@ void        PackLib_HudBegin(PlayState* play, Gfx** dl);       /* Before the pac
 void        PackLib_HudSetup(PlayState* play, Gfx** dl);       /* A pack's drawHud begins: sets up drawing */
 void        PackLib_HudEnd(Gfx** dl);                          /* After each pack's drawHud */
 int         Pack_Rolling(Player* link);                        /* In a roll */
+void        PackLib_ApplyPush(Player* link);                   /* After the packs' update: this frame's pushes, on Link's own pushed speed */
 
 /* Things in the world: the 3D kit (k3.c) */
 #include "chaos_3d.h"
@@ -243,6 +245,7 @@ struct ChaosPackLib
     void        (*k3Cucco)(const MtxF* f, s16 flap, u32 body);
     void        (*k3Tint)(PlayState* play, u8 r, u8 g, u8 b, s16 far, const Lights1* lights);
     void        (*k3TintEnd)(PlayState* play);
+    void        (*push)(f32 x, f32 z);
 };
 
 extern const ChaosPackLib kChaosPackLib;

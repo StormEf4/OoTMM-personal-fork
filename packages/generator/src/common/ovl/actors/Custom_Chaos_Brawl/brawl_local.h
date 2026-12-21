@@ -146,6 +146,5 @@ void    Brawl_Push(Player* link, s16 yaw, f32 speed);   /* Moved that way this f
 void    Brawl_HitMark(PlayState* play, int type, const Vec3f* pos);
 u8      Brawl_CItem(int c);                     /* The item on C-left (1), C-down (2) or C-right (3) */
 void    Brawl_Cucco(Gfx** dl, int x, int y, int r, int facing, u32 eye);  /* A cucco, drawn; facing -1 left, 1 right */
-int     Brawl_ScaleLimb(PlayState* play, Gfx** dList, Vec3f* pos, Vec3s* rot, f32 x, f32 y, f32 z);  /* Drawn bigger, its own matrix: its children as they were */
 
 #endif

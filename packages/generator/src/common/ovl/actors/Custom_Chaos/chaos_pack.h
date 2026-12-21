@@ -32,10 +32,8 @@ extern const ChaosCore* gPackCore;
 #define ChaosFx_Arrow       Pack_Arrow
 #define ChaosFx_LiveEnemy   Pack_LiveEnemy
 #define ChaosFx_Enemies     Pack_Enemies
-#define ChaosFx_SetHealth   ChaosFx_SetHealth_is_not_in_the_pack
-#define ChaosFx_EnemyCount  ChaosFx_EnemyCount_is_not_in_the_pack
-#define ChaosFx_Npc         ChaosFx_Npc_is_not_in_the_pack
-#define ChaosFx_BombFuse    ChaosFx_BombFuse_is_not_in_the_pack
+#define ChaosFx_SetHealth   Pack_SetHealth
+#define ChaosFx_EnemyCount  Pack_EnemyCount
 #define ChaosFx_Pack        ChaosFx_Pack_is_not_in_the_pack
 #define ChaosLink_Trip      Pack_Trip
 #define ChaosLink_Fling     gPackCore->fling
@@ -95,6 +93,7 @@ extern const ChaosCore* gPackCore;
 #define K3_Cucco            (PACK_LIB->k3Cucco)
 #define K3_Tint             (PACK_LIB->k3Tint)
 #define K3_TintEnd          (PACK_LIB->k3TintEnd)
+#define Pack_Push           (PACK_LIB->push)
 
 /* A pack's entry points: init keeps the module's ChaosCore; the module itself
  * works out what happened each frame, before the packs' update, and draws the
@@ -105,5 +104,34 @@ extern const ChaosCore* gPackCore;
 #define Pack_LibNewScene()          ((void)0)
 #define Pack_LibHudBegin(play, dl)  (PACK_LIB->hudSetup(play, dl))
 #define Pack_LibHudEnd(dl)          (PACK_LIB->hudEnd(dl))
+
+/* In Link's head limb hook: his head's frame, for 3D parts put on it. Measured
+ * on Ocarina of Time's child Link: +x the way his face looks, -y up from his
+ * neck, z across (his chin about 830 forward and 160 up, his nose 430 up, his
+ * eyes 650 up, the top of his head 1,200 up). The adult's head is about 1.15
+ * times as big. 0 while he has a transformation mask's body, whose limbs
+ * aren't his */
+static inline int Pack_HeadFrame(Player* link, MtxF* out, Vec3f* pos, Vec3s* rot)
+{
+#if defined(GAME_OOT)
+    if (gCustomSave.playerForm)
+        return 0;
+#else
+    if (link->transformation != MM_PLAYER_FORM_HUMAN)
+        return 0;
+#endif
+    K3_LimbFrame(out, pos, rot);
+#if defined(GAME_OOT)
+    if (gSave.age == AGE_ADULT)
+    {
+        Matrix_Push();
+        Matrix_Put(out);
+        Matrix_Scale(1.15f, 1.15f, 1.15f, MTXMODE_APPLY);
+        Matrix_Get(out);
+        Matrix_Pop();
+    }
+#endif
+    return 1;
+}
 
 #endif

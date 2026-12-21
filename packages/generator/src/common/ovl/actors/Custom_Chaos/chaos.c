@@ -8,9 +8,10 @@
  * Crowd Control effects for OoT (Link's size, gravity, wind, reversed
  * controls, no HUD...).
  *
- * Effects past the first 210 are in effect packs (see Chaos_PackLoad): this
+ * The effects themselves are in effect packs (see Chaos_PackLoad): this
  * module only knows their names and kinds, and loads their pack while one of
- * them is on.
+ * them is on. Only the effects about chaos itself (here) and the few that
+ * have to watch the game all the time (base.c) are always loaded.
  *
  * The module is not an actor: it is built like an actor overlay so it stays
  * out of the payload, and src/common/chaos.c loads it once per boot, in seeds
@@ -602,11 +603,11 @@ static void Chaos_Pick(PlayState* play, int nested, u16 frames);
 /*
  * Effect packs: each one is loaded, into the custom heap, only while one of
  * its effects is on (or waiting), and freed a little after the last one
- * ends. The effects from CHAOS_T_POSE on are each in one pack (kPackOf, from
- * chaos_packs.h).
+ * ends. Each effect is in one pack (kPackOf, from chaos_packs.h), but for
+ * those this module does itself (CHAOS_PACK_NONE).
  *
  * Room left for the rest of the game when a pack loads: in MM the custom heap
- * is 256 KB (the module takes about 95 of it, and the randomizer's own things
+ * is 256 KB (the module takes about 40 of it, and the randomizer's own things
  * about 60), so a pack may leave 16 KB there; OoT's heap is 1 MB
  */
 #define PACK_IDLE_FRAMES    (2 * FPS)
@@ -619,8 +620,8 @@ static void Chaos_Pick(PlayState* play, int nested, u16 frames);
 # define PACK_RESERVE       0x8000
 #endif
 
-#define PACK_OF(effect, pack)   [(effect) - CHAOS_T_POSE] = (pack),
-static const u8 kPackOf[CHAOS_MAX - CHAOS_T_POSE] = {
+#define PACK_OF(effect, pack)   [(effect)] = (pack),
+static const u8 kPackOf[CHAOS_MAX] = {
 #include "chaos_packs.h"
 };
 #undef PACK_OF
@@ -635,15 +636,16 @@ sPacks[CHAOS_PACKS];
 
 static const ChaosCore kChaosCore = {
     &gChaosState,
-    ChaosLink_Fling,
-    ChaosLink_SafeFall,
-    ChaosScreen_Flash,
+    ChaosBase_Fling,
+    ChaosBase_SafeFall,
+    ChaosBase_Flash,
     &kChaosPackLib,
 };
 
-/* One of the module's own effects that a pack does in one game, where that
- * game has nothing of its own to do it with: Ocarina of Time has no bees and
- * Majora's Mask no Arwing (Custom_Chaos_DareGear/crossover.c builds them) */
+/* An effect of Custom_Chaos_BasicWorld that another pack does in one game,
+ * where that game has nothing of its own to do it with: Ocarina of Time has
+ * no bees and Majora's Mask no Arwing (Custom_Chaos_DareGear/crossover.c
+ * builds them) */
 #if defined(GAME_OOT)
 # define PACK_BORROWED      CHAOS_BEES
 #else
@@ -654,8 +656,8 @@ static int Chaos_PackOf(int effect)
 {
     if (effect == PACK_BORROWED)
         return CHAOS_PACK_DARE_GEAR;
-    if (effect >= CHAOS_T_POSE && effect < CHAOS_MAX)
-        return kPackOf[effect - CHAOS_T_POSE];
+    if (effect < CHAOS_MAX && kPackOf[effect] != CHAOS_PACK_NONE)
+        return kPackOf[effect];
     return -1;
 }
 
@@ -746,121 +748,6 @@ static void Chaos_PackIdle(void)
     }
 }
 
-/*
- * Helpers for the other files
- */
-int ChaosFx_Running(int effect)
-{
-    return (gChaosState.running[effect >> 5] >> (effect & 31)) & 1;
-}
-
-ChaosSlot* ChaosFx_Slot(int effect)
-{
-    for (int i = 0; i < SLOTS; ++i)
-    {
-        ChaosSlot* s = &gChaosState.slots[i];
-        if (s->state == SLOT_TIMED && s->effect == effect)
-            return s;
-    }
-    return NULL;
-}
-
-int ChaosFx_Rand(int n)
-{
-    if (n <= 1)
-        return 0;
-    return (int)(Rand_ZeroOne() * n) % n;
-}
-
-f32 ChaosFx_RandF(f32 min, f32 max)
-{
-    return min + Rand_ZeroOne() * (max - min);
-}
-
-void ChaosFx_SetHealth(s16 health)
-{
-    if (health < 0)
-        health = 0;
-    if (health > gSave.info.playerData.healthCapacity)
-        health = gSave.info.playerData.healthCapacity;
-    gSave.info.playerData.health = health;
-    gChaosState.health = health;
-}
-
-Actor* ChaosFx_Enemies(PlayState* play)
-{
-    return play->actorCtx.actors[ACTORCAT_ENEMY].first;
-}
-
-/* An enemy that is still there: updating, with health left */
-int ChaosFx_LiveEnemy(Actor* actor)
-{
-    return actor->update != NULL && actor->colChkInfo.health > 0;
-}
-
-int ChaosFx_EnemyCount(PlayState* play)
-{
-    int count;
-
-    count = 0;
-    for (Actor* a = ChaosFx_Enemies(play); a; a = a->next)
-    {
-        if (ChaosFx_LiveEnemy(a))
-            count++;
-    }
-    return count;
-}
-
-/* Vanilla EnBom: the frames to its explosion */
-#if defined(GAME_OOT)
-# define BOMB_TIMER(a)  (*(s16*)((u8*)(a) + 0x1f8))
-#else
-# define BOMB_TIMER(a)  (*(s16*)((u8*)(a) + 0x1f0))
-#endif
-
-void ChaosFx_BombFuse(Actor* bomb, s16 frames)
-{
-    BOMB_TIMER(bomb) = frames;
-}
-
-void ChaosFx_Explode(PlayState* play, const Vec3f* pos)
-{
-    Actor* bomb;
-
-    bomb = Actor_Spawn(&play->actorCtx, play, ACTOR_EN_BOM, pos->x, pos->y, pos->z, 0, 0, 0, 0);
-    if (bomb)
-        ChaosFx_BombFuse(bomb, 1);
-}
-
-/* EnArrow flies off on its own only in the few frames after the player
- * shoots one (ARROW_WINDOW): the player counts it down before the arrow's
- * first update, so 2 lets this frame's arrows go */
-Actor* ChaosFx_Arrow(PlayState* play, const Vec3f* pos, s16 pitch, s16 yaw, s16 params)
-{
-    Player* link;
-
-    link = GET_PLAYER(play);
-    if (!link)
-        return NULL;
-    if (ARROW_WINDOW(link) < 2)
-        ARROW_WINDOW(link) = 2;
-    return Actor_Spawn(&play->actorCtx, play, ACTOR_EN_ARROW, pos->x, pos->y, pos->z, pitch, yaw, 0, params);
-}
-
-void ChaosFx_End(int effect)
-{
-    ChaosSlot* slot;
-
-    slot = ChaosFx_Slot(effect);
-    if (slot)
-        slot->left = 1;
-}
-
-int ChaosFx_Npc(Actor* actor)
-{
-    return actor->update != NULL && actor->category == ACTORCAT_NPC;
-}
-
 static void Chaos_Refresh(void)
 {
     for (int i = 0; i < CHAOS_WORDS; ++i)
@@ -907,17 +794,12 @@ static void Chaos_End(PlayState* play, ChaosSlot* slot)
     slot->state = SLOT_FREE;
     Chaos_Refresh();
 
-    ChaosCtl_End(play, effect);
-    ChaosLink_End(play, effect);
-    ChaosScreen_End(play, effect);
-    ChaosWorld_End(play, effect);
-    ChaosCombat_End(play, effect);
-    ChaosCrowd_End(play, effect);
     for (int i = 0; i < CHAOS_PACKS; ++i)
     {
         if (sPacks[i].api)
             sPacks[i].api->end(play, effect);
     }
+    ChaosBase_End(play);
 }
 
 static int Chaos_Allowed(int effect)
@@ -951,12 +833,7 @@ static int Chaos_CanRun(PlayState* play, int effect)
         return gChaosState.history[0] < CHAOS_MAX;
     }
 
-    return ChaosCtl_CanPick(play, effect)
-        && ChaosLink_CanPick(play, effect)
-        && ChaosScreen_CanPick(play, effect)
-        && ChaosWorld_CanPick(play, effect)
-        && ChaosCombat_CanPick(play, effect)
-        && ChaosCrowd_CanPick(play, effect);
+    return ChaosBase_CanPick(play, effect);
 }
 
 static int Chaos_CanPick(PlayState* play, int effect, int nested)
@@ -1005,7 +882,7 @@ static void Chaos_Start(PlayState* play, int effect, u16 frames)
     }
 
     /* Already running (Encore): it starts over */
-    slot = ChaosFx_Slot(effect);
+    slot = Pack_Slot(effect);
     if (slot)
     {
         slot->left = slot->total;
@@ -1044,21 +921,15 @@ static void Chaos_Start(PlayState* play, int effect, u16 frames)
             if (seconds > 600)
                 seconds = 600;
             frames = seconds * FPS;
-            if (ChaosFx_Running(CHAOS_HALF_DURATION) && effect != CHAOS_HALF_DURATION && effect != CHAOS_DOUBLE_DURATION)
+            if (Pack_Running(CHAOS_HALF_DURATION) && effect != CHAOS_HALF_DURATION && effect != CHAOS_DOUBLE_DURATION)
                 frames = (frames + 1) / 2;
-            else if (ChaosFx_Running(CHAOS_DOUBLE_DURATION) && effect != CHAOS_HALF_DURATION && effect != CHAOS_DOUBLE_DURATION)
+            else if (Pack_Running(CHAOS_DOUBLE_DURATION) && effect != CHAOS_HALF_DURATION && effect != CHAOS_DOUBLE_DURATION)
                 frames *= 2;
         }
         slot->state = SLOT_TIMED;
         slot->total = slot->left = frames;
         Chaos_Refresh();
 
-        ChaosCtl_Start(play, effect);
-        ChaosLink_Start(play, effect);
-        ChaosScreen_Start(play, effect);
-        ChaosWorld_Start(play, effect);
-        ChaosCombat_Start(play, effect);
-        ChaosCrowd_Start(play, effect);
         if (pack >= 0)
             sPacks[pack].api->start(play, effect);
     }
@@ -1095,7 +966,7 @@ static void Chaos_Pick(PlayState* play, int nested, u16 frames)
     }
     while (count)
     {
-        i = ChaosFx_Rand(count);
+        i = Pack_Rand(count);
         if (Chaos_PackCanPick(play, sList[i]))
         {
             Chaos_Start(play, sList[i], frames);
@@ -1458,15 +1329,7 @@ static int Chaos_Fire(PlayState* play, Player* link, int effect)
 
     ret = Chaos_Meta(play, effect);
     if (ret < 0)
-        ret = ChaosLink_Fire(play, link, effect);
-    if (ret < 0)
-        ret = ChaosScreen_Fire(play, link, effect);
-    if (ret < 0)
-        ret = ChaosWorld_Fire(play, link, effect);
-    if (ret < 0)
-        ret = ChaosCombat_Fire(play, link, effect);
-    if (ret < 0)
-        ret = ChaosCrowd_Fire(play, link, effect);
+        ret = ChaosBase_Fire(play, link, effect);
     if (ret < 0)
     {
         /* Its pack was loaded when it was picked, and stays loaded while it waits */
@@ -1512,8 +1375,6 @@ static void Chaos_ModUpdate(PlayState* play)
     if (play->pauseCtx.state)
     {
         /* The pause menu shows the items on the buttons, and can save */
-        ChaosWorld_Paused(play);
-        ChaosCombat_Paused(play);
         for (int i = 0; i < CHAOS_PACKS; ++i)
         {
             if (sPacks[i].api)
@@ -1525,12 +1386,7 @@ static void Chaos_ModUpdate(PlayState* play)
     /* A new scene: its lights, actors and Link are new */
     if (play->gameplayFrames < gChaosState.lastFrames)
     {
-        ChaosCtl_NewScene();
-        ChaosLink_NewScene();
-        ChaosScreen_NewScene();
-        ChaosWorld_NewScene();
-        ChaosCombat_NewScene();
-        ChaosCrowd_NewScene();
+        ChaosBase_NewScene();
         PackLib_NewScene();
         for (int i = 0; i < CHAOS_PACKS; ++i)
         {
@@ -1552,11 +1408,11 @@ static void Chaos_ModUpdate(PlayState* play)
         /* The timer, in half frames */
         interval = (u32)gChaosState.config.interval * FPS * 2;
         step = 2;
-        if (ChaosFx_Running(CHAOS_OVERDRIVE))
+        if (Pack_Running(CHAOS_OVERDRIVE))
             step = 2 * OVERDRIVE;
-        else if (ChaosFx_Running(CHAOS_SLOWDOWN))
+        else if (Pack_Running(CHAOS_SLOWDOWN))
             step = 1;
-        else if (ChaosFx_Running(CHAOS_NO_CHAOS))
+        else if (Pack_Running(CHAOS_NO_CHAOS))
             step = 0;
         if (Chaos_TestMode())
             step = 0;
@@ -1568,7 +1424,7 @@ static void Chaos_ModUpdate(PlayState* play)
         }
 
         /* Sudden Death: one more effect every few seconds */
-        if (ChaosFx_Running(CHAOS_SUDDEN_DEATH))
+        if (Pack_Running(CHAOS_SUDDEN_DEATH))
         {
             if (gChaosState.suddenLeft)
                 gChaosState.suddenLeft--;
@@ -1607,12 +1463,7 @@ static void Chaos_ModUpdate(PlayState* play)
     }
 
     /* The effects themselves: each checks whether the player has control */
-    ChaosWorld_Update(play, link);
-    ChaosCtl_Update(play, link);
-    ChaosLink_Update(play, link);
-    ChaosScreen_Update(play, link);
-    ChaosCombat_Update(play, link);
-    ChaosCrowd_Update(play, link);
+    ChaosBase_Update(play, link);
     /* What happened this frame, once for every pack, and only while one is loaded */
     if (Chaos_PacksLoaded())
         PackLib_Update(play, link);
@@ -1623,6 +1474,7 @@ static void Chaos_ModUpdate(PlayState* play)
         if (sPacks[i].api)
             sPacks[i].api->update(play, link);
     }
+    PackLib_ApplyPush(link);
     gChaosState.health = gSave.info.playerData.health;
     Chaos_PackIdle();
 }
@@ -1684,9 +1536,9 @@ static void Chaos_DrawList(Gfx** dlp)
     interval = (u32)gChaosState.config.interval * FPS * 2;
     fill = interval ? (int)(SCREEN_W * (gChaosState.timer > interval ? interval : gChaosState.timer) / interval) : 0;
     Chaos_Rect(&dl, 0, 0, SCREEN_W, 6, 0, 0, 0, 140);
-    if (ChaosFx_Running(CHAOS_OVERDRIVE))
+    if (Pack_Running(CHAOS_OVERDRIVE))
         Chaos_Rect(&dl, 0, 1, fill, 5, 255, 60, 255, 230);
-    else if (ChaosFx_Running(CHAOS_SLOWDOWN))
+    else if (Pack_Running(CHAOS_SLOWDOWN))
         Chaos_Rect(&dl, 0, 1, fill, 5, 60, 120, 255, 230);
     else
         Chaos_Rect(&dl, 0, 1, fill, 5, 170, 60, 255, 230);
@@ -1702,7 +1554,7 @@ static void Chaos_DrawList(Gfx** dlp)
     /* The effects: name on a dark box, and a bar of the time left */
     listX = LIST_X;
     y = LIST_Y;
-    if (ChaosFx_Running(CHAOS_DVD_SCREENSAVER))
+    if (Pack_Running(CHAOS_DVD_SCREENSAVER))
         Chaos_Bounce(&listX, &y);
     lines = 0;
     for (int i = 0; i < SLOTS && lines < LIST_LINES; ++i)
@@ -1750,13 +1602,17 @@ static void Chaos_DrawHud(PlayState* play, int hud)
     gSPDisplayList(OVERLAY_DISP++, dl);
     Draw_Init2D(&dl);
 
-    ChaosScreen_PreDraw(play, &dl);
+    /* Under the HUD and the bar */
+    ChaosBase_DrawUnder(play, &dl);
+    for (int i = 0; i < CHAOS_PACKS; ++i)
+    {
+        if (sPacks[i].api && sPacks[i].api->drawUnder)
+            sPacks[i].api->drawUnder(play, &dl);
+    }
     if (hud && !Player_InCsMode(play))
     {
-        if (!ChaosFx_Running(CHAOS_HIDDEN_CHAOS))
+        if (!Pack_Running(CHAOS_HIDDEN_CHAOS))
             Chaos_DrawList(&dl);
-        ChaosCrowd_DrawHud(play, &dl);
-        ChaosCtl_DrawHud(play, &dl);
         if (Chaos_PacksLoaded())
         {
             /* The packs' confetti and such, then each pack's own */
@@ -1786,10 +1642,12 @@ static void Chaos_ModDraw(PlayState* play, int hud)
     if (play->pauseCtx.state)
         return;
 
-    ChaosScreen_View(play);
-    ChaosLink_PreDraw(play);
-    ChaosWorld_PreDraw(play);
-    ChaosCrowd_PreDraw(play);
+    /* The camera's view first, then what changes only for the picture */
+    for (int i = 0; i < CHAOS_PACKS; ++i)
+    {
+        if (sPacks[i].api && sPacks[i].api->view)
+            sPacks[i].api->view(play);
+    }
     for (int i = 0; i < CHAOS_PACKS; ++i)
     {
         if (sPacks[i].api)
@@ -1815,25 +1673,25 @@ static void Chaos_ModDraw(PlayState* play, int hud)
 
 static void Chaos_ModPostDraw(PlayState* play)
 {
-    /* What was changed only for the picture goes back, paused or not (the
-     * packs first: they changed things after this module) */
-    for (int i = 0; i < CHAOS_PACKS; ++i)
+    /* What was changed only for the picture goes back, paused or not: the
+     * last pack first, as they changed things in order (one may have kept
+     * what another had put in its place). The Basic pack, last, draws its
+     * screen effects over the others' */
+    for (int i = CHAOS_PACKS - 1; i >= 0; --i)
     {
         if (sPacks[i].api)
             sPacks[i].api->postDraw(play);
     }
-    ChaosLink_PostDraw(play);
-    ChaosWorld_PostDraw(play);
-    ChaosCrowd_PostDraw(play);
+    /* The white flash, over everything */
     if (!play->pauseCtx.state)
-        ChaosScreen_PostDraw(play);
+        ChaosBase_PostDraw(play);
 }
 
 static const ChaosApi kChaosApi = {
     Chaos_ModUpdate,
     Chaos_ModDraw,
     Chaos_ModPostDraw,
-    ChaosLink_Limb,
+    ChaosBase_Limb,
 };
 
 /* Type 0x11: the Chaos module for src/common/chaos.c, not an actor (lib/combo/patch-build/index.ts) */

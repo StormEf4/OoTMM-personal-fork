@@ -161,6 +161,13 @@ static void Fun_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Ve
     PROPS(FunProps_Limb(play, limbIndex, dList, pos, rot);)
 }
 
+#if FUN_PROPS
+static void Fun_DrawWorld(PlayState* play)
+{
+    FunProps_DrawWorld(play);
+}
+#endif
+
 static const ChaosPackApi kFunApi = {
     Fun_Init,
     Fun_CanPick,
@@ -177,6 +184,9 @@ static const ChaosPackApi kFunApi = {
     Fun_WantsLink,
     Fun_LinkMatrix,
     Fun_Limb,
+#if FUN_PROPS
+    Fun_DrawWorld,
+#endif
 };
 
 /* Type 0x12: a Chaos Mode effect pack, its id its number (FUN_PACK), not an actor (lib/combo/patch-build/index.ts) */

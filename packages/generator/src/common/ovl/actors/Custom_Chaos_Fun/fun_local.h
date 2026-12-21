@@ -48,6 +48,7 @@ void FunProps_PostDraw(PlayState* play);
 void FunProps_DrawHud(PlayState* play, Gfx** dl);
 int  FunProps_WantsLink(void);
 void FunProps_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot);
+void FunProps_DrawWorld(PlayState* play);
 void FunProps_Paused(PlayState* play);
 
 /* gags.c */

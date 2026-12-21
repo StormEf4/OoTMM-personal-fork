@@ -565,17 +565,11 @@ Actor* Brawl_Arrow(PlayState* play, const Vec3f* pos, s16 pitch, s16 yaw, s16 pa
     return a;
 }
 
-/* Added to what already pushes him this frame (a current, another effect) */
+/* Added to what else pushes him this frame (a current, another effect): the
+ * module sets the sum once, after every pack's update (Pack_Push) */
 void Brawl_Push(Player* link, s16 yaw, f32 speed)
 {
-    Vec3f origin = { 0.f, 0.f, 0.f };
-    Vec3f dir;
-
-    dir.x = link->pushedSpeed * Math_SinS(link->pushedYaw) + speed * Math_SinS(yaw);
-    dir.y = 0.f;
-    dir.z = link->pushedSpeed * Math_CosS(link->pushedYaw) + speed * Math_CosS(yaw);
-    link->pushedSpeed = sqrtf(dir.x * dir.x + dir.z * dir.z);
-    link->pushedYaw = Math_Vec3f_Yaw(&origin, &dir);
+    Pack_Push(speed * Math_SinS(yaw), speed * Math_CosS(yaw));
 }
 
 void Brawl_HitMark(PlayState* play, int type, const Vec3f* pos)
@@ -618,22 +612,6 @@ void Brawl_Cucco(Gfx** dl, int x, int y, int r, int facing, u32 eye)
         Pack_Rect(dl, hx - r / 2 - r / 3 - 2, y - r, hx - r / 2, y - r + r / 4 + 2, 0xffc020ff);
     Pack_Rect(dl, hx + facing * r / 4 - 1, y - r - r / 6, hx + facing * r / 4 + 1, y - r - r / 6 + 2, eye);
     Pack_Rect(dl, hx + facing * r / 3, y - r + r / 4 + 2, hx + facing * r / 3 + 2, y - r + r / 2, 0xe02020ff);
-}
-
-int Brawl_ScaleLimb(PlayState* play, Gfx** dList, Vec3f* pos, Vec3s* rot, f32 x, f32 y, f32 z)
-{
-    if (!*dList)
-        return 0;
-    Matrix_Push();
-    Matrix_TranslateRotateZYX(pos, rot);
-    Matrix_Scale(x, y, z, MTXMODE_APPLY);
-    OPEN_DISPS(play->state.gfxCtx);
-    gSPMatrix(POLY_OPA_DISP++, Matrix_Finalize(play->state.gfxCtx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
-    gSPDisplayList(POLY_OPA_DISP++, *dList);
-    CLOSE_DISPS();
-    Matrix_Pop();
-    *dList = NULL;
-    return 1;
 }
 
 /*

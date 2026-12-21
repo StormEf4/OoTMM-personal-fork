@@ -1,5 +1,6 @@
 /*
- * Fork: Chaos Mode, the controls. The game reads the pad before Play_Main,
+ * Fork: Chaos Mode's effect pack "Basic" (see basic_local.h): the controls.
+ * The game reads the pad before Play_Main,
  * so these change what Link (and the camera) see this frame. They only run
  * while the player has control: text boxes, menus and cutscenes get the pad
  * as it is.
@@ -7,7 +8,7 @@
  * In order: Input Lag replays the pad of half a second ago, then buttons are
  * swapped, held or pressed, then taken away, then the stick is changed.
  */
-#include "chaos_local.h"
+#include "basic_local.h"
 
 #define LAG_FRAMES      (FPS / 2)
 #define STICKY_FRAMES   FPS
@@ -15,6 +16,13 @@
 #define STICK_RUN       50              /* A stick this far out: Link runs (Cruise Control) */
 
 #define SCREEN_W        320
+
+/* The item on C button 1 to 3 */
+#if defined(GAME_OOT)
+# define C_ITEM(c)      (gSave.info.equips.buttonItems[c])
+#else
+# define C_ITEM(c)      (gSave.info.itemEquips.buttonItems[0][c])
+#endif
 
 /* The four buttons Button Shuffle and A/B Swap move around */
 static const u16 kButtons[4] = { A_BUTTON, B_BUTTON, R_TRIG, Z_TRIG };
@@ -147,12 +155,12 @@ static int Chaos_StickIdle(s8 x, s8 y)
     return x > -STICK_DEAD && x < STICK_DEAD && y > -STICK_DEAD && y < STICK_DEAD;
 }
 
-int ChaosCtl_CanPick(PlayState* play, int effect)
+int BasicCtl_CanPick(PlayState* play, int effect)
 {
     return 1;
 }
 
-void ChaosCtl_Start(PlayState* play, int effect)
+void BasicCtl_Start(PlayState* play, int effect)
 {
     int j;
     u8 t;
@@ -211,11 +219,11 @@ void ChaosCtl_Start(PlayState* play, int effect)
     }
 }
 
-void ChaosCtl_End(PlayState* play, int effect)
+void BasicCtl_End(PlayState* play, int effect)
 {
 }
 
-void ChaosCtl_NewScene(void)
+void BasicCtl_NewScene(void)
 {
     sCtl.lastFrame = 0;
     sCtl.stickyLeft = 0;
@@ -315,16 +323,7 @@ static void Chaos_Press(Input* input, u16 button)
     input->press.button |= button;
 }
 
-/* No Ocarina and No Masks: the C buttons holding one do nothing */
-static int Chaos_IsMask(u8 item)
-{
-#if defined(GAME_OOT)
-    return (item >= ITEM_OOT_KEATON_MASK && item <= ITEM_OOT_MASK_OF_TRUTH) || (item >= ITEM_OOT_MASK_BLAST && item <= ITEM_OOT_MASK_KAMARO);
-#else
-    return (item >= ITEM_MM_MASK_TRUTH && item <= ITEM_MM_MASK_SCENTS) || (item >= ITEM_MM_MASK_GERUDO && item <= ITEM_MM_MASK_SPOOKY);
-#endif
-}
-
+/* No Ocarina: the C buttons holding one do nothing */
 static int Chaos_IsOcarina(u8 item)
 {
 #if defined(GAME_OOT)
@@ -341,13 +340,12 @@ static void Chaos_BlockItems(Input* input)
 
     for (int c = 1; c <= 3; ++c)
     {
-        item = ChaosWorld_CItem(c);
-        if ((ChaosFx_Running(CHAOS_NO_MASKS) && Chaos_IsMask(item)) || (ChaosFx_Running(CHAOS_NO_OCARINA) && Chaos_IsOcarina(item)))
+        item = C_ITEM(c);
+        if (Chaos_IsOcarina(item))
             Chaos_Buttons(input, kC[c - 1]);
     }
     /* The D-pad's ocarina is on down (down also turns its pages) */
-    if (ChaosFx_Running(CHAOS_NO_OCARINA))
-        Chaos_Buttons(input, D_JPAD);
+    Chaos_Buttons(input, D_JPAD);
 }
 
 /* Simon Says: the shown button, pressed on the pad itself, before any other
@@ -373,7 +371,7 @@ static void Chaos_Simon(u16 press)
     }
 }
 
-void ChaosCtl_DrawHud(PlayState* play, Gfx** dl)
+void BasicCtl_DrawHud(PlayState* play, Gfx** dl)
 {
     static const char* const kSays = "Simon says: press ";
     const ChaosSimon* simon;
@@ -501,7 +499,7 @@ static void Chaos_Cruise(Player* link, Input* input)
     input->rel.stick_y = sCtl.cruiseY[1];
 }
 
-void ChaosCtl_Update(PlayState* play, Player* link)
+void BasicCtl_Update(PlayState* play, Player* link)
 {
     static const u16 kPhantom[] = { A_BUTTON, B_BUTTON, R_TRIG, Z_TRIG };
     Input* input;
@@ -595,7 +593,7 @@ void ChaosCtl_Update(PlayState* play, Player* link)
     /* Buttons taken away */
     if (ChaosFx_Running(CHAOS_NO_A))
         Chaos_Buttons(input, A_BUTTON);
-    if (ChaosFx_Running(CHAOS_NO_B) || (ChaosFx_Running(CHAOS_NO_SWORD) && ChaosWorld_SwordHidden()))
+    if (ChaosFx_Running(CHAOS_NO_B))
         Chaos_Buttons(input, B_BUTTON);
     if (ChaosFx_Running(CHAOS_NO_Z))
         Chaos_Buttons(input, Z_TRIG);
@@ -603,7 +601,7 @@ void ChaosCtl_Update(PlayState* play, Player* link)
         Chaos_Buttons(input, R_TRIG);
     if (ChaosFx_Running(CHAOS_NO_ITEMS))
         Chaos_Buttons(input, L_CBUTTONS | D_CBUTTONS | R_CBUTTONS | U_JPAD | D_JPAD | L_JPAD | R_JPAD);
-    if (ChaosFx_Running(CHAOS_NO_OCARINA) || ChaosFx_Running(CHAOS_NO_MASKS))
+    if (ChaosFx_Running(CHAOS_NO_OCARINA))
         Chaos_BlockItems(input);
 
     /* The stick */

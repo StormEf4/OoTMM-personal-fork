@@ -2,21 +2,21 @@
  * Fork: Chaos Mode, how enemies, people, animals and pots behave and look.
  *
  * How they look: between the frame's update and its drawing
- * (ChaosCrowd_PreDraw) an actor's position, rotation or draw function can be
+ * (BasicCrowd_PreDraw) an actor's position, rotation or draw function can be
  * changed for the picture only, and it is put back right after
- * (ChaosCrowd_PostDraw): spinning, hopping, hidden, drawn as a pot...
+ * (BasicCrowd_PostDraw): spinning, hopping, hidden, drawn as a pot...
  *
  * How they behave: freezing uses the game's own Actor.freezeTimer (an actor
  * with it set skips its update, as one a Deku Nut stuns). People that are
  * hidden or moved away are put back when the effect ends. What this file
  * spawns (a dog, dancing cuccos) only appears where the scene has its model
  * loaded, and goes away when the effect ends.
+ *
+ * Pack BasicWorld (see Custom_Chaos_Basic/basic_local.h). A pot for Prop
+ * Hunt, and the gold tint, come from the 3D kit (Custom_Chaos/k3.c).
  */
-#include "chaos_local.h"
+#include "../Custom_Chaos_Basic/basic_local.h"
 #include <combo/effect.h>
-
-/* A pot for Prop Hunt, and the tints: the 3D kit (k3.c) */
-#include "chaos_3d.h"
 
 #define MAX_SAVED       64
 #define MAX_PEOPLE      24
@@ -24,7 +24,6 @@
 #define MAX_TROUPE      6
 #define MAX_GOLD        24
 #define MAX_TINTED      32
-#define SCREEN_W        320
 
 #define RIOT_DAMAGE     8               /* Half a heart */
 #define HOLE_RANGE      600.f
@@ -51,20 +50,13 @@ typedef struct
 }
 CrowdSaved;
 
-/* Drawn tinted for the picture (Crowd_TintDraw), its own draw inside */
+/* Drawn gold for the picture (Crowd_TintDraw), its own draw inside */
 typedef struct
 {
     Actor*          actor;
     ActorDrawFunc   draw;
-    u8              tint;
 }
 CrowdTinted;
-
-enum
-{
-    TINT_GOLD,
-    TINT_HEAT,
-};
 
 /* People: hidden (Ghost Town) or brought over (You Are Famous) */
 typedef struct
@@ -127,9 +119,8 @@ static struct
 }
 sCrowd;
 
-/* Gold: a gold glare and gold light; Heat Vision: glowing orange */
+/* Gold: a gold glare and gold light */
 static Lights1 sCrowdGoldLights = gdSPDefLights1(0x70, 0x50, 0x08, 0xff, 0xd0, 0x40, 0x28, 0x50, 0x28);
-static Lights1 sCrowdHeatLights = gdSPDefLights1(0xc0, 0x50, 0x00, 0xff, 0x90, 0x10, 0x28, 0x50, 0x28);
 
 /* Wanted: enemies that can be copied next to Link (their model is loaded,
  * since one is there) */
@@ -425,7 +416,7 @@ static void Crowd_Slide(PlayState* play)
 }
 
 /* Wanted: how many stars are lit. The fifth at five eighths of its time */
-int ChaosCrowd_WantedStars(void)
+int BasicCrowd_WantedStars(void)
 {
     ChaosSlot* slot;
     int stars;
@@ -471,7 +462,7 @@ static void Crowd_WantedSpawn(PlayState* play, Player* link)
         }
     }
     if (!spawned)
-        ChaosWorld_Fire(play, link, CHAOS_AMBUSH);
+        BasicWorld_Fire(play, link, CHAOS_AMBUSH);
 }
 
 static void Crowd_Wanted(PlayState* play, Player* link)
@@ -481,7 +472,7 @@ static void Crowd_Wanted(PlayState* play, Player* link)
     f32 dx;
     f32 dz;
 
-    stars = ChaosCrowd_WantedStars();
+    stars = BasicCrowd_WantedStars();
     if (stars > sCrowd.stars)
     {
         sCrowd.stars = stars;
@@ -694,8 +685,8 @@ static void Crowd_PotDraw(Actor* actor, PlayState* play)
 }
 
 /*
- * Tints: an actor drawn gold (Midas Touch) or glowing (Heat Vision), the way
- * the game flashes one it hurts
+ * Gold: an actor drawn gold (Midas Touch), the way the game flashes one it
+ * hurts (Heat Vision's glow is the Basic pack's: Custom_Chaos_Basic/screen.c)
  */
 static void Crowd_TintDraw(Actor* actor, PlayState* play)
 {
@@ -712,15 +703,12 @@ static void Crowd_TintDraw(Actor* actor, PlayState* play)
     }
     if (!t)
         return;
-    if (t->tint == TINT_GOLD)
-        K3_Tint(play, 255, 200, 40, 1500, &sCrowdGoldLights);
-    else
-        K3_Tint(play, 255, 110, 0, 1300, &sCrowdHeatLights);
+    K3_Tint(play, 255, 200, 40, 1500, &sCrowdGoldLights);
     t->draw(actor, play);
     K3_TintEnd(play);
 }
 
-static void Crowd_Tint(Actor* a, int tint)
+static void Crowd_Tint(Actor* a)
 {
     CrowdTinted* t;
 
@@ -729,7 +717,6 @@ static void Crowd_Tint(Actor* a, int tint)
     t = &sCrowd.tinted[sCrowd.tintedCount++];
     t->actor = a;
     t->draw = (ActorDrawFunc)a->draw;
-    t->tint = tint;
     a->draw = (void*)Crowd_TintDraw;
 }
 
@@ -744,7 +731,7 @@ static int Crowd_IsGold(Actor* a)
 }
 
 /* Midas Touch: an enemy Link hits stays gold while the effect lasts */
-void ChaosCrowd_Gild(Actor* a)
+void BasicCrowd_Gild(Actor* a)
 {
     if (Crowd_IsGold(a) || sCrowd.goldCount >= MAX_GOLD)
         return;
@@ -769,7 +756,7 @@ static int Crowd_FindPot(PlayState* play)
 /*
  * The hooks
  */
-int ChaosCrowd_CanPick(PlayState* play, int effect)
+int BasicCrowd_CanPick(PlayState* play, int effect)
 {
     switch (effect)
     {
@@ -798,7 +785,7 @@ int ChaosCrowd_CanPick(PlayState* play, int effect)
     return 1;
 }
 
-void ChaosCrowd_Start(PlayState* play, int effect)
+void BasicCrowd_Start(PlayState* play, int effect)
 {
     Player* link;
     s16 angle;
@@ -859,7 +846,7 @@ void ChaosCrowd_Start(PlayState* play, int effect)
     }
 }
 
-void ChaosCrowd_End(PlayState* play, int effect)
+void BasicCrowd_End(PlayState* play, int effect)
 {
     switch (effect)
     {
@@ -878,7 +865,7 @@ void ChaosCrowd_End(PlayState* play, int effect)
     }
 }
 
-int ChaosCrowd_Fire(PlayState* play, Player* link, int effect)
+int BasicCrowd_Fire(PlayState* play, Player* link, int effect)
 {
     Vec3f pos;
     s16 angle;
@@ -915,10 +902,8 @@ int ChaosCrowd_Fire(PlayState* play, Player* link, int effect)
     return -1;
 }
 
-void ChaosCrowd_Update(PlayState* play, Player* link)
+void BasicCrowd_Update(PlayState* play, Player* link)
 {
-    int odd;
-
     if (!gChaosState.ctrl)
         return;
 
@@ -950,20 +935,9 @@ void ChaosCrowd_Update(PlayState* play, Player* link)
         Crowd_BlackHole(play);
     if (ChaosFx_Running(CHAOS_JUMPY_POTS) || ChaosFx_Running(CHAOS_FLYING_POTS))
         sCrowd.potsAge++;
-
-    if (ChaosFx_Running(CHAOS_BULLET_TIME))
-    {
-        /* Everyone else skips every other frame (Link: link.c) */
-        odd = gChaosState.ticks & 1;
-        for (int cat = 0; cat < ACTORCAT_MAX && odd; ++cat)
-        {
-            if (cat != ACTORCAT_PLAYER)
-                Crowd_FreezeAll(play, cat);
-        }
-    }
 }
 
-void ChaosCrowd_NewScene(void)
+void BasicCrowd_NewScene(void)
 {
     sCrowd.savedCount = 0;
     sCrowd.peopleCount = 0;
@@ -977,8 +951,8 @@ void ChaosCrowd_NewScene(void)
         sCrowd.troupe[i] = NULL;
 }
 
-/* For the picture only, put back by ChaosCrowd_PostDraw */
-void ChaosCrowd_PreDraw(PlayState* play)
+/* For the picture only, put back by BasicCrowd_PostDraw */
+void BasicCrowd_PreDraw(PlayState* play)
 {
     CrowdSaved* s;
     Player* link;
@@ -1025,20 +999,14 @@ void ChaosCrowd_PreDraw(PlayState* play)
         }
     }
 
-    /* Gold (Midas Touch) and warm bodies (Heat Vision): Link glows too */
-    if (ChaosFx_Running(CHAOS_HEAT_VISION) || sCrowd.goldCount)
+    /* Gold (Midas Touch) */
+    if (sCrowd.goldCount)
     {
         for (Actor* a = ChaosFx_Enemies(play); a; a = a->next)
         {
-            if (!a->update)
-                continue;
-            if (ChaosFx_Running(CHAOS_HEAT_VISION))
-                Crowd_Tint(a, TINT_HEAT);
-            else if (Crowd_IsGold(a))
-                Crowd_Tint(a, TINT_GOLD);
+            if (a->update && Crowd_IsGold(a))
+                Crowd_Tint(a);
         }
-        if (ChaosFx_Running(CHAOS_HEAT_VISION))
-            Crowd_Tint(&link->actor, TINT_HEAT);
     }
 
     /* People and animals */
@@ -1089,7 +1057,7 @@ void ChaosCrowd_PreDraw(PlayState* play)
     }
 }
 
-void ChaosCrowd_PostDraw(PlayState* play)
+void BasicCrowd_PostDraw(PlayState* play)
 {
     CrowdSaved* s;
 
@@ -1105,7 +1073,7 @@ void ChaosCrowd_PostDraw(PlayState* play)
 }
 
 /* Wanted's stars under the bar, and the Black Hole */
-void ChaosCrowd_DrawHud(PlayState* play, Gfx** dl)
+void BasicCrowd_DrawHud(PlayState* play, Gfx** dl)
 {
     int stars;
     int x;
@@ -1115,7 +1083,7 @@ void ChaosCrowd_DrawHud(PlayState* play, Gfx** dl)
 
     if (!ChaosFx_Running(CHAOS_WANTED))
         return;
-    stars = ChaosCrowd_WantedStars();
+    stars = BasicCrowd_WantedStars();
     Draw_Init2D(dl);
     gDPPipeSync((*dl)++);
     gDPSetCombineMode((*dl)++, G_CC_PRIMITIVE, G_CC_PRIMITIVE);

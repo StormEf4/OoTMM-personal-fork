@@ -14,8 +14,10 @@
  *
  * Hits: each enemy's health is kept from frame to frame. Less health is a
  * hit, none left is a kill.
+ *
+ * Pack BasicWorld (see Custom_Chaos_Basic/basic_local.h).
  */
-#include "chaos_local.h"
+#include "../Custom_Chaos_Basic/basic_local.h"
 #include <combo/effect.h>
 
 #define MAX_SHOTS       12
@@ -530,7 +532,7 @@ static void Combat_Midas(PlayState* play, Actor* a)
         vel.z = ChaosFx_RandF(-3.f, 3.f);
         EffectSsKiraKira_SpawnDispersed(play, &a->focus.pos, &vel, &accel, &kGold, &kGoldEnv, 2000, 16);
     }
-    ChaosCrowd_Gild(a);
+    BasicCrowd_Gild(a);
     Item_DropCollectible(play, &a->world.pos, ChaosFx_Rand(3) ? DROP_GREEN : DROP_BLUE);
     PlaySound(0x4803);  /* NA_SE_SY_GET_RUPY */
 }
@@ -762,7 +764,7 @@ static void Combat_Airstrike(PlayState* play)
 /*
  * The hooks
  */
-int ChaosCombat_CanPick(PlayState* play, int effect)
+int BasicCombat_CanPick(PlayState* play, int effect)
 {
     switch (effect)
     {
@@ -789,7 +791,7 @@ int ChaosCombat_CanPick(PlayState* play, int effect)
     return 1;
 }
 
-void ChaosCombat_Start(PlayState* play, int effect)
+void BasicCombat_Start(PlayState* play, int effect)
 {
     u8* ammo;
 
@@ -815,7 +817,7 @@ void ChaosCombat_Start(PlayState* play, int effect)
     }
 }
 
-void ChaosCombat_End(PlayState* play, int effect)
+void BasicCombat_End(PlayState* play, int effect)
 {
     switch (effect)
     {
@@ -828,7 +830,7 @@ void ChaosCombat_End(PlayState* play, int effect)
     }
 }
 
-int ChaosCombat_Fire(PlayState* play, Player* link, int effect)
+int BasicCombat_Fire(PlayState* play, Player* link, int effect)
 {
     int count;
     s16 yaw;
@@ -865,7 +867,7 @@ int ChaosCombat_Fire(PlayState* play, Player* link, int effect)
     return -1;
 }
 
-void ChaosCombat_Update(PlayState* play, Player* link)
+void BasicCombat_Update(PlayState* play, Player* link)
 {
     if (Combat_FoeEffects())
         Combat_UpdateFoes(play);
@@ -899,12 +901,26 @@ void ChaosCombat_Update(PlayState* play, Player* link)
         Combat_Aimbot(play, link);
 }
 
-void ChaosCombat_Paused(PlayState* play)
+/* Still putting something back (One Bullet's ammo, the sword's trails), or
+ * an Airstrike or a Cucco Cannon shot on its way */
+int BasicCombat_Busy(void)
+{
+    if (sCombat.reserveOn || sCombat.strikeLeft || sCombat.blureSaved)
+        return 1;
+    for (int i = 0; i < MAX_CUCCOS; ++i)
+    {
+        if (sCombat.cuccos[i].left)
+            return 1;
+    }
+    return 0;
+}
+
+void BasicCombat_Paused(PlayState* play)
 {
     Combat_ReserveRestore();
 }
 
-void ChaosCombat_NewScene(void)
+void BasicCombat_NewScene(void)
 {
     sCombat.shotCount = 0;
     sCombat.foeCount = 0;

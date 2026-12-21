@@ -1114,10 +1114,9 @@ static int Scenes_WantsLink(void)
 
 static void Scenes_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot)
 {
-    if (limbIndex == LIMB_HEAD && sScenes.coolLeft && *dList)
+    if (limbIndex == LIMB_HEAD && sScenes.coolLeft && *dList && GET_PLAYER(play))
     {
-        K3_LimbFrame(&sScenes.head, pos, rot);
-        sScenes.headSet = 1;
+        sScenes.headSet = Pack_HeadFrame(GET_PLAYER(play), &sScenes.head, pos, rot);
     }
 }
 

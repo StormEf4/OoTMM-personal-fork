@@ -695,45 +695,32 @@ static void Body_LimbScale(Vec3f* pos, Vec3s* rot, f32 x, f32 y, f32 z)
     rot->x = rot->y = rot->z = 0;
 }
 
-/* Noodle Arms: each arm drawn along a matrix of its own, stretched and
- * floppy; the game's own matrix (where the sword and shield hit) stays as it is */
-static MtxF sArm[2];
+/* Noodle Arms: each arm stretched long and thin from the shoulder, floppy;
+ * the hand at its end its usual size. In the limbs' own matrices (drawing
+ * them with matrices of their own doesn't work: Link's skinned limbs load
+ * the game's), so his sword is in his hand, out at the end of the arm */
+#define NOODLE_X        1.9f
+#define NOODLE_YZ       0.8f
 
-static void Body_NoodleArm(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot)
+static void Body_NoodleArm(int limbIndex, Vec3f* pos, Vec3s* rot)
 {
-    Vec3s r;
     int side;
     int part;
     s16 t;
 
     side = (limbIndex >= LIMB_R_SHOULDER) ? 1 : 0;
     part = limbIndex - (side ? LIMB_R_SHOULDER : LIMB_L_SHOULDER);
-    r = *rot;
     t = (s16)(gChaosState.ticks * 0x900 + side * 0x4000 + part * 0x2000);
     if (part == 0)
     {
-        r.z += (s16)(Math_SinS(t) * 0x1800);
-        r.y += (s16)(Math_CosS(t) * 0x1000);
+        rot->z += (s16)(Math_SinS(t) * 0x1800);
+        rot->y += (s16)(Math_CosS(t) * 0x1000);
+        Body_LimbScale(pos, rot, NOODLE_X, NOODLE_YZ, NOODLE_YZ);
     }
     else if (part == 1)
-        r.z += (s16)(Math_SinS(t) * 0x2400);
-
-    Matrix_Push();
-    if (part)
-        Matrix_Put(&sArm[side]);
-    Matrix_TranslateRotateZYX(pos, &r);
-    if (part == 0)
-        Matrix_Scale(1.9f, 0.8f, 0.8f, MTXMODE_APPLY);
-    sArm[side] = *Matrix_GetCurrent();
-    if (*dList)
-    {
-        OPEN_DISPS(play->state.gfxCtx);
-        gSPMatrix(POLY_OPA_DISP++, Matrix_Finalize(play->state.gfxCtx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
-        gSPDisplayList(POLY_OPA_DISP++, *dList);
-        CLOSE_DISPS();
-        *dList = NULL;
-    }
-    Matrix_Pop();
+        rot->z += (s16)(Math_SinS(t) * 0x2400);
+    else
+        Body_LimbScale(pos, rot, 1.f / NOODLE_X, 1.f / NOODLE_YZ, 1.f / NOODLE_YZ);
 }
 
 void FunBody_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot)
@@ -779,7 +766,7 @@ void FunBody_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s
     case LIMB_L_HAND:
     case LIMB_R_HAND:
         if (Pack_Running(CHAOS_NOODLE_ARMS))
-            Body_NoodleArm(play, limbIndex, dList, pos, rot);
+            Body_NoodleArm(limbIndex, pos, rot);
         break;
     case LIMB_HEAD:
         if (Pack_Running(CHAOS_LONG_NECK))

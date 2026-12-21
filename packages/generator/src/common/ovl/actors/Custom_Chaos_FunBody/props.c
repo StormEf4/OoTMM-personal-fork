@@ -65,6 +65,8 @@ static struct
     u8          rupeeWait;
     u8          hammerWait;
     u8          rocketWait;
+    u8          headSet;
+    MtxF        head;       /* Link's head, for his mustache (FunProps_DrawWorld) */
 }
 sProps;
 
@@ -723,7 +725,26 @@ void FunProps_PostDraw(PlayState* play)
 
 int FunProps_WantsLink(void)
 {
-    return Pack_Running(CHAOS_TINY_SWORD) || Pack_Running(CHAOS_GIANT_SWORD);
+    return Pack_Running(CHAOS_TINY_SWORD) || Pack_Running(CHAOS_GIANT_SWORD) || Pack_Running(CHAOS_MUSTACHE_DAY);
+}
+
+/* Mustache Day: Link's own is on his head, in the world: a handlebar under
+ * his nose, its ends curled up past his cheeks (in his head's frame,
+ * Pack_HeadFrame: +x forward, -y up) */
+void FunProps_DrawWorld(PlayState* play)
+{
+    if (!sProps.headSet)
+        return;
+    sProps.headSet = 0;
+    if (!Pack_Running(CHAOS_MUSTACHE_DAY))
+        return;
+    K3_Begin(play, 0);
+    for (int e = -1; e <= 1; e += 2)
+    {
+        K3_Part(K3_BALL, &sProps.head, 830.f, -330.f, e * 160.f, 150.f, 150.f, 340.f, 0x2a1a10ff);
+        K3_Part(K3_BALL, &sProps.head, 800.f, -390.f, e * 370.f, 130.f, 150.f, 200.f, 0x2a1a10ff);
+        K3_Part(K3_BALL, &sProps.head, 740.f, -480.f, e * 490.f, 110.f, 160.f, 110.f, 0x2a1a10ff);
+    }
 }
 
 /* Tiny and Giant Sword: the hand holding it, drawn at another size where it
@@ -734,6 +755,8 @@ void FunProps_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3
     Player* link;
     f32 s;
 
+    if (limbIndex == LIMB_HEAD && Pack_Running(CHAOS_MUSTACHE_DAY) && GET_PLAYER(play))
+        sProps.headSet = Pack_HeadFrame(GET_PLAYER(play), &sProps.head, pos, rot);
     if (limbIndex != LIMB_L_HAND || !*dList)
         return;
     if (Pack_Running(CHAOS_TINY_SWORD))
@@ -855,13 +878,6 @@ void FunProps_DrawHud(PlayState* play, Gfx** dl)
                 if (Pack_Person(a))
                     Props_DressUp(play, dl, a, i++, 0);
             }
-        }
-        /* Link wears a mustache too */
-        if (Pack_Running(CHAOS_MUSTACHE_DAY) && Pack_Project(play, &link->actor.focus.pos, &x, &y, &w))
-        {
-            r = (int)(1800.f / w);
-            if (r > 3 && r < 40)
-                Props_Mustache(dl, (int)x, (int)y + r / 3, r);
         }
     }
 

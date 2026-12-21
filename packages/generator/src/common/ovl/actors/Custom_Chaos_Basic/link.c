@@ -1,24 +1,24 @@
 /*
- * Fork: Chaos Mode, Link: his size, how he moves and how he is drawn.
+ * Fork: Chaos Mode's effect pack "Basic" (see basic_local.h): Link, his
+ * size, how he moves and how he is drawn.
  *
  * Pushes (wind, conveyor, whirlpool, magnets, ice, super speed, stumbles)
  * all go through the player's own "pushed" speed, the one water currents and
- * conveyor floors use: they add up into one push, set every frame before the
- * player's update, which adds it to his movement once.
+ * conveyor floors use: they add up with the other effects' into one push
+ * (Pack_Push), set every frame before the player's update, which adds it to
+ * his movement.
  *
  * How he is drawn: while one of those effects runs, Link's draw function is
- * this module's (Chaos_LinkDraw), which changes the picture around the
- * game's own. His colliders and the spots the game measures on his body are
- * still worked out by the game's own drawing, so only Headstand, Moonwalk
- * and Big Head Mode move his sword's reach with what is drawn. The effect
- * packs draw Link through here too (their linkMatrix and limb hooks).
+ * the Chaos module's (Custom_Chaos/base.c), which calls this pack's
+ * linkMatrix and limb hooks around the game's own drawing. His colliders and
+ * the spots the game measures on his body are still worked out by the game's
+ * own drawing, so only Headstand, Moonwalk and Big Head Mode move his
+ * sword's reach with what is drawn.
  */
-#include "chaos_local.h"
+#include "basic_local.h"
 #include <combo/effect.h>
 
 #define SCALE_NORMAL    0.01f
-#define REWIND_STEPS    20                      /* Positions kept for Rewind... */
-#define REWIND_EVERY    (5 * FPS / REWIND_STEPS) /* ...one every this many frames: 5 seconds */
 #define DAMAGE_SMALL    0x02                    /* PLAYER_HIT_RESPONSE_KNOCKBACK_SMALL */
 #define DAMAGE_LARGE    0x01                    /* PLAYER_HIT_RESPONSE_KNOCKBACK_LARGE: he falls flat */
 #define LAG_STEPS       (FPS / 2)               /* Lag: where Link was half a second ago */
@@ -35,8 +35,6 @@ extern Color_RGB8 sTunicColors[4];
 # define TUNIC_COLORS   ((u8*)sTunicColors)
 # define TUNIC_BYTES    12
 #endif
-
-typedef void (*ActorDrawFunc)(Actor* actor, PlayState* play);
 
 /* Shadow Link: no light at all, so every lit part of Link is black */
 static Lights1 kChaosBlackLights = gdSPDefLights1(0, 0, 0, 0, 0, 0, 0x49, 0x49, 0x49);
@@ -69,23 +67,6 @@ static struct
     u8          slowSkip;
     u16         slowPress;
 
-    /* Rewind */
-    Vec3f       rewindPos[REWIND_STEPS];
-    s16         rewindYaw[REWIND_STEPS];
-    s8          rewindRoom[REWIND_STEPS];
-    u8          rewindIndex;
-    u8          rewindCount;
-    u8          rewindTick;
-
-    /* Launch and Skyfall: no fall damage until he lands (2: not off the ground yet) */
-    u8          safeFall;
-    u8          safeWait;
-
-    /* Sensitive Touch and Heavy Recoil: flying off */
-    s16         flyYaw;
-    u8          flyLeft;
-    f32         flySpeed;
-
     /* Untied Shoes, Teleporter Malfunction, Lag */
     u8          tripLeft;
     u8          blinkLeft;
@@ -107,8 +88,9 @@ static struct
     /* AFK: how far he has sat down (SIT_FRAMES: on the ground) */
     u8          sit;
 
+    u8          primed;     /* A frame was seen since the pack was loaded */
+
     /* Drawing */
-    ActorDrawFunc linkDraw;     /* The game's draw function of Link, while it is replaced */
     u8          tunicSaved;
     u8          tunic[TUNIC_BYTES];
 }
@@ -256,11 +238,6 @@ static void Chaos_Pushes(PlayState* play, Player* link)
         sLink.stumbleLeft--;
         Chaos_Push(&vx, &vz, 4.f, sLink.stumbleYaw);
     }
-    if (sLink.flyLeft)
-    {
-        sLink.flyLeft--;
-        Chaos_Push(&vx, &vz, sLink.flySpeed, sLink.flyYaw);
-    }
     if (ChaosFx_Running(CHAOS_SUPER_SPEED) && ground && (link->actor.bgCheckFlags & BGCHECKFLAG_GROUND))
     {
         /* As much again as he moves by himself: twice as fast */
@@ -297,39 +274,8 @@ static void Chaos_Pushes(PlayState* play, Player* link)
     else
         sLink.iceOn = 0;
 
-    d = sqrtf(vx * vx + vz * vz);
-    if (d > 0.01f)
-    {
-        Vec3f origin = { 0.f, 0.f, 0.f };
-        Vec3f dir = { vx, 0.f, vz };
-
-        link->pushedSpeed = d;
-        link->pushedYaw = Math_Vec3f_Yaw(&origin, &dir);
-    }
-}
-
-/*
- * Rewind: where Link stood, every quarter second, for 5 seconds
- */
-static void Chaos_RewindRecord(PlayState* play, Player* link)
-{
-    if (++sLink.rewindTick < REWIND_EVERY)
-        return;
-    sLink.rewindTick = 0;
-    if (!(link->actor.bgCheckFlags & BGCHECKFLAG_GROUND) || (link->stateFlags1 & (P1_NOT_FREE | P1_WATER)))
-        return;
-    sLink.rewindPos[sLink.rewindIndex] = link->actor.world.pos;
-    sLink.rewindYaw[sLink.rewindIndex] = link->actor.shape.rot.y;
-    sLink.rewindRoom[sLink.rewindIndex] = play->roomCtx.curRoom.num;
-    sLink.rewindIndex = (sLink.rewindIndex + 1) % REWIND_STEPS;
-    if (sLink.rewindCount < REWIND_STEPS)
-        sLink.rewindCount++;
-}
-
-/* The oldest spot (the next one to be written over) */
-static int Chaos_RewindReady(PlayState* play)
-{
-    return sLink.rewindCount == REWIND_STEPS && sLink.rewindRoom[sLink.rewindIndex] == play->roomCtx.curRoom.num;
+    if (vx != 0.f || vz != 0.f)
+        Pack_Push(vx, vz);
 }
 
 /*
@@ -375,21 +321,6 @@ static void Chaos_Bonk(PlayState* play, Player* link)
     Quake_SetSpeed(quake, -32536);
     Quake_SetPerturbations(quake, 2, 0, 0, 0);
     Quake_SetDuration(quake, 8);
-}
-
-/* Untied Shoes and Ragdoll Everyone: he falls flat, without being hurt */
-void ChaosLink_Trip(PlayState* play, Player* link)
-{
-    link->actor.colChkInfo.damage = 0;
-    Player_ApplyDamage(play, link, DAMAGE_LARGE, 4.f, 4.f, link->actor.shape.rot.y + 0x8000, 15);
-}
-
-/* A push for a few frames (with the others, through his own "pushed" speed) */
-void ChaosLink_Fling(s16 yaw, f32 speed, u8 frames)
-{
-    sLink.flyYaw = yaw;
-    sLink.flySpeed = speed;
-    sLink.flyLeft = frames;
 }
 
 /* The two animations of Link (body and arms) */
@@ -517,28 +448,6 @@ static void Chaos_LagBack(Player* link)
     sLink.lagCount = 0;
 }
 
-/* Launch and Skyfall: he can't be hurt by the fall. While he is in the air,
- * his fall starts where he is now, so it is never a long one */
-void ChaosLink_SafeFall(void)
-{
-    sLink.safeFall = 2;
-    sLink.safeWait = 0;
-}
-
-static void Chaos_SafeFall(Player* link, int ground)
-{
-    if (!sLink.safeFall)
-        return;
-    if (!ground)
-    {
-        sLink.safeFall = 1;
-        link->fallStartHeight = (s16)link->actor.world.pos.y;
-        return;
-    }
-    if (sLink.safeFall == 1 || ++sLink.safeWait > 10)
-        sLink.safeFall = 0;
-}
-
 static void Chaos_Smoke(PlayState* play, Player* link)
 {
     static Color_RGBA8 kPrim = { 200, 200, 200, 255 };
@@ -561,27 +470,12 @@ static void Chaos_Smoke(PlayState* play, Player* link)
 }
 
 /*
- * Drawing
+ * Drawing (through the Chaos module's draw function of Link: base.c)
  */
-static int Chaos_PackWantsLink(void)
+int BasicLink_WantsLink(void)
 {
-    const ChaosPackApi* pack;
-
-    for (int i = 0; i < CHAOS_PACKS; ++i)
-    {
-        pack = ChaosFx_Pack(i);
-        if (pack && pack->wantsLink())
-            return 1;
-    }
-    return 0;
-}
-
-static int Chaos_DrawEffects(void)
-{
-    return sLink.sit || ChaosFx_Running(CHAOS_INVISIBLE_LINK) || ChaosFx_Running(CHAOS_BIG_HEAD)
-        || ChaosFx_Running(CHAOS_HEADSTAND) || ChaosFx_Running(CHAOS_MOONWALK)
-        || ChaosFx_Running(CHAOS_SHADOW_LINK) || ChaosFx_Running(CHAOS_JELLY_LINK)
-        || Chaos_PackWantsLink();
+    return sLink.sit || ChaosFx_Running(CHAOS_BIG_HEAD) || ChaosFx_Running(CHAOS_HEADSTAND) || ChaosFx_Running(CHAOS_MOONWALK)
+        || ChaosFx_Running(CHAOS_SHADOW_LINK) || ChaosFx_Running(CHAOS_JELLY_LINK);
 }
 
 /* Link's head is drawn three times as big, around its joint: scaling first,
@@ -627,41 +521,22 @@ static void Chaos_Sit(int limbIndex, Vec3f* pos, Vec3s* rot)
     }
 }
 
-/* A limb of Link, after the game's own changes (src/common/chaos.c), while
- * he is drawn through Chaos_LinkDraw */
-void ChaosLink_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot)
+/* A limb of Link, after the game's own changes */
+void BasicLink_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot)
 {
-    const ChaosPackApi* pack;
-
     if (limbIndex == PLAYER_LIMB_HEAD && ChaosFx_Running(CHAOS_BIG_HEAD))
         Chaos_BigHead(pos);
     if (sLink.sit)
         Chaos_Sit(limbIndex, pos, rot);
-    for (int i = 0; i < CHAOS_PACKS; ++i)
-    {
-        pack = ChaosFx_Pack(i);
-        if (pack)
-            pack->limb(play, limbIndex, dList, pos, rot);
-    }
 }
 
-static void Chaos_LinkDraw(Actor* actor, PlayState* play)
+/* Right before Link is drawn: the matrix is the actor's (its position, its
+ * rotation and its size) */
+void BasicLink_LinkMatrix(Actor* actor, PlayState* play)
 {
-    Gfx* opa;
-    Gfx* xlu;
     f32 height;
     f32 wobble;
-    int invisible;
 
-    if (!sLink.linkDraw)
-        return;
-
-    OPEN_DISPS(play->state.gfxCtx);
-    opa = POLY_OPA_DISP;
-    xlu = POLY_XLU_DISP;
-    invisible = ChaosFx_Running(CHAOS_INVISIBLE_LINK);
-
-    /* The matrix is the actor's: its position, its rotation and its size */
     if (ChaosFx_Running(CHAOS_HEADSTAND))
     {
         /* Turned over around the middle of his height: his head where his feet were */
@@ -680,56 +555,20 @@ static void Chaos_LinkDraw(Actor* actor, PlayState* play)
     }
     if (ChaosFx_Running(CHAOS_SHADOW_LINK))
     {
+        OPEN_DISPS(play->state.gfxCtx);
         gSPSetLights1(POLY_OPA_DISP++, kChaosBlackLights);
         gSPSetLights1(POLY_XLU_DISP++, kChaosBlackLights);
-    }
-    for (int i = 0; i < CHAOS_PACKS; ++i)
-    {
-        const ChaosPackApi* pack = ChaosFx_Pack(i);
-        if (pack && pack->wantsLink())
-            pack->linkMatrix(actor, play);
-    }
-    gChaosInfo.limbHook = 1;
-
-    sLink.linkDraw(actor, play);
-
-    gChaosInfo.limbHook = 0;
-    if (invisible)
-    {
-        /* Everything he drew is dropped; his shadow is drawn after him */
-        POLY_OPA_DISP = opa;
-        POLY_XLU_DISP = xlu;
-    }
-    CLOSE_DISPS();
-
-    /* What the packs put in the world (chaos_3d.h), with the scene's camera */
-    for (int i = 0; i < CHAOS_PACKS; ++i)
-    {
-        const ChaosPackApi* pack = ChaosFx_Pack(i);
-        if (pack && pack->drawWorld && pack->wantsLink())
-            pack->drawWorld(play);
+        CLOSE_DISPS();
     }
 }
 
-/* While a drawing effect runs, Link is drawn through Chaos_LinkDraw */
-static void Chaos_DrawHook(Player* link)
+/* AFK: he gets up again after it ends */
+int BasicLink_Busy(void)
 {
-    void* draw;
-
-    draw = link->actor.draw;
-    if (Chaos_DrawEffects())
-    {
-        if (draw && draw != (void*)Chaos_LinkDraw)
-        {
-            sLink.linkDraw = (ActorDrawFunc)draw;
-            link->actor.draw = (void*)Chaos_LinkDraw;
-        }
-    }
-    else if (draw == (void*)Chaos_LinkDraw)
-        link->actor.draw = (void*)sLink.linkDraw;
+    return sLink.sit != 0;
 }
 
-void ChaosLink_PreDraw(PlayState* play)
+void BasicLink_PreDraw(PlayState* play)
 {
     u8 r;
     u8 g;
@@ -739,7 +578,7 @@ void ChaosLink_PreDraw(PlayState* play)
     if (!ChaosFx_Running(CHAOS_RAINBOW_TUNIC))
         return;
 
-    /* The tunic's color for this frame's drawing only (ChaosLink_PostDraw) */
+    /* The tunic's color for this frame's drawing only (BasicLink_PostDraw) */
     hue = (s16)(gChaosState.ticks * 0x600);
     r = (u8)(127.f + Math_SinS(hue) * 127.f);
     g = (u8)(127.f + Math_SinS(hue + 0x5555) * 127.f);
@@ -757,7 +596,7 @@ void ChaosLink_PreDraw(PlayState* play)
     }
 }
 
-void ChaosLink_PostDraw(PlayState* play)
+void BasicLink_PostDraw(PlayState* play)
 {
     if (sLink.tunicSaved)
     {
@@ -769,12 +608,10 @@ void ChaosLink_PostDraw(PlayState* play)
 /*
  * The hooks
  */
-int ChaosLink_CanPick(PlayState* play, int effect)
+int BasicLink_CanPick(PlayState* play, int effect)
 {
     switch (effect)
     {
-    case CHAOS_REWIND:
-        return Chaos_RewindReady(play);
     case CHAOS_ENEMY_MAGNET:
     case CHAOS_REPULSOR:
         return ChaosFx_EnemyCount(play) > 0;
@@ -788,7 +625,7 @@ static int Chaos_Standing(Player* link)
     return (link->actor.bgCheckFlags & BGCHECKFLAG_GROUND) && !(link->stateFlags1 & (P1_NOT_FREE | P1_WATER));
 }
 
-void ChaosLink_Start(PlayState* play, int effect)
+void BasicLink_Start(PlayState* play, int effect)
 {
     switch (effect)
     {
@@ -829,49 +666,33 @@ void ChaosLink_Start(PlayState* play, int effect)
     }
 }
 
-void ChaosLink_End(PlayState* play, int effect)
+void BasicLink_End(PlayState* play, int effect)
 {
     Player* link;
 
     link = GET_PLAYER(play);
-    switch (kChaosEffects[effect].group)
+    switch (effect)
     {
-    case G_SIZE:
+    case CHAOS_GIANT_LINK:
+    case CHAOS_TINY_LINK:
+    case CHAOS_PAPER_LINK:
+    case CHAOS_STRETCHED_LINK:
         Chaos_SizeRestore(link);
         break;
     }
     if (effect == CHAOS_HYPER_LINK && link)
         Chaos_HyperEnd(link);
-    if (link && Chaos_DrawEffects() == 0)
-        Chaos_DrawHook(link);
 }
 
-int ChaosLink_Fire(PlayState* play, Player* link, int effect)
+int BasicLink_Fire(PlayState* play, Player* link, int effect)
 {
-    int i;
-
     switch (effect)
     {
-    case CHAOS_REWIND:
-        if (!Chaos_RewindReady(play))
-            return 1;
-        i = sLink.rewindIndex;
-        link->actor.world.pos = sLink.rewindPos[i];
-        link->actor.prevPos = sLink.rewindPos[i];
-        link->actor.velocity.x = link->actor.velocity.y = link->actor.velocity.z = 0.f;
-        link->actor.shape.rot.y = link->actor.world.rot.y = LINK_YAW(link) = sLink.rewindYaw[i];
-        LINK_SPEED(link) = 0.f;
-        link->actor.speed = 0.f;
-        /* From there, the 5 seconds start over */
-        sLink.rewindCount = 0;
-        PlaySound(SFX_CHIME);
-        return 1;
     case CHAOS_LAUNCH:
         if (!Chaos_Standing(link))
             return 0;
         link->actor.velocity.y = LAUNCH_SPEED;
-        sLink.safeFall = 2;
-        sLink.safeWait = 0;
+        ChaosLink_SafeFall();
         PlaySound(SFX_BODY_HIT);
         return 1;
     case CHAOS_SKYFALL:
@@ -894,8 +715,7 @@ int ChaosLink_Fire(PlayState* play, Player* link, int effect)
         pos.y += lift;
         Chaos_MoveTo(link, &pos, 0, 1);
         link->actor.velocity.y = 0.f;
-        sLink.safeFall = 2;
-        sLink.safeWait = 0;
+        ChaosLink_SafeFall();
         return 1;
     }
     case CHAOS_U_TURN:
@@ -909,27 +729,23 @@ int ChaosLink_Fire(PlayState* play, Player* link, int effect)
     return -1;
 }
 
-void ChaosLink_NewScene(void)
+void BasicLink_NewScene(void)
 {
     sLink.sizeSet = 0;
-    sLink.rewindCount = 0;
     sLink.iceOn = 0;
     sLink.stumbleLeft = 0;
     sLink.slowSkip = 0;
-    sLink.safeFall = 0;
-    sLink.flyLeft = 0;
     sLink.lagCount = 0;
     sLink.sit = 0;
 }
 
-void ChaosLink_Update(PlayState* play, Player* link)
+void BasicLink_Update(PlayState* play, Player* link)
 {
     int ground;
 
-    /* Size and drawing, whether or not the player has control */
+    /* Size, whether or not the player has control */
     if (ChaosFx_Running(CHAOS_GIANT_LINK) || ChaosFx_Running(CHAOS_TINY_LINK) || ChaosFx_Running(CHAOS_PAPER_LINK) || ChaosFx_Running(CHAOS_STRETCHED_LINK))
         Chaos_SizeApply(link);
-    Chaos_DrawHook(link);
     if (ChaosFx_Running(CHAOS_INVINCIBLE))
     {
         /* A negative timer stops damage without the blinking */
@@ -938,6 +754,14 @@ void ChaosLink_Update(PlayState* play, Player* link)
     }
 
     ground = (link->actor.bgCheckFlags & BGCHECKFLAG_GROUND) != 0;
+
+    /* The pack was just loaded: last frame wasn't seen */
+    if (!sLink.primed)
+    {
+        sLink.wasGround = ground;
+        sLink.lastInvincibility = link->invincibilityTimer;
+        sLink.primed = 1;
+    }
 
     /* AFK: standing still, he sits down (drawn), and gets up when he moves */
     if (ChaosFx_Running(CHAOS_AFK) && gChaosState.ctrl && ground && !(link->stateFlags1 & (P1_NOT_FREE | P1_WATER))
@@ -955,8 +779,6 @@ void ChaosLink_Update(PlayState* play, Player* link)
         sLink.lastInvincibility = link->invincibilityTimer;
         return;
     }
-
-    Chaos_RewindRecord(play, link);
 
     /* Gravity: in the air only, this frame's fall speed gets part of the
      * gravity the game is about to add taken back (a third of it is
@@ -979,7 +801,6 @@ void ChaosLink_Update(PlayState* play, Player* link)
         else if (ChaosFx_Running(CHAOS_HEAVY_GRAVITY) || (ChaosFx_Running(CHAOS_RANDOM_GRAVITY) && sLink.gravityMode == 2))
             link->actor.velocity.y += link->actor.gravity * 1.5f;
     }
-    Chaos_SafeFall(link, ground);
 
     /* Jumps: off a ledge (on the ground last frame, going up now) */
     if (ChaosFx_Running(CHAOS_SUPER_JUMP) && sLink.wasGround && !ground && link->actor.velocity.y > 0.f && !(link->stateFlags1 & (P1_NOT_FREE | P1_WATER)))
@@ -1049,8 +870,7 @@ void ChaosLink_Update(PlayState* play, Player* link)
 
             ChaosLink_Fling(enemy ? Math_Vec3f_Yaw(&enemy->world.pos, &link->actor.world.pos) : (s16)(link->actor.shape.rot.y + 0x8000), 12.f, 15);
             link->actor.velocity.y = 12.f;
-            sLink.safeFall = 2;
-            sLink.safeWait = 0;
+            ChaosLink_SafeFall();
         }
     }
 
@@ -1073,6 +893,20 @@ void ChaosLink_Update(PlayState* play, Player* link)
 
     if ((ChaosFx_Running(CHAOS_SLOW_MOTION) || ChaosFx_Running(CHAOS_BULLET_TIME)) && !(link->stateFlags1 & P1_NOT_FREE))
         Chaos_SlowMotion(play, link);
+    if (ChaosFx_Running(CHAOS_BULLET_TIME) && (gChaosState.ticks & 1))
+    {
+        /* Everyone else skips every other frame too */
+        for (int cat = 0; cat < ACTORCAT_MAX; ++cat)
+        {
+            if (cat == ACTORCAT_PLAYER)
+                continue;
+            for (Actor* a = play->actorCtx.actors[cat].first; a; a = a->next)
+            {
+                if (a->update && a->freezeTimer < 2)
+                    a->freezeTimer = 2;
+            }
+        }
+    }
 
     if (ChaosFx_Running(CHAOS_HYPER_LINK))
         Chaos_Hyper(link);

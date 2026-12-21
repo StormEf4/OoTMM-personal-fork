@@ -13,8 +13,12 @@
  * What appears is only spawned where the game already loaded its object:
  * loading an object in the middle of a scene isn't safe. Angry cuccos also
  * need a cucco of the scene to belong to (their code reads it).
+ *
+ * Pack BasicWorld (see Custom_Chaos_Basic/basic_local.h): Enemy Heal, which
+ * keeps watching the enemies' health all the time, is in the module
+ * (Custom_Chaos/base.c).
  */
-#include "chaos_local.h"
+#include "../Custom_Chaos_Basic/basic_local.h"
 #include <combo/global.h>
 #include <combo/text.h>
 #include <combo/mask.h>
@@ -81,15 +85,6 @@
 
 typedef struct
 {
-    Actor*  actor;
-    s16     id;
-    u8      max;            /* Enemy Heal: the most health it was seen with */
-    u8      seen;
-}
-WorldEnemy;
-
-typedef struct
-{
     Actor*          actor;
     DamageTable*    table;  /* Its own, put back when Iron Enemies ends */
 }
@@ -111,8 +106,6 @@ static struct
     u8          rupeeTimer;
 
     /* Enemies */
-    WorldEnemy  seen[MAX_ENEMIES];
-    u8          seenCount;
     WorldIron   iron[MAX_ENEMIES];
     u8          ironCount;
     Actor*      sized[MAX_ENEMIES];
@@ -180,11 +173,6 @@ static int World_IsSword(u8 item)
 #else
     return (item >= ITEM_MM_SWORD_KOKIRI && item <= SWORD_DEITY) || (item >= ITEM_MM_SWORD_MASTER && item <= ITEM_MM_SWORD_BIGGORON);
 #endif
-}
-
-static int World_Allowed(int effect)
-{
-    return (gChaosState.config.effects[effect >> 5] >> (effect & 31)) & 1;
 }
 
 static void World_Trap(int trap)
@@ -430,7 +418,7 @@ static void World_DoubleDamage(void)
     if (ChaosFx_Running(CHAOS_DOUBLE_DAMAGE))
         extra = hurt;
     else
-        extra = (hurt * ChaosCrowd_WantedStars() + 3) / 4;
+        extra = (hurt * BasicCrowd_WantedStars() + 3) / 4;
     if (!extra)
         return;
     floor = (health < QUARTER_HEART) ? health : QUARTER_HEART;
@@ -517,75 +505,6 @@ static int World_AmmoSpill(int spill)
 /*
  * Enemies
  */
-
-/* Enemy Heal: the most health each enemy had */
-static void World_TrackEnemies(PlayState* play)
-{
-    WorldEnemy* e;
-    int found;
-    int n;
-
-    for (int i = 0; i < sWorld.seenCount; ++i)
-        sWorld.seen[i].seen = 0;
-
-    for (Actor* a = ChaosFx_Enemies(play); a; a = a->next)
-    {
-        if (!a->update)
-            continue;
-        found = 0;
-        for (int i = 0; i < sWorld.seenCount; ++i)
-        {
-            e = &sWorld.seen[i];
-            if (e->actor == a && e->id == a->id)
-            {
-                if (a->colChkInfo.health > e->max)
-                    e->max = a->colChkInfo.health;
-                e->seen = 1;
-                found = 1;
-                break;
-            }
-        }
-        if (!found && sWorld.seenCount < MAX_ENEMIES)
-        {
-            e = &sWorld.seen[sWorld.seenCount++];
-            e->actor = a;
-            e->id = a->id;
-            e->max = a->colChkInfo.health;
-            e->seen = 1;
-        }
-    }
-
-    /* The ones gone */
-    n = 0;
-    for (int i = 0; i < sWorld.seenCount; ++i)
-    {
-        if (sWorld.seen[i].seen)
-            sWorld.seen[n++] = sWorld.seen[i];
-    }
-    sWorld.seenCount = n;
-}
-
-/* With `heal` 0, only says whether one is hurt. An enemy can be gone since
- * it was last seen (this runs before the list is checked again) */
-static int World_HealEnemies(PlayState* play, int heal)
-{
-    WorldEnemy* e;
-    int any;
-
-    any = 0;
-    for (int i = 0; i < sWorld.seenCount; ++i)
-    {
-        e = &sWorld.seen[i];
-        if (!World_IsEnemy(play, e->actor) || e->actor->id != e->id)
-            continue;
-        if (e->actor->colChkInfo.health == 0 || e->actor->colChkInfo.health >= e->max)
-            continue;
-        any = 1;
-        if (heal)
-            e->actor->colChkInfo.health = e->max;
-    }
-    return any;
-}
 
 static void World_IronRestore(PlayState* play)
 {
@@ -740,6 +659,7 @@ static void World_UpdateText(PlayState* play, Player* link)
 }
 
 static void World_NoMasks(Player* link);
+static void World_Block(Input* input);
 
 #if defined(GAME_MM)
 /* 18:00 to 6:00 */
@@ -750,9 +670,9 @@ static int World_Night(void)
 #endif
 
 /*
- * Hooks (chaos_local.h)
+ * Hooks (basic_local.h)
  */
-int ChaosWorld_CanPick(PlayState* play, int effect)
+int BasicWorld_CanPick(PlayState* play, int effect)
 {
     s16 health;
 
@@ -788,8 +708,6 @@ int ChaosWorld_CanPick(PlayState* play, int effect)
     case CHAOS_PACIFIST:
     case CHAOS_FREEZE_TAG:
         return ChaosFx_EnemyCount(play) > 0;
-    case CHAOS_ENEMY_HEAL:
-        return World_HealEnemies(play, 0);
     case CHAOS_CUCCO_STORM:
         return World_FindActor(play, ACTOR_EN_NIW) != NULL && World_ObjectLoaded(play, OBJECT_NIW);
     case CHAOS_LIKE_LIKE:
@@ -822,7 +740,7 @@ int ChaosWorld_CanPick(PlayState* play, int effect)
     return 1;
 }
 
-void ChaosWorld_Start(PlayState* play, int effect)
+void BasicWorld_Start(PlayState* play, int effect)
 {
     s16 health;
 
@@ -849,7 +767,7 @@ void ChaosWorld_Start(PlayState* play, int effect)
     }
 }
 
-void ChaosWorld_End(PlayState* play, int effect)
+void BasicWorld_End(PlayState* play, int effect)
 {
     s16 health;
 
@@ -872,7 +790,7 @@ void ChaosWorld_End(PlayState* play, int effect)
     }
 }
 
-int ChaosWorld_Fire(PlayState* play, Player* link, int effect)
+int BasicWorld_Fire(PlayState* play, Player* link, int effect)
 {
     Actor* niw;
     Actor* a;
@@ -988,10 +906,6 @@ int ChaosWorld_Fire(PlayState* play, Player* link, int effect)
         if (World_ObjectLoaded(play, OBJECT_RD))
             World_SpawnNear(play, link, ACTOR_EN_RD, REDEAD_PARAMS, 100.f, (s16)0x8000, 0.f);
         return 1;
-    case CHAOS_ENEMY_HEAL:
-        World_HealEnemies(play, 1);
-        PlaySound(SFX_HEAL);
-        return 1;
 #if defined(GAME_OOT)
     case CHAOS_DAY_NIGHT_FLIP:
         gSave.dayTime += 0x8000;
@@ -1034,11 +948,9 @@ int ChaosWorld_Fire(PlayState* play, Player* link, int effect)
     return -1;
 }
 
-void ChaosWorld_Update(PlayState* play, Player* link)
+void BasicWorld_Update(PlayState* play, Player* link)
 {
     World_UpdateText(play, link);
-    if (World_Allowed(CHAOS_ENEMY_HEAL))
-        World_TrackEnemies(play);
     World_UpdateClock();
     World_DoubleDamage();
     World_UpdateHealth();
@@ -1052,6 +964,8 @@ void ChaosWorld_Update(PlayState* play, Player* link)
     World_UpdateC(play);
     if (ChaosFx_Running(CHAOS_NO_MASKS))
         World_NoMasks(link);
+    if (ChaosFx_Running(CHAOS_NO_MASKS) || ChaosFx_Running(CHAOS_NO_SWORD))
+        World_Block(&play->state.input[0]);
 
     if (ChaosFx_Running(CHAOS_NAVI_TIPS))
     {
@@ -1065,24 +979,18 @@ void ChaosWorld_Update(PlayState* play, Player* link)
     }
 }
 
-void ChaosWorld_Paused(PlayState* play)
+void BasicWorld_Paused(PlayState* play)
 {
     /* The pause menu shows the C buttons and can save */
     World_RestoreC(play);
 }
 
-void ChaosWorld_NewScene(void)
+void BasicWorld_NewScene(void)
 {
     /* The actors are gone, with the tables they were given */
-    sWorld.seenCount = 0;
     sWorld.ironCount = 0;
     sWorld.clockSeen = 0;
     sWorld.textWait = 0;
-}
-
-u8 ChaosWorld_CItem(int c)
-{
-    return BTN_ITEM(c);
 }
 
 /* No Masks: a mask Link wears comes off (not the Giant's Mask or the forms) */
@@ -1097,17 +1005,56 @@ static void World_NoMasks(Player* link)
 #endif
 }
 
-int ChaosWorld_SwordHidden(void)
+static int World_SwordHidden(void)
 {
     return ChaosFx_Running(CHAOS_NO_SWORD) && World_IsSword(CUR_B);
 }
 
-void ChaosWorld_PreDraw(PlayState* play)
+/* No Sword and No Masks: the B button holding the sword, and the C buttons
+ * holding a mask, do nothing */
+static int World_IsMask(u8 item)
+{
+#if defined(GAME_OOT)
+    return (item >= ITEM_OOT_KEATON_MASK && item <= ITEM_OOT_MASK_OF_TRUTH) || (item >= ITEM_OOT_MASK_BLAST && item <= ITEM_OOT_MASK_KAMARO);
+#else
+    return (item >= ITEM_MM_MASK_TRUTH && item <= ITEM_MM_MASK_SCENTS) || (item >= ITEM_MM_MASK_GERUDO && item <= ITEM_MM_MASK_SPOOKY);
+#endif
+}
+
+static void World_Block(Input* input)
+{
+    static const u16 kC[3] = { L_CBUTTONS, D_CBUTTONS, R_CBUTTONS };
+    u16 mask;
+
+    mask = 0;
+    if (World_SwordHidden())
+        mask |= B_BUTTON;
+    if (ChaosFx_Running(CHAOS_NO_MASKS))
+    {
+        for (int c = 1; c <= 3; ++c)
+        {
+            if (World_IsMask(BTN_ITEM(c)))
+                mask |= kC[c - 1];
+        }
+    }
+    input->cur.button &= ~mask;
+    input->press.button &= ~mask;
+    input->rel.button &= ~mask;
+}
+
+/* Still putting something back: the C buttons, the enemies' damage tables,
+ * texts waiting for the fairy */
+int BasicWorld_Busy(void)
+{
+    return sWorld.applied || sWorld.ironCount || sWorld.textCount;
+}
+
+void BasicWorld_PreDraw(PlayState* play)
 {
     f32 scale;
 
     /* No Sword: the B button is dimmed (the game raises it again by itself) */
-    if (ChaosWorld_SwordHidden() && play->interfaceCtx.bAlpha > 70)
+    if (World_SwordHidden() && play->interfaceCtx.bAlpha > 70)
         play->interfaceCtx.bAlpha = 70;
 
     /* Giant and Tiny Enemies: only how they are drawn */
@@ -1131,7 +1078,7 @@ void ChaosWorld_PreDraw(PlayState* play)
     }
 }
 
-void ChaosWorld_PostDraw(PlayState* play)
+void BasicWorld_PostDraw(PlayState* play)
 {
     for (int i = 0; i < sWorld.sizedCount; ++i)
         sWorld.sized[i]->scale = sWorld.sizedScale[i];

@@ -1,9 +1,10 @@
 /*
- * Fork: Chaos Mode, the picture and the sounds: lights, the camera, tints,
- * shakes, and what is drawn over the picture.
+ * Fork: Chaos Mode's effect pack "Basic" (see basic_local.h): the picture and
+ * the sounds: lights, the camera, tints, shakes, and what is drawn over the
+ * picture.
  *
  * The camera effects change the view after the game's camera wrote it into
- * play->view and before Play_Draw builds the frame from it (ChaosScreen_View).
+ * play->view and before Play_Draw builds the frame from it (BasicScreen_View).
  * What the game didn't write again by the next frame (it doesn't while
  * paused) is put back first, so nothing adds up.
  *
@@ -11,7 +12,8 @@
  * Play_Draw lays over the world when its color isn't see-through: the color
  * is set just before the frame is drawn and taken away right after.
  */
-#include "chaos_local.h"
+#include "basic_local.h"
+#include <combo/effect.h>
 
 #define SCREEN_W        320
 #define SCREEN_H        240
@@ -93,13 +95,11 @@ static struct
     u8          quakeOn;
     u16         tremorLeft;
     u8          tremorCount;
-#if defined(GAME_OOT)
-    u16*        lastFrame;      /* The frame buffer drawn last frame (I Need Glasses, Motion Blur) */
-#endif
+
+    /* Fireworks: frames to the next burst */
+    u8          fireworkLeft;
 
     /* Over the picture */
-    u8          flashLeft;
-    u8          flashTotal;
     u8          monoSet;
     u8          mono[4];
     u8          gameOverChime;
@@ -413,7 +413,7 @@ static void Chaos_Storm(PlayState* play, Player* link, int doomsday)
         {
             Actor* bomb = Actor_Spawn(&play->actorCtx, play, ACTOR_EN_BOM, pos.x, pos.y + 200.f, pos.z, 0, 0, 0, 0);
             if (bomb)
-                ChaosFx_BombFuse(bomb, 28);
+                BOMB_TIMER(bomb) = 28;
         }
         sScr.bombLeft = FPS + ChaosFx_Rand(FPS);
     }
@@ -574,7 +574,7 @@ static void Chaos_ViewRoll(View* view, s16 angle)
     view->up.z = up.z * c + cross.z * s + kz * dot * (1.f - c);
 }
 
-void ChaosScreen_View(PlayState* play)
+void BasicScreen_View(PlayState* play)
 {
     View* view;
     int camera;
@@ -963,67 +963,11 @@ static void Chaos_DrawWarp(Gfx** dl, ChaosSlot* slot)
     Chaos_Rect(dl, 0, 0, SCREEN_W, SCREEN_H, 255, 255, 255, (u8)a);
 }
 
-void ChaosScreen_Flash(u8 frames)
-{
-    sScr.flashLeft = sScr.flashTotal = frames;
-}
-
-#if defined(GAME_OOT)
-/*
- * I Need Glasses and Motion Blur (Custom_Chaos_Meme) in Ocarina of Time,
- * which has no motion blur of its own: the last frame, still in the other
- * frame buffer, is laid over this one, see-through, before the HUD is drawn
- * (Majora's Mask's blur does the same; upstream's Form_Transform_Fx too)
- */
-#define BLUR_ALPHA      180             /* The last frame's share, as MM's Play_EnableMotionBlur(180) */
-
-static void Chaos_Blur(PlayState* play, Gfx** dlp)
-{
-    u16* cur;
-    u16* last;
-    Gfx* dl;
-
-    cur = play->state.gfxCtx->curFrameBuffer;
-    last = sScr.lastFrame;
-    sScr.lastFrame = cur;
-    if (!ChaosFx_Running(CHAOS_NEED_GLASSES) && !ChaosFx_Running(CHAOS_MOTION_BLUR))
-        return;
-    if (!cur || !last || last == cur)
-        return;
-
-    dl = *dlp;
-    gDPPipeSync(dl++);
-    gDPSetOtherMode(dl++,
-        G_AD_NOISE | G_CD_NOISE | G_CK_NONE | G_TC_FILT | G_TF_POINT | G_TT_NONE | G_TL_TILE |
-        G_TD_CLAMP | G_TP_NONE | G_CYC_1CYCLE | G_PM_NPRIMITIVE,
-        G_AC_NONE | G_ZS_PRIM | G_RM_CLD_SURF | G_RM_CLD_SURF2);
-    gDPSetEnvColor(dl++, 255, 255, 255, BLUR_ALPHA);
-    gDPSetCombineLERP(dl++, TEXEL0, 0, ENVIRONMENT, 0, 0, 0, 0, ENVIRONMENT,
-                            TEXEL0, 0, ENVIRONMENT, 0, 0, 0, 0, ENVIRONMENT);
-    gDPSetColorImage(dl++, G_IM_FMT_RGBA, G_IM_SIZ_16b, SCREEN_W, cur);
-    gDPSetScissor(dl++, G_SC_NON_INTERLACE, 0, 0, SCREEN_W, SCREEN_H);
-    /* Six lines at a time: 3,840 bytes of the 4 KB texture memory */
-    for (int y = 0; y < SCREEN_H; y += 6)
-    {
-        gDPLoadTextureTile(dl++, last, G_IM_FMT_RGBA, G_IM_SIZ_16b, SCREEN_W, SCREEN_H, 0, y, SCREEN_W - 1, y + 5,
-            0, G_TX_CLAMP, G_TX_CLAMP, 0, 0, 0, 0);
-        gSPTextureRectangle(dl++, 0, y << 2, SCREEN_W << 2, (y + 6) << 2, G_TX_RENDERTILE, 0, y << 5, 1 << 10, 1 << 10);
-    }
-    gDPPipeSync(dl++);
-    *dlp = dl;
-    /* What is drawn after it expects the 2D setup */
-    Draw_Init2D(dlp);
-}
-#endif
 
 /* Under the HUD and the chaos bar (Chaos_DrawHud) */
-void ChaosScreen_PreDraw(PlayState* play, Gfx** dl)
+void BasicScreen_DrawUnder(PlayState* play, Gfx** dl)
 {
     ChaosSlot* slot;
-
-#if defined(GAME_OOT)
-    Chaos_Blur(play, dl);
-#endif
 
     if (ChaosFx_Running(CHAOS_NO_HUD))
         Chaos_HideHud(play);
@@ -1080,8 +1024,67 @@ void ChaosScreen_PreDraw(PlayState* play, Gfx** dl)
         Chaos_DrawCredits(dl, slot);
 }
 
+/*
+ * Heat Vision: enemies and Link glow orange (drawn tinted, the way the game
+ * flashes an actor it hurts), for the picture only
+ */
+#define MAX_HEAT        32
+
+typedef void (*ActorDrawFunc)(Actor* actor, PlayState* play);
+
+static Lights1 sHeatLights = gdSPDefLights1(0xc0, 0x50, 0x00, 0xff, 0x90, 0x10, 0x28, 0x50, 0x28);
+
+static struct
+{
+    Actor*          actor;
+    ActorDrawFunc   draw;   /* Its own, called inside */
+}
+sHeat[MAX_HEAT];
+static u8 sHeatCount;
+
+static void Chaos_HeatDraw(Actor* actor, PlayState* play)
+{
+    for (int i = 0; i < sHeatCount; ++i)
+    {
+        if (sHeat[i].actor == actor)
+        {
+            K3_Tint(play, 255, 110, 0, 1300, &sHeatLights);
+            sHeat[i].draw(actor, play);
+            K3_TintEnd(play);
+            return;
+        }
+    }
+}
+
+static void Chaos_Heat(Actor* a)
+{
+    if (!a->draw || a->draw == (void*)Chaos_HeatDraw || sHeatCount >= MAX_HEAT)
+        return;
+    sHeat[sHeatCount].actor = a;
+    sHeat[sHeatCount].draw = (ActorDrawFunc)a->draw;
+    sHeatCount++;
+    a->draw = (void*)Chaos_HeatDraw;
+}
+
+/* For the picture only, put back by BasicScreen_PostDraw */
+void BasicScreen_PreDraw(PlayState* play)
+{
+    Player* link;
+
+    sHeatCount = 0;
+    link = GET_PLAYER(play);
+    if (!ChaosFx_Running(CHAOS_HEAT_VISION) || !link)
+        return;
+    for (Actor* a = ChaosFx_Enemies(play); a; a = a->next)
+    {
+        if (a->update)
+            Chaos_Heat(a);
+    }
+    Chaos_Heat(&link->actor);
+}
+
 /* Over everything, HUD and text boxes included */
-void ChaosScreen_PostDraw(PlayState* play)
+void BasicScreen_PostDraw(PlayState* play)
 {
     ChaosSlot* slot;
     Gfx* polyOpa;
@@ -1089,13 +1092,20 @@ void ChaosScreen_PostDraw(PlayState* play)
     int t;
     u8 a;
 
+    for (int i = 0; i < sHeatCount; ++i)
+        sHeat[i].actor->draw = sHeat[i].draw;
+    sHeatCount = 0;
+
+    if (play->pauseCtx.state)
+        return;
+
     if (sScr.monoSet)
     {
         memcpy(VIS_MONO_COLOR, sScr.mono, 4);
         sScr.monoSet = 0;
     }
 
-    if (!sScr.flashLeft && !ChaosFx_Running(CHAOS_FLASHBANG) && !ChaosFx_Running(CHAOS_BLINK)
+    if (!ChaosFx_Running(CHAOS_FLASHBANG) && !ChaosFx_Running(CHAOS_BLINK)
         && !ChaosFx_Running(CHAOS_FAKE_CRASH) && !ChaosFx_Running(CHAOS_FAKE_GAME_OVER)
         && !ChaosFx_Running(CHAOS_SHATTERED_SCREEN) && !ChaosFx_Running(CHAOS_FAKE_TELEPORT))
         return;
@@ -1131,13 +1141,6 @@ void ChaosScreen_PostDraw(PlayState* play)
         Chaos_Rect(&dl, 0, 0, SCREEN_W, SCREEN_H, 255, 255, 255, (t > 255) ? 255 : (u8)t);
     }
 
-    if (sScr.flashLeft)
-    {
-        Chaos_Rect(&dl, 0, 0, SCREEN_W, SCREEN_H, 255, 255, 255, (u8)(sScr.flashLeft * 255 / (sScr.flashTotal ? sScr.flashTotal : 1)));
-        if (gChaosState.ctrl)
-            sScr.flashLeft--;
-    }
-
     slot = ChaosFx_Slot(CHAOS_FAKE_GAME_OVER);
     if (slot)
         Chaos_DrawGameOver(&dl, slot);
@@ -1152,14 +1155,73 @@ void ChaosScreen_PostDraw(PlayState* play)
 }
 
 /*
+ * Fireworks: a burst of colored sparkles in the air around Link, one or two
+ * a second, with the pop of a Light Arrow
+ */
+#define SFX_FIREWORK    0x183c          /* NA_SE_IT_EXPLOSION_LIGHT */
+#define FIREWORK_SPARKS 14
+
+static void Chaos_Fireworks(PlayState* play, Player* link)
+{
+    Vec3f accel = { 0.f, -0.15f, 0.f };
+    Color_RGBA8 prim;
+    Color_RGBA8 env;
+    Vec3f pos;
+    Vec3f vel;
+    CollisionPoly* poly;
+    s32 bgId;
+    u32 color;
+    s16 angle;
+    f32 dist;
+    f32 lift;
+    f32 ceiling;
+
+    if (sScr.fireworkLeft)
+    {
+        sScr.fireworkLeft--;
+        return;
+    }
+    sScr.fireworkLeft = FPS / 2 + ChaosFx_Rand(FPS / 2);
+
+    /* In the air around him, under the ceiling indoors */
+    angle = (s16)Rand_Next();
+    dist = ChaosFx_RandF(40.f, 180.f);
+    pos = link->actor.world.pos;
+    lift = ChaosFx_RandF(110.f, 220.f);
+    if (BgCheck_EntityCheckCeiling(&play->colCtx, &ceiling, &pos, lift + 40.f, &poly, &bgId, &link->actor))
+        lift = (ceiling - pos.y - 40.f < 50.f) ? 50.f : ceiling - pos.y - 40.f;
+    pos.x += dist * Math_SinS(angle);
+    pos.y += lift;
+    pos.z += dist * Math_CosS(angle);
+    color = kPackColors[ChaosFx_Rand(7)];
+    prim.r = color >> 24;
+    prim.g = (color >> 16) & 0xff;
+    prim.b = (color >> 8) & 0xff;
+    prim.a = 255;
+    env.r = prim.r / 2;
+    env.g = prim.g / 2;
+    env.b = prim.b / 2;
+    env.a = 255;
+    for (int i = 0; i < FIREWORK_SPARKS; ++i)
+    {
+        angle = (s16)(i * (0x10000 / FIREWORK_SPARKS));
+        vel.x = 6.f * Math_SinS(angle);
+        vel.y = ChaosFx_RandF(-4.f, 4.f);
+        vel.z = 6.f * Math_CosS(angle);
+        EffectSsKiraKira_SpawnDispersed(play, &pos, &vel, &accel, &prim, &env, 3000, 20);
+    }
+    PlaySound(SFX_FIREWORK);
+}
+
+/*
  * The hooks
  */
-int ChaosScreen_CanPick(PlayState* play, int effect)
+int BasicScreen_CanPick(PlayState* play, int effect)
 {
     return 1;
 }
 
-void ChaosScreen_Start(PlayState* play, int effect)
+void BasicScreen_Start(PlayState* play, int effect)
 {
     switch (effect)
     {
@@ -1193,15 +1255,26 @@ void ChaosScreen_Start(PlayState* play, int effect)
     }
 }
 
-void ChaosScreen_End(PlayState* play, int effect)
+void BasicScreen_End(PlayState* play, int effect)
 {
-    switch (kChaosEffects[effect].group)
+    switch (effect)
     {
-    case G_LIGHT:
+    case CHAOS_DISCO:
+    case CHAOS_LIGHTS_OUT:
+    case CHAOS_FOG:
+    case CHAOS_BLOOD_MOON:
+    case CHAOS_STORMY_WEATHER:
+    case CHAOS_SNOW:
+    case CHAOS_HEAT_VISION:
+    case CHAOS_LOW_RENDER:
+    case CHAOS_FULLBRIGHT:
+    case CHAOS_DOOMSDAY:
         /* Another light effect may still run: it writes them again */
         Chaos_EnvRestore(play);
         break;
-    case G_QUAKE:
+    case CHAOS_CAMERA_SHAKE:
+    case CHAOS_EARTHQUAKE:
+    case CHAOS_MOON_TREMORS:
         Chaos_QuakeStop();
         break;
     }
@@ -1224,15 +1297,15 @@ void ChaosScreen_End(PlayState* play, int effect)
         break;
 #endif
     }
-    /* The view is put back by ChaosScreen_View once nothing changes it */
+    /* The view is put back by BasicScreen_View once nothing changes it */
 }
 
-int ChaosScreen_Fire(PlayState* play, Player* link, int effect)
+int BasicScreen_Fire(PlayState* play, Player* link, int effect)
 {
     return -1;
 }
 
-void ChaosScreen_NewScene(void)
+void BasicScreen_NewScene(void)
 {
     sScr.envSaved = 0;
     sScr.viewSet = 0;
@@ -1243,7 +1316,14 @@ void ChaosScreen_NewScene(void)
     sScr.rainOn = 0;
 }
 
-void ChaosScreen_Update(PlayState* play, Player* link)
+/* Still putting something back: the view (once nothing changes it), a
+ * quake, the rain, the scene's lights */
+int BasicScreen_Busy(void)
+{
+    return sScr.viewSet || sScr.quakeOn || sScr.rainOn || sScr.envSaved;
+}
+
+void BasicScreen_Update(PlayState* play, Player* link)
 {
     if (ChaosFx_Running(CHAOS_DISCO) || ChaosFx_Running(CHAOS_LIGHTS_OUT) || ChaosFx_Running(CHAOS_FOG) || ChaosFx_Running(CHAOS_BLOOD_MOON)
         || ChaosFx_Running(CHAOS_STORMY_WEATHER) || ChaosFx_Running(CHAOS_DOOMSDAY) || ChaosFx_Running(CHAOS_SNOW)
@@ -1271,6 +1351,9 @@ void ChaosScreen_Update(PlayState* play, Player* link)
         Chaos_Storm(play, link, 0);
     else if (ChaosFx_Running(CHAOS_DOOMSDAY))
         Chaos_Storm(play, link, 1);
+
+    if (ChaosFx_Running(CHAOS_FIREWORKS))
+        Chaos_Fireworks(play, link);
 
     if (ChaosFx_Running(CHAOS_HEY_LISTEN))
         Chaos_Sounds(CHAOS_HEY_LISTEN);

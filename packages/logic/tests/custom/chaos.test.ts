@@ -136,14 +136,25 @@ test('The generator, the Chaos module and each effect pack agree on the packs', 
   const defs = [...header.matchAll(/^#define (CHAOS_PACK_[A-Z_]+)\s+(\d+)\s*\/\*\s*(Custom_Chaos_\w+):/gm)].map(m => ({ name: m[1], id: Number(m[2]), dir: m[3] }));
   expect(defs.map(d => d.id).sort((a, b) => a - b)).toEqual([...Array(packs).keys()]);
 
-  /* The pack each effect from CHAOS_T_POSE on is in (Custom_Chaos/chaos_packs.h, kPackOf in chaos.c): all of them, in order */
+  /* The pack each effect is in (Custom_Chaos/chaos_packs.h, kPackOf in chaos.c): all of them, in order;
+   * CHAOS_PACK_NONE for the few the module does itself (Custom_Chaos/base.c, chaos.c) */
   const table = [...read('src/common/ovl/actors/Custom_Chaos/chaos_packs.h').matchAll(/PACK_OF\((CHAOS_[A-Z0-9_]+),\s*(CHAOS_PACK_[A-Z_]+)\)/g)].map(m => ({ effect: m[1], pack: m[2] }));
   const { effects } = headerEffects();
-  const tPose = effects.find(e => e.name === 'T_POSE')!.value;
-  const later = effects.filter(e => e.value >= tPose).map(e => `CHAOS_${e.name}`);
-  expect(table.map(t => t.effect), 'chaos_packs.h lists every effect from CHAOS_T_POSE on, in order').toEqual(later);
+  expect(table.map(t => t.effect), 'chaos_packs.h lists every effect, in order').toEqual(effects.map(e => `CHAOS_${e.name}`));
   const packOf = new Map(table.map(t => [t.effect, t.pack]));
-  expect(read('src/common/ovl/actors/Custom_Chaos/chaos.c')).toMatch(/kPackOf\[CHAOS_MAX - CHAOS_T_POSE\] = \{\s*#include "chaos_packs.h"/);
+  const chaosC = read('src/common/ovl/actors/Custom_Chaos/chaos.c');
+  expect(chaosC).toMatch(/kPackOf\[CHAOS_MAX\] = \{\s*#include "chaos_packs.h"/);
+  expect(read('src/common/ovl/actors/Custom_Chaos/chaos_local.h')).toMatch(/#define CHAOS_PACK_NONE\s+0xff/);
+
+  /* The module's own: named in base.c, or in chaos.c past its table of kinds (kChaosEffects) */
+  const moduleCode = read('src/common/ovl/actors/Custom_Chaos/base.c') + chaosC.slice(chaosC.indexOf('\n};', chaosC.indexOf('kChaosEffects[CHAOS_MAX]')));
+  for (const t of table.filter(t => t.pack === 'CHAOS_PACK_NONE'))
+    expect(moduleCode, `${t.effect} is done in the Chaos module`).toMatch(new RegExp(`\\b${t.effect}\\b`));
+
+  /* An effect another pack does in one game, which has nothing of its own for it (PACK_BORROWED in chaos.c) */
+  const borrowed = [...chaosC.matchAll(/#\s*define PACK_BORROWED\s+(CHAOS_[A-Z0-9_]+)/g)].map(m => m[1]);
+  expect(borrowed).toHaveLength(2);
+  expect(chaosC).toMatch(/if \(effect == PACK_BORROWED\)\s*return CHAOS_PACK_DARE_GEAR;/);
 
   for (const def of defs) {
     const dir = `src/common/ovl/actors/${def.dir}/`;
@@ -155,11 +166,18 @@ test('The generator, the Chaos module and each effect pack agree on the packs', 
     expect(read(dir + entry), `${def.dir} is pack ${def.name}`).toMatch(new RegExp(`#\\s*define [A-Z]+_PACK\\s+${def.name}\\n`));
 
     /* Every effect its files name is listed as in this pack (the module loads that pack for it) */
+    const named = new Set<string>();
     for (const file of files.filter(f => f !== entry)) {
       for (const [, effect] of read(dir + file).matchAll(/\b(CHAOS_[A-Z0-9_]+)\b/g)) {
-        if (packOf.has(effect))
-          expect(packOf.get(effect), `${effect} is done in ${def.dir}/${file}`).toBe(def.name);
+        named.add(effect);
+        if (!packOf.has(effect) || (def.name === 'CHAOS_PACK_DARE_GEAR' && file === 'crossover.c' && borrowed.includes(effect)))
+          continue;
+        expect(packOf.get(effect), `${effect} is done in ${def.dir}/${file}`).toBe(def.name);
       }
     }
+
+    /* And every effect listed as in this pack is done there (one named nowhere does nothing) */
+    for (const t of table.filter(t => t.pack === def.name))
+      expect(named.has(t.effect), `${t.effect} is listed in ${def.dir} but none of its files names it`).toBe(true);
   }
 });

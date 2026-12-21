@@ -305,6 +305,38 @@ void Pack_Blast(PlayState* play, const Vec3f* pos)
     PlaySound(SFX_EXPLOSION);
 }
 
+/* Pushes: every effect's push on Link this frame adds up into one, set on
+ * the player's own pushed speed (the one water currents and conveyor floors
+ * use), which his update adds to his movement and then lets fade. Set, not
+ * added to: what is left of last frame's push fades by itself */
+static f32 sPushX;
+static f32 sPushZ;
+
+void Pack_Push(f32 x, f32 z)
+{
+    sPushX += x;
+    sPushZ += z;
+}
+
+void PackLib_ApplyPush(Player* link)
+{
+    Vec3f origin = { 0.f, 0.f, 0.f };
+    Vec3f dir;
+    f32 d;
+
+    d = sqrtf(sPushX * sPushX + sPushZ * sPushZ);
+    if (link && d > 0.01f)
+    {
+        dir.x = sPushX;
+        dir.y = 0.f;
+        dir.z = sPushZ;
+        link->pushedSpeed = d;
+        link->pushedYaw = Math_Vec3f_Yaw(&origin, &dir);
+    }
+    sPushX = 0.f;
+    sPushZ = 0.f;
+}
+
 /*
  * What happened this frame
  */
@@ -1026,4 +1058,5 @@ const ChaosPackLib kChaosPackLib = {
     K3_Cucco,
     K3_Tint,
     K3_TintEnd,
+    Pack_Push,
 };

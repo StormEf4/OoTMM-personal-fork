@@ -4,9 +4,13 @@
  * and Clown Shoes.
  *
  * Link's limbs are drawn through the Chaos module's limb hook while one of
- * these is on (wantsLink): a limb drawn bigger gets a matrix of its own
- * (Brawl_ScaleLimb), so the limbs below it, and where his sword and shield
- * hit, stay as they were. The cucco's head, Gigachad's jaw and the puppet's
+ * these is on (wantsLink): a limb drawn bigger has its own matrix scaled,
+ * the one the game draws it with and keeps for the skin around its joints
+ * (Body_Scale), and the scale is taken off again before its children, so
+ * the limbs below it, and where his sword and shield hit, stay as they
+ * were. (Drawing the limb with a matrix of its own doesn't work: Link's
+ * skinned limbs load the game's matrices themselves, so it came out its
+ * usual size.) The cucco's head, Gigachad's jaw and the puppet's
  * strings and cross are 3D things in the world (chaos_3d.h): the first two
  * in his head's own frame, kept from its limb hook.
  *
@@ -45,8 +49,34 @@ static struct
     /* His head's frame, as last drawn (Cucco Head, Gigachad's jaw) */
     MtxF    head;
     u8      headSet;
+    /* Each limb's own scale in this drawing (x 0: none) */
+    Vec3f   scaled[LIMB_MAX];
 }
 sBody;
+
+/* The limb each limb hangs from, whose scale is taken off before it (the hat
+ * keeps the head's: it grows with it) */
+static const u8 kLimbParent[LIMB_MAX] = {
+    0, 0, LIMB_ROOT, LIMB_WAIST,
+    LIMB_LOWER, LIMB_R_THIGH, LIMB_R_SHIN,
+    LIMB_LOWER, LIMB_L_THIGH, LIMB_L_SHIN,
+    LIMB_WAIST, LIMB_UPPER, 0, LIMB_UPPER,
+    LIMB_UPPER, LIMB_L_SHOULDER, LIMB_L_FOREARM,
+    LIMB_UPPER, LIMB_R_SHOULDER, LIMB_R_FOREARM,
+    LIMB_UPPER, LIMB_UPPER,
+};
+
+/* Drawn bigger: the limb's matrix itself, then nothing more for the game to do */
+static void Body_Scale(int limbIndex, Vec3f* pos, Vec3s* rot, f32 x, f32 y, f32 z)
+{
+    Matrix_TranslateRotateZYX(pos, rot);
+    Matrix_Scale(x, y, z, MTXMODE_APPLY);
+    pos->x = pos->y = pos->z = 0.f;
+    rot->x = rot->y = rot->z = 0;
+    sBody.scaled[limbIndex].x = x;
+    sBody.scaled[limbIndex].y = y;
+    sBody.scaled[limbIndex].z = z;
+}
 
 static int Body_Visible(Player* link)
 {
@@ -187,13 +217,15 @@ static void Body_DrawCucco(PlayState* play, const MtxF* h)
     K3_Part(K3_CUBE, h, 880.f, -1050.f, -460.f, 160.f, 220.f, 180.f, 0x101010ff);
 }
 
-/* Gigachad: a big square jaw under his face (the same frame) */
+/* Gigachad: a big square jaw under his nose, its chin out in front with a
+ * cleft (in his head's frame, Pack_HeadFrame: +x forward, -y up) */
 static void Body_DrawJaw(PlayState* play, const MtxF* h)
 {
     K3_Begin(play, 0);
-    K3_Part(K3_CUBE, h, 620.f, -250.f, 0.f, 640.f, 650.f, 1250.f, 0xf0c8a0ff);
-    K3_Part(K3_CUBE, h, 880.f, 0.f, 0.f, 300.f, 380.f, 800.f, 0xe8bc94ff);
-    K3_Part(K3_CUBE, h, 950.f, -560.f, 0.f, 40.f, 60.f, 500.f, 0x8a5040ff);
+    K3_Part(K3_CUBE, h, 560.f, -190.f, 0.f, 640.f, 360.f, 1000.f, 0xf0c8a0ff);
+    K3_Part(K3_CUBE, h, 900.f, -120.f, 0.f, 120.f, 220.f, 560.f, 0xe8bc94ff);
+    K3_Part(K3_CUBE, h, 962.f, -130.f, 0.f, 12.f, 160.f, 36.f, 0x8a5040ff);
+    K3_Part(K3_CUBE, h, 884.f, -300.f, 0.f, 10.f, 24.f, 320.f, 0x8a5040ff);
 }
 
 /*
@@ -368,12 +400,25 @@ static int Body_WantsLink(void)
 
 static void Body_LinkMatrix(Actor* link, PlayState* play)
 {
+    for (int i = 0; i < LIMB_MAX; ++i)
+        sBody.scaled[i].x = 0.f;
     if (Pack_Running(CHAOS_ANIME_RUN) && sBody.running)
         Matrix_RotateX(ANIME_LEAN, MTXMODE_APPLY);
 }
 
 static void Body_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot)
 {
+    const Vec3f* up;
+
+    if (limbIndex <= 0 || limbIndex >= LIMB_MAX)
+        return;
+
+    /* Where the limb above it was drawn bigger, this one hangs as it was */
+    sBody.scaled[limbIndex].x = 0.f;
+    up = &sBody.scaled[kLimbParent[limbIndex]];
+    if (kLimbParent[limbIndex] && up->x != 0.f)
+        Matrix_Scale(1.f / up->x, 1.f / up->y, 1.f / up->z, MTXMODE_APPLY);
+
     /* First the pose... */
     if (Pack_Running(CHAOS_ANIME_RUN) && sBody.running)
     {
@@ -401,14 +446,11 @@ static void Body_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, V
     }
 
     /* His head's frame, for what goes on it (Body_DrawWorld) */
-    if (limbIndex == LIMB_HEAD && (Pack_Running(CHAOS_CUCCO_HEAD) || Pack_Running(CHAOS_GIGACHAD)))
-    {
-        K3_LimbFrame(&sBody.head, pos, rot);
-        sBody.headSet = 1;
-    }
+    if (limbIndex == LIMB_HEAD && (Pack_Running(CHAOS_CUCCO_HEAD) || Pack_Running(CHAOS_GIGACHAD)) && GET_PLAYER(play))
+        sBody.headSet = Pack_HeadFrame(GET_PLAYER(play), &sBody.head, pos, rot);
 
     /* ...then what is drawn */
-    if (Pack_Running(CHAOS_CUCCO_HEAD) && (limbIndex == LIMB_HEAD || limbIndex == LIMB_HAT))
+    if (Pack_Running(CHAOS_CUCCO_HEAD) && sBody.headSet && (limbIndex == LIMB_HEAD || limbIndex == LIMB_HAT))
     {
         *dList = NULL;
         return;
@@ -418,29 +460,29 @@ static void Body_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, V
     case LIMB_L_SHOULDER:
     case LIMB_R_SHOULDER:
         if (Pack_Running(CHAOS_MUSCLE_LINK))
-            Brawl_ScaleLimb(play, dList, pos, rot, 1.15f, 2.2f, 2.2f);
+            Body_Scale(limbIndex, pos, rot, 1.15f, 2.2f, 2.2f);
         else if (Pack_Running(CHAOS_GIGACHAD))
-            Brawl_ScaleLimb(play, dList, pos, rot, 1.1f, 2.f, 2.f);
+            Body_Scale(limbIndex, pos, rot, 1.1f, 2.f, 2.f);
         break;
     case LIMB_L_FOREARM:
     case LIMB_R_FOREARM:
         if (Pack_Running(CHAOS_MUSCLE_LINK))
-            Brawl_ScaleLimb(play, dList, pos, rot, 1.1f, 1.8f, 1.8f);
+            Body_Scale(limbIndex, pos, rot, 1.1f, 1.8f, 1.8f);
         break;
     case LIMB_TORSO:
         if (Pack_Running(CHAOS_MUSCLE_LINK))
-            Brawl_ScaleLimb(play, dList, pos, rot, 1.5f, 1.5f, 1.5f);
+            Body_Scale(limbIndex, pos, rot, 1.5f, 1.5f, 1.5f);
         else if (Pack_Running(CHAOS_GIGACHAD))
-            Brawl_ScaleLimb(play, dList, pos, rot, 1.35f, 1.35f, 1.35f);
+            Body_Scale(limbIndex, pos, rot, 1.35f, 1.35f, 1.35f);
         break;
     case LIMB_HEAD:
         if (Pack_Running(CHAOS_GIGACHAD))
-            Brawl_ScaleLimb(play, dList, pos, rot, 1.05f, 1.1f, 1.2f);
+            Body_Scale(limbIndex, pos, rot, 1.05f, 1.1f, 1.2f);
         break;
     case LIMB_R_FOOT:
     case LIMB_L_FOOT:
         if (Pack_Running(CHAOS_CLOWN_SHOES))
-            Brawl_ScaleLimb(play, dList, pos, rot, 2.5f, 2.f, 2.5f);
+            Body_Scale(limbIndex, pos, rot, 3.2f, 2.2f, 3.2f);
         break;
     }
 }

@@ -1320,7 +1320,7 @@ static void Tv_Update(PlayState* play, Player* link)
         Play_EnableMotionBlur(BLUR_ALPHA);
 #endif
     /* Ocarina of Time has no blur of its own: the Chaos module draws one
-     * (ChaosScreen_PreDraw), for I Need Glasses too */
+     * (Custom_Chaos/base.c, ChaosBase_DrawUnder), for I Need Glasses too */
     if (Pack_Running(CHAOS_OVER_THE_SHOULDER))
     {
         diff = (s16)(link->actor.shape.rot.y - sTv.shoulderYaw);
