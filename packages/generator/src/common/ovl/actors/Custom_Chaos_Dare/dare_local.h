@@ -13,7 +13,7 @@
  * dare.c    the pack's entry points (kDareApi), what its files share (the
  *           stick and buttons, enemies held still or copied, Link's
  *           colors, drawing), and the helpers every pack shares
- *           (Custom_Chaos/chaos_pack.inc)
+ *           (in the module: Custom_Chaos/chaos_lib.h)
  * moves.c   how Link moves: Double Jump, Backwards Long Jump, Momentum...
  * mobs.c    enemies and people: Hydra, Bullet Hell, Pickpockets...
  * items.c   the gear: Spread Shot, Sword Toss, Blood Magic...
@@ -31,7 +31,6 @@
  *
  * Notes: docs/custom/chaos-mode.md.
  */
-#define PACK_NAME Dare
 #include "../Custom_Chaos/chaos_pack.h"
 
 typedef struct

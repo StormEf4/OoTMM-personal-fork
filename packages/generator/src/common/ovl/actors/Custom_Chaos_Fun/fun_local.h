@@ -8,7 +8,7 @@
  * them is on, and frees it a little after the last one ends.
  *
  * fun.c    the pack's entry points (kFunApi), and the helpers every pack
- *          shares (Custom_Chaos/chaos_pack.inc): what happened this frame
+ *          shares (in the module: Custom_Chaos/chaos_lib.h): what happened this frame
  *          (hits, jumps, landings, kills...), drawing on the screen, confetti
  *          and the like, numbers that fly
  * body.c   Link's body and his own antics: limbs, poses, hiccups...
@@ -24,7 +24,6 @@
  *
  * Notes: docs/custom/chaos-mode.md.
  */
-#define PACK_NAME Fun
 #include "../Custom_Chaos/chaos_pack.h"
 
 /* body.c */

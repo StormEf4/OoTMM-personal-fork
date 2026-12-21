@@ -1,6 +1,7 @@
 /*
  * Fork: Chaos Mode's effect pack "Plus" (see plus_local.h): its entry points,
- * what its files share, and the helpers every pack shares.
+ * what its files share, and its gPackCore (the helpers every pack shares are
+ * in the module: Custom_Chaos/chaos_lib.h).
  *
  * Notes: docs/custom/chaos-mode.md.
  */
@@ -17,11 +18,6 @@
 # define PLUS_PARTS     &kPlusGear, &kPlusView
 #endif
 #include "../Custom_Chaos/chaos_pack.inc"
-/* The pack is one of the biggest: the ball (Din's Hiccups' dome), K3_At and the tints alone */
-#define K3_SOME
-#define K3_WITH_BALL
-#define K3_WITH_AT
-#include "../Custom_Chaos/chaos_3d.inc"
 
 #define MAX_STUNS       16
 #define MAX_BYTES       32

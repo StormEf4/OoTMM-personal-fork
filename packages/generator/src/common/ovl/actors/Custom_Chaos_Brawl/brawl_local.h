@@ -11,7 +11,7 @@
  * brawl.c   the pack's entry points (kBrawlApi), what its files share
  *           (enemies held still or knocked away, arrows and bombs of its own,
  *           Link's push, drawing), and the helpers every pack shares
- *           (Custom_Chaos/chaos_pack.inc)
+ *           (in the module: Custom_Chaos/chaos_lib.h)
  * foes.c    the enemies: Enemy Shields, Twins, Hungry Enemies, Sore Losers,
  *           Hecklers, Bounty Target, Pack Tactics, Grudge Holder, Healers...
  * gear.c    Link's items: Mega Arrows, Sticky Bombs, Homing Bombchus,
@@ -32,7 +32,6 @@
  *
  * Notes: docs/custom/chaos-mode.md.
  */
-#define PACK_NAME Brawl
 #include "../Custom_Chaos/chaos_pack.h"
 
 typedef struct

@@ -98,13 +98,14 @@ function(build game)
       target_compile_definitions(${target_name} PRIVATE ${game_define})
       target_include_directories(${target_name} PRIVATE ${OVL_INCLUDE_DIRS})
 
-      # Fork: Chaos Mode's module and effect packs share code, each keeps only what it uses
-      # (unused functions dropped, its own names made local so two packs may share them)
+      # Fork: Chaos Mode's module and effect packs keep only what they use (unused functions
+      # dropped, their names made local so two packs may share them), built for size as the
+      # payload is (no jump tables, less inlining: smaller, the same behavior)
       set(ovl_ldscript "${LDSCRIPT_OVL}")
       set(ovl_ldflags "")
       set(ovl_objcopy_flags "")
       if(ovl MATCHES "^Custom_Chaos")
-        target_compile_options(${target_name} PRIVATE "-ffunction-sections" "-fdata-sections" "-fvisibility=hidden")
+        target_compile_options(${target_name} PRIVATE "-ffunction-sections" "-fdata-sections" "-fvisibility=hidden" "-fno-jump-tables" "-fno-shrink-wrap" "-fno-inline-small-functions" "-fno-partial-inlining")
         set(ovl_ldscript "${LDSCRIPT_OVL_GC}")
         set(ovl_ldflags "--gc-sections" "--gc-keep-exported")
         set(ovl_objcopy_flags "--localize-hidden")

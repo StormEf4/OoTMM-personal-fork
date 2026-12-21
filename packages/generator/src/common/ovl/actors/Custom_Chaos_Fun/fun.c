@@ -1,6 +1,7 @@
 /*
  * Fork: Chaos Mode's effect pack "Fun" (see fun_local.h): its entry points,
- * and the helpers every pack shares.
+ * and its gPackCore (the helpers every pack shares are in the module:
+ * Custom_Chaos/chaos_lib.h).
  *
  * Notes: docs/custom/chaos-mode.md.
  */

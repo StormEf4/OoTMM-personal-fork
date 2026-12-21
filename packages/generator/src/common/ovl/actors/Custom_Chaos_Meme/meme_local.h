@@ -11,7 +11,7 @@
  * meme.c    the pack's entry points (kMemeApi), what its files share (the
  *           view, the black and white filter and the picture's box changed
  *           for one frame, enemies held still, the stick, drawing), and the
- *           helpers every pack shares (Custom_Chaos/chaos_pack.inc)
+ *           helpers every pack shares (in the module: Custom_Chaos/chaos_lib.h)
  * jokes.c   the memes: To Be Continued, Stonks, Over 9000, Directed By...
  * games.c   what comes from other games: Mario Kart, Smash, Metal Gear,
  *           Pokemon, Dark Souls, Mortal Kombat...
@@ -28,7 +28,6 @@
  *
  * Notes: docs/custom/chaos-mode.md.
  */
-#define PACK_NAME Meme
 #include "../Custom_Chaos/chaos_pack.h"
 
 typedef struct

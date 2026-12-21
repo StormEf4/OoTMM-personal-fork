@@ -13,6 +13,8 @@
  *             the fairy's texts
  * combat.c    weapons: arrows, explosions, what happens when enemies are hit
  * crowd.c     how enemies, people, animals and pots behave and look
+ * packlib.c   the helpers every effect pack uses (chaos_lib.h), once
+ * k3.c        the 3D kit (chaos_3d.h), for this module and the packs
  *
  * Each file after controls.c has the same hooks: CanPick (whether an effect can
  * be picked now), Start and End (a timed effect begins and ends), Fire (an
@@ -135,9 +137,9 @@ enum
     G_SWING,        /* What a press of B does */
 };
 
+/* An effect's kind (its name is in the ROM: Chaos_Name in chaos.c) */
 typedef struct
 {
-    const char* name;
     u8          flags;
     u8          group;
 }
@@ -193,12 +195,15 @@ extern ChaosState gChaosState;
  * was loaded): it gets what it needs through ChaosCore, and this module calls
  * it through its ChaosPackApi.
  */
+typedef struct ChaosPackLib ChaosPackLib;     /* chaos_lib.h */
+
 typedef struct
 {
     ChaosState* state;
     void        (*fling)(s16 yaw, f32 speed, u8 frames);    /* ChaosLink_Fling */
     void        (*safeFall)(void);                          /* ChaosLink_SafeFall */
     void        (*flash)(u8 frames);                        /* ChaosScreen_Flash */
+    const ChaosPackLib* lib;                                /* The pack library (chaos_lib.h) */
 }
 ChaosCore;
 

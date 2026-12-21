@@ -1,15 +1,14 @@
 /*
  * Fork: Chaos Mode, simple 3D things in the world (see chaos_3d.h). Not
- * built on its own: the files that draw these include it once (the Chaos
- * module's crowd.c, and the main file of each pack that draws them).
+ * built on its own: k3.c includes it, in the Chaos module, once for every
+ * pack.
  *
  * The shapes' shading is baked into their vertices (light from above and a
  * little from the front); they are drawn unlit, in the scene's fog.
  *
- * K3_SOME (to keep the Chaos module, always loaded, and the biggest packs
- * small): only the shapes asked for (K3_WITH_POT...), and none of the
+ * K3_SOME: only the shapes asked for (K3_WITH_POT...), and none of the
  * helpers built from the others (K3_Beam, K3_Cucco, K3_LimbFrame; K3_At
- * alone with K3_WITH_AT).
+ * alone with K3_WITH_AT). Not used now that the kit is in one place.
  */
 #include "chaos_3d.h"
 

@@ -1,6 +1,7 @@
 /*
  * Fork: Chaos Mode's effect pack "Show" (see show_local.h): its entry points,
- * what its files share, and the helpers every pack shares.
+ * what its files share, and its gPackCore (the helpers every pack shares are
+ * in the module: Custom_Chaos/chaos_lib.h).
  *
  * Notes: docs/custom/chaos-mode.md.
  */
@@ -17,7 +18,6 @@
 # define SHOW_PARTS     &kShowGames
 #endif
 #include "../Custom_Chaos/chaos_pack.inc"
-#include "../Custom_Chaos/chaos_3d.inc"
 
 /* Vanilla: the color of the black and white filter, see-through when its alpha is 0 */
 #if defined(GAME_OOT)

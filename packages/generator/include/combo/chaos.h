@@ -569,6 +569,14 @@ typedef struct PlayState PlayState;
  * (lib/combo/randomizer/custom-chaos.ts), read by the module once */
 #define CHAOS_CONFIG_VROM       0xf1600000
 
+/* The effects' names, as the Chaos page has them: a file the generator adds
+ * at this address, CHAOS_NAME_SIZE bytes for each effect in its order (the
+ * name, then zeros), read by the module only when it shows a name, as the
+ * game reads a text box (FAIRY_NAME: the file says "Navi", the module puts
+ * "Tatl" in Majora's Mask) */
+#define CHAOS_NAMES_VROM        0xf1700000
+#define CHAOS_NAME_SIZE         24
+
 typedef struct
 {
     u32 effects[CHAOS_WORDS];   /* Bit i: effect i can be picked (its switch on the Chaos page) */

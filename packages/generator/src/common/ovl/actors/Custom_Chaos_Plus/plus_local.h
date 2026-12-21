@@ -11,7 +11,7 @@
  *           (enemies held still, arrows that finish enemies off, the stick
  *           pointed a way in the world, sending Link back to where he came
  *           in), and the helpers every pack shares
- *           (Custom_Chaos/chaos_pack.inc)
+ *           (in the module: Custom_Chaos/chaos_lib.h)
  * gear.c    Zelda's items and magic, and the lucky breaks
  * sky.c     places and weather: clouds, heat, sand, lights, hail, stars,
  *           the storm circle, hunger
@@ -32,7 +32,6 @@
  *
  * Notes: docs/custom/chaos-mode.md.
  */
-#define PACK_NAME Plus
 #include "../Custom_Chaos/chaos_pack.h"
 #include <combo/text.h>
 

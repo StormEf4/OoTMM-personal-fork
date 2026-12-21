@@ -16,19 +16,18 @@ function headerEffects() {
   const header = read('include/combo/chaos.h');
   const defines = [...header.matchAll(/^#define CHAOS_([A-Z_]+)\s+(\d+)\s*$/gm)].map(m => ({ name: m[1], value: Number(m[2]) }));
   const max = defines.find(d => d.name === 'MAX')!.value;
-  /* Not effects: CHAOS_MAX, and the effect packs' count and numbers (each says which
+  /* Not effects: CHAOS_MAX, CHAOS_NAME_SIZE, and the effect packs' count and numbers (each says which
    * Custom_Chaos_ module it is; an effect may still be named PACK_..., like Pack Tactics) */
   const packs = new Set([...header.matchAll(/^#define CHAOS_(PACK_[A-Z_]+)\s+\d+\s*\/\*\s*Custom_Chaos_/gm)].map(m => m[1]));
-  const effects = defines.filter(d => !/^(MAX|PACKS)$/.test(d.name) && !packs.has(d.name)).sort((a, b) => a.value - b.value);
+  const effects = defines.filter(d => !/^(MAX|PACKS|NAME_SIZE)$/.test(d.name) && !packs.has(d.name)).sort((a, b) => a.value - b.value);
   return { max, effects };
 }
 
-/* The effects' names and kinds in the module (kChaosEffects in Custom_Chaos/chaos.c). A name
- * can use FAIRY_NAME, "Navi" in Ocarina of Time ("Tatl" in Majora's Mask): the app says Navi */
+/* The effects' kinds in the module (kChaosEffects in Custom_Chaos/chaos.c: { flags, group }). Their
+ * names are only in the app (CHAOS_EFFECTS), which writes them to the ROM for the module */
 function moduleEffects() {
   const module = read('src/common/ovl/actors/Custom_Chaos/chaos.c');
-  const name = (expr: string) => [...expr.matchAll(/"([^"]*)"|FAIRY_NAME/g)].map(m => m[1] ?? 'Navi').join('');
-  return new Map([...module.matchAll(/\[CHAOS_([A-Z_]+)\]\s*=\s*\{\s*((?:"[^"]*"|FAIRY_NAME|\s)+),\s*([^,]+),/g)].map(m => [m[1], { name: name(m[2]), timed: m[3].includes('F_TIMED') }]));
+  return new Map([...module.matchAll(/\[CHAOS_([A-Z0-9_]+)\]\s*=\s*\{\s*([^,{}\[]+),\s*G_[A-Z_]+\s*\}/g)].map(m => [m[1], { timed: m[2].includes('F_TIMED') }]));
 }
 
 test('The app and the game number the chaos effects the same way', () => {
@@ -39,13 +38,14 @@ test('The app and the game number the chaos effects the same way', () => {
   expect(read('lib/combo/randomizer/custom-chaos.ts')).toMatch(/import \{[^}]*CHAOS_EFFECTS[^}]*\} from '@ootmm\/core'/);
 });
 
-test('Every chaos effect has the same name and kind in the app and the module', () => {
+test('Every chaos effect has the same kind in the app and the module, and a name the game can show', () => {
   const module = moduleEffects();
+  expect(module.size, 'kChaosEffects has one { flags, group } entry per effect').toBe(CHAOS_EFFECTS.length);
   for (const effect of CHAOS_EFFECTS) {
     const entry = module.get(snake(effect.key));
-    expect(entry, `CHAOS_${snake(effect.key)} has no entry in kEffects`).toBeDefined();
-    expect(entry!.name, `${effect.key}: the game lists it as`).toBe(effect.name);
+    expect(entry, `CHAOS_${snake(effect.key)} has no entry in kChaosEffects`).toBeDefined();
     expect(entry!.timed, `${effect.key}: an effect has a length on the Chaos page exactly when the game makes it last (F_TIMED)`).toBe('length' in effect);
+    expect(effect.name, `${effect.key}: plain characters only, at most 23 (CHAOS_NAME_SIZE)`).toMatch(/^[ -~]{1,23}$/);
   }
 });
 
@@ -112,6 +112,12 @@ test('ChaosConfig in the game fits what the generator writes', () => {
   const vrom = /#define CHAOS_CONFIG_VROM\s+(0x[0-9a-f]+)/.exec(header)![1];
   expect(generator).toContain(`const CHAOS_CONFIG_VROM = ${vrom};`);
   expect(generator).toContain('const CHAOS_WORDS = Math.ceil(CHAOS_EFFECTS.length / 32);');
+
+  /* The names file */
+  const namesVrom = /#define CHAOS_NAMES_VROM\s+(0x[0-9a-f]+)/.exec(header)![1];
+  const nameSize = /#define CHAOS_NAME_SIZE\s+(\d+)/.exec(header)![1];
+  expect(generator).toContain(`const CHAOS_NAMES_VROM = ${namesVrom};`);
+  expect(generator).toContain(`const CHAOS_NAME_SIZE = ${nameSize};`);
 
   /* The module's overlay type, which tells the generator where it is (CHAOS_INFO_OOT, CHAOS_INFO_MM) */
   const meta = /__meta = \{ \{ (0x[0-9a-f]+) \}/.exec(read('src/common/ovl/actors/Custom_Chaos/chaos.c'))![1];

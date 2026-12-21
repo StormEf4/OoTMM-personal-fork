@@ -1,6 +1,7 @@
 /*
  * Fork: Chaos Mode's effect pack "Meme" (see meme_local.h): its entry points,
- * what its files share, and the helpers every pack shares.
+ * what its files share, and its gPackCore (the helpers every pack shares are
+ * in the module: Custom_Chaos/chaos_lib.h).
  *
  * Notes: docs/custom/chaos-mode.md.
  */
@@ -17,7 +18,6 @@
 # define MEME_PARTS     &kMemeGames
 #endif
 #include "../Custom_Chaos/chaos_pack.inc"
-#include "../Custom_Chaos/chaos_3d.inc"
 
 #if defined(GAME_OOT)
 u32 SurfaceType_GetMaterial(CollisionContext* colCtx, CollisionPoly* poly, s32 bgId);

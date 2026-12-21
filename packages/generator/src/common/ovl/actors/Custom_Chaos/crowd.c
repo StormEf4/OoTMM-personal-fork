@@ -15,10 +15,8 @@
 #include "chaos_local.h"
 #include <combo/effect.h>
 
-/* A pot of its own for Prop Hunt, and the tints (chaos_3d.h) */
-#define K3_SOME
-#define K3_WITH_POT
-#include "chaos_3d.inc"
+/* A pot for Prop Hunt, and the tints: the 3D kit (k3.c) */
+#include "chaos_3d.h"
 
 #define MAX_SAVED       64
 #define MAX_PEOPLE      24
