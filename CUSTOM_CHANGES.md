@@ -4,6 +4,13 @@ Every change made in this fork, newest first. Each entry says where the change s
 
 <!-- new entries go below this line -->
 
+## 2026-12-21: Chaos Mode: Twins froze Majora's Mask
+
+- Where in the app: nothing new to set; the Twins effect on the Custom > Chaos page.
+- What it does: found in the emulator playtest. Twins draws a dark copy of each nearby enemy; the copy read the enemy's model through Link's model data, so the copy's drawing was garbage. In Majora's Mask, a Southern Swamp dragonfly's copy froze the game the first frame it was drawn (after Cliffhanger had pulled the dragonfly next to Link). The copy now reads its own enemy's model, the way the game draws an enemy. Twins now draws correct dark copies in both games.
+- How: `Foes_DrawTwins` in `packages/generator/src/common/ovl/actors/Custom_Chaos_Brawl/foes.c` sets segment 6 for the CPU with `Actor_SetObjectDependency` around the copy's draw, as `Actor_Draw` does. Also `PACK_SAFE_FRAMES` in `Custom_Chaos/chaos.c`: a pack freed early to make room must have drawn nothing for 4 frames.
+- Checked: both games build, and the app. On an emulator, Cliffhanger then Twins: the MM run that froze now runs, and the copies (a dragonfly in MM, Skulltulas in the Deku Tree in OoT) draw as dark enemies. Not played on Elijah's emulator.
+
 ## 2026-12-21: Chaos Test Mode: B ends effects even while Link isn't free
 
 - Where in the app: Custom > General, the Chaos Mode card: Chaos Test Mode (nothing new to set).
@@ -17,7 +24,7 @@ Every change made in this fork, newest first. Each entry says where the change s
 - What it does: Elijah asked to "improve code efficiency ... so only things that are needed are used", the way Nintendo's own games load code and data only while they are needed. Same effects, same behavior, less memory and ROM:
   - The helpers every effect pack used (drawing on the screen, confetti, what happened this frame) and the 3D kit were copied into each of the 15 packs; there is now one copy, in the Chaos module, which the packs call through a table. Each pack is 20 to 30% smaller (22 to 36 KB in MM, was 33 to 48 KB), the Chaos overlays take 143 KB less ROM, and what happened each frame is worked out once (and only while a pack is loaded) instead of once per loaded pack.
   - The 534 effect names are no longer in memory: the generator writes them (from the Chaos page's list, now the only place they are written) to a file in the ROM, and the module reads a name only when it shows it (the effect list, Chaos Test Mode), as the games read their text boxes. The module is 11 KB smaller.
-  - When a pack needs room and there is none, a pack none of whose effects is on is freed at once instead of 2 seconds later.
+  - When a pack needs room and there is none, a pack none of whose effects is on is freed right away instead of 2 seconds later (once it has drawn nothing for 4 frames, so the picture still being drawn never reads freed memory).
   - The Chaos code is compiled with the same size options as the payload (no jump tables, less inlining): about 5 KB smaller, the same behavior.
 - How: `Custom_Chaos/packlib.c` (was `chaos_pack.inc`) and `k3.c` (the 3D kit) in the module, declared in the new `chaos_lib.h`; `kChaosPackLib` in `ChaosCore`; `chaos_pack.h` maps the usual names to it, and `chaos_pack.inc` is now only a pack's `gPackCore`. `kChaosEffects` keeps only each effect's kind and group; `Chaos_Name` reads a name from `CHAOS_NAMES_VROM` (24 bytes each) and keeps the last 24. Files: `packages/generator/CMakeLists.txt`, `include/combo/chaos.h`, `lib/combo/randomizer/custom-chaos.ts`, `src/common/ovl/actors/Custom_Chaos/` (`chaos.c`, `chaos_local.h`, `chaos_pack.h`, `chaos_pack.inc`, `chaos_3d.h`, `chaos_3d.inc`, `crowd.c`, new `chaos_lib.h`, `packlib.c`, `k3.c`), each pack family's entry file and `_local.h`, `packages/logic/tests/custom/chaos.test.ts`, `docs/custom/chaos-mode.md`.
 - Checked: both games build with the app's compiler, the app too; `pnpm typecheck`, `pnpm test`. On an emulator, all 534 effects run again in both games on this build (see the playtest report). Not played on Elijah's emulator.

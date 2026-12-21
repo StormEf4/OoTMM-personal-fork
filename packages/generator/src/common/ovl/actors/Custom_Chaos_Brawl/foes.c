@@ -459,7 +459,10 @@ static void Foes_RelightAfter(Gfx** disp, Gfx* start, Gfx* now)
 static Lights1 sTwinLights = gdSPDefLights1(0x10, 0x08, 0x18, 0x40, 0x28, 0x50, 0x49, 0x49, 0x49);
 
 /* Drawn while Link is: before the enemies, so what an enemy's drawing keeps
- * (where its hit spheres are) is its own again when it is drawn */
+ * (where its hit spheres are) is its own again when it is drawn. Its object
+ * is put in segment 6 for the CPU too, as Actor_Draw does: an enemy reads its
+ * skeleton through it, and through Link's object it read garbage (a Southern
+ * Swamp dragonfly's twin froze Majora's Mask) */
 static void Foes_DrawTwins(Actor* linkActor, PlayState* play)
 {
     FoeTwin* t;
@@ -468,6 +471,7 @@ static void Foes_DrawTwins(Actor* linkActor, PlayState* play)
     Gfx* xlu;
     Vec3f pos;
     Vec3s rot;
+    u32 segment;
 
     for (int i = 0; i < sFoes.twinCount; ++i)
     {
@@ -487,11 +491,14 @@ static void Foes_DrawTwins(Actor* linkActor, PlayState* play)
         gSPSetLights1(POLY_OPA_DISP++, sTwinLights);
         gSPSetLights1(POLY_XLU_DISP++, sTwinLights);
         CLOSE_DISPS();
+        segment = gSegments[6];
+        Actor_SetObjectDependency(play, a);
         Matrix_Push();
         Matrix_SetTranslateRotateYXZ(t->pos.x, t->pos.y + a->shape.yOffset * a->scale.y, t->pos.z, &a->shape.rot);
         Matrix_Scale(a->scale.x, a->scale.y, a->scale.z, MTXMODE_APPLY);
         ((ActorFunc)a->draw)(a, play);
         Matrix_Pop();
+        gSegments[6] = segment;
         a->world.pos = pos;
         a->shape.rot = rot;
         OPEN_DISPS(play->state.gfxCtx);

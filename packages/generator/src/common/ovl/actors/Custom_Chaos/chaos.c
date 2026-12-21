@@ -610,6 +610,9 @@ static void Chaos_Pick(PlayState* play, int nested, u16 frames);
  * about 60), so a pack may leave 16 KB there; OoT's heap is 1 MB
  */
 #define PACK_IDLE_FRAMES    (2 * FPS)
+/* A pack freed early, to make room, has drawn nothing for this long: the
+ * picture made the frame it last drew (its shapes, its lights) is done */
+#define PACK_SAFE_FRAMES    4
 #if defined(GAME_MM)
 # define PACK_RESERVE       0x4000
 #else
@@ -696,12 +699,12 @@ static int Chaos_PackLoad(int effect)
     /* Nothing is lost if there's no room: another effect is picked. It
      * leaves room for what the game itself loads there (the enemy
      * randomizer's memory, the other game's items). Packs waiting to be
-     * freed (none of their effects on) make room at once */
+     * freed (none of their effects on for a few frames) make room at once */
     size = info->vramEnd - info->vramStart;
     sPacks[i].ram = mallocWithReserve(size, PACK_RESERVE);
     for (int j = 0; !sPacks[i].ram && j < CHAOS_PACKS; ++j)
     {
-        if (sPacks[j].api && Chaos_PackUnused(j))
+        if (sPacks[j].api && sPacks[j].idle >= PACK_SAFE_FRAMES && Chaos_PackUnused(j))
         {
             Chaos_PackUnload(j);
             sPacks[i].ram = mallocWithReserve(size, PACK_RESERVE);
