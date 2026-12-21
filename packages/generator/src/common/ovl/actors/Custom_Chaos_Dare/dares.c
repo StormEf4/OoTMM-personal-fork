@@ -369,12 +369,34 @@ static void Dares_DrawSniper(PlayState* play, Gfx** dl)
 /*
  * Get Out: out of the room by the end, or back to the file select screen
  */
+/* A boss's lair, where leaving would undo the fight. By scene, not by the
+ * boss actor category: Majora's Mask files Big Octo there too, which kept
+ * Get Out from the whole Southern Swamp */
 static int Dares_BossRoom(PlayState* play)
 {
-    for (Actor* a = play->actorCtx.actors[ACTORCAT_BOSS].first; a; a = a->next)
+    switch (play->sceneId)
     {
-        if (a->update)
-            return 1;
+#if defined(GAME_OOT)
+    case SCE_OOT_LAIR_GOHMA:
+    case SCE_OOT_LAIR_KING_DODONGO:
+    case SCE_OOT_LAIR_BARINADE:
+    case SCE_OOT_LAIR_PHANTOM_GANON:
+    case SCE_OOT_LAIR_VOLVAGIA:
+    case SCE_OOT_LAIR_MORPHA:
+    case SCE_OOT_LAIR_TWINROVA:
+    case SCE_OOT_LAIR_BONGO_BONGO:
+    case SCE_OOT_LAIR_GANONDORF:
+    case SCE_OOT_GANON_TOWER_COLLAPSING:
+    case SCE_OOT_GANON_BATTLE_ARENA:
+#else
+    case SCE_MM_LAIR_ODOLWA:
+    case SCE_MM_LAIR_GOHT:
+    case SCE_MM_LAIR_GYORG:
+    case SCE_MM_LAIR_TWINMOLD:
+    case SCE_MM_LAIR_IKANA:
+    case SCE_MM_LAIR_MAJORA:
+#endif
+        return 1;
     }
     return 0;
 }

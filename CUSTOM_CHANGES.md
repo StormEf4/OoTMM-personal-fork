@@ -4,12 +4,12 @@ Every change made in this fork, newest first. Each entry says where the change s
 
 <!-- new entries go below this line -->
 
-## 2026-12-21: Chaos Mode: Twins froze Majora's Mask
+## 2026-12-21: Chaos Mode: Twins froze Majora's Mask, Get Out skipped the Southern Swamp
 
-- Where in the app: nothing new to set; the Twins effect on the Custom > Chaos page.
-- What it does: found in the emulator playtest. Twins draws a dark copy of each nearby enemy; the copy read the enemy's model through Link's model data, so the copy's drawing was garbage. In Majora's Mask, a Southern Swamp dragonfly's copy froze the game the first frame it was drawn (after Cliffhanger had pulled the dragonfly next to Link). The copy now reads its own enemy's model, the way the game draws an enemy. Twins now draws correct dark copies in both games.
-- How: `Foes_DrawTwins` in `packages/generator/src/common/ovl/actors/Custom_Chaos_Brawl/foes.c` sets segment 6 for the CPU with `Actor_SetObjectDependency` around the copy's draw, as `Actor_Draw` does. Also `PACK_SAFE_FRAMES` in `Custom_Chaos/chaos.c`: a pack freed early to make room must have drawn nothing for 4 frames.
-- Checked: both games build, and the app. On an emulator, Cliffhanger then Twins: the MM run that froze now runs, and the copies (a dragonfly in MM, Skulltulas in the Deku Tree in OoT) draw as dark enemies. Not played on Elijah's emulator.
+- Where in the app: nothing new to set; the Twins and Get Out effects on the Custom > Chaos page.
+- What it does: found in the emulator playtest. Twins draws a dark copy of each nearby enemy; the copy read the enemy's model through Link's model data, so the copy's drawing was garbage. In Majora's Mask, a Southern Swamp dragonfly's copy froze the game the first frame it was drawn (after Cliffhanger had pulled the dragonfly next to Link). The copy now reads its own enemy's model, the way the game draws an enemy. Twins now draws correct dark copies in both games. Get Out, which never happens in a boss room, took any actor the game files as a boss for one: Majora's Mask files Big Octo that way, so Get Out never happened in the Southern Swamp. Boss rooms are now the bosses' lairs (and Ganon's tower collapse and arena in OoT).
+- How: `Foes_DrawTwins` in `packages/generator/src/common/ovl/actors/Custom_Chaos_Brawl/foes.c` sets segment 6 for the CPU with `Actor_SetObjectDependency` around the copy's draw, as `Actor_Draw` does. `Dares_BossRoom` in `Custom_Chaos_Dare/dares.c` checks the scene. Also `PACK_SAFE_FRAMES` in `Custom_Chaos/chaos.c`: a pack freed early to make room must have drawn nothing for 4 frames.
+- Checked: both games build, and the app. On an emulator, Cliffhanger then Twins: the MM run that froze now runs, and the copies (a dragonfly in MM, Skulltulas in the Deku Tree in OoT) draw as dark enemies. Get Out now starts in the Southern Swamp and, when Link stays, ends at the file select after 30 seconds. Not played on Elijah's emulator.
 
 ## 2026-12-21: Chaos Test Mode: B ends effects even while Link isn't free
 
