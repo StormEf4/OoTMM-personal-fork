@@ -1201,7 +1201,7 @@ static void Chaos_TestRun(PlayState* play)
     int effect;
 
     effect = sTest.cursor;
-    if (!Chaos_CanRun(play, effect) || !Chaos_PackCanPick(play, effect))
+    if (!gChaosState.ctrl || !Chaos_CanRun(play, effect) || !Chaos_PackCanPick(play, effect))
     {
         Chaos_TestNote(effect, 1);
         PlaySound(0x4806);     /* NA_SE_SY_ERROR */
@@ -1230,7 +1230,9 @@ static void Chaos_TestStop(PlayState* play)
 }
 
 /* Before the game and the effects read the pad: while L is held the picker
- * has L, A, B and the D-pad to itself */
+ * has L, A, B and the D-pad to itself. It opens even while Link isn't free
+ * (knocked down, shocked, dead, in a text box), so B can always end what's
+ * running; A only starts an effect while he is free */
 static void Chaos_TestUpdate(PlayState* play)
 {
     Input* input;
@@ -1243,7 +1245,7 @@ static void Chaos_TestUpdate(PlayState* play)
     input = &play->state.input[0];
     cur = input->cur.button;
     press = input->press.button;
-    sTest.open = gChaosState.ctrl && (cur & L_TRIG);
+    sTest.open = (cur & L_TRIG) && !play->transitionTrigger && !play->transitionMode;
     if (!sTest.open)
     {
         sTest.held = 0;

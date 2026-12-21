@@ -4,6 +4,13 @@ Every change made in this fork, newest first. Each entry says where the change s
 
 <!-- new entries go below this line -->
 
+## 2026-12-21: Chaos Test Mode: B ends effects even while Link isn't free
+
+- Where in the app: Custom > General, the Chaos Mode card: Chaos Test Mode (nothing new to set).
+- What it does: found in the emulator playtest. The Test Mode list only opened while Link was free, so with an effect that keeps knocking him down (Laser Grid's shocks, a fling), or after he died, holding L and pressing B often did nothing and the effects kept running. Now the list opens whenever L is held (not during a scene change), so B always ends what's running; A still starts an effect only while Link is free ("Can't run here now" otherwise).
+- How: `Chaos_TestUpdate` and `Chaos_TestRun` in `packages/generator/src/common/ovl/actors/Custom_Chaos/chaos.c`; `docs/custom/chaos-mode.md`.
+- Checked: both games build, and the app. On an emulator (OoT), with Owl Advice's text box open: L + B ends Mirror Controls, and L + A shows "Can't run here now" instead of starting an effect. Not played on Elijah's emulator.
+
 ## 2026-12-21: Chaos Mode efficiency pass: one copy of shared code, names read when shown
 
 - Where in the app: nothing new to set; Custom > General's Chaos Mode and the Custom > Chaos page are unchanged.

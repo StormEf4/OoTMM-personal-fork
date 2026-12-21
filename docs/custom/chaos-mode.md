@@ -50,9 +50,10 @@ On Custom > General, the **Chaos Mode** card:
 
 **Chaos Test Mode** (Elijah's ask, 2026-12-20: "an easy way for me to use each effect individually for testing in a
 dev type mode"). While it is on, the bar never fills (Instant Chaos still fills it, so it can be tried too) and
-"CHAOS TEST: hold L" shows under it. Holding L while Link is free opens a list of every effect, numbered from 1 in the
+"CHAOS TEST: hold L" shows under it. Holding L opens a list of every effect, numbered from 1 in the
 Chaos page's order (the "Chaos Mode: every effect" doc uses the same numbers), the chosen one in the middle in yellow,
-one switched off on the Chaos page in gray:
+one switched off on the Chaos page in gray. It opens even while Link isn't free (knocked down, shocked, dead, in a
+text box), so B can always end what's running; A only starts an effect while he is free:
 
 | Button (L held) | Does |
 | --- | --- |
