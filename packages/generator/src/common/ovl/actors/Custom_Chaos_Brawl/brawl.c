@@ -1,12 +1,24 @@
 /*
  * Fork: Chaos Mode's effect pack "Brawl" (see brawl_local.h): its entry
- * points, what its files share, and the helpers every pack shares.
+ * points, what its files share, and its gPackCore (the helpers every pack
+ * shares are in the module: Custom_Chaos/chaos_lib.h).
  *
  * Notes: docs/custom/chaos-mode.md.
  */
 #include "brawl_local.h"
+
+/*
+ * The files of this pack (kParts), and its number: Custom_Chaos_Brawl's own,
+ * unless another pack of the Brawl family includes this file with its own
+ * (the Brawl effects are split in packs small enough for MM's heap, each
+ * pack with a copy of what the files share)
+ */
+#if !defined(BRAWL_PACK)
+# define BRAWL_PACK      CHAOS_PACK_BRAWL
+# define BRAWL_PARTS     &kBrawlFoes, &kBrawlTrivia
+# define BRAWL_TRIVIA    1      /* Trivia Time is in this one */
+#endif
 #include "../Custom_Chaos/chaos_pack.inc"
-#include "../Custom_Chaos/chaos_3d.inc"
 
 /* Vanilla: the color of the black and white filter, see-through when its alpha is 0 */
 #if defined(GAME_OOT)
@@ -53,11 +65,7 @@ static struct
 sBrawl;
 
 static const BrawlPart* const kParts[] = {
-    &kBrawlFoes,
-    &kBrawlGear,
-    &kBrawlDares,
-    &kBrawlBody,
-    &kBrawlTrivia,
+    BRAWL_PARTS
 };
 
 #define PART_COUNT  ((int)ARRAY_COUNT(kParts))
@@ -557,17 +565,11 @@ Actor* Brawl_Arrow(PlayState* play, const Vec3f* pos, s16 pitch, s16 yaw, s16 pa
     return a;
 }
 
-/* Added to what already pushes him this frame (a current, another effect) */
+/* Added to what else pushes him this frame (a current, another effect): the
+ * module sets the sum once, after every pack's update (Pack_Push) */
 void Brawl_Push(Player* link, s16 yaw, f32 speed)
 {
-    Vec3f origin = { 0.f, 0.f, 0.f };
-    Vec3f dir;
-
-    dir.x = link->pushedSpeed * Math_SinS(link->pushedYaw) + speed * Math_SinS(yaw);
-    dir.y = 0.f;
-    dir.z = link->pushedSpeed * Math_CosS(link->pushedYaw) + speed * Math_CosS(yaw);
-    link->pushedSpeed = sqrtf(dir.x * dir.x + dir.z * dir.z);
-    link->pushedYaw = Math_Vec3f_Yaw(&origin, &dir);
+    Pack_Push(speed * Math_SinS(yaw), speed * Math_CosS(yaw));
 }
 
 void Brawl_HitMark(PlayState* play, int type, const Vec3f* pos)
@@ -610,22 +612,6 @@ void Brawl_Cucco(Gfx** dl, int x, int y, int r, int facing, u32 eye)
         Pack_Rect(dl, hx - r / 2 - r / 3 - 2, y - r, hx - r / 2, y - r + r / 4 + 2, 0xffc020ff);
     Pack_Rect(dl, hx + facing * r / 4 - 1, y - r - r / 6, hx + facing * r / 4 + 1, y - r - r / 6 + 2, eye);
     Pack_Rect(dl, hx + facing * r / 3, y - r + r / 4 + 2, hx + facing * r / 3 + 2, y - r + r / 2, 0xe02020ff);
-}
-
-int Brawl_ScaleLimb(PlayState* play, Gfx** dList, Vec3f* pos, Vec3s* rot, f32 x, f32 y, f32 z)
-{
-    if (!*dList)
-        return 0;
-    Matrix_Push();
-    Matrix_TranslateRotateZYX(pos, rot);
-    Matrix_Scale(x, y, z, MTXMODE_APPLY);
-    OPEN_DISPS(play->state.gfxCtx);
-    gSPMatrix(POLY_OPA_DISP++, Matrix_Finalize(play->state.gfxCtx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
-    gSPDisplayList(POLY_OPA_DISP++, *dList);
-    CLOSE_DISPS();
-    Matrix_Pop();
-    *dList = NULL;
-    return 1;
 }
 
 /*
@@ -677,7 +663,11 @@ static int Brawl_Fire(PlayState* play, Player* link, int effect)
 
 static int Brawl_Busy(void)
 {
-    return sBrawl.bannerLeft != 0 || BrawlTrivia_Busy();
+#if defined(BRAWL_TRIVIA)
+    if (BrawlTrivia_Busy())
+        return 1;
+#endif
+    return sBrawl.bannerLeft != 0;
 }
 
 static void Brawl_Update(PlayState* play, Player* link)
@@ -806,5 +796,5 @@ static const ChaosPackApi kBrawlApi = {
     Brawl_DrawWorld,
 };
 
-/* Type 0x12: a Chaos Mode effect pack, its id its number (CHAOS_PACK_BRAWL), not an actor (lib/combo/patch-build/index.ts) */
-__attribute__((section(".meta"), used)) static OvlInfoMetaActor __meta = { { 0x12 }, CHAOS_PACK_BRAWL, (void*)&kBrawlApi };
+/* Type 0x12: a Chaos Mode effect pack, its id its number (BRAWL_PACK), not an actor (lib/combo/patch-build/index.ts) */
+__attribute__((section(".meta"), used)) static OvlInfoMetaActor __meta = { { 0x12 }, BRAWL_PACK, (void*)&kBrawlApi };

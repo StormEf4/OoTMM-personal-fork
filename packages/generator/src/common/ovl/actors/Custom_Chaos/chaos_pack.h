@@ -3,82 +3,23 @@
 
 /*
  * Fork: Chaos Mode's effect packs (gChaosPacks in combo/chaos.h): what every
- * pack shares. Each pack (src/common/ovl/actors/Custom_Chaos_<Name>/) has
- * its own copy of the helpers below: its main file includes chaos_pack.inc,
- * whose code they are, and calls Pack_LibInit, Pack_LibUpdate,
- * Pack_LibNewScene, Pack_LibHudBegin and Pack_LibHudEnd from its entry
- * points (ChaosPackApi).
+ * pack includes. Being loaded anywhere there's room, a pack can't use the
+ * Chaos module's functions or data by name: what it needs comes through
+ * gPackCore (ChaosCore), set by its init entry point (Pack_LibInit). The
+ * helpers every pack shares (chaos_lib.h) are in the module, once: the
+ * macros below give them their usual names (Pack_Rect, K3_Part, gPackEv...)
+ * and call them through gPackCore->lib. The module's names a pack must not
+ * use point nowhere, so using one by mistake doesn't link.
  *
- * Being loaded anywhere there's room, a pack can't use the Chaos module's
- * functions or data by name: the few it needs come through gPackCore
- * (ChaosCore). The macros below give them their usual names, and the names
- * it must not use point nowhere, so using one by mistake doesn't link.
+ * A pack's main file includes chaos_pack.inc (where gPackCore is) once.
  *
  * Notes: docs/custom/chaos-mode.md.
  */
-/*
- * Every pack is linked into the game with the others, so the names its copy
- * of the helpers has are its own: PACK_NAME (defined by the pack before it
- * includes this file) goes in front, Pack_Rect being FunPack_Rect in the
- * Fun pack and PlusPack_Rect in the Plus pack.
- */
-#if !defined(PACK_NAME)
-# error "Define PACK_NAME (the pack's name, as Fun or Plus) before including chaos_pack.h"
-#endif
-#define PACK_SYM2(p, n)     p##Pack_##n
-#define PACK_SYM(p, n)      PACK_SYM2(p, n)
-#define Pack_AddRupees       PACK_SYM(PACK_NAME, AddRupees)
-#define Pack_Arrow           PACK_SYM(PACK_NAME, Arrow)
-#define Pack_Blast           PACK_SYM(PACK_NAME, Blast)
-#define Pack_Box             PACK_SYM(PACK_NAME, Box)
-#define Pack_Circle          PACK_SYM(PACK_NAME, Circle)
-#define Pack_Color           PACK_SYM(PACK_NAME, Color)
-#define Pack_Confetti        PACK_SYM(PACK_NAME, Confetti)
-#define Pack_End             PACK_SYM(PACK_NAME, End)
-#define Pack_Enemies         PACK_SYM(PACK_NAME, Enemies)
-#define Pack_EnemyCount      PACK_SYM(PACK_NAME, EnemyCount)
-#define Pack_Explode         PACK_SYM(PACK_NAME, Explode)
-#define Pack_FloatText       PACK_SYM(PACK_NAME, FloatText)
-#define Pack_Floor           PACK_SYM(PACK_NAME, Floor)
-#define Pack_Free            PACK_SYM(PACK_NAME, Free)
-#define Pack_FreezeAll       PACK_SYM(PACK_NAME, FreezeAll)
-#define Pack_Heal            PACK_SYM(PACK_NAME, Heal)
-#define Pack_Hurt            PACK_SYM(PACK_NAME, Hurt)
-#define Pack_LibHudBegin     PACK_SYM(PACK_NAME, LibHudBegin)
-#define Pack_LibHudEnd       PACK_SYM(PACK_NAME, LibHudEnd)
-#define Pack_LibInit         PACK_SYM(PACK_NAME, LibInit)
-#define Pack_LibNewScene     PACK_SYM(PACK_NAME, LibNewScene)
-#define Pack_LibUpdate       PACK_SYM(PACK_NAME, LibUpdate)
-#define Pack_LiveEnemy       PACK_SYM(PACK_NAME, LiveEnemy)
-#define Pack_Particle        PACK_SYM(PACK_NAME, Particle)
-#define Pack_PeopleCount     PACK_SYM(PACK_NAME, PeopleCount)
-#define Pack_Person          PACK_SYM(PACK_NAME, Person)
-#define Pack_Project         PACK_SYM(PACK_NAME, Project)
-#define Pack_Rand            PACK_SYM(PACK_NAME, Rand)
-#define Pack_RandF           PACK_SYM(PACK_NAME, RandF)
-#define Pack_Rect            PACK_SYM(PACK_NAME, Rect)
-#define Pack_Ring            PACK_SYM(PACK_NAME, Ring)
-#define Pack_Rolling         PACK_SYM(PACK_NAME, Rolling)
-#define Pack_Room            PACK_SYM(PACK_NAME, Room)
-#define Pack_Running         PACK_SYM(PACK_NAME, Running)
-#define Pack_SetHealth       PACK_SYM(PACK_NAME, SetHealth)
-#define Pack_Slot            PACK_SYM(PACK_NAME, Slot)
-#define Pack_Standing        PACK_SYM(PACK_NAME, Standing)
-#define Pack_Text            PACK_SYM(PACK_NAME, Text)
-#define Pack_TextBig         PACK_SYM(PACK_NAME, TextBig)
-#define Pack_TextCentered    PACK_SYM(PACK_NAME, TextCentered)
-#define Pack_TextWidth       PACK_SYM(PACK_NAME, TextWidth)
-#define Pack_Trip            PACK_SYM(PACK_NAME, Trip)
-#define Pack_Voice           PACK_SYM(PACK_NAME, Voice)
-#define gPackCore            PACK_SYM(PACK_NAME, gCore)
-#define gPackEv              PACK_SYM(PACK_NAME, gEv)
-#define kPackColors          PACK_SYM(PACK_NAME, kColors)
-
-#include "chaos_local.h"
-#include <combo/custom.h>
-#include <combo/effect.h>
+#include "chaos_lib.h"
 
 extern const ChaosCore* gPackCore;
+
+#define PACK_LIB            (gPackCore->lib)
 
 #define gChaosState         (*gPackCore->state)
 #define kChaosEffects       kChaosEffects_is_not_in_the_pack
@@ -91,179 +32,106 @@ extern const ChaosCore* gPackCore;
 #define ChaosFx_Arrow       Pack_Arrow
 #define ChaosFx_LiveEnemy   Pack_LiveEnemy
 #define ChaosFx_Enemies     Pack_Enemies
-#define ChaosFx_SetHealth   ChaosFx_SetHealth_is_not_in_the_pack
-#define ChaosFx_EnemyCount  ChaosFx_EnemyCount_is_not_in_the_pack
-#define ChaosFx_Npc         ChaosFx_Npc_is_not_in_the_pack
-#define ChaosFx_BombFuse    ChaosFx_BombFuse_is_not_in_the_pack
+#define ChaosFx_SetHealth   Pack_SetHealth
+#define ChaosFx_EnemyCount  Pack_EnemyCount
 #define ChaosFx_Pack        ChaosFx_Pack_is_not_in_the_pack
 #define ChaosLink_Trip      Pack_Trip
 #define ChaosLink_Fling     gPackCore->fling
 #define ChaosLink_SafeFall  gPackCore->safeFall
 #define ChaosScreen_Flash   gPackCore->flash
 
-#if defined(GAME_OOT)
-f32 BgCheck_EntityRaycastFloor1(CollisionContext* colCtx, CollisionPoly** outPoly, Vec3f* pos);
-#endif
+/* The pack library, through gPackCore->lib */
+#define gPackEv             (*PACK_LIB->ev)
+#define kPackColors         (PACK_LIB->colors)
+#define Pack_Running        (PACK_LIB->running)
+#define Pack_Slot           (PACK_LIB->slot)
+#define Pack_Rand           (PACK_LIB->rand)
+#define Pack_RandF          (PACK_LIB->randF)
+#define Pack_End            (PACK_LIB->end)
+#define Pack_Explode        (PACK_LIB->explode)
+#define Pack_Arrow          (PACK_LIB->arrow)
+#define Pack_Enemies        (PACK_LIB->enemies)
+#define Pack_LiveEnemy      (PACK_LIB->liveEnemy)
+#define Pack_EnemyCount     (PACK_LIB->enemyCount)
+#define Pack_PeopleCount    (PACK_LIB->peopleCount)
+#define Pack_Person         (PACK_LIB->person)
+#define Pack_Trip           (PACK_LIB->trip)
+#define Pack_Hurt           (PACK_LIB->hurt)
+#define Pack_Heal           (PACK_LIB->heal)
+#define Pack_SetHealth      (PACK_LIB->setHealth)
+#define Pack_AddRupees      (PACK_LIB->addRupees)
+#define Pack_Voice          (PACK_LIB->voice)
+#define Pack_Standing       (PACK_LIB->standing)
+#define Pack_Free           (PACK_LIB->free)
+#define Pack_Floor          (PACK_LIB->floor)
+#define Pack_FreezeAll      (PACK_LIB->freezeAll)
+#define Pack_Blast          (PACK_LIB->blast)
+#define Pack_Project        (PACK_LIB->project)
+#define Pack_Room           (PACK_LIB->room)
+#define Pack_Color          (PACK_LIB->color)
+#define Pack_Rect           (PACK_LIB->rect)
+#define Pack_Circle         (PACK_LIB->circle)
+#define Pack_Ring           (PACK_LIB->ring)
+#define Pack_Text           (PACK_LIB->text)
+#define Pack_TextBig        (PACK_LIB->textBig)
+#define Pack_TextCentered   (PACK_LIB->textCentered)
+#define Pack_Box            (PACK_LIB->box)
+#define Pack_TextWidth      (PACK_LIB->textWidth)
+#define Pack_Particle       (PACK_LIB->particle)
+#define Pack_Confetti       (PACK_LIB->confetti)
+#define Pack_FloatText      (PACK_LIB->floatText)
+#define Pack_Rolling        (PACK_LIB->rolling)
+#define K3_Begin            (PACK_LIB->k3Begin)
+#define K3_Glow             (PACK_LIB->k3Glow)
+#define K3_Shape            (PACK_LIB->k3Shape)
+#define K3_Frame            (PACK_LIB->k3Frame)
+#define K3_LimbFrame        (PACK_LIB->k3LimbFrame)
+#define K3_Part             (PACK_LIB->k3Part)
+#define K3_PartR            (PACK_LIB->k3PartR)
+#define K3_Beam             (PACK_LIB->k3Beam)
+#define K3_At               (PACK_LIB->k3At)
+#define K3_Cucco            (PACK_LIB->k3Cucco)
+#define K3_Tint             (PACK_LIB->k3Tint)
+#define K3_TintEnd          (PACK_LIB->k3TintEnd)
+#define Pack_Push           (PACK_LIB->push)
 
-#define SCREEN_W        320
-#define SCREEN_H        240
+/* A pack's entry points: init keeps the module's ChaosCore; the module itself
+ * works out what happened each frame, before the packs' update, and draws the
+ * particles before their drawHud, which sets up drawing and ends with
+ * Pack_LibHudEnd */
+#define Pack_LibInit(core)          ((void)(gPackCore = (core)))
+#define Pack_LibUpdate(play, link)  ((void)0)
+#define Pack_LibNewScene()          ((void)0)
+#define Pack_LibHudBegin(play, dl)  (PACK_LIB->hudSetup(play, dl))
+#define Pack_LibHudEnd(dl)          (PACK_LIB->hudEnd(dl))
 
-/* Link's limbs (the same in both games) */
-#define LIMB_ROOT       1
-#define LIMB_WAIST      2
-#define LIMB_LOWER      3
-#define LIMB_R_THIGH    4
-#define LIMB_R_SHIN     5
-#define LIMB_R_FOOT     6
-#define LIMB_L_THIGH    7
-#define LIMB_L_SHIN     8
-#define LIMB_L_FOOT     9
-#define LIMB_UPPER      10
-#define LIMB_HEAD       11
-#define LIMB_HAT        12
-#define LIMB_COLLAR     13
-#define LIMB_L_SHOULDER 14
-#define LIMB_L_FOREARM  15
-#define LIMB_L_HAND     16
-#define LIMB_R_SHOULDER 17
-#define LIMB_R_FOREARM  18
-#define LIMB_R_HAND     19
-#define LIMB_SHEATH     20
-#define LIMB_TORSO      21
-#define LIMB_MAX        22
-
-#define P1_CHARGING     (1 << 12)       /* Holding B for a spin attack (both games) */
-#define P1_Z_TARGET     ((1 << 4) | (1 << 17))
-#define P2_OCARINA      (1 << 27)       /* Playing the ocarina (both games) */
-
-#if defined(GAME_OOT)
-# define LINK_FAIRY(l)  ((l)->naviActor)
-#else
-# define LINK_FAIRY(l)  ((l)->tatlActor)
-#endif
-
-/* Vanilla EnBom: the frames to its explosion */
-#if defined(GAME_OOT)
-# define BOMB_TIMER(a)  (*(s16*)((u8*)(a) + 0x1f8))
-#else
-# define BOMB_TIMER(a)  (*(s16*)((u8*)(a) + 0x1f0))
-#endif
-
-/* Sounds (the same numbers in both games) */
-#define SFX_EXPLOSION   0x180e          /* NA_SE_IT_BOMB_EXPLOSION */
-#define SFX_FUSE        0x180d          /* NA_SE_IT_BOMB_IGNIT */
-#define SFX_BOUND       0x282f          /* NA_SE_EV_BOMB_BOUND */
-#define SFX_DECIDE      0x4808          /* NA_SE_SY_DECIDE */
-#define SFX_CURSOR      0x4809          /* NA_SE_SY_CURSOR */
-#define SFX_ZOOM        0x4813          /* NA_SE_SY_CAMERA_ZOOM_UP */
-#define SFX_POP         0x4818          /* NA_SE_SY_MESSAGE_PASS */
-#define SFX_ITEM        0x4824          /* NA_SE_SY_GET_ITEM */
-#define SFX_SWING       0x1801          /* NA_SE_IT_SWORD_SWING */
-#define SFX_BOX         0x4807          /* NA_SE_SY_TRE_BOX_APPEAR */
-#define SFX_FIVE        0x28e8          /* NA_SE_EV_FIVE_COUNT_LUPY */
-/* Link's voice (the adult's number: Pack_Voice picks his age's or form's) */
-#define VOICE_DAMAGE    0x6805          /* NA_SE_VO_LI_DAMAGE_S */
-#define VOICE_FALL      0x6808          /* NA_SE_VO_LI_FALL_L */
-#define VOICE_SNEEZE    0x680e          /* NA_SE_VO_LI_SNEEZE */
-#define VOICE_GROAN     0x6813          /* NA_SE_VO_LI_GROAN */
-#define VOICE_SURPRISE  0x6816          /* NA_SE_VO_LI_SURPRISE */
-
-/* What happened this frame (only while the player has control) */
-#define PACK_HITS        6
-
-typedef struct
+/* In Link's head limb hook: his head's frame, for 3D parts put on it. Measured
+ * on Ocarina of Time's child Link: +x the way his face looks, -y up from his
+ * neck, z across (his chin about 830 forward and 160 up, his nose 430 up, his
+ * eyes 650 up, the top of his head 1,200 up). The adult's head is about 1.15
+ * times as big. 0 while he has a transformation mask's body, whose limbs
+ * aren't his */
+static inline int Pack_HeadFrame(Player* link, MtxF* out, Vec3f* pos, Vec3s* rot)
 {
-    u8      hit;            /* Link was hit */
-    s16     hurt;           /* Health he lost to it */
-    u8      jumped;         /* He left the ground going up */
-    u8      landed;         /* He landed... */
-    u8      airFrames;      /* ...after this many frames in the air (so far, while in the air) */
-    f32     drop;           /* ...from this high above */
-    u8      rolled;         /* A roll began */
-    u8      swung;          /* A swing of his sword (or punch, or kick) began */
-    u8      spin;           /* A spin attack began */
-    u8      hammer;         /* A swing of the Megaton Hammer began */
-    s16     rupees;         /* Rupees he got */
-    u8      room;           /* A new room or a new scene */
-    u8      talked;         /* A text box opened */
-    u8      used;           /* He pressed B or a C button */
-    u8      ground;         /* On the ground now */
-    u8      enemyHits;      /* Enemies hurt this frame... */
-    Actor*  hitEnemy[PACK_HITS];
-    u8      swordHit[PACK_HITS]; /* ...by his sword (it was swinging) */
-    u8      hitDamage[PACK_HITS];/* ...losing this much health */
-    u8      kills;          /* Enemies defeated this frame */
-    Vec3f   killPos[PACK_HITS];
-    Actor*  killed[PACK_HITS];
+#if defined(GAME_OOT)
+    if (gCustomSave.playerForm)
+        return 0;
+#else
+    if (link->transformation != MM_PLAYER_FORM_HUMAN)
+        return 0;
+#endif
+    K3_LimbFrame(out, pos, rot);
+#if defined(GAME_OOT)
+    if (gSave.age == AGE_ADULT)
+    {
+        Matrix_Push();
+        Matrix_Put(out);
+        Matrix_Scale(1.15f, 1.15f, 1.15f, MTXMODE_APPLY);
+        Matrix_Get(out);
+        Matrix_Pop();
+    }
+#endif
+    return 1;
 }
-PackEvents;
-
-extern PackEvents gPackEv;
-
-/* Helpers like the Chaos module's own */
-int         Pack_Running(int effect);
-ChaosSlot*  Pack_Slot(int effect);
-int         Pack_Rand(int n);
-f32         Pack_RandF(f32 min, f32 max);
-void        Pack_End(int effect);
-void        Pack_Explode(PlayState* play, const Vec3f* pos);
-Actor*      Pack_Arrow(PlayState* play, const Vec3f* pos, s16 pitch, s16 yaw, s16 params);
-Actor*      Pack_Enemies(PlayState* play);
-int         Pack_LiveEnemy(Actor* actor);
-int         Pack_EnemyCount(PlayState* play);
-int         Pack_PeopleCount(PlayState* play);
-int         Pack_Person(Actor* actor);
-void        Pack_Trip(PlayState* play, Player* link);
-void        Pack_Hurt(PlayState* play, Player* link, s16 damage, int zap);   /* Never down to 0 */
-void        Pack_Heal(s16 amount);
-void        Pack_SetHealth(s16 health);         /* Health set by an effect: not damage for Double Damage */
-void        Pack_AddRupees(s16 n);              /* Rupees added at once, not counted as rupees he got */
-void        Pack_Voice(Player* link, u16 sfx);
-int         Pack_Standing(Player* link);         /* On his own feet, on the ground, out of water */
-int         Pack_Free(Player* link);             /* Not climbing, riding, talking... */
-f32         Pack_Floor(PlayState* play, const Vec3f* pos);
-void        Pack_FreezeAll(PlayState* play, u8 frames, int link);
-void        Pack_Blast(PlayState* play, const Vec3f* pos);   /* Looks and sounds like a bomb, hurts nothing */
-
-/* Drawing on the screen */
-int         Pack_Project(PlayState* play, const Vec3f* pos, f32* x, f32* y, f32* w);   /* 0: behind the camera */
-int         Pack_Room(Gfx** dl, int commands);   /* The display list still has room */
-void        Pack_Color(Gfx** dl, u32 rgba);
-void        Pack_Rect(Gfx** dl, int x0, int y0, int x1, int y1, u32 rgba);
-void        Pack_Circle(Gfx** dl, int cx, int cy, int r, u32 rgba);
-void        Pack_Ring(Gfx** dl, int cx, int cy, int r, int thick, u32 rgba);
-void        Pack_Text(Gfx** dl, int x, int y, const char* str, u32 rgba);
-void        Pack_TextBig(Gfx** dl, int x, int y, const char* str, u32 rgba, int scale);    /* scale: 1 to 3 */
-void        Pack_TextCentered(Gfx** dl, int cx, int y, const char* str, u32 rgba);
-void        Pack_Box(Gfx** dl, int x0, int y0, int x1, int y1, u32 fill, u32 border);
-int         Pack_TextWidth(const char* str);
-
-/* Confetti, stars and the like, in the world */
-enum
-{
-    PART_CONFETTI,
-    PART_STAR,
-    PART_SMOKE,
-    PART_NOTE,
-    PART_BUBBLE,
-    PART_FLAME,     /* A flickering flame that rises a little */
-    PART_DROP,      /* A falling streak: rain, hail */
-};
-
-void        Pack_Particle(const Vec3f* pos, const Vec3f* vel, u8 kind, u8 life, u32 rgba);
-void        Pack_Confetti(const Vec3f* pos, int count, f32 speed);
-void        Pack_FloatText(const Vec3f* pos, const char* text, u32 rgba, u8 big);
-extern const u32 kPackColors[8];
-
-/* The pack's entry points call these (chaos_pack.inc) */
-void        Pack_LibInit(const ChaosCore* core);
-void        Pack_LibUpdate(PlayState* play, Player* link);     /* First thing every frame: what happened, particles */
-void        Pack_LibNewScene(void);
-void        Pack_LibHudBegin(PlayState* play, Gfx** dl);       /* First thing in drawHud: sets up drawing, draws the particles */
-void        Pack_LibHudEnd(Gfx** dl);
-int         Pack_Rolling(Player* link);                        /* In a roll */
-
-/* Things in the world (a pack that draws them includes chaos_3d.inc in its main file) */
-#include "chaos_3d.h"
 
 #endif

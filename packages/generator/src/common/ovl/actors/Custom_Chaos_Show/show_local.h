@@ -11,7 +11,7 @@
  * show.c    the pack's entry points (kShowApi), what its files share (the
  *           view and the black and white filter changed for one frame, the
  *           stick and buttons, enemies held still, a banner, drawing), and
- *           the helpers every pack shares (Custom_Chaos/chaos_pack.inc)
+ *           the helpers every pack shares (in the module: Custom_Chaos/chaos_lib.h)
  * memes.c   the memes: Press F, Sus, UNO Reverse, POV, Yeet...
  * games.c   what comes from other games: Minecraft's creeper, Tetris,
  *           Doom, Kirby, Pokemon, Sonic, Smash, Animal Crossing, QWOP...
@@ -23,9 +23,14 @@
  * Each file gives its hooks in a ShowPart (any of them may be NULL), which
  * show.c calls in turn.
  *
+ * The files are split in packs small enough to load in MM's heap, each with
+ * its own copy of show.c (which says at its top which files it calls):
+ *   Custom_Chaos_Show: games.c
+ *   Custom_Chaos_ShowMemes: memes.c, screen.c
+ *   Custom_Chaos_ShowScenes: scenes.c
+ *
  * Notes: docs/custom/chaos-mode.md.
  */
-#define PACK_NAME Show
 #include "../Custom_Chaos/chaos_pack.h"
 
 typedef struct

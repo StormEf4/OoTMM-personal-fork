@@ -11,7 +11,7 @@
  *           (enemies held still, arrows that finish enemies off, the stick
  *           pointed a way in the world, sending Link back to where he came
  *           in), and the helpers every pack shares
- *           (Custom_Chaos/chaos_pack.inc)
+ *           (in the module: Custom_Chaos/chaos_lib.h)
  * gear.c    Zelda's items and magic, and the lucky breaks
  * sky.c     places and weather: clouds, heat, sand, lights, hail, stars,
  *           the storm circle, hunger
@@ -24,9 +24,14 @@
  * Each file gives its hooks in a PlusPart (any of them may be NULL), which
  * plus.c calls in turn.
  *
+ * The files are split in packs small enough to load in MM's heap, each with
+ * its own copy of plus.c (which says at its top which files it calls):
+ *   Custom_Chaos_Plus: gear.c, view.c
+ *   Custom_Chaos_PlusSky: sky.c, foes.c
+ *   Custom_Chaos_PlusArcade: arcade.c, motion.c, trials.c
+ *
  * Notes: docs/custom/chaos-mode.md.
  */
-#define PACK_NAME Plus
 #include "../Custom_Chaos/chaos_pack.h"
 #include <combo/text.h>
 

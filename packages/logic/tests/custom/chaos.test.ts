@@ -1,5 +1,5 @@
 /* Fork: Chaos Mode and its Custom > Chaos page (docs/custom/chaos-mode.md) */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 import { CHAOS_EFFECTS, CUSTOM_CATEGORIES, CUSTOM_SECTIONS, CUSTOM_SETTINGS, DEFAULT_SETTINGS, chaosLengthKey, chaosToggleKey } from '@ootmm/core';
@@ -16,19 +16,18 @@ function headerEffects() {
   const header = read('include/combo/chaos.h');
   const defines = [...header.matchAll(/^#define CHAOS_([A-Z_]+)\s+(\d+)\s*$/gm)].map(m => ({ name: m[1], value: Number(m[2]) }));
   const max = defines.find(d => d.name === 'MAX')!.value;
-  /* Not effects: CHAOS_MAX, and the effect packs' count and numbers (each says which
+  /* Not effects: CHAOS_MAX, CHAOS_NAME_SIZE, and the effect packs' count and numbers (each says which
    * Custom_Chaos_ module it is; an effect may still be named PACK_..., like Pack Tactics) */
   const packs = new Set([...header.matchAll(/^#define CHAOS_(PACK_[A-Z_]+)\s+\d+\s*\/\*\s*Custom_Chaos_/gm)].map(m => m[1]));
-  const effects = defines.filter(d => !/^(MAX|PACKS)$/.test(d.name) && !packs.has(d.name)).sort((a, b) => a.value - b.value);
+  const effects = defines.filter(d => !/^(MAX|PACKS|NAME_SIZE)$/.test(d.name) && !packs.has(d.name)).sort((a, b) => a.value - b.value);
   return { max, effects };
 }
 
-/* The effects' names and kinds in the module (kChaosEffects in Custom_Chaos/chaos.c). A name
- * can use FAIRY_NAME, "Navi" in Ocarina of Time ("Tatl" in Majora's Mask): the app says Navi */
+/* The effects' kinds in the module (kChaosEffects in Custom_Chaos/chaos.c: { flags, group }). Their
+ * names are only in the app (CHAOS_EFFECTS), which writes them to the ROM for the module */
 function moduleEffects() {
   const module = read('src/common/ovl/actors/Custom_Chaos/chaos.c');
-  const name = (expr: string) => [...expr.matchAll(/"([^"]*)"|FAIRY_NAME/g)].map(m => m[1] ?? 'Navi').join('');
-  return new Map([...module.matchAll(/\[CHAOS_([A-Z_]+)\]\s*=\s*\{\s*((?:"[^"]*"|FAIRY_NAME|\s)+),\s*([^,]+),/g)].map(m => [m[1], { name: name(m[2]), timed: m[3].includes('F_TIMED') }]));
+  return new Map([...module.matchAll(/\[CHAOS_([A-Z0-9_]+)\]\s*=\s*\{\s*([^,{}\[]+),\s*G_[A-Z_]+\s*\}/g)].map(m => [m[1], { timed: m[2].includes('F_TIMED') }]));
 }
 
 test('The app and the game number the chaos effects the same way', () => {
@@ -39,13 +38,14 @@ test('The app and the game number the chaos effects the same way', () => {
   expect(read('lib/combo/randomizer/custom-chaos.ts')).toMatch(/import \{[^}]*CHAOS_EFFECTS[^}]*\} from '@ootmm\/core'/);
 });
 
-test('Every chaos effect has the same name and kind in the app and the module', () => {
+test('Every chaos effect has the same kind in the app and the module, and a name the game can show', () => {
   const module = moduleEffects();
+  expect(module.size, 'kChaosEffects has one { flags, group } entry per effect').toBe(CHAOS_EFFECTS.length);
   for (const effect of CHAOS_EFFECTS) {
     const entry = module.get(snake(effect.key));
-    expect(entry, `CHAOS_${snake(effect.key)} has no entry in kEffects`).toBeDefined();
-    expect(entry!.name, `${effect.key}: the game lists it as`).toBe(effect.name);
+    expect(entry, `CHAOS_${snake(effect.key)} has no entry in kChaosEffects`).toBeDefined();
     expect(entry!.timed, `${effect.key}: an effect has a length on the Chaos page exactly when the game makes it last (F_TIMED)`).toBe('length' in effect);
+    expect(effect.name, `${effect.key}: plain characters only, at most 23 (CHAOS_NAME_SIZE)`).toMatch(/^[ -~]{1,23}$/);
   }
 });
 
@@ -113,6 +113,12 @@ test('ChaosConfig in the game fits what the generator writes', () => {
   expect(generator).toContain(`const CHAOS_CONFIG_VROM = ${vrom};`);
   expect(generator).toContain('const CHAOS_WORDS = Math.ceil(CHAOS_EFFECTS.length / 32);');
 
+  /* The names file */
+  const namesVrom = /#define CHAOS_NAMES_VROM\s+(0x[0-9a-f]+)/.exec(header)![1];
+  const nameSize = /#define CHAOS_NAME_SIZE\s+(\d+)/.exec(header)![1];
+  expect(generator).toContain(`const CHAOS_NAMES_VROM = ${namesVrom};`);
+  expect(generator).toContain(`const CHAOS_NAME_SIZE = ${nameSize};`);
+
   /* The module's overlay type, which tells the generator where it is (CHAOS_INFO_OOT, CHAOS_INFO_MM) */
   const meta = /__meta = \{ \{ (0x[0-9a-f]+) \}/.exec(read('src/common/ovl/actors/Custom_Chaos/chaos.c'))![1];
   expect(generator).toContain(`export const OVL_TYPE_CHAOS = ${meta};`);
@@ -120,16 +126,58 @@ test('ChaosConfig in the game fits what the generator writes', () => {
 });
 
 test('The generator, the Chaos module and each effect pack agree on the packs', () => {
-  const packs = Number(read('include/combo/chaos.h').match(/^#define CHAOS_PACKS\s+(\d+)/m)![1]);
-  const generator = read('lib/combo/randomizer/custom-chaos.ts');
-  expect(generator, 'CHAOS_PACKS in custom-chaos.ts is the one in chaos.h').toMatch(new RegExp(`const CHAOS_PACKS = ${packs};`));
-  expect(generator).toMatch(/OVL_TYPE_CHAOS_PACK = 0x12;/);
+  const header = read('include/combo/chaos.h');
+  const packs = Number(header.match(/^#define CHAOS_PACKS\s+(\d+)/m)![1]);
+  const generatorTs = read('lib/combo/randomizer/custom-chaos.ts');
+  expect(generatorTs, 'CHAOS_PACKS in custom-chaos.ts is the one in chaos.h').toMatch(new RegExp(`const CHAOS_PACKS = ${packs};`));
+  expect(generatorTs).toMatch(/OVL_TYPE_CHAOS_PACK = 0x12;/);
 
-  /* Each pack's effects: from kPackFirst[i] to kPackFirst[i + 1], the last one ending at CHAOS_MAX */
-  const first = read('src/common/ovl/actors/Custom_Chaos/chaos.c').match(/kPackFirst\[CHAOS_PACKS \+ 1\] = \{([^}]*)\}/)![1].split(',').map(s => s.trim());
-  expect(first).toHaveLength(packs + 1);
-  expect(first[packs]).toBe('CHAOS_MAX');
+  /* The packs: numbers 0 to CHAOS_PACKS - 1, each with its folder (CHAOS_PACK_X  n  / * Custom_Chaos_X: ...) */
+  const defs = [...header.matchAll(/^#define (CHAOS_PACK_[A-Z_]+)\s+(\d+)\s*\/\*\s*(Custom_Chaos_\w+):/gm)].map(m => ({ name: m[1], id: Number(m[2]), dir: m[3] }));
+  expect(defs.map(d => d.id).sort((a, b) => a - b)).toEqual([...Array(packs).keys()]);
 
-  /* The pack's overlay: type 0x12, its number as its id */
-  expect(read('src/common/ovl/actors/Custom_Chaos_Fun/fun.c')).toMatch(/OvlInfoMetaActor __meta = \{ \{ 0x12 \}, CHAOS_PACK_FUN, /);
+  /* The pack each effect is in (Custom_Chaos/chaos_packs.h, kPackOf in chaos.c): all of them, in order;
+   * CHAOS_PACK_NONE for the few the module does itself (Custom_Chaos/base.c, chaos.c) */
+  const table = [...read('src/common/ovl/actors/Custom_Chaos/chaos_packs.h').matchAll(/PACK_OF\((CHAOS_[A-Z0-9_]+),\s*(CHAOS_PACK_[A-Z_]+)\)/g)].map(m => ({ effect: m[1], pack: m[2] }));
+  const { effects } = headerEffects();
+  expect(table.map(t => t.effect), 'chaos_packs.h lists every effect, in order').toEqual(effects.map(e => `CHAOS_${e.name}`));
+  const packOf = new Map(table.map(t => [t.effect, t.pack]));
+  const chaosC = read('src/common/ovl/actors/Custom_Chaos/chaos.c');
+  expect(chaosC).toMatch(/kPackOf\[CHAOS_MAX\] = \{\s*#include "chaos_packs.h"/);
+  expect(read('src/common/ovl/actors/Custom_Chaos/chaos_local.h')).toMatch(/#define CHAOS_PACK_NONE\s+0xff/);
+
+  /* The module's own: named in base.c, or in chaos.c past its table of kinds (kChaosEffects) */
+  const moduleCode = read('src/common/ovl/actors/Custom_Chaos/base.c') + chaosC.slice(chaosC.indexOf('\n};', chaosC.indexOf('kChaosEffects[CHAOS_MAX]')));
+  for (const t of table.filter(t => t.pack === 'CHAOS_PACK_NONE'))
+    expect(moduleCode, `${t.effect} is done in the Chaos module`).toMatch(new RegExp(`\\b${t.effect}\\b`));
+
+  /* An effect another pack does in one game, which has nothing of its own for it (PACK_BORROWED in chaos.c) */
+  const borrowed = [...chaosC.matchAll(/#\s*define PACK_BORROWED\s+(CHAOS_[A-Z0-9_]+)/g)].map(m => m[1]);
+  expect(borrowed).toHaveLength(2);
+  expect(chaosC).toMatch(/if \(effect == PACK_BORROWED\)\s*return CHAOS_PACK_DARE_GEAR;/);
+
+  for (const def of defs) {
+    const dir = `src/common/ovl/actors/${def.dir}/`;
+    const entry = def.dir.replace('Custom_Chaos_', '').toLowerCase() + '.c';
+    const files = readdirSync(generator + dir).filter(f => f.endsWith('.c'));
+    expect(files, `${def.dir} has its main file`).toContain(entry);
+
+    /* Its overlay: type 0x12, its number as its id */
+    expect(read(dir + entry), `${def.dir} is pack ${def.name}`).toMatch(new RegExp(`#\\s*define [A-Z]+_PACK\\s+${def.name}\\n`));
+
+    /* Every effect its files name is listed as in this pack (the module loads that pack for it) */
+    const named = new Set<string>();
+    for (const file of files.filter(f => f !== entry)) {
+      for (const [, effect] of read(dir + file).matchAll(/\b(CHAOS_[A-Z0-9_]+)\b/g)) {
+        named.add(effect);
+        if (!packOf.has(effect) || (def.name === 'CHAOS_PACK_DARE_GEAR' && file === 'crossover.c' && borrowed.includes(effect)))
+          continue;
+        expect(packOf.get(effect), `${effect} is done in ${def.dir}/${file}`).toBe(def.name);
+      }
+    }
+
+    /* And every effect listed as in this pack is done there (one named nowhere does nothing) */
+    for (const t of table.filter(t => t.pack === def.name))
+      expect(named.has(t.effect), `${t.effect} is listed in ${def.dir} but none of its files names it`).toBe(true);
+  }
 });

@@ -3,8 +3,9 @@
  * the camera.
  *
  * The cameras change play->view right before the frame is drawn, after the
- * Chaos module's own (ChaosScreen_View), and put the view back right after
- * it is drawn (View_PreDraw, View_PostDraw): the game's camera never knows.
+ * Basic pack's (BasicScreen_View in Custom_Chaos_Basic/screen.c), and put
+ * the view back right after it is drawn (View_PreDraw, View_PostDraw): the
+ * game's camera never knows.
  * Only one camera effect runs at a time (G_CAMERA), and one field of view
  * effect (G_FOV).
  *
@@ -325,15 +326,18 @@ static void View_Dolly(View* view)
 static void View_DealZoom(Player* link, View* view)
 {
     f32 k;
+    s16 yaw;
     int t;
 
-    /* Sudden zooms onto his face, a new one every half second */
+    /* Sudden zooms onto his face, from in front of him, a new one every half
+     * second: closer or not, from his left, straight on or his right */
     t = (sView.dwiFrames - DWI_FALL) / 15;
-    k = (t & 1) ? 0.3f : 0.55f;
+    k = (t & 1) ? 55.f : 90.f;
+    yaw = link->actor.shape.rot.y + (s16)((t % 3 - 1) * 0x1800);
     view->at = link->actor.focus.pos;
-    view->eye.x = view->at.x + (view->eye.x - view->at.x) * k;
-    view->eye.y = view->at.y + (view->eye.y - view->at.y) * k;
-    view->eye.z = view->at.z + (view->eye.z - view->at.z) * k;
+    view->eye.x = view->at.x + Math_SinS(yaw) * k;
+    view->eye.y = view->at.y + k * 0.15f;
+    view->eye.z = view->at.z + Math_CosS(yaw) * k;
     if (t % 3 == 2)
         view->fovy *= 0.7f;
 }
@@ -811,6 +815,8 @@ static void View_DrawDealWithIt(PlayState* play, Gfx** dl)
     Player* link;
     ViewMarker* m;
     Vec3f head;
+    f32 tall;
+    f32 top;
     f32 x;
     f32 y;
     f32 w;
@@ -821,11 +827,17 @@ static void View_DrawDealWithIt(PlayState* play, Gfx** dl)
     link = GET_PLAYER(play);
     if (!link)
         return;
+    /* On his eyes, a little under his focus, and as wide as his face is on
+     * the screen (measured there, so the camera's zoom counts too) */
+    tall = link->actor.focus.pos.y - link->actor.world.pos.y;
     head = link->actor.focus.pos;
-    head.y += 4.f;
+    head.y += tall * 0.14f;
+    if (!Pack_Project(play, &head, &x, &top, &w))
+        return;
+    head.y -= tall * 0.2f;
     if (!Pack_Project(play, &head, &x, &y, &w))
         return;
-    px = Plus_Pixels(1.6f, w);
+    px = (int)((y - top) / 14.f + 0.5f);
     if (px > 10)
         px = 10;
 

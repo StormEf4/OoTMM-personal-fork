@@ -5,19 +5,19 @@
  * Fork: Chaos Mode, inside the module (src/common/ovl/actors/Custom_Chaos/).
  *
  * chaos.c     the timer, picking, starting and ending effects, the effects
- *             about chaos itself, and the bar and list on screen
- * controls.c  what the pad says
- * link.c      Link: his body, how he moves, how he is drawn
- * screen.c    the picture: lights, camera, tints, shakes, what goes over it
- * world.c     items, health, rupees, enemies, things that appear, the clock,
- *             the fairy's texts
- * combat.c    weapons: arrows, explosions, what happens when enemies are hit
- * crowd.c     how enemies, people, animals and pots behave and look
+ *             about chaos itself, the bar and list on screen, and the effect
+ *             packs: loading them while one of their effects runs, calling
+ *             their hooks
+ * base.c      what the effects build on (how Link is drawn, pushes, safe
+ *             falls, the white flash) and the effects that watch the game
+ *             all the time (Rewind, Enemy Heal), with Invisible Link
+ * packlib.c   the helpers every effect pack uses (chaos_lib.h), once
+ * k3.c        the 3D kit (chaos_3d.h), for the packs
  *
- * Each file after controls.c has the same hooks: CanPick (whether an effect can
- * be picked now), Start and End (a timed effect begins and ends), Fire (an
- * effect that happens once: 1 done, 0 try again next frame, -1 not mine),
- * Update (every frame, for the running effects) and NewScene.
+ * Every other effect is in an effect pack (Custom_Chaos_<Name>/, the pack
+ * of each effect in chaos_packs.h): the first two lists' in Custom_Chaos_Basic
+ * and Custom_Chaos_BasicWorld, which were in this module until they moved to
+ * packs of their own, as the later lists' are.
  *
  * Notes: docs/custom/chaos-mode.md.
  */
@@ -135,9 +135,9 @@ enum
     G_SWING,        /* What a press of B does */
 };
 
+/* An effect's kind (its name is in the ROM: Chaos_Name in chaos.c) */
 typedef struct
 {
-    const char* name;
     u8          flags;
     u8          group;
 }
@@ -193,12 +193,17 @@ extern ChaosState gChaosState;
  * was loaded): it gets what it needs through ChaosCore, and this module calls
  * it through its ChaosPackApi.
  */
+#define CHAOS_PACK_NONE 0xff    /* chaos_packs.h: an effect this module does itself (base.c, chaos.c) */
+
+typedef struct ChaosPackLib ChaosPackLib;     /* chaos_lib.h */
+
 typedef struct
 {
     ChaosState* state;
-    void        (*fling)(s16 yaw, f32 speed, u8 frames);    /* ChaosLink_Fling */
-    void        (*safeFall)(void);                          /* ChaosLink_SafeFall */
-    void        (*flash)(u8 frames);                        /* ChaosScreen_Flash */
+    void        (*fling)(s16 yaw, f32 speed, u8 frames);    /* ChaosBase_Fling: a push for a few frames */
+    void        (*safeFall)(void);                          /* ChaosBase_SafeFall: no fall damage until he lands */
+    void        (*flash)(u8 frames);                        /* ChaosBase_Flash: a white flash over everything */
+    const ChaosPackLib* lib;                                /* The pack library (chaos_lib.h) */
 }
 ChaosCore;
 
@@ -209,17 +214,19 @@ typedef struct
     void (*start)(PlayState* play, int effect);     /* A timed effect begins */
     void (*end)(PlayState* play, int effect);
     int  (*fire)(PlayState* play, Player* link, int effect);   /* An effect that happens once: 1 done, 0 try again next frame, -1 not mine */
-    int  (*busy)(void);                             /* Still busy with an effect that happened once (an animation...): keep it loaded */
-    void (*update)(PlayState* play, Player* link);  /* Every frame, after this module's effects */
+    int  (*busy)(void);                             /* Still busy with an effect that happened once (an animation...), or still has something to put back: keep it loaded */
+    void (*update)(PlayState* play, Player* link);  /* Every frame, in the packs' order */
     void (*paused)(PlayState* play);
     void (*newScene)(void);
-    void (*preDraw)(PlayState* play);               /* After this module's */
-    void (*postDraw)(PlayState* play);              /* Before this module's */
+    void (*preDraw)(PlayState* play);               /* In the packs' order */
+    void (*postDraw)(PlayState* play);              /* In the reverse order: each puts back what it changed, the last one first */
     void (*drawHud)(PlayState* play, Gfx** dl);     /* After the effect list */
     int  (*wantsLink)(void);                        /* Link is to be drawn through this module (linkMatrix and limb) */
     void (*linkMatrix)(Actor* link, PlayState* play);   /* Right before Link is drawn */
     void (*limb)(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot);
     void (*drawWorld)(PlayState* play);             /* Right after Link is drawn, while wantsLink: things in the world (chaos_3d.h); may be NULL */
+    void (*view)(PlayState* play);                  /* Before every preDraw: the camera's view for this frame; may be NULL */
+    void (*drawUnder)(PlayState* play, Gfx** dl);   /* Before the effect list (under it); may be NULL */
 }
 ChaosPackApi;
 
@@ -227,49 +234,20 @@ ChaosPackApi;
 u32 Overlay_Load(u32 vromStart, u32 vromEnd, u32 vramStart, u32 vramEnd, void* dst);
 
 /* chaos.c */
-int         ChaosFx_Running(int effect);
-ChaosSlot*  ChaosFx_Slot(int effect);       /* The running effect's slot, or NULL */
-int         ChaosFx_Rand(int n);            /* 0 to n - 1 */
-f32         ChaosFx_RandF(f32 min, f32 max);
-void        ChaosFx_SetHealth(s16 health);  /* Health changed by an effect: not damage for Double Damage */
-int         ChaosFx_EnemyCount(PlayState* play);
-Actor*      ChaosFx_Enemies(PlayState* play); /* The first enemy (ACTORCAT_ENEMY), then ->next */
-int         ChaosFx_LiveEnemy(Actor* actor);
 const ChaosPackApi* ChaosFx_Pack(int pack); /* A loaded pack, or NULL */
 
-/* controls.c */
-void ChaosCtl_DrawHud(PlayState* play, Gfx** dl);   /* Simon Says' button */
-int  ChaosCtl_CanPick(PlayState* play, int effect);
-void ChaosCtl_Start(PlayState* play, int effect);
-void ChaosCtl_End(PlayState* play, int effect);
-void ChaosCtl_Update(PlayState* play, Player* link);
-void ChaosCtl_NewScene(void);
-
-/* link.c */
-int  ChaosLink_CanPick(PlayState* play, int effect);
-void ChaosLink_Start(PlayState* play, int effect);
-void ChaosLink_End(PlayState* play, int effect);
-int  ChaosLink_Fire(PlayState* play, Player* link, int effect);
-void ChaosLink_Update(PlayState* play, Player* link);
-void ChaosLink_NewScene(void);
-void ChaosLink_PreDraw(PlayState* play);
-void ChaosLink_PostDraw(PlayState* play);
-void ChaosLink_Trip(PlayState* play, Player* link);         /* He falls flat, unhurt */
-void ChaosLink_Fling(s16 yaw, f32 speed, u8 frames);        /* A push for a few frames */
-void ChaosLink_SafeFall(void);                              /* No fall damage until he lands */
-void ChaosLink_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot);
-
-/* screen.c */
-int  ChaosScreen_CanPick(PlayState* play, int effect);
-void ChaosScreen_Start(PlayState* play, int effect);
-void ChaosScreen_End(PlayState* play, int effect);
-int  ChaosScreen_Fire(PlayState* play, Player* link, int effect);
-void ChaosScreen_Update(PlayState* play, Player* link);
-void ChaosScreen_NewScene(void);
-void ChaosScreen_PreDraw(PlayState* play, Gfx** dl);   /* Under the HUD, before the bar */
-void ChaosScreen_View(PlayState* play);
-void ChaosScreen_PostDraw(PlayState* play);
-void ChaosScreen_Flash(u8 frames);                    /* A white flash over everything */
+/* base.c */
+void ChaosBase_Fling(s16 yaw, f32 speed, u8 frames);
+void ChaosBase_SafeFall(void);
+void ChaosBase_Flash(u8 frames);
+int  ChaosBase_CanPick(PlayState* play, int effect);
+int  ChaosBase_Fire(PlayState* play, Player* link, int effect);
+void ChaosBase_End(PlayState* play);
+void ChaosBase_NewScene(void);
+void ChaosBase_Update(PlayState* play, Player* link);
+void ChaosBase_DrawUnder(PlayState* play, Gfx** dl);
+void ChaosBase_PostDraw(PlayState* play);
+void ChaosBase_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot);
 
 /* Player fields with other names in each game */
 #if defined(GAME_OOT)
@@ -289,47 +267,5 @@ void ChaosScreen_Flash(u8 frames);                    /* A white flash over ever
 #else
 # define ARROW_SEEDS        6               /* ARROW_TYPE_SLINGSHOT, then the Deku bubble and nut */
 #endif
-
-/* chaos.c */
-void        ChaosFx_Explode(PlayState* play, const Vec3f* pos);     /* A bomb that goes off at once */
-void        ChaosFx_BombFuse(Actor* bomb, s16 frames);              /* A spawned bomb goes off in `frames` */
-Actor*      ChaosFx_Arrow(PlayState* play, const Vec3f* pos, s16 pitch, s16 yaw, s16 params);   /* An arrow already shot */
-void        ChaosFx_End(int effect);            /* A running timed effect ends next frame */
-int         ChaosFx_Npc(Actor* actor);          /* A person or an animal (ACTORCAT_NPC) still there */
-
-/* world.c */
-int  ChaosWorld_CanPick(PlayState* play, int effect);
-void ChaosWorld_Start(PlayState* play, int effect);
-void ChaosWorld_End(PlayState* play, int effect);
-int  ChaosWorld_Fire(PlayState* play, Player* link, int effect);
-void ChaosWorld_Update(PlayState* play, Player* link);
-void ChaosWorld_Paused(PlayState* play);
-void ChaosWorld_NewScene(void);
-void ChaosWorld_PreDraw(PlayState* play);
-void ChaosWorld_PostDraw(PlayState* play);
-int  ChaosWorld_SwordHidden(void);
-u8   ChaosWorld_CItem(int c);                   /* The item on C button 1 to 3 */
-
-/* combat.c */
-int  ChaosCombat_CanPick(PlayState* play, int effect);
-void ChaosCombat_Start(PlayState* play, int effect);
-void ChaosCombat_End(PlayState* play, int effect);
-int  ChaosCombat_Fire(PlayState* play, Player* link, int effect);
-void ChaosCombat_Update(PlayState* play, Player* link);
-void ChaosCombat_NewScene(void);
-void ChaosCombat_Paused(PlayState* play);
-
-/* crowd.c */
-int  ChaosCrowd_CanPick(PlayState* play, int effect);
-void ChaosCrowd_Start(PlayState* play, int effect);
-void ChaosCrowd_End(PlayState* play, int effect);
-int  ChaosCrowd_Fire(PlayState* play, Player* link, int effect);
-void ChaosCrowd_Update(PlayState* play, Player* link);
-void ChaosCrowd_NewScene(void);
-void ChaosCrowd_PreDraw(PlayState* play);
-void ChaosCrowd_PostDraw(PlayState* play);
-int  ChaosCrowd_WantedStars(void);         /* Wanted: stars lit (0 to 5) */
-void ChaosCrowd_DrawHud(PlayState* play, Gfx** dl);
-void ChaosCrowd_Gild(Actor* a);                 /* Midas Touch: drawn gold while it lasts */
 
 #endif

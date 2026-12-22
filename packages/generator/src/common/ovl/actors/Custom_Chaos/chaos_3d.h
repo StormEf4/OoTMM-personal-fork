@@ -15,23 +15,9 @@
  * it is turned and sized (K3_Frame), or a limb of Link's (his head...); its
  * parts are placed in it.
  *
- * Each pack that draws these includes chaos_3d.inc once, in its main file,
- * so these names are its own (PACK_NAME in front, as for chaos_pack.h).
+ * Their code is in the Chaos module, once (k3.c, which includes
+ * chaos_3d.inc): a pack calls them through gPackCore->lib (chaos_pack.h).
  */
-#if defined(PACK_NAME)
-# define K3_Begin       PACK_SYM(PACK_NAME, K3Begin)
-# define K3_Glow        PACK_SYM(PACK_NAME, K3Glow)
-# define K3_Shape       PACK_SYM(PACK_NAME, K3Shape)
-# define K3_Frame       PACK_SYM(PACK_NAME, K3Frame)
-# define K3_Part        PACK_SYM(PACK_NAME, K3Part)
-# define K3_PartR       PACK_SYM(PACK_NAME, K3PartR)
-# define K3_Beam        PACK_SYM(PACK_NAME, K3Beam)
-# define K3_At          PACK_SYM(PACK_NAME, K3At)
-# define K3_Cucco       PACK_SYM(PACK_NAME, K3Cucco)
-# define K3_Tint        PACK_SYM(PACK_NAME, K3Tint)
-# define K3_TintEnd     PACK_SYM(PACK_NAME, K3TintEnd)
-# define K3_LimbFrame   PACK_SYM(PACK_NAME, K3LimbFrame)
-#endif
 
 enum
 {

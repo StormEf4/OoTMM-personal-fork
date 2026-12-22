@@ -1,12 +1,23 @@
 /*
  * Fork: Chaos Mode's effect pack "Show" (see show_local.h): its entry points,
- * what its files share, and the helpers every pack shares.
+ * what its files share, and its gPackCore (the helpers every pack shares are
+ * in the module: Custom_Chaos/chaos_lib.h).
  *
  * Notes: docs/custom/chaos-mode.md.
  */
 #include "show_local.h"
+
+/*
+ * The files of this pack (kParts), and its number: Custom_Chaos_Show's own,
+ * unless another pack of the Show family includes this file with its own
+ * (the Show effects are split in packs small enough for MM's heap, each
+ * pack with a copy of what the files share)
+ */
+#if !defined(SHOW_PACK)
+# define SHOW_PACK      CHAOS_PACK_SHOW
+# define SHOW_PARTS     &kShowGames
+#endif
 #include "../Custom_Chaos/chaos_pack.inc"
-#include "../Custom_Chaos/chaos_3d.inc"
 
 /* Vanilla: the color of the black and white filter, see-through when its alpha is 0 */
 #if defined(GAME_OOT)
@@ -45,10 +56,7 @@ static struct
 sShow;
 
 static const ShowPart* const kParts[] = {
-    &kShowMemes,
-    &kShowGames,
-    &kShowScenes,
-    &kShowScreen,
+    SHOW_PARTS
 };
 
 #define PART_COUNT  ((int)ARRAY_COUNT(kParts))
@@ -813,5 +821,5 @@ static const ChaosPackApi kShowApi = {
     Show_DrawWorld,
 };
 
-/* Type 0x12: a Chaos Mode effect pack, its id its number (CHAOS_PACK_SHOW), not an actor (lib/combo/patch-build/index.ts) */
-__attribute__((section(".meta"), used)) static OvlInfoMetaActor __meta = { { 0x12 }, CHAOS_PACK_SHOW, (void*)&kShowApi };
+/* Type 0x12: a Chaos Mode effect pack, its id its number (SHOW_PACK), not an actor (lib/combo/patch-build/index.ts) */
+__attribute__((section(".meta"), used)) static OvlInfoMetaActor __meta = { { 0x12 }, SHOW_PACK, (void*)&kShowApi };

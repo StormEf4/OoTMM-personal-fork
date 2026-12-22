@@ -23,10 +23,14 @@ export const OVL_TYPE_CHAOS = 0x11;
 export const OVL_TYPE_CHAOS_PACK = 0x12;
 
 /* CHAOS_PACKS in include/combo/chaos.h: room for that many in the payload (gChaosPacks) */
-const CHAOS_PACKS = 6;
+const CHAOS_PACKS = 17;
 
 /* CHAOS_CONFIG_VROM in include/combo/chaos.h */
 const CHAOS_CONFIG_VROM = 0xf1600000;
+
+/* CHAOS_NAMES_VROM and CHAOS_NAME_SIZE in include/combo/chaos.h */
+const CHAOS_NAMES_VROM = 0xf1700000;
+const CHAOS_NAME_SIZE = 24;
 
 /* CHAOS_WORDS in include/combo/chaos.h: one bit per effect */
 const CHAOS_WORDS = Math.ceil(CHAOS_EFFECTS.length / 32);
@@ -83,8 +87,22 @@ export function chaosConfig(settings: Settings): Uint8Array {
   return config;
 }
 
+/* The effects' names, CHAOS_NAME_SIZE bytes each in CHAOS_EFFECTS' order: the
+ * module reads one only when it shows it (its list, Chaos Test Mode) */
+export function chaosNames(): Uint8Array {
+  const names = new Uint8Array(CHAOS_NAME_SIZE * CHAOS_EFFECTS.length);
+  CHAOS_EFFECTS.forEach((e, i) => {
+    if (!/^[ -~]*$/.test(e.name) || e.name.length >= CHAOS_NAME_SIZE)
+      throw new Error(`Chaos effect name "${e.name}": the game shows ${CHAOS_NAME_SIZE - 1} plain characters at most`);
+    for (let k = 0; k < e.name.length; ++k)
+      names[i * CHAOS_NAME_SIZE + k] = e.name.charCodeAt(k);
+  });
+  return names;
+}
+
 export function patchChaos(settings: Settings, patchfile: Patchfile) {
   if (!settings.chaosMode)
     return;
   patchfile.addNewFile({ name: 'custom/chaos', vrom: CHAOS_CONFIG_VROM, data: chaosConfig(settings), compressed: false });
+  patchfile.addNewFile({ name: 'custom/chaos-names', vrom: CHAOS_NAMES_VROM, data: chaosNames(), compressed: false });
 }

@@ -11,7 +11,7 @@
  * brawl.c   the pack's entry points (kBrawlApi), what its files share
  *           (enemies held still or knocked away, arrows and bombs of its own,
  *           Link's push, drawing), and the helpers every pack shares
- *           (Custom_Chaos/chaos_pack.inc)
+ *           (in the module: Custom_Chaos/chaos_lib.h)
  * foes.c    the enemies: Enemy Shields, Twins, Hungry Enemies, Sore Losers,
  *           Hecklers, Bounty Target, Pack Tactics, Grudge Holder, Healers...
  * gear.c    Link's items: Mega Arrows, Sticky Bombs, Homing Bombchus,
@@ -25,9 +25,13 @@
  * Each file gives its hooks in a BrawlPart (any of them may be NULL), which
  * brawl.c calls in turn.
  *
+ * The files are split in packs small enough to load in MM's heap, each with
+ * its own copy of brawl.c (which says at its top which files it calls):
+ *   Custom_Chaos_Brawl: foes.c, trivia.c
+ *   Custom_Chaos_BrawlGear: gear.c, body.c, dares.c
+ *
  * Notes: docs/custom/chaos-mode.md.
  */
-#define PACK_NAME Brawl
 #include "../Custom_Chaos/chaos_pack.h"
 
 typedef struct
@@ -142,6 +146,5 @@ void    Brawl_Push(Player* link, s16 yaw, f32 speed);   /* Moved that way this f
 void    Brawl_HitMark(PlayState* play, int type, const Vec3f* pos);
 u8      Brawl_CItem(int c);                     /* The item on C-left (1), C-down (2) or C-right (3) */
 void    Brawl_Cucco(Gfx** dl, int x, int y, int r, int facing, u32 eye);  /* A cucco, drawn; facing -1 left, 1 right */
-int     Brawl_ScaleLimb(PlayState* play, Gfx** dList, Vec3f* pos, Vec3s* rot, f32 x, f32 y, f32 z);  /* Drawn bigger, its own matrix: its children as they were */
 
 #endif

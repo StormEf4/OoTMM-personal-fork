@@ -8,7 +8,7 @@
  * them is on, and frees it a little after the last one ends.
  *
  * fun.c    the pack's entry points (kFunApi), and the helpers every pack
- *          shares (Custom_Chaos/chaos_pack.inc): what happened this frame
+ *          shares (in the module: Custom_Chaos/chaos_lib.h): what happened this frame
  *          (hits, jumps, landings, kills...), drawing on the screen, confetti
  *          and the like, numbers that fly
  * body.c   Link's body and his own antics: limbs, poses, hiccups...
@@ -17,9 +17,13 @@
  *          mini-games
  * moves.c  how Link moves, the camera, confetti and bubbles
  *
+ * The files are split in packs small enough to load in MM's heap, each with
+ * its own copy of fun.c (which says at its top which files it calls):
+ *   Custom_Chaos_Fun: gags.c, moves.c
+ *   Custom_Chaos_FunBody: body.c, props.c
+ *
  * Notes: docs/custom/chaos-mode.md.
  */
-#define PACK_NAME Fun
 #include "../Custom_Chaos/chaos_pack.h"
 
 /* body.c */
@@ -44,6 +48,7 @@ void FunProps_PostDraw(PlayState* play);
 void FunProps_DrawHud(PlayState* play, Gfx** dl);
 int  FunProps_WantsLink(void);
 void FunProps_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot);
+void FunProps_DrawWorld(PlayState* play);
 void FunProps_Paused(PlayState* play);
 
 /* gags.c */

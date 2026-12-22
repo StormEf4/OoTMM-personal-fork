@@ -1,16 +1,23 @@
 /*
  * Fork: Chaos Mode's effect pack "Plus" (see plus_local.h): its entry points,
- * what its files share, and the helpers every pack shares.
+ * what its files share, and its gPackCore (the helpers every pack shares are
+ * in the module: Custom_Chaos/chaos_lib.h).
  *
  * Notes: docs/custom/chaos-mode.md.
  */
 #include "plus_local.h"
+
+/*
+ * The files of this pack (kParts), and its number: Custom_Chaos_Plus's own,
+ * unless another pack of the Plus family includes this file with its own
+ * (the Plus effects are split in packs small enough for MM's heap, each
+ * pack with a copy of what the files share)
+ */
+#if !defined(PLUS_PACK)
+# define PLUS_PACK      CHAOS_PACK_PLUS
+# define PLUS_PARTS     &kPlusGear, &kPlusView
+#endif
 #include "../Custom_Chaos/chaos_pack.inc"
-/* The pack is one of the biggest: the ball (Din's Hiccups' dome), K3_At and the tints alone */
-#define K3_SOME
-#define K3_WITH_BALL
-#define K3_WITH_AT
-#include "../Custom_Chaos/chaos_3d.inc"
 
 #define MAX_STUNS       16
 #define MAX_BYTES       32
@@ -44,13 +51,7 @@ static struct
 sPlus;
 
 static const PlusPart* const kParts[] = {
-    &kPlusGear,
-    &kPlusSky,
-    &kPlusArcade,
-    &kPlusFoes,
-    &kPlusMotion,
-    &kPlusView,
-    &kPlusTrials,
+    PLUS_PARTS
 };
 
 #define PART_COUNT  ((int)ARRAY_COUNT(kParts))
@@ -627,5 +628,5 @@ static const ChaosPackApi kPlusApi = {
     Plus_DrawWorld,
 };
 
-/* Type 0x12: a Chaos Mode effect pack, its id its number (CHAOS_PACK_PLUS), not an actor (lib/combo/patch-build/index.ts) */
-__attribute__((section(".meta"), used)) static OvlInfoMetaActor __meta = { { 0x12 }, CHAOS_PACK_PLUS, (void*)&kPlusApi };
+/* Type 0x12: a Chaos Mode effect pack, its id its number (PLUS_PACK), not an actor (lib/combo/patch-build/index.ts) */
+__attribute__((section(".meta"), used)) static OvlInfoMetaActor __meta = { { 0x12 }, PLUS_PACK, (void*)&kPlusApi };
