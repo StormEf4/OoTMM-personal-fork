@@ -905,6 +905,7 @@ static void Props_WorldFaces(PlayState* play)
 {
     MtxF f;
     f32 size;
+    f32 near;
     int i;
 
     K3_Begin(play, 0);
@@ -915,7 +916,11 @@ static void Props_WorldFaces(PlayState* play)
             continue;
         /* As big as the enemy: its hit cylinder says it */
         size = a->colChkInfo.cylRadius * 0.7f;
-        size = size < 11.f ? 11.f : size > 34.f ? 34.f : size;
+        size = size < 11.f ? 11.f : size > 24.f ? 24.f : size;
+        /* Right in front of the camera, small enough to see past */
+        near = Math_Vec3f_DistXYZ(&a->focus.pos, &play->view.eye) * 0.12f;
+        if (size > near)
+            size = near;
         Props_FaceFrame(play, a, &f, size * 0.9f, 0.f);
         if (Pack_Running(CHAOS_GOOGLY_EYES))
             Props_FaceEyes(&f, size, i);
