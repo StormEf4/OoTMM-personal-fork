@@ -1,0 +1,65 @@
+# How Chaos Mode draws
+
+Since 2026-12-22 ("improve all visuals of the custom effects and things added they are far too simple and poor looking") every
+effect draws with one shared art kit instead of flat rectangles and the debug font. The kit is in the Chaos module, once, and
+the packs call it through `ChaosPackLib` (see `chaos-mode.md`, How it is built). Declarations: `Custom_Chaos/chaos_lib.h`
+(2D) and `chaos_3d.h` (3D).
+
+## On the screen: `Custom_Chaos/art.c`
+
+- **Letters**: the game's own message font, read from the ROM a letter at a time and kept in 48 slots. `Art_Text(dl, x, y,
+  str, rgba, size, style)` takes any size and `ART_SHADOW`, `ART_OUTLINE`, `ART_SHINE` (a light to deep ramp down the
+  letters) or `ART_TITLE` (outline and shine: big titles); `ART_DARK_INK` for dark letters on light. `ART_A`, `ART_CUP`...
+  in a string are the game's button icons. `Art_Center`, `Art_Bubble` (a speech bubble) and `Art_Banner` (a ribbon across
+  the screen) are ready-made. `Pack_Text` and the like draw with it too.
+- **Shapes**: `Art_Panel` (rounded, a ramp, a border and always a soft drop shadow), `Art_Bar`, `Art_Gradient`, `Art_Circle`,
+  `Art_Oval`, `Art_Ring`, `Art_Line` (solid colors: its dots overlap), `Art_Triangle`. All have smooth edges: discs and rings
+  are the top left quarter of the shape, mirrored: 32x32, and from 28 pixels of radius 64x64.
+- **Soft things**: `Art_Glow`, `Art_Icon` (sparkle, smoke, note, bubble, flame), `Art_Vignette` (the edges darkened or
+  colored), `Art_Spot` (all dark but an oval).
+- **Badges**: `Art_Badge`, four little shaded pictures times a color: heart, rupee, star, skull.
+- **Drawings as data**: a table of `ArtPiece` (ovals, panels, triangles..., `ART_MIRROR` for both sides) drawn with
+  `Art_Pieces(dl, table, ARRAY_COUNT(table), cx, cy, k)`. A dozen bytes a shape, where code took fifty: use it for anything
+  of more than three or four shapes.
+- **Textures**: nothing is made in memory ahead of time. The pictures (soft shapes, badges, the discs) are one 8 KB file,
+  `packages/generator/data/static/chaos_art.bin`, drawn by `python3 scripts/chaos-art.py` and put in the ROM with the custom
+  files (`CUSTOM_CHAOS_ART_ADDR`). `Art_Pic` reads one the first time it is drawn, into one of 8 small slots (512 bytes) or
+  2 big ones (2 KB), in the place of the one not drawn for the longest time. A ring depends on its thickness, so its quarter
+  is computed instead, into the same slots. When every slot was drawn in the last two frames the new picture is left out for
+  that frame: `Art_Texture` can return NULL. To add a picture: a drawing in `chaos-art.py`, and its `ART_*` in `chaos_lib.h`.
+- **State**: the kit remembers what it set last (combiner, color, texture) and skips setting it again, as long as nothing
+  else wrote to the display list since. So mixing in raw `gDP` commands is safe, and costs one setup.
+
+Where the game's HUD is (320x240), to keep clear of: hearts and magic x 24-78, y 18-48; B, A and C x 160-312, y 17-70;
+the D-pad items x 272-290, y 70-95; rupees and keys x 28-70, y 205-222; OoT's minimap x 205-300, y 155-220; MM's clock
+x 115-205, y 175-225. The effect list is at x 8 from y 56, the timer bar at the top.
+
+**Scenes that cover the screen** (a commercial, a fake crash, To Be Continued...) call `Pack_FullScreen(play)` from `preDraw`:
+the game's HUD, OoT's D-pad items (`gChaosInfo.hudHidden`, read in `src/oot/play/play.c`), the timer bar and the effect list
+aren't drawn that frame. `Pack_FullScreen(NULL)` from `drawHud` hides only the bar and the list. `Pack_HideHud` hides only the
+game's HUD. All of them last one frame and are undone by the module after the drawing, so nothing stays hidden when an effect
+ends early.
+
+## In the world: the 3D kit, `Custom_Chaos/k3.c` (`chaos_3d.inc`)
+
+- Shapes (box, ball, cylinder, cone, and the ones made by the script below) are lit by the scene's own light, with rounded
+  shading. `K3_Begin(play, xlu)`, then `K3_Part(shape, &frame, x, y, z, w, h, d, rgba)` (sizes are whole widths) or
+  `K3_PartR` with a turn; `K3_Glow(1)` for things that give light (lasers, eyes, flames). Far away, round shapes use a
+  version with fewer sides.
+- `scripts/chaos-shapes.py` writes `chaos_3d_shapes.inc` (vertices, normals and triangle lists). Change shapes there and run
+  it again: `python3 scripts/chaos-shapes.py`.
+- A part's `drawWorld` hook only runs while its `wantsLink` says it has something to draw. Drawing with it costs nothing
+  the rest of the time.
+
+**On Link's head**: `Pack_HeadFrame` (`chaos_pack.h`) gives a frame on his head: +x out of his face, -y up, z across.
+Measured on his head's model in both games (the same face): chin's tip 830 forward and 96 below, mouth 680 forward at 0,
+under the nose 720 at 100 up, the nose's tip 830 at 165 up, eyes 700 forward at 300 up and 150 to each side, brow 430 up,
+hair up to 930 and hat to 1,200; the face is 240 to each side at the mouth and 370 at the eyes. (The numbers used until
+2026-12-22 were about 280 too high: the mustache was on his eyes.) The adult's head is about 1.15 times as big, which the
+frame already does. It returns 0 on transformation bodies.
+
+## Checking how something looks
+
+Nothing here can be judged from the code: take screenshots. In the emulator plugins that run without a graphics card, Rice
+draws soft edges with a dark fringe and thin bars too thick; `glide64mk2` is close to a real console. Chaos Test Mode
+(hold L) runs any effect at once.

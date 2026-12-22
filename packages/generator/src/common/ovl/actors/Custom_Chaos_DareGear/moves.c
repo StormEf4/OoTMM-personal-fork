@@ -1,5 +1,5 @@
 /*
- * Fork: Chaos Mode's effect pack "Dare" (see dare_local.h): how Link moves.
+ * Fork: Chaos Mode's "Dare" packs (see dare_local.h): how Link moves.
  * Double Jump, Backwards Long Jump, Momentum, Wide Turns, Crab Walk and
  * Sidehops.
  *
@@ -290,21 +290,25 @@ static void Moves_Update(PlayState* play, Player* link)
 static void Moves_DrawHud(PlayState* play, Gfx** dl)
 {
     char buf[16];
-    int w;
+    f32 k;
 
     if (sMoves.blj >= 1.f)
     {
+        /* Bigger the faster */
         Dare_Copy(buf, "BLJ x");
         Dare_Number(buf + 5, (int)sMoves.blj);
-        Pack_TextBig(dl, 16, 150, buf, 0xffe040ff, 2);
+        k = 20.f + (sMoves.blj > 14.f ? 14.f : sMoves.blj);
+        Art_Center(dl, 160 - k * 0.5f, buf, (gChaosState.ticks & 2) ? 0xffe040ff : 0xff9020ff, k, ART_TITLE);
     }
     if (Pack_Running(CHAOS_MOMENTUM) && sMoves.momentum > 1.05f)
     {
-        /* A bar that fills up to triple speed */
-        w = (int)((sMoves.momentum - 1.f) / (MOMENTUM_MAX - 1.f) * 100.f);
-        Pack_Box(dl, 16, 168, 120, 178, 0x000000a0, 0xffffffff);
-        Pack_Rect(dl, 18, 170, 18 + w, 176, sMoves.momentum > 2.5f ? 0xff4040ff : 0xffc040ff);
-        Pack_Text(dl, 124, 166, "MOMENTUM", 0xffffffff);
+        /* A bar that fills up to triple speed, burning at the end */
+        k = (sMoves.momentum - 1.f) / (MOMENTUM_MAX - 1.f);
+        Art_Panel(dl, 100, 150, 220, 176, 0x202838e0, 0x0c1018e0, 0xffffff80);
+        Art_Text(dl, 106, 151, "MOMENTUM", 0xffffffff, 11.f, ART_SHADOW);
+        Art_Bar(dl, 106, 164, 214, 172, k, k > 0.75f ? 0xff4030ff : 0xffb030ff);
+        if (k > 0.75f)
+            Art_Icon(dl, ART_FLAME, 106 + 108 * k, 164 + (gChaosState.ticks & 2), 12, 0xff9020ff);
     }
 }
 

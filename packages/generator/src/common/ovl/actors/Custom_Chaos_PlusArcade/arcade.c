@@ -1,5 +1,5 @@
 /*
- * Fork: Chaos Mode's effect pack "Plus" (see plus_local.h): what comes from
+ * Fork: Chaos Mode's "Plus" packs (see plus_local.h): what comes from
  * other games. Minecraft's creepers and hunger (sky.c), cartoon crates, the
  * Wallmasters' shadow, Dark Souls' death screen, stamina and dodge rolls,
  * Mario's fall damage, jumps, stomps, stars and lightning, and Thick Skin
@@ -488,10 +488,30 @@ static void Arcade_PostDraw(PlayState* play)
 
 static void Arcade_DrawCrate(Gfx** dl, int x, int y, int half)
 {
-    Pack_Box(dl, x - half, y - half, x + half, y + half, 0xa8743cff, 0x4a2a10ff);
-    Pack_Rect(dl, x - half + 2, y - 1, x + half - 2, y + 1, 0x5a3a1aff);
-    Pack_Rect(dl, x - 1, y - half + 2, x + 1, y + half - 2, 0x5a3a1aff);
-    Pack_Rect(dl, x - half + 2, y - half + 2, x + half - 2, y - half + 4, 0xc8944cff);
+    /* In fiftieths of its half size: planks, the frame around them, nails */
+    static const ArtPiece kPlanks[] = {
+        { ART_PANEL, -50, -50, 50, 50, { 0xc08848ff, 0x7c4c20ff, 0x3c200cff } },
+        { ART_RAMP, -38, -38, 38, -13, { 0x9c6834ff, 0x845424ff } },
+        { ART_RAMP, -38, -13, 38, 12, { 0xa87038ff, 0x885828ff } },
+        { ART_RAMP, -38, 12, 38, 38, { 0x986430ff, 0x7c4c20ff } },
+        { ART_FILL, -38, -14, 38, -12, { 0x3c200cff } },
+        { ART_FILL, -38, 11, 38, 13, { 0x3c200cff } },
+        { ART_FILL, -38, -40, 38, -36, { 0x3c200c90 } },
+        { ART_FILL, -40, -38, -36, 38, { 0x3c200c90 } },
+    };
+    static const ArtPiece kNails[] = {
+        { ART_FILL, -48, -48, 48, -45, { 0xf0c07880 } },
+        { ART_OVAL | ART_MIRROR, 43, -43, 3, 3, { 0x282020ff } },
+        { ART_OVAL | ART_MIRROR, 43, 43, 3, 3, { 0x282020ff } },
+    };
+    f32 k;
+
+    k = half / 50.f;
+    Art_Pieces(dl, kPlanks, ARRAY_COUNT(kPlanks), x, y, k);
+    /* The brace across */
+    Art_Line(dl, x - 32 * k, y + 32 * k, x + 32 * k, y - 32 * k, 15.f * k, 0x4c2c10ff);
+    Art_Line(dl, x - 32 * k, y + 32 * k, x + 32 * k, y - 32 * k, 11.f * k, 0xb87c40ff);
+    Art_Pieces(dl, kNails, ARRAY_COUNT(kNails), x, y, k);
 }
 
 static void Arcade_DrawHud(PlayState* play, Gfx** dl)
@@ -539,12 +559,19 @@ static void Arcade_DrawHud(PlayState* play, Gfx** dl)
             if (half > 120)
                 half = 120;
             a = 0x40 + 0x90 * sArc.shadow / SHADOW_GRAB;
+            Art_Icon(dl, ART_GLOW, x, y, half * 1.2f, 0x10001000 | (u32)(a / 2));
             Plus_Ellipse(dl, (int)x, (int)y, half, half / 3 + 1, 0x10001000 | (u32)a);
             if (sArc.shadow > SHADOW_GRAB / 2)
             {
-                /* Fingers */
+                /* Its fingers: knuckle to claw, curling in as it closes */
                 for (int i = -2; i <= 2; ++i)
-                    Pack_Rect(dl, (int)x + i * half / 3 - 1, (int)y - half / 3 - half / 4, (int)x + i * half / 3 + 2, (int)y, 0x100010c0);
+                {
+                    f32 fx = x + i * half * 0.42f;
+                    f32 fy = y - half * (0.62f - 0.07f * i * i);
+
+                    Art_Line(dl, x + i * half * 0.3f, y, fx, fy, half * 0.13f + 1.f, 0x100010ff);
+                    Art_Line(dl, fx, fy, fx - i * half * 0.12f, fy - half * 0.28f, half * 0.08f + 1.f, 0x100010ff);
+                }
             }
         }
     }
@@ -552,14 +579,23 @@ static void Arcade_DrawHud(PlayState* play, Gfx** dl)
     /* Lightning Bolt: three jagged bolts from the top */
     if (sArc.boltLeft)
     {
-        for (int i = 0; i < 3; ++i)
+        /* A violet haze, then each bolt's white heart; they branch halfway */
+        Art_Fill(dl, 0, 0, SCREEN_W, SCREEN_H, (gChaosState.ticks & 1) ? 0xd0d0ff38 : 0x8080ff18);
+        for (int pass = 0; pass < 2; ++pass)
         {
-            x = sArc.boltX[i];
-            for (int s = 0; s < 10; ++s)
+            for (int i = 0; i < 3; ++i)
             {
-                t = s * 20;
-                x += ((s + i) & 1) ? 10.f : -8.f;
-                Pack_Rect(dl, (int)x - 2, t, (int)x + 2, t + 21, 0xffffa0ff);
+                x = sArc.boltX[i];
+                for (int s = 0; s < 10; ++s)
+                {
+                    t = s * 20;
+                    w = x + (((s + i) & 1) ? 10.f : -8.f);
+                    Art_Line(dl, x, t, w, t + 20, pass ? 2.f : 6.f, pass ? 0xffffffff : 0x9080ffff);
+                    if (s == 4 + i)
+                        Art_Line(dl, x, t, x + ((i & 1) ? -26.f : 26.f), t + 34, pass ? 1.f : 4.f, pass ? 0xffffffff : 0x9080ffff);
+                    x = w;
+                }
+                Art_Glow(dl, x, 200, 34, 0xd0d0ff90);
             }
         }
     }
@@ -567,11 +603,10 @@ static void Arcade_DrawHud(PlayState* play, Gfx** dl)
     /* Stamina Bar */
     if (Pack_Running(CHAOS_STAMINA_BAR))
     {
-        Pack_Box(dl, 26, 58, 130, 66, 0x00000080, 0x000000ff);
         if (sArc.restLeft)
-            Pack_Rect(dl, 27, 59, 129, 65, (gChaosState.ticks & 4) ? 0xe03020ff : 0x801010ff);
+            Art_Bar(dl, 160, 61, 246, 70, 1.f, (gChaosState.ticks & 4) ? 0xf04030ff : 0x801010ff);
         else
-            Pack_Rect(dl, 27, 59, 27 + 102 * sArc.stamina / STAMINA_MAX, 65, 0x40c040ff);
+            Art_Bar(dl, 160, 61, 246, 70, (f32)sArc.stamina / STAMINA_MAX, 0x40c040ff);
     }
 
     /* YOU DIED */
@@ -581,13 +616,17 @@ static void Arcade_DrawHud(PlayState* play, Gfx** dl)
         a = (t < 20) ? t * 12 : (sArc.diedLeft < 15) ? sArc.diedLeft * 16 : 240;
         if (a > 240)
             a = 240;
-        Pack_Rect(dl, 0, 92, SCREEN_W, 148, (u32)(a * 3 / 4));
-        Plus_BigCentered(dl, 102, "YOU DIED", 0xb01010ff & (0xffffff00 | (u32)a), 3);
+        /* A dark band fading out above and below, the words growing slowly */
+        Art_Gradient(dl, 0, 76, SCREEN_W, 96, 0x00000000, (u32)(a * 7 / 8));
+        Art_Fill(dl, 0, 96, SCREEN_W, 144, (u32)(a * 7 / 8));
+        Art_Gradient(dl, 0, 144, SCREEN_W, 164, (u32)(a * 7 / 8), 0x00000000);
+        w = 40.f + t * 0.08f;
+        Art_Text(dl, 160 - Art_TextWidth("YOU DIED", w) * 0.5f, 120 - w * 0.5f, "YOU DIED", 0x98100c00 | (u32)a, w, ART_SHADOW);
     }
 
     /* Dodge Master: the window still open */
     if (Pack_Running(CHAOS_DODGE_MASTER) && sArc.wasRolling)
-        Plus_TextCentered(dl, 200, "i-frames", 0x80ff80c0);
+        Art_Center(dl, 196, "i-frames", 0x90ff90e0, 16.f, ART_TITLE);
 
 }
 

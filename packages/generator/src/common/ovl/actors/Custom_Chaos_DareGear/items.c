@@ -1,5 +1,5 @@
 /*
- * Fork: Chaos Mode's effect pack "Dare" (see dare_local.h): the gear. Spread
+ * Fork: Chaos Mode's "Dare" packs (see dare_local.h): the gear. Spread
  * Shot, Negative Rupees, Sword Toss, Blood Magic, Rusty Sword, Bombchu Swap,
  * Longest Hookshot and Stuck Mask.
  *
@@ -575,12 +575,14 @@ static void Items_DrawHud(PlayState* play, Gfx** dl)
 
     if (Pack_Running(CHAOS_NEGATIVE_RUPEES) && sItems.lostShow)
     {
+        /* Over his rupees, sinking */
         Dare_Copy(buf, "-");
         Dare_Number(buf + 1, sItems.lost * 2);
-        Pack_TextBig(dl, 60, 196, buf, 0xff4040ff, 2);
+        Art_Badge(dl, ART_RUPEE, 40, 192, 11, 0xff5050ff);
+        Art_Text(dl, 54, 180, buf, 0xff5040ff, 26.f, ART_TITLE);
     }
     if (sItems.stuckShow)
-        Dare_TextCentered(dl, 150, "It's stuck!", 0xffd040ff);
+        Art_Center(dl, 146, "It's stuck!", 0xffd040ff, 22.f, ART_TITLE);
 }
 
 static int Items_Busy(void)

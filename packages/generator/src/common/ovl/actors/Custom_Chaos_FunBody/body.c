@@ -1,5 +1,5 @@
 /*
- * Fork: Chaos Mode's effect pack "Fun" (see fun_local.h): Link's body and his
+ * Fork: Chaos Mode's "Fun" packs (see fun_local.h): Link's body and his
  * own antics.
  *
  * His limbs are changed through the Chaos module's limb hook (FunBody_Limb,
@@ -795,11 +795,10 @@ void FunBody_DrawHud(PlayState* play, Gfx** dl)
     f32 x;
     f32 y;
     f32 w;
+    f32 r;
+    f32 size;
     char buf[16];
     int left;
-    int r;
-    int sx;
-    int sy;
     s16 a;
 
     link = GET_PLAYER(play);
@@ -811,34 +810,35 @@ void FunBody_DrawHud(PlayState* play, Gfx** dl)
         left = (2 * FPS - sBody.still) * 10 / FPS;
         if (left < 0)
             left = 0;
-        buf[0] = 'M'; buf[1] = 'O'; buf[2] = 'V'; buf[3] = 'E'; buf[4] = '!'; buf[5] = ' ';
-        buf[6] = '0' + left / 10;
-        buf[7] = '.';
-        buf[8] = '0' + left % 10;
-        buf[9] = 0;
-        Pack_TextBig(dl, SCREEN_W / 2 - Pack_TextWidth(buf), 150, buf, (sBody.still & 2) ? 0xff4040ff : 0xffffffff, 2);
+        buf[0] = '0' + left / 10;
+        buf[1] = '.';
+        buf[2] = '0' + left % 10;
+        buf[3] = 0;
+        Art_Center(dl, 126, "MOVE!", (sBody.still & 2) ? 0xff5040ff : 0xffffffff, 32.f, ART_TITLE);
+        Art_Center(dl, 156, buf, 0xffe040ff, 22.f, ART_TITLE);
+        Art_Bar(dl, 110, 180, 210, 187, left / 20.f, 0xff6030ff);
     }
 
     if (Pack_Running(CHAOS_DIZZY_ROLLS) && sBody.dizzy && Pack_Project(play, &link->actor.focus.pos, &x, &y, &w))
     {
-        r = (int)(1600.f / w);
-        if (r < 6)
-            r = 6;
-        if (r > 24)
-            r = 24;
-        for (int i = 0; i < 3; ++i)
+        r = 1600.f / w;
+        r = r < 9.f ? 9.f : r > 26.f ? 26.f : r;
+        /* Stars and birds, cartoon style: the ones behind his head smaller and darker, drawn first */
+        for (int pass = 0; pass < 2; ++pass)
         {
-            a = (s16)(gChaosState.ticks * 0x1800 + i * 0x5555);
-            sx = (int)x + (int)(Math_SinS(a) * r);
-            sy = (int)y - r / 2 + (int)(Math_CosS(a) * r * 0.3f);
-            Pack_Rect(dl, sx - 3, sy, sx + 4, sy + 1, 0xffe040ff);
-            Pack_Rect(dl, sx, sy - 3, sx + 1, sy + 4, 0xffe040ff);
-            Pack_Rect(dl, sx - 1, sy - 1, sx + 2, sy + 2, 0xffffa0ff);
+            for (int i = 0; i < 5; ++i)
+            {
+                a = (s16)(gChaosState.ticks * 0x1000 + i * 0x3333);
+                size = Math_CosS(a);
+                if ((size > 0.f) != pass)
+                    continue;
+                Art_Badge(dl, ART_STAR, x + Math_SinS(a) * r * 1.3f, y - r * 0.7f + size * r * 0.4f, r * (0.36f + 0.1f * size), pass ? 0xffe040ff : 0xc09020ff);
+            }
         }
     }
 
     if (Pack_Running(CHAOS_CARTOON_LEDGE) && sBody.ledge && Pack_Project(play, &link->actor.focus.pos, &x, &y, &w))
-        Pack_TextBig(dl, (int)x - 7, (int)y - 40, "!", 0xff4040ff, 2);
+        Art_Text(dl, x - Art_TextWidth("!", 36.f) * 0.5f, y - 52, "!", 0xff4030ff, 36.f, ART_TITLE);
 }
 
 /*

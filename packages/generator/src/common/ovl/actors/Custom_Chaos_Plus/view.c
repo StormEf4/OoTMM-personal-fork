@@ -1,9 +1,9 @@
 /*
- * Fork: Chaos Mode's effect pack "Plus" (see plus_local.h): the picture and
+ * Fork: Chaos Mode's "Plus" packs (see plus_local.h): the picture and
  * the camera.
  *
  * The cameras change play->view right before the frame is drawn, after the
- * Basic pack's (BasicScreen_View in Custom_Chaos_Basic/screen.c), and put
+ * BasicScreen pack's (BasicScreen_View in its screen.c), and put
  * the view back right after it is drawn (View_PreDraw, View_PostDraw): the
  * game's camera never knows.
  * Only one camera effect runs at a time (G_CAMERA), and one field of view
@@ -652,51 +652,89 @@ static void View_PostDraw(PlayState* play)
 
 static void View_DrawScanlines(Gfx** dl)
 {
-    for (int y = 0; y < SCREEN_H; y += 3)
-        Pack_Rect(dl, 0, y, SCREEN_W, y + 1, 0x00000060);
-    /* The rounded corners of the glass */
-    for (int i = 0; i < 6; ++i)
+    f32 cut;
+    int y;
+
+    for (y = 0; y < SCREEN_H; y += 3)
+        Art_Fill(dl, 0, y, SCREEN_W, y + 1, 0x00000058);
+    /* A brighter band rolling down, the light on the bulging glass */
+    y = (gChaosState.ticks * 2) % (SCREEN_H + 80) - 40;
+    Art_Gradient(dl, 0, y - 24, SCREEN_W, y, 0xc0e0ff00, 0xc0e0ff18);
+    Art_Gradient(dl, 0, y, SCREEN_W, y + 24, 0xc0e0ff18, 0xc0e0ff00);
+    Art_Glow(dl, 90, 60, 110, 0xffffff1c);
+    Art_Vignette(dl, 0.25f, 0x000000b0);
+    /* The tube's rounded corners */
+    for (int i = 0; i < 18; ++i)
     {
-        Pack_Rect(dl, 0, i * 2, 12 - i * 2, i * 2 + 2, 0x000000ff);
-        Pack_Rect(dl, SCREEN_W - 12 + i * 2, i * 2, SCREEN_W, i * 2 + 2, 0x000000ff);
-        Pack_Rect(dl, 0, SCREEN_H - i * 2 - 2, 12 - i * 2, SCREEN_H - i * 2, 0x000000ff);
-        Pack_Rect(dl, SCREEN_W - 12 + i * 2, SCREEN_H - i * 2 - 2, SCREEN_W, SCREEN_H - i * 2, 0x000000ff);
+        cut = 18.f - sqrtf(324.f - (17.5f - i) * (17.5f - i));
+        for (int side = 0; side < 2; ++side)
+        {
+            y = side ? SCREEN_H - 1 - i : i;
+            Art_Fill(dl, 0, y, cut, y + 1, 0x000000ff);
+            Art_Fill(dl, SCREEN_W - cut, y, SCREEN_W, y + 1, 0x000000ff);
+        }
     }
     if ((gChaosState.ticks % 90) < 3)
-        Pack_Rect(dl, 0, 0, SCREEN_W, SCREEN_H, 0xffffff18);
+        Art_Fill(dl, 0, 0, SCREEN_W, SCREEN_H, 0xffffff18);
 }
 
 static void View_DrawFilm(Gfx** dl)
 {
-    int x;
-    int y;
+    /* A title card's frame: two lines, and an ornament at each corner */
+    static const ArtPiece kFrame[] = {
+        { ART_FILL, -128, -66, 128, -65, { 0xe8e4d8ff } },
+        { ART_FILL, -128, 65, 128, 66, { 0xe8e4d8ff } },
+        { ART_FILL | ART_MIRROR, 127, -66, 128, 66, { 0xe8e4d8ff } },
+        { ART_FILL, -112, -58, 112, -57, { 0xa8a498ff } },
+        { ART_FILL, -112, 57, 112, 58, { 0xa8a498ff } },
+        { ART_FILL | ART_MIRROR, 119, -50, 120, 50, { 0xa8a498ff } },
+        { ART_RING | ART_MIRROR, 114, -52, 7, 2, { 0xe8e4d8ff } },
+        { ART_RING | ART_MIRROR, 114, 52, 7, 2, { 0xe8e4d8ff } },
+        { ART_OVAL | ART_MIRROR, 114, -52, 2, 2, { 0xe8e4d8ff } },
+        { ART_OVAL | ART_MIRROR, 114, 52, 2, 2, { 0xe8e4d8ff } },
+        { ART_OVAL | ART_MIRROR, 14, 32, 12, 1, { 0xc8c4b8ff } },
+        { ART_OVAL | ART_MIRROR, 14, -30, 12, 1, { 0xc8c4b8ff } },
+        { ART_OVAL, 0, 32, 3, 3, { 0xe8e4d8ff } },
+        { ART_OVAL, 0, -30, 3, 3, { 0xe8e4d8ff } },
+    };
+    const char* text;
+    f32 size;
+    f32 x;
+    f32 y;
 
-    /* Flicker, dust and scratches, a dark edge */
-    Pack_Rect(dl, 0, 0, SCREEN_W, SCREEN_H, (u32)(0xffffff00 | (u32)Pack_Rand(28)));
-    for (int i = 0; i < 4; ++i)
+    /* A title card, the picture trembling in the projector's gate */
+    if (sView.cardLeft)
+    {
+        Pack_FullScreen(NULL);
+        text = kCards[sView.cardText];
+        y = SCREEN_H / 2 + Pack_RandF(-0.6f, 0.6f);
+        Art_Gradient(dl, 0, 0, SCREEN_W, SCREEN_H, 0x201e1aff, 0x0c0b0aff);
+        Art_Pieces(dl, kFrame, ARRAY_COUNT(kFrame), SCREEN_W / 2, y, 1.f);
+        size = 24.f;
+        x = Art_TextWidth(text, size);
+        if (x > 200.f)
+            size *= 200.f / x;
+        Art_Text(dl, (SCREEN_W - Art_TextWidth(text, size)) * 0.5f, y - size * 0.5f, text, 0xf4f0e4ff, size, ART_SHADOW);
+    }
+
+    /* Flicker, dust, a hair, scratches, dark edges closing in and out */
+    Art_Fill(dl, 0, 0, SCREEN_W, SCREEN_H, 0xfff4d800 | (u32)Pack_Rand(28));
+    for (int i = 0; i < 7; ++i)
+        Art_Oval(dl, Pack_Rand(SCREEN_W), Pack_Rand(SCREEN_H), Pack_RandF(0.7f, 2.4f), Pack_RandF(0.7f, 1.8f), (i & 1) ? 0x100c08c0 : 0xf8f4e8b0);
+    if (Pack_Rand(4) == 0)
     {
         x = Pack_Rand(SCREEN_W);
         y = Pack_Rand(SCREEN_H);
-        Pack_Rect(dl, x, y, x + 2, y + 2, 0x101010c0);
+        size = Pack_RandF(-8.f, 8.f);
+        Art_Line(dl, x, y, x + 7.f, y + size, 1.f, 0x100c08ff);
+        Art_Line(dl, x + 7.f, y + size, x + 16.f, y + size * 0.4f, 1.f, 0x100c08ff);
     }
-    if (Pack_Rand(3) == 0)
+    for (int i = Pack_Rand(3); i > 0; --i)
     {
         x = Pack_Rand(SCREEN_W);
-        Pack_Rect(dl, x, 0, x + 1, SCREEN_H, 0xf0f0f080);
+        Art_Fill(dl, x, 0, x + 0.75f, SCREEN_H, 0xf4f0e400 | (u32)(0x30 + Pack_Rand(0x60)));
     }
-    Pack_Rect(dl, 0, 0, SCREEN_W, 8, 0x000000a0);
-    Pack_Rect(dl, 0, SCREEN_H - 8, SCREEN_W, SCREEN_H, 0x000000a0);
-    Pack_Rect(dl, 0, 8, 10, SCREEN_H - 8, 0x00000080);
-    Pack_Rect(dl, SCREEN_W - 10, 8, SCREEN_W, SCREEN_H - 8, 0x00000080);
-
-    /* A title card */
-    if (sView.cardLeft)
-    {
-        Pack_Rect(dl, 0, 0, SCREEN_W, SCREEN_H, 0x080808ff);
-        Pack_Box(dl, 40, 60, SCREEN_W - 40, SCREEN_H - 60, 0x00000000, 0xe0e0e0ff);
-        Pack_Box(dl, 44, 64, SCREEN_W - 44, SCREEN_H - 64, 0x00000000, 0xa0a0a0ff);
-        Plus_BigCentered(dl, 108, kCards[sView.cardText], 0xf0f0f0ff, Pack_TextWidth(kCards[sView.cardText]) * 2 > 220 ? 1 : 2);
-    }
+    Art_Vignette(dl, 0.42f + Pack_RandF(-0.02f, 0.02f), 0x080604e0);
 }
 
 static void View_DrawCursor(Gfx** dl, int x, int y)
@@ -720,15 +758,19 @@ static void View_DrawMouse(Gfx** dl)
     x = (int)sView.mouseX;
     y = (int)sView.mouseY;
     if (sView.clickLeft)
-        Pack_Ring(dl, x, y, 4 + (8 - sView.clickLeft) * 2, 2, 0xffffffa0);
+    {
+        Art_Ring(dl, x, y, 4 + (8 - sView.clickLeft) * 2, 2, 0xffffff00 | (u32)(sView.clickLeft * 30));
+        Art_Glow(dl, x, y, 6 + (8 - sView.clickLeft) * 2, 0x60b0ff00 | (u32)(sView.clickLeft * 20));
+    }
     if (sView.menuLeft)
     {
-        Pack_Box(dl, x + 6, y + 6, x + 86, y + 52, 0xf0f0f0f0, 0x404040ff);
-        Pack_Text(dl, x + 10, y + 8, "Open", 0x202020ff);
-        Pack_Rect(dl, x + 7, y + 20, x + 85, y + 33, 0x3060c0ff);
-        Pack_Text(dl, x + 10, y + 21, "Delete", 0xffffffff);
-        Pack_Text(dl, x + 10, y + 34, "Properties", 0x202020ff);
+        Art_Panel(dl, x + 6, y + 6, x + 96, y + 60, 0xffffffff, 0xe4e4ecff, 0x585868ff);
+        Art_Gradient(dl, x + 8, y + 23, x + 94, y + 39, 0x5c98f0ff, 0x2858c0ff);
+        Art_Text(dl, x + 14, y + 8, "Open", 0x202028ff, 13.f, 0);
+        Art_Text(dl, x + 14, y + 24, "Delete", 0xffffffff, 13.f, ART_SHADOW);
+        Art_Text(dl, x + 14, y + 42, "Properties", 0x202028ff, 13.f, 0);
     }
+    Art_Glow(dl, x + 7, y + 10, 13, 0x00000070);
     View_DrawCursor(dl, x, y);
 }
 
@@ -737,9 +779,9 @@ static void View_DrawSplats(Gfx** dl)
     ViewSplat* s;
     u32 color;
     int a;
-    int drip;
-    int ox;
-    int oy;
+    f32 drip;
+    f32 end;
+    f32 x;
     u8 seed;
 
     for (int i = 0; i < MAX_SPLATS; ++i)
@@ -747,21 +789,29 @@ static void View_DrawSplats(Gfx** dl)
         s = &sView.splats[i];
         if (!s->life)
             continue;
-        a = (s->life > 2 * FPS) ? 0xe0 : 0xe0 * s->life / (2 * FPS);
-        color = 0x20102800 | (u32)a;
-        Pack_Circle(dl, s->x, s->y, s->r, color);
+        a = (s->life > 2 * FPS) ? 0xf0 : 0xf0 * s->life / (2 * FPS);
+        color = 0x18101c00 | (u32)a;
+        /* The blot, its lumps, and spatters flung further out */
+        Art_Circle(dl, s->x, s->y, s->r, color);
         seed = s->seed;
-        for (int j = 0; j < 5; ++j)
+        for (int j = 0; j < 9; ++j)
         {
             seed = seed * 37 + 11;
-            ox = (int)(Math_SinS((s16)(seed << 8)) * s->r * 1.2f);
-            oy = (int)(Math_CosS((s16)(seed << 8)) * s->r * 1.2f);
-            Pack_Circle(dl, s->x + ox, s->y + oy, 3 + (seed & 7), color);
+            x = s->r * (j < 5 ? 0.95f : 1.35f + 0.05f * j);
+            Art_Circle(dl, s->x + Math_SinS((s16)(seed << 8)) * x, s->y + Math_CosS((s16)(seed << 8)) * x, j < 5 ? 4 + (seed & 7) : 1.5f + (seed & 1), color);
         }
-        /* Drips, longer as it runs */
-        drip = (SPLAT_LIFE - s->life) / 6;
+        /* Drips, longer as it runs, a round drop at their ends */
+        drip = (SPLAT_LIFE - s->life) / 6.f;
         for (int j = -1; j <= 1; ++j)
-            Pack_Rect(dl, s->x + j * s->r / 2 - 2, s->y, s->x + j * s->r / 2 + 2, s->y + s->r / 2 + drip * (2 + j * j), color);
+        {
+            x = s->x + j * s->r * 0.5f;
+            end = s->y + s->r * 0.6f + drip * (2 + j * j);
+            Art_Fill(dl, x - 1.5f, s->y, x + 1.5f, end, color);
+            Art_Oval(dl, x, end, 2.8f, 4.f, color);
+        }
+        /* Wet: the light on it */
+        Art_Glow(dl, s->x - s->r * 0.3f, s->y - s->r * 0.4f, s->r * 0.5f, 0xc0b0ff00 | (u32)(a / 3));
+        Art_Oval(dl, s->x - s->r * 0.4f, s->y - s->r * 0.5f, s->r * 0.18f, s->r * 0.1f, 0xffffff00 | (u32)(a * 2 / 3));
     }
 }
 
@@ -774,10 +824,14 @@ static void View_DrawDrops(Gfx** dl)
         d = &sView.drops[i];
         if (!d->life)
             continue;
+        /* A running one leaves a wet track. Each is a little lens: dark at its
+         * top, light gathered at its foot, a glint */
         if (d->speed > 0.f)
-            Pack_Rect(dl, (int)d->x - 1, (int)d->y - 16, (int)d->x + 1, (int)d->y, 0xc0d8ff30);
-        Pack_Circle(dl, (int)d->x, (int)d->y, d->r, 0xc8e0ff60);
-        Pack_Rect(dl, (int)d->x - d->r / 2, (int)d->y - d->r / 2, (int)d->x - d->r / 2 + 2, (int)d->y - d->r / 2 + 2, 0xffffffb0);
+            Art_Gradient(dl, d->x - d->r * 0.4f, d->y - 26, d->x + d->r * 0.4f, d->y, 0xd0e4ff00, 0xd0e4ff48);
+        Art_Oval(dl, d->x, d->y, d->r, d->r * 1.15f, 0x30486048);
+        Art_Glow(dl, d->x, d->y + d->r * 0.4f, d->r, 0xe8f4ffc0);
+        Art_Ring(dl, d->x, d->y, d->r, 1, 0xf0f8ff70);
+        Art_Circle(dl, d->x - d->r * 0.35f, d->y - d->r * 0.45f, d->r * 0.2f + 0.5f, 0xffffffe0);
     }
 }
 
@@ -850,6 +904,9 @@ static void View_DrawDealWithIt(PlayState* play, Gfx** dl)
     }
     if (sView.dwiFrames >= DWI_EDIT)
     {
+        /* They gleam once they are on */
+        if (sView.dwiFrames < DWI_EDIT + FPS)
+            Art_Icon(dl, ART_SPARK, x + 5 * px, y - px, 4 + (sView.dwiFrames - DWI_EDIT) % 12, 0xffffffff);
         View_DrawGlasses(dl, (int)x, (int)y, px);
         if (sView.dwiFrames < DWI_EDIT + 2 * FPS)
             Plus_BigCentered(dl, 190, "DEAL WITH IT", 0xffffffff, 2);
@@ -858,7 +915,7 @@ static void View_DrawDealWithIt(PlayState* play, Gfx** dl)
 
     /* The edit */
     t = sView.dwiFrames - DWI_FALL;
-    Pack_Rect(dl, 0, 0, SCREEN_W, SCREEN_H, (kPackColors[(t / 4) & 7] & 0xffffff00) | 0x48);
+    Art_Gradient(dl, 0, 0, SCREEN_W, SCREEN_H, (kPackColors[(t / 4) & 7] & 0xffffff00) | 0x60, (kPackColors[(t / 4 + 3) & 7] & 0xffffff00) | 0x60);
     View_DrawGlasses(dl, (int)x, (int)y, px);
     for (int i = 0; i < MAX_MARKERS; ++i)
     {
@@ -867,28 +924,41 @@ static void View_DrawDealWithIt(PlayState* play, Gfx** dl)
             continue;
         if (m->kind == 0)
         {
-            /* An Illuminati triangle */
-            for (int r = 0; r < 14; ++r)
-                Pack_Rect(dl, m->x - r, m->y - 14 + r * 2, m->x + r + 1, m->y - 12 + r * 2, 0x40c040c0);
-            Pack_Circle(dl, m->x, m->y + 2, 3, 0xffffffff);
+            /* An Illuminati triangle, its eye glowing */
+            Art_Glow(dl, m->x, m->y, 26, 0x60ff6060);
+            Art_Triangle(dl, m->x, m->y - 18, 19, 35, 0x105818ff);
+            Art_Triangle(dl, m->x, m->y - 14, 15, 29, 0x48d058ff);
+            Art_Oval(dl, m->x, m->y + 4, 7, 4, 0xffffffff);
+            Art_Circle(dl, m->x, m->y + 4, 3, 0x103818ff);
         }
         else if (m->kind == 1)
         {
-            /* A chip, orange */
-            for (int r = 0; r < 10; ++r)
-                Pack_Rect(dl, m->x - r, m->y - 10 + r * 2, m->x + r + 1, m->y - 8 + r * 2, 0xff9020ff);
+            /* A corn chip, its cheese in specks */
+            Art_Triangle(dl, m->x, m->y - 13, 14, 25, 0xa04808ff);
+            Art_Triangle(dl, m->x, m->y - 10, 11, 20, 0xff9828ff);
+            Art_Glow(dl, m->x - 2, m->y + 2, 8, 0xffe080a0);
+            for (int k = 0; k < 5; ++k)
+                Art_Circle(dl, m->x - 6 + k * 3, m->y + 7 - (k * 7) % 10, 1.f, 0xc83808ff);
         }
         else
         {
-            /* A hitmarker */
-            for (int k = 3; k < 9; ++k)
+            /* A hitmarker, as it lands */
+            for (int k = 0; k < 4; ++k)
             {
-                Pack_Rect(dl, m->x - k - 1, m->y - k - 1, m->x - k + 1, m->y - k + 1, 0xffffffff);
-                Pack_Rect(dl, m->x + k - 1, m->y - k - 1, m->x + k + 1, m->y - k + 1, 0xffffffff);
-                Pack_Rect(dl, m->x - k - 1, m->y + k - 1, m->x - k + 1, m->y + k + 1, 0xffffffff);
-                Pack_Rect(dl, m->x + k - 1, m->y + k - 1, m->x + k + 1, m->y + k + 1, 0xffffffff);
+                int sx = (k & 1) ? 1 : -1;
+                int sy = (k & 2) ? 1 : -1;
+
+                Art_Line(dl, m->x + sx * 4, m->y + sy * 4, m->x + sx * 11, m->y + sy * 11, 3.f, 0x000000ff);
+                Art_Line(dl, m->x + sx * 4, m->y + sy * 4, m->x + sx * 11, m->y + sy * 11, 1.5f, 0xffffffff);
             }
         }
+    }
+    /* Lens flares sweeping by */
+    for (int k = 0; k < 3; ++k)
+    {
+        x = (t * (7 + k * 3) + k * 120) % (SCREEN_W + 80) - 40;
+        Art_Icon(dl, ART_SPARK, x, 60 + k * 55, 40, kPackColors[(t / 4 + k * 3) & 7]);
+        Art_Glow(dl, x, 60 + k * 55, 18, 0xffffffa0);
     }
     Plus_BigCentered(dl, 30 + (t & 2) * 2, kMlg[sView.dwiText], kPackColors[(t / 2) & 7], (Pack_TextWidth(kMlg[sView.dwiText]) * 3 > 300) ? 2 : 3);
     Plus_BigCentered(dl, 196, "DEAL WITH IT", (t & 4) ? 0xffffffff : 0xffff40ff, 2);

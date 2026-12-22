@@ -1,5 +1,5 @@
 /*
- * Fork: Chaos Mode's effect pack "Basic" (see basic_local.h): its entry
+ * Fork: Chaos Mode's "Basic" packs (see basic_local.h): its entry
  * points, and its gPackCore (the helpers every pack shares are in the
  * module: Custom_Chaos/chaos_lib.h).
  *
@@ -9,15 +9,13 @@
 
 /*
  * The files of this pack, and its number: Custom_Chaos_Basic's own
- * (controls.c, link.c, screen.c), unless Custom_Chaos_BasicWorld includes
- * this file with its own (world.c, combat.c, crowd.c): the first lists'
- * effects are split in packs small enough for MM's heap
+ * (controls.c, link.c), unless another pack of the family includes this file
+ * with its own (see basic_local.h)
  */
 #if !defined(BASIC_PACK)
 # define BASIC_PACK     CHAOS_PACK_BASIC
 # define BASIC_CTL      1
 # define BASIC_LINK     1
-# define BASIC_SCREEN   1
 #endif
 #if !defined(BASIC_CTL)
 # define BASIC_CTL      0
@@ -164,6 +162,7 @@ static void Basic_PreDraw(PlayState* play)
     LINK(BasicLink_PreDraw(play);)
     SCREEN(BasicScreen_PreDraw(play);)
     WORLD(BasicWorld_PreDraw(play);)
+    COMBAT(BasicCombat_PreDraw(play);)
     CROWD(BasicCrowd_PreDraw(play);)
 }
 
@@ -171,6 +170,7 @@ static void Basic_PreDraw(PlayState* play)
 static void Basic_PostDraw(PlayState* play)
 {
     CROWD(BasicCrowd_PostDraw(play);)
+    COMBAT(BasicCombat_PostDraw(play);)
     WORLD(BasicWorld_PostDraw(play);)
     SCREEN(BasicScreen_PostDraw(play);)
     LINK(BasicLink_PostDraw(play);)

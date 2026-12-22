@@ -30,7 +30,7 @@
 #define DROP_HUGE       0x13            /* 200 Rupees, in both games */
 
 #define FAIRY_HEAL_TIMED    2           /* EnElf: heals Link when he touches it, then flies off */
-#define ARWING_ATTACK       1           /* OoT EnClearTag: an Arwing that shoots at Link (MM has none: Custom_Chaos_Dare/crossover.c) */
+#define ARWING_ATTACK       1           /* OoT EnClearTag: an Arwing that shoots at Link (MM has none: Custom_Chaos_DareGear/crossover.c) */
 #define STALCHILD_RISE      0           /* EnSkb: rises from the ground and attacks (both games) */
 #define NIW_PARAMS          0           /* EnAttackNiw has no params */
 
@@ -396,8 +396,6 @@ static void World_UpdateC(PlayState* play)
 static void World_DoubleDamage(void)
 {
     s16 health;
-    s16 hurt;
-    s16 extra;
     s16 floor;
 
     health = gSave.info.playerData.health;
@@ -412,17 +410,11 @@ static void World_DoubleDamage(void)
         return;
     }
 
-    /* The hit again (Double Damage), or a quarter of it more for each of
-     * Wanted's stars, never down to 0: the game decides when Link dies */
-    hurt = gChaosState.health - health;
-    if (ChaosFx_Running(CHAOS_DOUBLE_DAMAGE))
-        extra = hurt;
-    else
-        extra = (hurt * BasicCrowd_WantedStars() + 3) / 4;
-    if (!extra)
+    /* The hit again, never down to 0: the game decides when Link dies */
+    if (!ChaosFx_Running(CHAOS_DOUBLE_DAMAGE))
         return;
     floor = (health < QUARTER_HEART) ? health : QUARTER_HEART;
-    health -= extra;
+    health -= gChaosState.health - health;
     if (health < floor)
         health = floor;
     ChaosFx_SetHealth(health);

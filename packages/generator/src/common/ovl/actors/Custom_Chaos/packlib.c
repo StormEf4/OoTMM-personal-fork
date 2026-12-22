@@ -7,6 +7,7 @@
  */
 #include "chaos_lib.h"
 
+#define HUD_ALPHAS      9
 #define MAX_TRACKED     24              /* Enemies whose health is watched */
 #define MAX_PARTICLES   72
 #define MAX_FLOATS      10
@@ -74,8 +75,9 @@ static struct
 
     /* Drawing */
     Gfx*        dlEnd;
-    u32         lastColor;
-    u8          fillMode;
+    u16         hudAlpha[HUD_ALPHAS];   /* The game's HUD, as it was before Pack_HideHud */
+    u8          hudHidden;
+    u8          fullScreen;             /* Pack_FullScreen */
 }
 sPack;
 
@@ -669,110 +671,182 @@ static u32 Pack_Fade(u32 rgba, int life, int maxLife)
     return (rgba & 0xffffff00) | a;
 }
 
-static void Pack_DrawParticles(PlayState* play, Gfx** dl)
+/*
+ * The particles, in the world: soft textures facing the camera (art.c), and
+ * confetti, little cards turning over as they fall. Drawn after Link (base.c,
+ * Base_LinkDraw), with the scene's camera, depth and fog
+ */
+static const Vtx kPartQuad[4] = {
+    { { { -50, -50, 0 }, 0, { 0, 32 << 5 }, { 255, 255, 255, 255 } } },
+    { { { 50, -50, 0 }, 0, { 32 << 5, 32 << 5 }, { 255, 255, 255, 255 } } },
+    { { { 50, 50, 0 }, 0, { 32 << 5, 0 }, { 255, 255, 255, 255 } } },
+    { { { -50, 50, 0 }, 0, { 0, 0 }, { 255, 255, 255, 255 } } },
+};
+
+/* The texture of each kind (PART_*), 0xff: none (a card of its color) */
+static const u8 kPartTex[] = {
+    0xff, ART_SPARK, ART_SMOKE, ART_NOTE, ART_BUBBLE, ART_FLAME, ART_GLOW,
+};
+
+/* Sparks and flames add their light to what is behind them */
+#define RM_ADD2     (Z_CMP | IM_RD | CVG_DST_FULL | ZMODE_XLU | FORCE_BL | GBL_c2(G_BL_CLR_IN, G_BL_A_IN, G_BL_CLR_MEM, G_BL_1))
+
+int PackLib_WorldBusy(void)
 {
+    for (int i = 0; i < MAX_PARTICLES; ++i)
+    {
+        if (sPack.particles[i].life)
+            return 1;
+    }
+    return 0;
+}
+
+void PackLib_DrawWorld(PlayState* play)
+{
+    GraphicsContext* gfx;
     PackParticle* p;
+    Gfx* dl;
+    f32 t;
+    f32 sx;
+    f32 sy;
+    const u8* tex;
+    u32 kinds;
+    u32 c;
+
+    kinds = 0;
+    for (int i = 0; i < MAX_PARTICLES; ++i)
+    {
+        if (sPack.particles[i].life)
+            kinds |= 1 << sPack.particles[i].kind;
+    }
+    if (!kinds)
+        return;
+    gfx = play->state.gfxCtx;
+    Gfx_SetupDL25_Xlu(gfx);
+    dl = gfx->polyXlu.append;
+    gDPPipeSync(dl++);
+    gSPClearGeometryMode(dl++, G_LIGHTING | G_TEXTURE_GEN | G_TEXTURE_GEN_LINEAR | G_CULL_BOTH);
+    gSPSetGeometryMode(dl++, G_ZBUFFER | G_FOG | G_SHADE);
+    gSPTexture(dl++, 0xffff, 0xffff, 0, G_TX_RENDERTILE, G_ON);
+    gDPSetTextureFilter(dl++, G_TF_BILERP);
+    gDPSetCombineLERP(dl++, 0, 0, 0, PRIMITIVE, TEXEL0, 0, PRIMITIVE, 0, 0, 0, 0, COMBINED, 0, 0, 0, COMBINED);
+
+    /* Kind by kind: one texture load each */
+    for (int kind = 0; kind <= PART_DROP; ++kind)
+    {
+        if (!(kinds & (1 << kind)))
+            continue;
+        tex = NULL;
+        if (kPartTex[kind] != 0xff && (tex = Art_Texture(kPartTex[kind])) == NULL)
+            continue;
+        gDPPipeSync(dl++);
+        if (kind == PART_STAR || kind == PART_FLAME)
+        {
+            gDPSetRenderMode(dl++, G_RM_PASS, RM_ADD2);
+        }
+        else
+        {
+            gDPSetRenderMode(dl++, G_RM_FOG_SHADE_A, G_RM_AA_ZB_XLU_SURF2);
+        }
+        if (tex)
+        {
+            gDPLoadTextureBlock_4b(dl++, tex, G_IM_FMT_I, 32, 32, 0,
+                G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
+            gDPPipeSync(dl++);
+            gDPSetCombineLERP(dl++, 0, 0, 0, PRIMITIVE, TEXEL0, 0, PRIMITIVE, 0, 0, 0, 0, COMBINED, 0, 0, 0, COMBINED);
+        }
+        else
+        {
+            gDPPipeSync(dl++);
+            gDPSetCombineLERP(dl++, 0, 0, 0, PRIMITIVE, 0, 0, 0, PRIMITIVE, 0, 0, 0, COMBINED, 0, 0, 0, COMBINED);
+        }
+        for (int i = 0; i < MAX_PARTICLES; ++i)
+        {
+            p = &sPack.particles[i];
+            if (!p->life || p->kind != kind)
+                continue;
+            t = (f32)p->life / p->maxLife;      /* 1 when new, down to 0 */
+            c = Pack_Fade(p->color, p->life, p->maxLife);
+            Matrix_Translate(p->pos.x, p->pos.y, p->pos.z, MTXMODE_NEW);
+            sx = sy = 0.1f;
+            switch (kind)
+            {
+            case PART_CONFETTI:
+                /* Turning over as it flutters down */
+                Matrix_RotateZYX(p->phase << 8, p->phase << 7, (p->phase << 6) + i * 0x900, MTXMODE_APPLY);
+                sx = 0.07f;
+                sy = 0.045f;
+                /* Its back a little darker */
+                if ((p->phase & 0x80))
+                    c = Art_Shade(c, -0.3f);
+                break;
+            case PART_STAR:
+                Matrix_ReplaceRotation(&play->billboardMtxF);
+                Matrix_RotateZF(p->phase * 0.05f, MTXMODE_APPLY);
+                sx = sy = 0.22f * (0.4f + 0.6f * t);
+                break;
+            case PART_SMOKE:
+                Matrix_ReplaceRotation(&play->billboardMtxF);
+                Matrix_RotateZF(i * 1.3f + p->phase * 0.01f, MTXMODE_APPLY);
+                sx = sy = 0.32f + 0.45f * (1.f - t);
+                break;
+            case PART_NOTE:
+                Matrix_ReplaceRotation(&play->billboardMtxF);
+                Matrix_RotateZF(Math_SinS(p->phase << 8) * 0.3f, MTXMODE_APPLY);
+                sx = sy = 0.2f;
+                break;
+            case PART_BUBBLE:
+                Matrix_ReplaceRotation(&play->billboardMtxF);
+                sx = sy = 0.24f;
+                break;
+            case PART_FLAME:
+                Matrix_ReplaceRotation(&play->billboardMtxF);
+                sx = 0.22f * (0.5f + 0.5f * t) * ((p->phase & 0x20) ? 1.08f : 0.94f);
+                sy = sx * 1.25f;
+                break;
+            case PART_DROP:
+                /* A streak along its fall */
+                Matrix_ReplaceRotation(&play->billboardMtxF);
+                sx = 0.035f;
+                sy = 0.2f;
+                break;
+            }
+            Matrix_Scale(sx, sy, sx, MTXMODE_APPLY);
+            gSPMatrix(dl++, Matrix_Finalize(gfx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+            gDPSetPrimColor(dl++, 0, 0, c >> 24, (c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff);
+            gSPVertex(dl++, kPartQuad, 4, 0);
+            gSP2Triangles(dl++, 0, 1, 2, 0, 0, 2, 3, 0);
+        }
+    }
+    gfx->polyXlu.append = dl;
+}
+
+/* Numbers and words that fly up, on the screen */
+static void Pack_DrawFloats(PlayState* play, Gfx** dl)
+{
     PackFloat* f;
     f32 x;
     f32 y;
     f32 w;
-    int s;
-    int sx;
-    int sy;
-
-    for (int i = 0; i < MAX_PARTICLES; ++i)
-    {
-        p = &sPack.particles[i];
-        if (!p->life || !Pack_Project(play, &p->pos, &x, &y, &w))
-            continue;
-        sx = (int)x;
-        sy = (int)y;
-        s = (int)(300.f / w);
-        switch (p->kind)
-        {
-        case PART_CONFETTI:
-            /* A little card turning over */
-            if (s < 1)
-                s = 1;
-            if (s > 4)
-                s = 4;
-            Pack_Rect(dl, sx, sy, sx + s + ((p->phase & 0x40) ? s : 0), sy + s + ((p->phase & 0x40) ? 0 : s), Pack_Fade(p->color, p->life, p->maxLife));
-            break;
-        case PART_STAR:
-            if (s < 1)
-                s = 1;
-            if (s > 3)
-                s = 3;
-            Pack_Rect(dl, sx - s * 2, sy - s / 2, sx + s * 2 + 1, sy + s / 2 + 1, Pack_Fade(p->color, p->life, p->maxLife));
-            Pack_Rect(dl, sx - s / 2, sy - s * 2, sx + s / 2 + 1, sy + s * 2 + 1, Pack_Fade(p->color, p->life, p->maxLife));
-            break;
-        case PART_SMOKE:
-            s = (int)(900.f / w * (2.f - (f32)p->life / p->maxLife));
-            if (s < 2)
-                s = 2;
-            if (s > 24)
-                s = 24;
-            Pack_Circle(dl, sx, sy, s, Pack_Fade(p->color, p->life, p->maxLife));
-            break;
-        case PART_NOTE:
-            /* A note: its head and stem */
-            if (s < 2)
-                s = 2;
-            if (s > 4)
-                s = 4;
-            Pack_Circle(dl, sx, sy, s, Pack_Fade(p->color, p->life, p->maxLife));
-            Pack_Rect(dl, sx + s - 1, sy - s * 4, sx + s + 1, sy, Pack_Fade(p->color, p->life, p->maxLife));
-            Pack_Rect(dl, sx + s - 1, sy - s * 4, sx + s * 3, sy - s * 3, Pack_Fade(p->color, p->life, p->maxLife));
-            break;
-        case PART_BUBBLE:
-            /* A soap bubble: its rim and a shine */
-            s = (int)(1200.f / w);
-            if (s < 2)
-                s = 2;
-            if (s > 20)
-                s = 20;
-            Pack_Ring(dl, sx, sy, s, 1, Pack_Fade(p->color, p->life, p->maxLife));
-            Pack_Rect(dl, sx - s / 2, sy - s / 2, sx - s / 2 + 2, sy - s / 2 + 2, Pack_Fade(0xffffffe0, p->life, p->maxLife));
-            break;
-        case PART_FLAME:
-            /* Its color, a yellow heart, flickering */
-            s = (int)(1100.f / w * (0.6f + 0.4f * p->life / p->maxLife));
-            if (s < 2)
-                s = 2;
-            if (s > 18)
-                s = 18;
-            s += (p->phase & 0x20) ? 1 : 0;
-            Pack_Circle(dl, sx, sy - s / 2, s, Pack_Fade(p->color, p->life, p->maxLife));
-            Pack_Circle(dl, sx, sy - s / 4, s / 2, Pack_Fade(0xfff080e0, p->life, p->maxLife));
-            break;
-        case PART_DROP:
-            /* A streak along its fall */
-            s = (int)(600.f / w);
-            if (s < 1)
-                s = 1;
-            if (s > 3)
-                s = 3;
-            Pack_Rect(dl, sx, sy - s * 5, sx + s, sy + 1, Pack_Fade(p->color, p->life, p->maxLife));
-            break;
-        }
-    }
+    f32 size;
+    f32 pop;
 
     for (int i = 0; i < MAX_FLOATS; ++i)
     {
         f = &sPack.floats[i];
         if (!f->life || !Pack_Project(play, &f->pos, &x, &y, &w))
             continue;
-        if (f->big)
-            Pack_TextBig(dl, (int)x - Pack_TextWidth(f->text), (int)y - 12, f->text, Pack_Fade(f->color, f->life, 30), 2);
-        else
-            Pack_TextCentered(dl, (int)x, (int)y - 6, f->text, Pack_Fade(f->color, f->life, 30));
+        /* Popping in a little bigger, then settling */
+        pop = f->life > 26 ? 1.f + (f->life - 26) * 0.12f : 1.f;
+        size = (f->big ? 24.f : 14.f) * pop;
+        Art_Text(dl, x - Art_TextWidth(f->text, size) * 0.5f, y - size, f->text, Pack_Fade(f->color, f->life, 30), size, ART_TITLE);
     }
 }
 
 /*
- * Drawing on the screen. Everything here goes into the opaque display list's
- * buffer (as the Chaos module's list does): each command first checks there
- * is room left in it
+ * Drawing on the screen: everything goes into the opaque display list's
+ * buffer (as the Chaos module's list does), each piece only if there is room
+ * left in it. The look itself is art.c's
  */
 int Pack_Project(PlayState* play, const Vec3f* p, f32* x, f32* y, f32* w)
 {
@@ -796,160 +870,119 @@ int Pack_Room(Gfx** dl, int commands)
 
 void Pack_Color(Gfx** dl, u32 rgba)
 {
-    if (sPack.fillMode && rgba == sPack.lastColor)
-        return;
     gDPPipeSync((*dl)++);
-    if (!sPack.fillMode)
-    {
-        gDPSetCombineMode((*dl)++, G_CC_PRIMITIVE, G_CC_PRIMITIVE);
-        sPack.fillMode = 1;
-    }
+    gDPSetCombineMode((*dl)++, G_CC_PRIMITIVE, G_CC_PRIMITIVE);
     gDPSetPrimColor((*dl)++, 0, 0, rgba >> 24, (rgba >> 16) & 0xff, (rgba >> 8) & 0xff, rgba & 0xff);
-    sPack.lastColor = rgba;
+    Art_Begin();
 }
 
 void Pack_Rect(Gfx** dl, int x0, int y0, int x1, int y1, u32 rgba)
 {
-    if (x0 < 0)
-        x0 = 0;
-    if (y0 < 0)
-        y0 = 0;
-    if (x1 > SCREEN_W)
-        x1 = SCREEN_W;
-    if (y1 > SCREEN_H)
-        y1 = SCREEN_H;
-    if (x1 <= x0 || y1 <= y0 || !(rgba & 0xff) || !Pack_Room(dl, 4))
-        return;
-    Pack_Color(dl, rgba);
-    gDPFillRectangle((*dl)++, x0, y0, x1, y1);
+    Art_Fill(dl, x0, y0, x1, y1, rgba);
 }
 
-/* Filled, in bands two pixels high */
 void Pack_Circle(Gfx** dl, int cx, int cy, int r, u32 rgba)
 {
-    int half;
-
-    if (r < 1)
-        r = 1;
-    for (int dy = -r; dy < r; dy += 2)
-    {
-        half = (int)sqrtf((f32)(r * r - (dy + 1) * (dy + 1)));
-        Pack_Rect(dl, cx - half, cy + dy, cx + half + 1, cy + dy + 2, rgba);
-    }
+    Art_Circle(dl, cx, cy, r < 1 ? 1 : r, rgba);
 }
 
 void Pack_Ring(Gfx** dl, int cx, int cy, int r, int thick, u32 rgba)
 {
-    int outer;
-    int inner;
-    int ri;
-
-    ri = r - thick;
-    for (int dy = -r; dy < r; dy += 2)
-    {
-        outer = (int)sqrtf((f32)(r * r - (dy + 1) * (dy + 1)));
-        if (ri > 0 && (dy + 1) * (dy + 1) < ri * ri)
-        {
-            inner = (int)sqrtf((f32)(ri * ri - (dy + 1) * (dy + 1)));
-            Pack_Rect(dl, cx - outer, cy + dy, cx - inner, cy + dy + 2, rgba);
-            Pack_Rect(dl, cx + inner, cy + dy, cx + outer + 1, cy + dy + 2, rgba);
-        }
-        else
-            Pack_Rect(dl, cx - outer, cy + dy, cx + outer + 1, cy + dy + 2, rgba);
-    }
+    Art_Ring(dl, cx, cy, r, thick, rgba);
 }
 
+/* A panel: rounded, shaded from a lighter top to a deeper bottom, its rim */
 void Pack_Box(Gfx** dl, int x0, int y0, int x1, int y1, u32 fill, u32 border)
 {
-    Pack_Rect(dl, x0, y0, x1, y1, fill);
-    if (border & 0xff)
-    {
-        Pack_Rect(dl, x0, y0, x1, y0 + 1, border);
-        Pack_Rect(dl, x0, y1 - 1, x1, y1, border);
-        Pack_Rect(dl, x0, y0, x0 + 1, y1, border);
-        Pack_Rect(dl, x1 - 1, y0, x1, y1, border);
-    }
+    Art_Panel(dl, x0, y0, x1, y1, Art_Shade(fill, 0.18f), Art_Shade(fill, -0.3f), border);
 }
 
 int Pack_TextWidth(const char* str)
 {
-    return (int)strlen(str) * 7;
-}
-
-/* The custom font (src/common/font.c): 8x12 characters from ' ' to '~' */
-static const Gfx kPackLoadChar[] = {
-    gsDPLoadTextureTile_4b(
-        0x09000000,
-        G_IM_FMT_IA,
-        8, 12,
-        0, 0,
-        7, 11,
-        0,
-        G_TX_WRAP, G_TX_WRAP,
-        G_TX_NOMASK, G_TX_NOMASK,
-        G_TX_NOLOD, G_TX_NOLOD
-    ),
-    gsDPTileSync(),
-    gsSPEndDisplayList(),
-};
-
-static void Pack_TextSetup(Gfx** dl, u32 rgba)
-{
-    FontCustom_Setup(dl);
-    gDPSetTextureFilter((*dl)++, G_TF_POINT);
-    gDPSetPrimColor((*dl)++, 0, 0, rgba >> 24, (rgba >> 16) & 0xff, (rgba >> 8) & 0xff, rgba & 0xff);
-    sPack.fillMode = 0;
+    return (int)(Art_TextWidth(str, TEXT_SIZE) + 0.5f);
 }
 
 void Pack_Text(Gfx** dl, int x, int y, const char* str, u32 rgba)
 {
-    if (!(rgba & 0xff) || !Pack_Room(dl, (int)strlen(str) * 4 + 8))
-        return;
-    Pack_TextSetup(dl, rgba);
-    FontCustom_DrawStr(dl, x, y, str);
+    Art_Text(dl, x, y, str, rgba, TEXT_SIZE, ART_SHADOW);
 }
 
 void Pack_TextCentered(Gfx** dl, int cx, int y, const char* str, u32 rgba)
 {
-    Pack_Text(dl, cx - Pack_TextWidth(str) / 2, y, str, rgba);
+    Art_Text(dl, cx - Art_TextWidth(str, TEXT_SIZE) * 0.5f, y, str, rgba, TEXT_SIZE, ART_SHADOW);
 }
 
-/* Bigger letters, with a black outline */
+/* Bigger letters (scale 1 to 3): a dark rim, and a shine */
 void Pack_TextBig(Gfx** dl, int x, int y, const char* str, u32 rgba, int scale)
 {
-    int step;
-    int cx;
-    char c;
+    Art_Text(dl, x, y, str, rgba, TEXT_SIZE * scale, ART_TITLE);
+}
 
-    if (!(rgba & 0xff) || !Pack_Room(dl, (int)strlen(str) * 20 + 8))
-        return;
-    step = 7 * scale;
-    for (int pass = 0; pass < 2; ++pass)
+/*
+ * No HUD of the game's in this frame (from an effect's preDraw). Its alphas
+ * are put back after the drawing: the game only raises them when its HUD
+ * changes, so set to 0 for good it would stay hidden after the effect
+ */
+static u16* Pack_HudAlpha(PlayState* play, int i)
+{
+    InterfaceContext* ifc;
+
+    ifc = &play->interfaceCtx;
+    switch (i)
     {
-        Pack_TextSetup(dl, pass ? rgba : (rgba & 0xff));
-        for (int i = 0; (c = str[i]) != 0; ++i)
-        {
-            if (c <= ' ' || c > '~')
-                continue;
-            cx = x + i * step;
-            gSPSegment((*dl)++, 0x09, (char*)g.customKeep + CUSTOM_KEEP_FONT + ((c - ' ') * 0x30));
-            gSPDisplayList((*dl)++, kPackLoadChar);
-            for (int o = 0; o < (pass ? 1 : 4); ++o)
-            {
-                int ox = pass ? 0 : ((o & 1) ? 1 : -1);
-                int oy = pass ? 0 : ((o & 2) ? 1 : -1);
-                gSPTextureRectangle((*dl)++,
-                    (cx + ox) * 4, (y + oy) * 4,
-                    (cx + ox + 8 * scale) * 4, (y + oy + 12 * scale) * 4,
-                    0, 0, 0, (1 << 10) / scale, (1 << 10) / scale);
-            }
-        }
+    case 0: return (u16*)&ifc->aAlpha;
+    case 1: return (u16*)&ifc->bAlpha;
+    case 2: return (u16*)&ifc->cLeftAlpha;
+    case 3: return (u16*)&ifc->cDownAlpha;
+    case 4: return (u16*)&ifc->cRightAlpha;
+    case 5: return (u16*)&ifc->healthAlpha;
+    case 6: return (u16*)&ifc->magicAlpha;
+    case 7: return (u16*)&ifc->minimapAlpha;
+    default: return (u16*)&ifc->startAlpha;
     }
+}
+
+void Pack_HideHud(PlayState* play)
+{
+    u16* alpha;
+
+    for (int i = 0; i < HUD_ALPHAS; ++i)
+    {
+        alpha = Pack_HudAlpha(play, i);
+        if (!sPack.hudHidden)
+            sPack.hudAlpha[i] = *alpha;
+        *alpha = 0;
+    }
+    sPack.hudHidden = 1;
+    gChaosInfo.hudHidden = 1;
+}
+
+void Pack_FullScreen(PlayState* play)
+{
+    if (play)
+        Pack_HideHud(play);
+    sPack.fullScreen = 1;
+    gChaosInfo.hudHidden = 1;
 }
 
 /*
  * Called by the Chaos module (chaos.c)
  */
+int PackLib_FullScreen(void)
+{
+    return sPack.fullScreen;
+}
+
+void PackLib_ShowHud(PlayState* play)
+{
+    sPack.fullScreen = 0;
+    if (!sPack.hudHidden)
+        return;
+    for (int i = 0; i < HUD_ALPHAS; ++i)
+        *Pack_HudAlpha(play, i) = sPack.hudAlpha[i];
+    sPack.hudHidden = 0;
+}
+
 int Pack_Rolling(Player* link)
 {
     return Pack_IsRoll(link->skelAnime.animation);
@@ -986,14 +1019,14 @@ void PackLib_NewScene(void)
 void PackLib_HudSetup(PlayState* play, Gfx** dl)
 {
     sPack.dlEnd = play->state.gfxCtx->polyOpa.end;
-    sPack.fillMode = 0;
+    Art_Begin();
     Draw_Init2D(dl);
 }
 
 void PackLib_HudBegin(PlayState* play, Gfx** dl)
 {
     PackLib_HudSetup(play, dl);
-    Pack_DrawParticles(play, dl);
+    Pack_DrawFloats(play, dl);
 }
 
 void PackLib_HudEnd(Gfx** dl)
@@ -1059,4 +1092,30 @@ const ChaosPackLib kChaosPackLib = {
     K3_Tint,
     K3_TintEnd,
     Pack_Push,
+    Art_Shade,
+    Art_Fill,
+    Art_Gradient,
+    Art_Circle,
+    Art_Ring,
+    Art_Glow,
+    Art_Icon,
+    Art_Panel,
+    Art_Bar,
+    Art_Picture,
+    Art_Text,
+    Art_TextWidth,
+    Art_Texture,
+    Art_Vignette,
+    Art_Badge,
+    Art_Oval,
+    Art_Spot,
+    Art_Pieces,
+    Art_Line,
+    Art_Triangle,
+    Pack_HideHud,
+    Art_Center,
+    Art_Bubble,
+    Art_Banner,
+    K3_Bomb,
+    Pack_FullScreen,
 };

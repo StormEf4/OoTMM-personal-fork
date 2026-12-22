@@ -1,5 +1,5 @@
 /*
- * Fork: Chaos Mode's effect pack "Brawl" (see brawl_local.h): the enemies.
+ * Fork: Chaos Mode's "Brawl" packs (see brawl_local.h): the enemies.
  * Enemy Shields, Twins, Hungry Enemies, Sore Losers, Hecklers, Bounty Target,
  * Pack Tactics, Grudge Holder, Healers, Adaptive Enemies, Revenge, Hit and
  * Run, Front Armor and Elemental Enemies.
@@ -825,7 +825,7 @@ static void Foes_DrawHecklers(PlayState* play, Gfx** dl)
 
     if (sFoes.heckleLeft && Brawl_ActorOk(play, sFoes.heckler, sFoes.hecklerCat)
         && Foes_Screen(play, &sFoes.heckler->focus.pos, 25.f, &x, &y, &w))
-        Brawl_Bubble(dl, (int)x, (int)y, kHeckles[sFoes.heckleLine], 0xffffffe8, 0x000000ff);
+        Art_Bubble(dl, x, y, kHeckles[sFoes.heckleLine], 0xffffffe8, 0x000000ff);
 }
 
 /*
@@ -879,15 +879,29 @@ static void Foes_Bounty(PlayState* play, Player* link)
 
 static void Foes_DrawBounty(PlayState* play, Gfx** dl)
 {
+    /* A wanted poster: worn paper with its nail, a skull, the reward */
+    static const ArtPiece kPoster[] = {
+        { ART_PANEL, -25, -58, 25, 0, { 0xf4e2b0ff, 0xcfae70ff, 0x6a4818ff } },
+        { ART_SOFT + ART_GLOW, -16, -8, 14, 9, { 0x80501860 } },
+        { ART_SOFT + ART_GLOW, 18, -44, 11, 14, { 0x80501850 } },
+        { ART_FILL, -21, -44, 21, -43, { 0x6a4818c0 } },
+        { ART_FILL, -21, -17, 21, -16, { 0x6a4818c0 } },
+        { ART_OVAL, 0, -56, 3, 3, { 0x404048ff } },
+        { ART_OVAL, -1, -57, 1, 1, { 0xf0f0f0ff } },
+    };
     f32 x;
     f32 y;
     f32 w;
 
     if (!sFoes.bounty || !Brawl_EnemyOk(play, sFoes.bounty) || !Foes_Screen(play, &sFoes.bounty->focus.pos, 40.f, &x, &y, &w))
         return;
-    Pack_Box(dl, (int)x - 26, (int)y - 34, (int)x + 26, (int)y, 0xe8d8a8f0, 0x604020ff);
-    Pack_TextCentered(dl, (int)x, (int)y - 31, "WANTED", 0xa01010ff);
-    Pack_TextCentered(dl, (int)x, (int)y - 16, "100 R", 0x302010ff);
+    if (y < 62.f)
+        y = 62.f;
+    Art_Pieces(dl, kPoster, ARRAY_COUNT(kPoster), x, y, 1.f);
+    Art_Text(dl, x - Art_TextWidth("WANTED", 12.f) * 0.5f, y - 56, "WANTED", 0x8c1010ff, 12.f, 0);
+    Art_Badge(dl, ART_SKULL, x, y - 30, 11, 0xfff4e0ff);
+    Art_Badge(dl, ART_RUPEE, x - 14, y - 8, 6, 0xc060f0ff);
+    Art_Text(dl, x - 6, y - 15, "100", 0x382008ff, 13.f, 0);
 }
 
 /*
@@ -992,9 +1006,9 @@ static void Foes_DrawTactics(PlayState* play, Gfx** dl)
         if (!Foes_Screen(play, &sFoes.ready[i]->focus.pos, 25.f, &x, &y, &w))
             continue;
         if (sFoes.tactics == TACTICS_RUSH)
-            Brawl_Bubble(dl, (int)x, (int)y, "CHARGE!", 0xff4040e8, 0xffffffff);
+            Art_Bubble(dl, x, y, "CHARGE!", 0xff4040e8, 0xffffffff);
         else
-            Brawl_Bubble(dl, (int)x, (int)y, "Ready!", 0xffffffe8, 0x000000ff);
+            Art_Bubble(dl, x, y, "Ready!", 0xffffffe8, 0x000000ff);
     }
 }
 
@@ -1067,13 +1081,33 @@ static void Foes_Grudge(PlayState* play, Player* link)
 
 static void Foes_DrawGrudge(PlayState* play, Gfx** dl)
 {
+    /* A furious face, steam coming off it */
+    static const ArtPiece kAngry[] = {
+        { ART_SOFT + ART_GLOW, 0, 0, 30, 30, { 0xff200080 } },
+        { ART_OVAL, 0, 0, 13, 13, { 0x701008ff } },
+        { ART_OVAL, 0, 0, 12, 12, { 0xe83820ff } },
+        { ART_SOFT + ART_GLOW, -3, -6, 9, 6, { 0xffb08090 } },
+        { ART_OVAL | ART_MIRROR, 5, -1, 3, 3, { 0xffffffff } },
+        { ART_OVAL | ART_MIRROR, 4, 0, 1, 2, { 0x201010ff } },
+        { ART_OVAL, 0, 8, 6, 3, { 0x501008ff } },
+        { ART_FILL, -5, 6, 5, 8, { 0xffffffff } },
+    };
     f32 x;
     f32 y;
     f32 w;
+    f32 puff;
 
     if (!sFoes.grudge || !Brawl_EnemyOk(play, sFoes.grudge) || !Foes_Screen(play, &sFoes.grudge->focus.pos, 30.f, &x, &y, &w))
         return;
-    Pack_TextCentered(dl, (int)x, (int)y - 12, (gChaosState.ticks & 8) ? ">:(" : ">:[", 0xff3030ff);
+    y -= 14.f;
+    x += (gChaosState.ticks & 1) ? 0.7f : -0.7f;
+    puff = (gChaosState.ticks % 14) / 14.f;
+    for (int i = -1; i <= 1; i += 2)
+        Art_Icon(dl, ART_SMOKE, x + i * (13.f + puff * 10.f), y - 6.f - puff * 8.f, 5.f + puff * 6.f, 0xffffff00 | (u32)(220 * (1.f - puff)));
+    Art_Pieces(dl, kAngry, ARRAY_COUNT(kAngry), x, y, 1.f);
+    /* Its brows, slanting in */
+    for (int i = -1; i <= 1; i += 2)
+        Art_Line(dl, x + i * 9, y - 7, x + i * 2, y - 3, 2.5f, 0x400804ff);
 }
 
 /*
@@ -1148,17 +1182,31 @@ static void Foes_Healers(PlayState* play, Player* link)
 
 static void Foes_DrawHealer(PlayState* play, Gfx** dl)
 {
+    static const ArtPiece kCross[] = {
+        { ART_SOFT + ART_GLOW, 0, 0, 26, 26, { 0x40ff6090 } },
+        { ART_FILL, -4, -11, 4, 11, { 0x084818ff } },
+        { ART_FILL, -11, -4, 11, 4, { 0x084818ff } },
+        { ART_FILL, -3, -10, 3, 10, { 0x30d850ff } },
+        { ART_FILL, -10, -3, 10, 3, { 0x30d850ff } },
+        { ART_FILL, -3, -10, 0, 0, { 0xa0ffb0ff } },
+        { ART_FILL, -10, -3, 0, 0, { 0xa0ffb0ff } },
+    };
     f32 x;
     f32 y;
     f32 w;
-    int s;
+    f32 t;
+    f32 r;
 
     if (!sFoes.healer || !Brawl_EnemyOk(play, sFoes.healer) || !Foes_Screen(play, &sFoes.healer->focus.pos, 30.f, &x, &y, &w))
         return;
-    s = ((gChaosState.ticks >> 2) & 1) ? 6 : 5;
-    Pack_Rect(dl, (int)x - s, (int)y - 2, (int)x + s, (int)y + 2, 0x40ff40ff);
-    Pack_Rect(dl, (int)x - 2, (int)y - s, (int)x + 2, (int)y + s, 0x40ff40ff);
-    Pack_Ring(dl, (int)x, (int)y + 20, Brawl_Pixels(30.f, w), 1, 0x40ff4080);
+    /* Waves of light going out from it */
+    r = 30.f * 208.f / (w < 1.f ? 1.f : w);
+    for (int i = 0; i < 2; ++i)
+    {
+        t = ((gChaosState.ticks + i * 15) % 30) / 30.f;
+        Art_Ring(dl, x, y + 20, 4.f + r * 1.3f * t, 2.f, 0x60ff8000 | (u32)(200 * (1.f - t)));
+    }
+    Art_Pieces(dl, kCross, ARRAY_COUNT(kCross), x, y - 8, 0.85f + 0.1f * Math_SinS((s16)(gChaosState.ticks * 0xc00)));
 }
 
 /*
@@ -1269,7 +1317,7 @@ static void Foes_DrawRevenge(PlayState* play, Gfx** dl)
         if (!f->actor || !f->bubble || !Brawl_EnemyOk(play, f->actor))
             continue;
         if (Foes_Screen(play, &f->actor->focus.pos, 30.f, &x, &y, &w))
-            Brawl_Bubble(dl, (int)x, (int)y, "You killed my brother!", 0xffe0e0f0, 0xa00000ff);
+            Art_Bubble(dl, x, y, "You killed my brother!", 0xffe0e0f0, 0xa00000ff);
     }
 }
 

@@ -1,5 +1,5 @@
 /*
- * Fork: Chaos Mode's effect pack "Dare" (see dare_local.h): the two effects
+ * Fork: Chaos Mode's "Dare" packs (see dare_local.h): the two effects
  * of the Chaos module that one game has nothing of its own for
  * (Custom_Chaos/chaos.c, PACK_BORROWED).
  *

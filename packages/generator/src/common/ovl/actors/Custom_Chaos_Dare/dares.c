@@ -1,5 +1,5 @@
 /*
- * Fork: Chaos Mode's effect pack "Dare" (see dare_local.h): the dares and
+ * Fork: Chaos Mode's "Dare" packs (see dare_local.h): the dares and
  * punishments. Hot Potato, Electric Walls, Don't Stop Moving, Bloodlust,
  * Glass Cannon, Sniper Dot, Get Out, No Healing, Hold It, Cursed Trail, Mine
  * Field, Forbidden Button, Medusa and Stalker.
@@ -50,7 +50,7 @@ DareMine;
 
 /* Hold It's buttons */
 static const u16 kHoldButtons[3] = { L_TRIG, R_TRIG, Z_TRIG };
-static const char* const kHoldNames[3] = { "L", "R", "Z" };
+static const char* const kHoldNames[3] = { ART_L, ART_R, ART_Z };
 
 /* Forbidden Button's choices */
 static const u16 kForbidden[7] = { A_BUTTON, B_BUTTON, Z_TRIG, R_TRIG, L_CBUTTONS, D_CBUTTONS, R_CBUTTONS };
@@ -172,35 +172,40 @@ static void Dares_Potato(PlayState* play, Player* link)
     sDares.potatoAgain = POTATO_AGAIN;
 }
 
-static void Dares_DrawPotato(PlayState* play, Gfx** dl)
+static int Dares_PotatoFrame(PlayState* play, MtxF* f, Vec3f* pos)
 {
     Player* link;
+    int panic;
+
+    link = GET_PLAYER(play);
+    if (!link || sDares.potatoAgain)
+        return 0;
+    *pos = sDares.potatoOn ? sDares.potatoOn->focus.pos : link->actor.focus.pos;
+    pos->y += 32.f + 2.f * Math_SinS((s16)(gChaosState.ticks * 0x600));
+    /* It swells, faster when it's about to blow */
+    panic = sDares.potatoFuse <= 3 * FPS;
+    K3_Frame(f, pos, 0, (s16)(gChaosState.ticks * 0x180), 0, 1.f + (panic ? 0.16f : 0.06f) * Math_SinS((s16)(gChaosState.ticks * (panic ? 0x3000 : 0x1000))));
+    return 1;
+}
+
+/* The bomb is in the world (Dares_DrawWorld); its countdown on it */
+static void Dares_DrawPotato(PlayState* play, Gfx** dl)
+{
+    MtxF frame;
     Vec3f pos;
     char buf[4];
     f32 x;
     f32 y;
     f32 w;
-    int r;
+    f32 size;
 
-    link = GET_PLAYER(play);
-    if (!link || sDares.potatoAgain)
+    if (!Dares_PotatoFrame(play, &frame, &pos) || !Pack_Project(play, &pos, &x, &y, &w))
         return;
-    pos = sDares.potatoOn ? sDares.potatoOn->focus.pos : link->actor.focus.pos;
-    pos.y += 30.f;
-    if (!Pack_Project(play, &pos, &x, &y, &w))
-        return;
-    r = Dare_Pixels(10.f, w);
-    if (r < 4)
-        r = 4;
-    if (r > 16)
-        r = 16;
-    Pack_Circle(dl, (int)x, (int)y, r, 0x202848ff);
-    Pack_Rect(dl, (int)x - 1, (int)y - r - 5, (int)x + 1, (int)y - r, 0xc0a080ff);
-    if (gChaosState.ticks & 2)
-        Pack_Circle(dl, (int)x, (int)y - r - 6, 2, 0xffa020ff);
+    size = 208.f * 16.f / w;
+    size = size < 13.f ? 13.f : size > 36.f ? 36.f : size;
     buf[0] = '0' + (sDares.potatoFuse + FPS - 1) / FPS % 10;
     buf[1] = 0;
-    Pack_TextCentered(dl, (int)x, (int)y - 6, buf, sDares.potatoFuse <= 3 * FPS ? 0xff4040ff : 0xffffffff);
+    Art_Text(dl, x - Art_TextWidth(buf, size) * 0.5f, y - size * 0.5f, buf, sDares.potatoFuse <= 3 * FPS ? 0xffe040ff : 0xffffffff, size, ART_TITLE);
 }
 
 /*
@@ -330,40 +335,31 @@ static void Dares_Sniper(PlayState* play, Player* link)
     sDares.dotSet = 0;
 }
 
+/* The laser and its dot are in the world (Dares_DrawWorld); the scope's cross closes in on it as he aims */
 static void Dares_DrawSniper(PlayState* play, Gfx** dl)
 {
-    Vec3f top;
     f32 x;
     f32 y;
     f32 w;
-    f32 tx;
-    f32 ty;
-    f32 tw;
-    f32 t;
-    int r;
+    f32 r;
+    f32 in;
+    u32 color;
 
-    if (!sDares.dotSet || !Pack_Project(play, &sDares.dot, &x, &y, &w))
+    if (!sDares.dotSet || !sDares.lock || !Pack_Project(play, &sDares.dot, &x, &y, &w))
         return;
-    /* The beam, from high up */
-    top = sDares.dot;
-    top.x += 300.f;
-    top.y += 900.f;
-    top.z += 200.f;
-    if (Pack_Project(play, &top, &tx, &ty, &tw))
+    in = (f32)sDares.lock / SNIPER_LOCK;
+    r = 34.f - 22.f * in;
+    color = 0xff302000 | (int)(110 + 145 * in);
+    Art_Ring(dl, x, y, r, 1.5f, color);
+    Art_Ring(dl, x, y, r + 5.f, 1.f, (color & 0xffffff00) | 0x60);
+    for (int i = -1; i <= 1; i += 2)
     {
-        for (int i = 1; i < 12; ++i)
-        {
-            t = i / 12.f;
-            Pack_Rect(dl, (int)(x + (tx - x) * t), (int)(y + (ty - y) * t), (int)(x + (tx - x) * t) + 2, (int)(y + (ty - y) * t) + 2, 0xff202060);
-        }
+        Art_Fill(dl, x + i * r - 6.f, y - 0.75f, x + i * r + 6.f, y + 0.75f, color);
+        Art_Fill(dl, x - 0.75f, y + i * r - 6.f, x + 0.75f, y + i * r + 6.f, color);
     }
-    Pack_Circle(dl, (int)x, (int)y, 4, 0xff2020ff);
-    Pack_Circle(dl, (int)x, (int)y, 2, 0xffc0c0ff);
-    if (sDares.lock)
-    {
-        r = 24 - 18 * sDares.lock / SNIPER_LOCK;
-        Pack_Ring(dl, (int)x, (int)y, r, 1, 0xff2020ff);
-    }
+    /* Locked on */
+    if (in > 0.6f && (gChaosState.ticks & 2))
+        Art_Vignette(dl, 0.1f, 0xc00000a0);
 }
 
 /*
@@ -442,15 +438,30 @@ static void Dares_DrawGetOut(Gfx** dl)
 {
     ChaosSlot* slot;
     char buf[8];
+    f32 beat;
     int sec;
 
     slot = Pack_Slot(CHAOS_GET_OUT);
     if (!slot || sDares.outDone)
         return;
     sec = (slot->left + FPS - 1) / FPS;
-    Dare_BigCentered(dl, 40, "GET OUT", 0xff3030ff, 3);
+    /* The room goes dark red, more as the time runs out, in heartbeats */
+    beat = (f32)(slot->left % FPS) / FPS;
+    Art_Vignette(dl, sec > 20 ? 0.1f : 0.8f - sec * 0.035f, 0x28000000 | (int)(150 + 90 * beat));
+    beat = 38.f + 5.f * beat * beat;
+    for (int i = 0; i < 2; ++i)
+        Art_Center(dl, 88 - beat * 0.5f + (i ? 0 : 2), "GET OUT", i ? 0xe01010ff : 0x500000a0, beat, i ? ART_TITLE : 0);
+    /* It drips */
+    for (int i = 0; i < 6; ++i)
+    {
+        f32 x = 104.f + i * 23.f + (i * 7) % 5;
+        f32 len = (gChaosState.ticks + i * 29) % 90 * 0.3f;
+
+        Art_Gradient(dl, x, 98, x + 2, 100 + len, 0xc80c0cff, 0x800404ff);
+        Art_Circle(dl, x + 1, 100 + len, 2, 0xa00808ff);
+    }
     Dare_Number(buf, sec);
-    Dare_BigCentered(dl, 80, buf, sec <= 5 ? 0xff3030ff : 0xffffffff, 2);
+    Art_Center(dl, 128, buf, sec <= 5 ? 0xff4030ff : 0xffffffff, sec <= 5 ? 32.f : 24.f, ART_TITLE);
 }
 
 /*
@@ -498,13 +509,17 @@ static void Dares_Hold(PlayState* play, Player* link, Input* input)
 static void Dares_DrawHold(PlayState* play, Gfx** dl)
 {
     Input* input;
+    f32 bob;
     int held;
 
     input = &play->state.input[0];
     held = (input->cur.button & kHoldButtons[sDares.holdButton]) != 0;
-    Pack_Box(dl, 128, 38, 192, 62, held ? 0x206020c0 : 0x602020c0, 0xffffffff);
-    Pack_Text(dl, 134, 44, "HOLD", 0xffffffff);
-    Pack_TextBig(dl, 170, 41, kHoldNames[sDares.holdButton], held ? 0x80ff80ff : 0xff6060ff, 2);
+    bob = held ? 1.f : -1.5f - 1.5f * Math_SinS((s16)(gChaosState.ticks * 0x1000));
+    if (!held)
+        Art_Glow(dl, 160, 82, 66, 0xff302090);
+    Art_Panel(dl, 118, 67, 202, 97, held ? 0x3c9048ff : 0xb03838ff, held ? 0x184c24ff : 0x581414ff, 0xffffffff);
+    Art_Text(dl, 126, 73, "HOLD", 0xffffffff, 18.f, ART_OUTLINE);
+    Art_Text(dl, 173, 68 + bob, kHoldNames[sDares.holdButton], 0xffffffff, 26.f, 0);
 }
 
 /*
@@ -538,26 +553,164 @@ static void Dares_Trail(PlayState* play, Player* link)
     s->life = TRAIL_LIFE;
 }
 
-static void Dares_DrawTrail(PlayState* play, Gfx** dl)
+/* What is on the ground or in the air, in the world: the bomb, the laser, the cursed ground, the mines, the ghost */
+static void Dares_WorldSniper(PlayState* play)
+{
+    Vec3f top;
+    Vec3f dot;
+    f32 size;
+
+    if (!sDares.dotSet)
+        return;
+    /* From high up */
+    dot = sDares.dot;
+    dot.y += 1.f;
+    top = dot;
+    top.x += 300.f;
+    top.y += 900.f;
+    top.z += 200.f;
+    size = 1.f + 0.2f * Math_SinS((s16)(gChaosState.ticks * 0x2800));
+    K3_Begin(play, 1);
+    K3_Glow(1);
+    K3_Beam(&top, &dot, 2.6f, 0xff101038);
+    K3_Beam(&top, &dot, 0.7f, 0xff7060b0);
+    {
+        MtxF f;
+
+        K3_Frame(&f, &dot, 0, 0, 0, size);
+        K3_Part(K3_BALL, &f, 0.f, 0.f, 0.f, 24.f, 1.5f, 24.f, 0xff101050);
+        K3_Part(K3_BALL, &f, 0.f, 0.4f, 0.f, 11.f, 2.f, 11.f, 0xff2020d0);
+        K3_Part(K3_BALL, &f, 0.f, 0.8f, 0.f, 5.f, 2.f, 5.f, 0xffd0c0ff);
+    }
+}
+
+static void Dares_WorldTrail(PlayState* play)
 {
     DareSpot* s;
-    f32 x;
-    f32 y;
-    f32 w;
-    int rx;
+    MtxF f;
+    f32 k;
+    int age;
+    u32 a;
 
+    K3_Begin(play, 1);
+    K3_Glow(1);
     for (int i = 0; i < MAX_TRAIL; ++i)
     {
         s = &sDares.trail[i];
-        if (!s->life || !Pack_Project(play, &s->pos, &x, &y, &w))
+        if (!s->life)
             continue;
-        rx = Dare_Pixels(18.f, w);
-        if (rx < 2)
-            rx = 2;
-        if (rx > 40)
-            rx = 40;
-        Dare_Ellipse(dl, (int)x, (int)y, rx, rx / 3 + 1, (TRAIL_LIFE - s->life > TRAIL_ARMED) ? 0x9020d0a0 : 0x9020d050);
+        age = TRAIL_LIFE - s->life;
+        k = (age < 6) ? age / 6.f : (s->life < 14) ? s->life / 14.f : 1.f;
+        a = (age > TRAIL_ARMED) ? 0xb0 : 0x50;
+        K3_Frame(&f, &s->pos, 0, (s16)(i * 0x2a00), 0, 0.4f + 0.6f * k);
+        /* A dark pool, a brighter one inside bubbling once it bites */
+        K3_Part(K3_BALL, &f, 0.f, 0.3f, 0.f, 42.f, 1.6f, 38.f, 0x30085000 | (u32)(a * k));
+        K3_Part(K3_BALL, &f, 2.f, 0.9f, -1.f, 28.f, 1.6f, 25.f, 0xa028e000 | (u32)(a * k));
+        if (age > TRAIL_ARMED)
+        {
+            f32 pop = ((gChaosState.ticks + i * 5) % 16) / 16.f;
+
+            K3_Part(K3_BALL, &f, 9.f - (i % 3) * 9.f, 1.5f + pop * 3.f, 6.f - (i % 4) * 5.f, 5.f * pop + 1.f, 5.f * pop + 1.f, 5.f * pop + 1.f, 0xd870ff00 | (u32)(0xd0 * (1.f - pop)));
+        }
     }
+}
+
+/* A mine only shows once stepped on: it pops out of the ground, blinking */
+static void Dares_WorldMines(PlayState* play)
+{
+    DareMine* m;
+    Vec3f pos;
+    MtxF f;
+    f32 up;
+    int on;
+
+    K3_Begin(play, 0);
+    for (int i = 0; i < MAX_MINES; ++i)
+    {
+        m = &sDares.mines[i];
+        if (!m->on || !m->fuse)
+            continue;
+        up = (MINE_FUSE - m->fuse) * 2.f;
+        on = (gChaosState.ticks & 2) != 0;
+        pos = m->pos;
+        pos.y += up > 6.f ? 6.f : up;
+        K3_Frame(&f, &pos, 0, (s16)(i * 0x1700), 0, 1.f);
+        K3_Part(K3_CYL, &f, 0.f, -2.f, 0.f, 32.f, 7.f, 32.f, 0x4c5444ff);
+        K3_Part(K3_CYL, &f, 0.f, 2.5f, 0.f, 26.f, 3.f, 26.f, 0x6a7460ff);
+        for (int s = 0; s < 6; ++s)
+            K3_Part(K3_BALL, &f, Math_SinS(s * 0x2aaa) * 14.5f, 2.f, Math_CosS(s * 0x2aaa) * 14.5f, 4.f, 4.f, 4.f, 0x9aa090ff);
+        K3_Glow(1);
+        K3_Part(K3_BALL, &f, 0.f, 5.f, 0.f, 9.f, 6.f, 9.f, on ? 0xff3020ff : 0x601008ff);
+        K3_Glow(0);
+    }
+}
+
+/* A bedsheet of a ghost, its hem and arms waving, always looking at Link */
+static void Dares_WorldGhost(PlayState* play)
+{
+    Player* link;
+    Vec3f pos;
+    MtxF f;
+    f32 wave;
+    s16 t;
+
+    link = GET_PLAYER(play);
+    if (!link || !sDares.ghostSet)
+        return;
+    t = (s16)(gChaosState.ticks * 0x600);
+    pos = sDares.ghost;
+    pos.y += 8.f * Math_SinS(t);
+    K3_Frame(&f, &pos, 0, Math_Vec3f_Yaw(&pos, &link->actor.world.pos), (s16)(Math_SinS((s16)(t / 2)) * 0x500), 1.f);
+    K3_Begin(play, 0);
+    K3_Part(K3_BALL, &f, 0.f, 10.f, 0.f, 42.f, 44.f, 40.f, 0xf0f2ffff);
+    K3_Part(K3_CYL, &f, 0.f, -8.f, 0.f, 42.f, 34.f, 40.f, 0xf0f2ffff);
+    for (int i = 0; i < 9; ++i)
+    {
+        s16 a = (s16)(i * 0x1c72);
+
+        wave = Math_SinS((s16)(t * 2 + i * 0x4000)) * 4.f;
+        K3_Part(K3_CONE, &f, Math_SinS(a) * 15.f, -29.f + wave * 0.5f, Math_CosS(a) * 14.f, 14.f, -14.f - wave, 14.f, 0xe0e4f8ff);
+    }
+    for (int side = -1; side <= 1; side += 2)
+    {
+        wave = Math_SinS((s16)(t + side * 0x3000)) * 4.f;
+        /* Arms out, big dark eyes with a spark in them, blush */
+        K3_PartR(K3_BALL, &f, side * 23.f, -1.f + wave, 13.f, -0x0c00, side * 0x0800, 0, 12.f, 12.f, 27.f, 0xe8ecffff);
+        K3_Part(K3_BALL, &f, side * 8.f, 13.f, 18.f, 9.f, 14.f, 6.f, 0x101024ff);
+        K3_Part(K3_BALL, &f, side * 8.f - 1.5f, 16.f, 21.f, 2.5f, 3.5f, 1.5f, 0xff3030ff);
+        K3_Part(K3_BALL, &f, side * 15.f, 5.f, 15.f, 6.f, 4.f, 4.f, 0xf0b0c8ff);
+    }
+    K3_Part(K3_BALL, &f, 0.f, 1.f, 19.f, 9.f, 9.f + 4.f * Math_SinS(t), 5.f, 0x201028ff);
+    /* A cold light around it */
+    K3_Begin(play, 1);
+    K3_Glow(1);
+    K3_Part(K3_BALL, &f, 0.f, -2.f, 0.f, 74.f, 88.f, 74.f, 0x80a0ff28);
+}
+
+static int Dares_InWorld(void)
+{
+    return Pack_Running(CHAOS_HOT_POTATO) || Pack_Running(CHAOS_SNIPER_DOT) || Pack_Running(CHAOS_CURSED_TRAIL)
+        || Pack_Running(CHAOS_MINE_FIELD) || Pack_Running(CHAOS_STALKER);
+}
+
+static void Dares_DrawWorld(PlayState* play)
+{
+    MtxF frame;
+    Vec3f pos;
+
+    if (Pack_Running(CHAOS_MINE_FIELD))
+        Dares_WorldMines(play);
+    if (Pack_Running(CHAOS_HOT_POTATO) && Dares_PotatoFrame(play, &frame, &pos))
+    {
+        K3_Begin(play, 0);
+        K3_Bomb(&frame, sDares.potatoFuse <= 3 * FPS && (gChaosState.ticks & 2));
+    }
+    if (Pack_Running(CHAOS_STALKER))
+        Dares_WorldGhost(play);
+    if (Pack_Running(CHAOS_CURSED_TRAIL))
+        Dares_WorldTrail(play);
+    if (Pack_Running(CHAOS_SNIPER_DOT))
+        Dares_WorldSniper(play);
 }
 
 /*
@@ -611,14 +764,17 @@ static void Dares_DrawMines(PlayState* play, Gfx** dl)
     f32 x;
     f32 y;
     f32 w;
+    f32 size;
 
     for (int i = 0; i < MAX_MINES; ++i)
     {
         m = &sDares.mines[i];
         if (!m->on || !m->fuse || !Pack_Project(play, &m->pos, &x, &y, &w))
             continue;
-        if (gChaosState.ticks & 2)
-            Pack_TextBig(dl, (int)x - 7, (int)y - 30, "!", 0xff2020ff, 2);
+        /* Pops up big */
+        size = (m->fuse > MINE_FUSE - 4) ? 30.f + (m->fuse - (MINE_FUSE - 4)) * 5.f : 30.f;
+        Art_Glow(dl, x, y - 32, size, 0xff200080);
+        Art_Text(dl, x - Art_TextWidth("!", size) * 0.5f, y - 32 - size * 0.5f, "!", (gChaosState.ticks & 2) ? 0xff3020ff : 0xffe040ff, size, ART_TITLE);
     }
 }
 
@@ -732,35 +888,6 @@ static void Dares_Stalker(PlayState* play, Player* link)
     sDares.ghost.z = target.z + 300.f * Math_CosS(yaw);
 }
 
-static void Dares_DrawGhost(PlayState* play, Gfx** dl)
-{
-    Vec3f pos;
-    f32 x;
-    f32 y;
-    f32 w;
-    int r;
-    int cx;
-    int cy;
-
-    pos = sDares.ghost;
-    pos.y += 8.f * Math_SinS((s16)(gChaosState.ticks * 0x600));
-    if (!Pack_Project(play, &pos, &x, &y, &w))
-        return;
-    r = Dare_Pixels(22.f, w);
-    if (r < 3)
-        r = 3;
-    if (r > 60)
-        r = 60;
-    cx = (int)x;
-    cy = (int)y;
-    /* A sheet with a wavy hem, and two dark eyes */
-    Pack_Circle(dl, cx, cy - r / 3, r, 0xf0f0ffb0);
-    Pack_Rect(dl, cx - r, cy - r / 3, cx + r, cy + r, 0xf0f0ffb0);
-    for (int i = 0; i < 4; ++i)
-        Pack_Circle(dl, cx - r + r / 4 + i * r / 2, cy + r, r / 4 + 1, 0xf0f0ffb0);
-    Pack_Circle(dl, cx - r / 3, cy - r / 3, r / 6 + 1, 0x101030ff);
-    Pack_Circle(dl, cx + r / 3, cy - r / 3, r / 6 + 1, 0x101030ff);
-}
 
 /*
  * The hooks
@@ -885,40 +1012,69 @@ static void Dares_NewScene(void)
         sDares.mines[i].on = 0;
 }
 
-static void Dares_DrawHud(PlayState* play, Gfx** dl)
+/* "FORBIDDEN": a no-entry sign slams down */
+static void Dares_DrawForbidden(Gfx** dl)
+{
+    f32 k;
+
+    k = 1.f + 0.06f * Math_SinS((s16)(gChaosState.ticks * 0x2000));
+    Art_Glow(dl, 160, 104, 76, 0xff100090);
+    Art_Circle(dl, 160, 104, 31.f * k, 0x700808ff);
+    Art_Circle(dl, 160, 104, 29.f * k, 0xf02020ff);
+    Art_Circle(dl, 160, 104, 21.f * k, 0xffffffff);
+    Art_Line(dl, 160 - 17.f * k, 104 - 17.f * k, 160 + 17.f * k, 104 + 17.f * k, 7.f * k, 0xf02020ff);
+    Art_Center(dl, 136, "FORBIDDEN!", 0xff4038ff, 26.f, ART_TITLE);
+}
+
+/* Bloodlust: a vial of blood running dry */
+static void Dares_DrawLust(Gfx** dl)
 {
     char buf[12];
+    f32 k;
+    int hungry;
 
-    if (Pack_Running(CHAOS_CURSED_TRAIL))
-        Dares_DrawTrail(play, dl);
+    k = (f32)sDares.lust / BLOODLUST_TIME;
+    hungry = k < 0.35f;
+    if (hungry)
+        Art_Vignette(dl, 0.3f, 0x900000ff & (0xffffff00 | (int)(120 + 80 * Math_SinS((s16)(gChaosState.ticks * 0x1400)))));
+    Art_Panel(dl, 100, 66, 220, 95, 0x380810e8, 0x140206e8, 0xb02030ff);
+    Art_Badge(dl, ART_SKULL, 115, 80, 11, (hungry && (gChaosState.ticks & 4)) ? 0xff6060ff : 0xffffffff);
+    Dare_Copy(buf, "KILL! ");
+    Dare_Number(buf + 6, (sDares.lust + FPS - 1) / FPS);
+    Art_Text(dl, 131, 67, buf, 0xffc8c8ff, 13.f, ART_SHADOW);
+    Art_Bar(dl, 131, 83, 213, 91, k, 0xd81828ff);
+}
+
+static void Dares_DrawHud(PlayState* play, Gfx** dl)
+{
+    f32 shake;
+
     if (Pack_Running(CHAOS_MINE_FIELD))
         Dares_DrawMines(play, dl);
     if (Pack_Running(CHAOS_SNIPER_DOT))
         Dares_DrawSniper(play, dl);
-    if (Pack_Running(CHAOS_STALKER))
-        Dares_DrawGhost(play, dl);
     if (Pack_Running(CHAOS_HOT_POTATO))
         Dares_DrawPotato(play, dl);
     if (Pack_Running(CHAOS_GET_OUT))
         Dares_DrawGetOut(dl);
     if (Pack_Running(CHAOS_HOLD_IT))
         Dares_DrawHold(play, dl);
-    if (Pack_Running(CHAOS_DONT_STOP) && sDares.still > FPS / 2 && (gChaosState.ticks & 4))
-        Dare_BigCentered(dl, 150, "MOVE!", 0xff4040ff, 2);
-    if (Pack_Running(CHAOS_BLOODLUST))
+    if (Pack_Running(CHAOS_DONT_STOP) && sDares.still > FPS / 2)
     {
-        Dare_Copy(buf, "Kill in ");
-        Dare_Number(buf + 8, (sDares.lust + FPS - 1) / FPS);
-        Pack_Box(dl, 112, 36, 208, 58, 0x400000c0, 0xff4040ff);
-        Pack_TextCentered(dl, SCREEN_W / 2, 41, buf, 0xff8080ff);
+        /* Redder and shakier the longer he stands */
+        shake = (gChaosState.ticks & 1) ? 2.f : -2.f;
+        Art_Vignette(dl, 0.3f, 0xd0000000 | (sDares.still > 100 ? 220 : 60 + sDares.still * 3 / 2));
+        Art_Text(dl, 160 - Art_TextWidth("MOVE!", 40.f) * 0.5f + shake, 140, "MOVE!", (gChaosState.ticks & 4) ? 0xffe040ff : 0xff4030ff, 40.f, ART_TITLE);
     }
+    if (Pack_Running(CHAOS_BLOODLUST))
+        Dares_DrawLust(dl);
     if (Pack_Running(CHAOS_FORBIDDEN_BUTTON) && sDares.forbiddenShow)
-        Dare_BigCentered(dl, 150, "FORBIDDEN!", 0xff2020ff, 2);
+        Dares_DrawForbidden(dl);
 }
 
 static int Dares_WantsLink(void)
 {
-    return sDares.stone != 0;
+    return sDares.stone || Dares_InWorld();
 }
 
 static void Dares_LinkMatrix(Actor* link, PlayState* play)
@@ -945,4 +1101,6 @@ const DarePart kDareDares = {
     Dares_WantsLink,
     Dares_LinkMatrix,
     Dares_Busy,
+    NULL,
+    Dares_DrawWorld,
 };

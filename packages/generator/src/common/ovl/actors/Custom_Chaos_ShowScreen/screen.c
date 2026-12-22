@@ -1,5 +1,5 @@
 /*
- * Fork: Chaos Mode's effect pack "Show" (see show_local.h): the picture and
+ * Fork: Chaos Mode's "Show" packs (see show_local.h): the picture and
  * the camera. Photo Filters, Streamer Mode, Helpful Assistant, Helmet Cam,
  * Film Noir and Jumpscare.
  *
@@ -128,18 +128,7 @@ static Input* Screen_Input(PlayState* play)
 /* Darker toward the edges of the screen */
 static void Screen_Vignette(Gfx** dl, u8 alpha)
 {
-    u32 a;
-
-    if (!alpha)
-        return;
-    for (int i = 0; i < 4; ++i)
-    {
-        a = alpha * (4 - i) / 4;
-        Pack_Rect(dl, 0, i * 8, SCREEN_W, i * 8 + 8, a);
-        Pack_Rect(dl, 0, SCREEN_H - i * 8 - 8, SCREEN_W, SCREEN_H - i * 8, a);
-        Pack_Rect(dl, i * 8, 32, i * 8 + 8, SCREEN_H - 32, a);
-        Pack_Rect(dl, SCREEN_W - i * 8 - 8, 32, SCREEN_W - i * 8, SCREEN_H - 32, a);
-    }
+    Art_Vignette(dl, 0.35f, alpha);
 }
 
 /*
@@ -168,21 +157,21 @@ static void Screen_DrawFilters(PlayState* play, Gfx** dl)
 {
     const ScreenFilter* f;
     int t;
-    int w;
+    f32 w;
     u32 a;
 
     f = &kFilters[sScreen.filter];
     if (f->tint & 0xff)
-        Pack_Rect(dl, 0, 0, SCREEN_W, SCREEN_H, f->tint);
+        Art_Fill(dl, 0, 0, SCREEN_W, SCREEN_H, f->tint);
     Screen_Vignette(dl, f->vignette);
     /* Its name, on a chip like a photo app's */
     t = FILTER_TIME - sScreen.filterLeft;
     a = (t < 30) ? 0xff : (t < 40 ? 0xff - (t - 30) * 25 : 0);
     if (!a)
         return;
-    w = Pack_TextWidth(f->name) + 16;
-    Pack_Box(dl, (SCREEN_W - w) / 2, 186, (SCREEN_W + w) / 2, 204, 0xffffff00 | (a * 7 / 8), 0x00000000 | a);
-    Show_TextCentered(dl, 189, f->name, 0x20202000 | a);
+    w = Art_TextWidth(f->name, 13.f) + 20.f;
+    Art_Panel(dl, (SCREEN_W - w) * 0.5f, 185, (SCREEN_W + w) * 0.5f, 205, 0xffffff00 | (a * 15 / 16), 0xe8e8f000 | (a * 15 / 16), 0);
+    Art_Text(dl, (SCREEN_W - w) * 0.5f + 10.f, 188, f->name, 0x20202800 | a, 13.f, 0);
 }
 
 /*
@@ -285,51 +274,65 @@ static void Screen_DrawStream(PlayState* play, Gfx** dl)
     char buf[48];
     int mood;
     int y;
-    int x;
+    f32 x;
+    f32 w;
 
-    /* LIVE and viewers, over the chat */
-    Pack_Rect(dl, 4, 50, 38, 63, ((sScreen.streamTicks >> 4) & 1) ? 0xe02020ff : 0xc01818ff);
-    Pack_Text(dl, 7, 51, "LIVE", 0xffffffff);
+    /* LIVE, pulsing, and the viewers, over the chat */
+    Art_Panel(dl, 4, 94, 40, 109, 0xf03030ff, 0xb81818ff, 0);
+    if ((sScreen.streamTicks >> 4) & 1)
+        Art_Glow(dl, 22, 101, 22, 0xff202050);
+    Art_Text(dl, 22 - Art_TextWidth("LIVE", 11.f) * 0.5f, 96, "LIVE", 0xffffffff, 11.f, ART_TITLE);
     Show_Number(buf, sScreen.viewers);
     Show_Cat(buf, " watching");
-    Pack_Rect(dl, 38, 50, 46 + Pack_TextWidth(buf), 63, 0x000000a0);
-    Pack_Text(dl, 42, 51, buf, 0xffffffff);
-    /* Chat */
-    Pack_Box(dl, 4, 64, 178, 70 + CHAT_LINES * 12, 0x00000090, 0x9050ff80);
+    w = Art_TextWidth(buf, 11.f);
+    Art_Panel(dl, 43, 94, 58 + w, 109, 0x202028c0, 0x000000c0, 0);
+    Art_Circle(dl, 49, 101.5f, 2.5f, 0xff4040ff);
+    Art_Text(dl, 55, 96, buf, 0xffffffff, 11.f, ART_SHADOW);
+    /* Chat, each name in its color */
+    Art_Panel(dl, 4, 112, 180, 118 + CHAT_LINES * 12, 0x1c1430d0, 0x0a0614d8, 0x9050ff90);
+    gDPPipeSync((*dl)++);
+    gDPSetScissor((*dl)++, G_SC_NON_INTERLACE, 5, 0, 178, SCREEN_H);
     for (int i = 0; i < CHAT_LINES; ++i)
     {
         if (!sScreen.chat[i][0])
             continue;
-        y = 67 + i * 12;
-        Pack_Text(dl, 8, y, kChatNames[sScreen.chatName[i]], kPackColors[sScreen.chatName[i] & 7]);
-        x = 8 + Pack_TextWidth(kChatNames[sScreen.chatName[i]]);
+        y = 115 + i * 12;
+        Art_Text(dl, 9, y, kChatNames[sScreen.chatName[i]], Art_Shade(kPackColors[sScreen.chatName[i] & 7], 0.25f), 11.f, ART_SHADOW);
+        x = 9 + Art_TextWidth(kChatNames[sScreen.chatName[i]], 11.f);
         Show_Copy(buf, ": ");
         Show_Cat(buf, sScreen.chat[i]);
-        Pack_Text(dl, x, y, buf, 0xffffffff);
+        Art_Text(dl, x, y, buf, 0xf0f0f8ff, 11.f, ART_SHADOW);
     }
-    /* The facecam, and followers under it */
+    gDPPipeSync((*dl)++);
+    gDPSetScissor((*dl)++, G_SC_NON_INTERLACE, 0, 0, SCREEN_W, SCREEN_H);
+    /* The facecam, its name plate, and the followers under it */
     mood = sScreen.moodLeft ? sScreen.mood : (gSave.info.playerData.health <= 0x10 ? FACE_SHOCK : FACE_CALM);
-    Pack_Box(dl, 244, 78, 312, 140, 0x304050f0, 0x9050ffff);
-    Show_Face(dl, 278, 112, 34, mood);
-    Pack_Rect(dl, 244, 140, 312, 152, 0x9050ffff);
-    Pack_Text(dl, 249, 141, "LinkTV", 0xffffffff);
+    Art_Panel(dl, 198, 76, 266, 152, 0x485870ff, 0x202838ff, 0x9050ffff);
+    Art_Glow(dl, 232, 104, 30, 0xffe0c040);
+    Show_Face(dl, 232, 110, 34, mood);
+    Art_Gradient(dl, 199, 140, 265, 151, 0xa060ffff, 0x6030c0ff);
+    Art_Text(dl, 232 - Art_TextWidth("LinkTV", 11.f) * 0.5f, 140, "LinkTV", 0xffffffff, 11.f, ART_TITLE);
     Show_Number(buf, sScreen.followers);
     Show_Cat(buf, " followers");
-    Pack_Rect(dl, 308 - Pack_TextWidth(buf), 153, 312, 166, 0x000000a0);
-    Pack_Text(dl, 310 - Pack_TextWidth(buf), 154, buf, 0xc0a0ffff);
-    /* A donation */
+    w = Art_TextWidth(buf, 11.f);
+    Art_Panel(dl, 260 - w, 154, 266, 168, 0x202028c0, 0x000000c0, 0);
+    Art_Text(dl, 263 - w, 155, buf, 0xc8a8ffff, 11.f, ART_SHADOW);
+    /* A donation: it pops in with a glowing rupee */
     if (sScreen.donateLeft)
     {
-        Pack_Box(dl, 60, 164, 260, 196, 0x201040e8, 0xffd040ff);
+        Art_Glow(dl, 160, 180, 110, 0xffd04030);
+        Art_Panel(dl, 56, 162, 264, 198, 0x44207af0, 0x1c0a3cf0, 0xffd040ff);
+        Art_Glow(dl, 72, 180, 14, 0x40ff60a0);
+        Art_Badge(dl, ART_RUPEE, 72, 180, 9, 0x40e060ff);
         Show_Copy(buf, kDonors[sScreen.donor]);
         Show_Cat(buf, " donated ");
         Show_Number(buf + strlen(buf), sScreen.donateAmount);
         Show_Cat(buf, sScreen.donateAmount == 1 ? " rupee:" : " rupees:");
-        Show_TextCentered(dl, 167, buf, 0xffd040ff);
+        Art_Text(dl, 168 - Art_TextWidth(buf, 12.f) * 0.5f, 166, buf, 0xffd040ff, 12.f, ART_SHADOW);
         Show_Copy(buf, "\"");
         Show_Cat(buf, kDonations[sScreen.donation]);
         Show_Cat(buf, "\"");
-        Show_TextCentered(dl, 181, buf, 0xffffffff);
+        Art_Text(dl, 168 - Art_TextWidth(buf, 12.f) * 0.5f, 181, buf, 0xffffffff, 12.f, ART_SHADOW);
     }
 }
 
@@ -378,6 +381,27 @@ static void Screen_Clip(PlayState* play, Player* link)
     }
 }
 
+/* The paperclip's wire, t thick: straight runs, and half rings for its bends
+ * (the scissor keeps the half that shows) */
+static void Screen_Wire(Gfx** dl, f32 t, u32 rgba)
+{
+    static const s16 kRuns[4][3] = { { 84, 136, 162 }, { 76, 136, 172 }, { 88, 128, 172 }, { 72, 128, 184 } };
+    static const s16 kBends[3][4] = { { 80, 136, 4, 0 }, { 82, 172, 6, 1 }, { 80, 128, 8, 0 } };
+
+    for (int i = 0; i < 4; ++i)
+        Art_Fill(dl, kRuns[i][0] - t * 0.5f, kRuns[i][1], kRuns[i][0] + t * 0.5f, kRuns[i][2], rgba);
+    Art_Circle(dl, 84, 162, t * 0.5f, rgba);
+    Art_Circle(dl, 72, 184, t * 0.5f, rgba);
+    for (int i = 0; i < 3; ++i)
+    {
+        gDPPipeSync((*dl)++);
+        gDPSetScissor((*dl)++, G_SC_NON_INTERLACE, 0, kBends[i][3] ? kBends[i][1] : 0, SCREEN_W, kBends[i][3] ? SCREEN_H : kBends[i][1]);
+        Art_Ring(dl, kBends[i][0], kBends[i][1], kBends[i][2] + t * 0.5f, t, rgba);
+    }
+    gDPPipeSync((*dl)++);
+    gDPSetScissor((*dl)++, G_SC_NON_INTERLACE, 0, 0, SCREEN_W, SCREEN_H);
+}
+
 static void Screen_DrawClip(PlayState* play, Gfx** dl)
 {
     char line[32];
@@ -388,25 +412,32 @@ static void Screen_DrawClip(PlayState* play, Gfx** dl)
 
     if (!sScreen.clipShown)
         return;
-    /* The paperclip: two loops of wire, and eyes */
-    Pack_Rect(dl, 66, 120, 70, 184, 0xa0a0b0ff);
-    Pack_Rect(dl, 66, 120, 92, 124, 0xa0a0b0ff);
-    Pack_Rect(dl, 88, 120, 92, 172, 0xa0a0b0ff);
-    Pack_Rect(dl, 74, 132, 78, 184, 0xa0a0b0ff);
-    Pack_Rect(dl, 66, 180, 78, 184, 0xa0a0b0ff);
+    /* The paperclip: its wire with a dark edge and a shine */
+    Screen_Wire(dl, 5.f, 0x383848ff);
+    Screen_Wire(dl, 3.f, 0xb4b8c8ff);
+    Screen_Wire(dl, 1.f, 0xf4f6ffff);
+    /* His eyes and brows */
     blink = (sScreen.clipAge % 60) < 4;
-    Pack_Rect(dl, 70, 136, 77, blink ? 138 : 143, 0xffffffff);
-    Pack_Rect(dl, 80, 136, 87, blink ? 138 : 143, 0xffffffff);
-    if (!blink)
+    for (int i = 0; i < 2; ++i)
     {
-        Pack_Rect(dl, 73, 138, 76, 142, 0x000000ff);
-        Pack_Rect(dl, 83, 138, 86, 142, 0x000000ff);
+        int ex = i ? 86 : 74;
+
+        Art_Oval(dl, ex, 140, 5.5f, blink ? 1.5f : 6.5f, 0x303030ff);
+        Art_Oval(dl, ex, 140, 4.5f, blink ? 1.f : 5.5f, 0xffffffff);
+        if (!blink)
+        {
+            Art_Circle(dl, ex + 1, 141, 2.2f, 0x101010ff);
+            Art_Circle(dl, ex + 0.5f, 140, 0.8f, 0xffffffff);
+        }
+        Show_Line(dl, ex - 5, i ? 130 : 132, ex + 4, i ? 132 : 130, 2, 0x303030ff);
     }
-    Pack_Rect(dl, 69, 132, 78, 134, 0x404040ff);
-    Pack_Rect(dl, 79, 132, 88, 134, 0x404040ff);
-    /* The bubble */
-    Pack_Box(dl, 98, 112, 316, 200, 0xffffe0f0, 0x000000ff);
-    Pack_Rect(dl, 94, 150, 98, 158, 0xffffe0f0);
+    /* The bubble, its tail pointing at him */
+    Art_Panel(dl, 98, 110, 316, 202, 0xfffff0f8, 0xfff2c4f8, 0x303030ff);
+    for (int i = 0; i < 6; ++i)
+    {
+        Art_Fill(dl, 92 + i, 149 + i / 2, 100, 160 - i / 2, 0x303030ff);
+        Art_Fill(dl, 93 + i, 150 + i / 2, 100, 159 - i / 2, 0xfff8dcf8);
+    }
     s = sScreen.clipText;
     row = 0;
     n = 0;
@@ -415,7 +446,7 @@ static void Screen_DrawClip(PlayState* play, Gfx** dl)
         if (*s == '\n' || *s == 0 || n >= (int)sizeof(line) - 1)
         {
             line[n] = 0;
-            Pack_Text(dl, 104, 118 + row * 13, line, 0x000000ff);
+            Art_Text(dl, 106, 117 + row * 14, line, 0x202020ff, 13.f, 0);
             row++;
             n = 0;
             if (*s == 0)
@@ -425,9 +456,10 @@ static void Screen_DrawClip(PlayState* play, Gfx** dl)
         }
         line[n++] = *s++;
     }
-    Pack_Box(dl, 104, 168, 166, 184, 0xe0e0e0ff, 0x000000ff);
-    Pack_Text(dl, 112, 170, "(A) OK", 0x000000ff);
-    Pack_Text(dl, 174, 170, "Don't show again", 0x606060ff);
+    Art_Panel(dl, 106, 168, 164, 188, 0xfafafaff, 0xc8c8ccff, 0x404040ff);
+    Art_Text(dl, 135 - Art_TextWidth(ART_A " OK", 13.f) * 0.5f, 171, ART_A " OK", 0x202020ff, 13.f, 0);
+    Art_Panel(dl, 174, 173, 184, 183, 0xffffffff, 0xe0e0e0ff, 0x606060ff);
+    Art_Text(dl, 189, 172, "Don't show again", 0x606060ff, 11.f, 0);
 }
 
 /*
@@ -481,9 +513,13 @@ static void Screen_DrawHelmet(PlayState* play, Gfx** dl)
 {
     if (!Screen_HelmetOk(GET_PLAYER(play)))
         return;
-    Screen_Vignette(dl, 0x60);
-    Pack_Circle(dl, 18, 220, 4, 0xff2020ff);
-    Pack_Text(dl, 26, 214, "REC  HELMET CAM", 0xffffffff);
+    Screen_Vignette(dl, 0x70);
+    if ((gChaosState.ticks / 12) & 1)
+    {
+        Art_Glow(dl, 18, 231, 9, 0xff202080);
+        Art_Circle(dl, 18, 231, 4, 0xff3030ff);
+    }
+    Art_Text(dl, 27, 225, "REC  HELMET CAM", 0xffffffff, 12.f, ART_SHADOW);
 }
 
 /*
@@ -518,14 +554,18 @@ static void Screen_DrawNoir(PlayState* play, Gfx** dl)
     /* Light through window blinds, drifting slowly */
     shift = (sScreen.noirTicks / 4) % 40;
     for (y = -40 + shift; y < SCREEN_H; y += 40)
-        Pack_Rect(dl, 0, y, SCREEN_W, y + 16, 0x00000060);
-    Screen_Vignette(dl, 0x80);
+    {
+        Art_Gradient(dl, 0, y, SCREEN_W, y + 6, 0x00000000, 0x00000068);
+        Art_Fill(dl, 0, y + 6, SCREEN_W, y + 12, 0x00000068);
+        Art_Gradient(dl, 0, y + 12, SCREEN_W, y + 18, 0x00000068, 0x00000000);
+    }
+    Screen_Vignette(dl, 0xa0);
     /* Film grain */
     for (i = 0; i < 24; ++i)
     {
         x = Pack_Rand(SCREEN_W);
         y = Pack_Rand(SCREEN_H);
-        Pack_Rect(dl, x, y, x + 1 + Pack_Rand(2), y + 1, Pack_Rand(2) ? 0xffffff50 : 0x00000060);
+        Art_Fill(dl, x, y, x + 1 + Pack_Rand(2), y + 1, Pack_Rand(2) ? 0xffffff50 : 0x00000060);
     }
     /* The narration, typed out */
     line = kNoir[sScreen.noirLine];
@@ -533,8 +573,10 @@ static void Screen_DrawNoir(PlayState* play, Gfx** dl)
     for (i = 0; line[i] && i < n && i < (int)sizeof(buf) - 1; ++i)
         buf[i] = line[i];
     buf[i] = 0;
-    Pack_Rect(dl, 0, 194, SCREEN_W, 214, 0x000000d0);
-    Show_TextCentered(dl, 198, buf, 0xf0f0f0ff);
+    Art_Gradient(dl, 0, 188, SCREEN_W, 196, 0x00000000, 0x000000d0);
+    Art_Fill(dl, 0, 196, SCREEN_W, 214, 0x000000d0);
+    Art_Gradient(dl, 0, 214, SCREEN_W, 222, 0x000000d0, 0x00000000);
+    Art_Text(dl, (SCREEN_W - Art_TextWidth(buf, 13.f)) * 0.5f, 198, buf, 0xf0f0f0ff, 13.f, ART_SHADOW);
 }
 
 /*
@@ -563,16 +605,9 @@ static void Screen_Scare(PlayState* play, Player* link)
 /* A tooth: a white point, narrowing toward its tip (down from the top jaw: dir 1) */
 static void Screen_Tooth(Gfx** dl, int x, int y, int w, int h, int dir)
 {
-    int step;
-
-    step = h / 4 > 1 ? h / 4 : 1;
-    for (int i = 0; i < 4; ++i)
-    {
-        int ww = w * (4 - i) / 8;
-        int y0 = dir > 0 ? y + i * step : y - (i + 1) * step;
-
-        Pack_Rect(dl, x - ww, y0, x + ww + 1, y0 + step, 0xe8e0c8ff);
-    }
+    /* Three overlapping ovals, narrower toward the tip, a dirty yellow */
+    for (int i = 0; i < 3; ++i)
+        Art_Oval(dl, x, y + dir * h * (0.2f + i * 0.3f), w * (3 - i) / 6.f + 0.5f, h * 0.24f, i ? 0xe8e0c8ff : 0xc8bc98ff);
 }
 
 #define SC(v)   ((v) * s / 100)
@@ -589,19 +624,21 @@ static void Screen_DrawScare(PlayState* play, Gfx** dl)
 
     if (!sScreen.scareLeft)
         return;
+    Pack_FullScreen(NULL);
     t = SCARE_TIME - sScreen.scareLeft;
     /* A white flash, then it lunges at the screen, shaking, until it is
      * bigger than the screen */
     if (t == 0)
     {
-        Pack_Rect(dl, 0, 0, SCREEN_W, SCREEN_H, 0xffffffff);
+        Art_Fill(dl, 0, 0, SCREEN_W, SCREEN_H, 0xffffffff);
         return;
     }
     s = (t < 6) ? 55 + t * 14 : 125 + (t - 6) * 3;
     shake = 4 + t;
     cx = SCREEN_W / 2 + Pack_Rand(shake * 2 + 1) - shake;
     cy = SCREEN_H / 2 + 10 + Pack_Rand(shake * 2 + 1) - shake;
-    Pack_Rect(dl, 0, 0, SCREEN_W, SCREEN_H, (t & 1) ? 0x200000ff : 0x050000ff);
+    Art_Fill(dl, 0, 0, SCREEN_W, SCREEN_H, (t & 1) ? 0x200000ff : 0x050000ff);
+    Art_Glow(dl, cx, cy, 160, 0x60201060);
 
     /* A ReDead's face: dead gray-green skin over a skull, sunken cheeks, a
      * brow of deep wrinkles */
@@ -616,8 +653,12 @@ static void Screen_DrawScare(PlayState* play, Gfx** dl)
     Show_Ellipse(dl, cx - SC(46), cy - SC(26), SC(36), SC(32), 0x000000ff);
     Show_Ellipse(dl, cx + SC(46), cy - SC(26), SC(36), SC(32), 0x000000ff);
     eye = (t & 2) ? 0xff2010ff : 0xff8040ff;
-    Pack_Circle(dl, cx - SC(46), cy - SC(22), 2 + SC(5), eye);
-    Pack_Circle(dl, cx + SC(46), cy - SC(22), 2 + SC(5), eye);
+    for (int i = -1; i <= 1; i += 2)
+    {
+        Art_Glow(dl, cx + i * SC(46), cy - SC(22), 6 + SC(14), (eye & 0xffffff00) | 0xa0);
+        Art_Circle(dl, cx + i * SC(46), cy - SC(22), 2 + SC(5), eye);
+        Art_Circle(dl, cx + i * SC(46) - 1, cy - SC(23), 1 + SC(2), 0xffe0c0ff);
+    }
     Show_Line(dl, cx - SC(56), cy + SC(4), cx - SC(60), cy + SC(70), 3, 0x8a0808ff);
     Show_Line(dl, cx - SC(38), cy + SC(4), cx - SC(36), cy + SC(46), 2, 0x8a0808ff);
     Show_Line(dl, cx + SC(52), cy + SC(4), cx + SC(56), cy + SC(80), 3, 0x8a0808ff);
@@ -641,7 +682,7 @@ static void Screen_DrawScare(PlayState* play, Gfx** dl)
     {
         int ty = Pack_Rand(SCREEN_H - 8);
 
-        Pack_Rect(dl, 0, ty, SCREEN_W, ty + 2 + Pack_Rand(5), (i & 1) ? 0x60000080 : 0xffffff30);
+        Art_Fill(dl, 0, ty, SCREEN_W, ty + 2 + Pack_Rand(5), (i & 1) ? 0x60000080 : 0xffffff30);
     }
 }
 

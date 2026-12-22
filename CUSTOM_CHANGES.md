@@ -4,6 +4,25 @@ Every change made in this fork, newest first. Each entry says where the change s
 
 <!-- new entries go below this line -->
 
+## 2026-12-22: Better visuals: every drawn Chaos effect, the Gun, the Talking Furbies and the Versus pages
+
+- Where in the app: nothing new to set. In game: Chaos Mode's effects, timer list and Chaos Test Mode, the Gun, Cosmetics > Fairy Companion's Talking Furbies, and the Sabotage Shop and Host Pranks pages of the pause menu.
+- What it does: Elijah asked to "improve all visuals of the custom effects and things added they are far too simple and poor looking". Most of them were flat rectangles, the debug font and plain boxes. Now:
+  - **Chaos Mode on the screen** draws with one shared art kit: the games' own message font at any size with a shadow, an outline or a gold shine for titles, rounded shaded panels with borders and soft shadows, smooth circles, rings, glows, bars, speech bubbles, vignettes, and little shaded pictures (hearts, rupees, stars, skulls, sparkles, smoke, notes, bubbles, flames). The effect list, the "Started:" box and the Test Mode picker use it too. About 45 effects were drawn again with it, among them Bomb Defuse (a real panel with wires and button icons), Streamer Mode, Fake Chat, Live Studio Audience, Camcorder, Fake Game Over, Loot Boxes, Trivia Time, Battle Screen, Elite Enemy, Health Bars, Trash Talk, Binoculars, Snow and Commercial Break.
+  - **Chaos Mode in the world**: the 3D shapes are rounded, lit by the scene's own light and torches, and there are more of them. Party hats, mustaches, googly eyes, the balloons, Gigachad's jaw, the cucco head, the clown shoes and the rest are built from many shaded parts. Googly Eyes and Mustache Day were flat pictures over the screen, seen through walls; they are now 3D and on the enemies' faces, on the real head of Stalchildren and Wolfos (who lean and bow), and not on an enemy still underground.
+  - **The Gun**: a new model (724 triangles, was 312) with a round, smoothly lit barrel, a flared muzzle, a carved stock with a darker inlay, lock, hammer and flint, a trigger and a brass Triforce; a new icon; a flash and smoke at the muzzle when it fires. While aiming, a proper hand holds it.
+  - **Talking Furbies**: a new, four times sharper Furby with dragonfly wings that beat, ears that wag, eyes that blink and a beak that chatters, in a softer glow.
+  - **Versus pages** (Sabotage Shop, Host Pranks and its keyboard): a shaded panel with a title band, an icon for every effect and prank, colored rows and keys.
+- Fixed on the way:
+  - The game's hearts and buttons stayed hidden when Giant HUD or Commercial Break ended early.
+  - The game's C-right button icon was never drawn in the effects that show buttons.
+  - Link's mustache, Gigachad's jaw and Deal With It's sunglasses were placed too high on his face.
+  - Fake Chat's lines were cut off after 22 letters, and Trash Talk's bubbles covered each other.
+  - Aiming the Gun in Majora's Mask showed the slingshot over it; in Ocarina of Time Link's hand was a beige box.
+  - In Majora's Mask more effects run together: effects of three or four packs at once (before, usually two), because the packs are smaller.
+- How: the art kit is `Custom_Chaos/art.c` (`chaos_lib.h`), its pictures `data/static/chaos_art.bin`, drawn by `scripts/chaos-art.py`; the 3D shapes `chaos_3d_shapes.inc`, written by `scripts/chaos-shapes.py`, and the lighting in `chaos_3d.inc`. Letters and pictures are read from the ROM one at a time when they are drawn, so nothing waits in memory. `Pack_FullScreen` hides the HUD for one frame at a time. The effect packs are now 27 (were 17), each 10 to 34 KB, and everything an effect does is in one pack. The Gun: `lib/combo/custom/gun-model.ts`, `custom-objects-builder.ts` (`EQ_GUN_ADULT`; the slingshot's arm without the slingshot), `Gun_Smoke` in `src/common/gun.c`, `Player.c` of both games. The Furby: `docs/custom/tools/furby.py`, `Custom_Pranks/fairy_companion.c`. The Versus pages: `Custom_Pranks/page.c`, `docs/custom/tools/versus-icons.py`; a page is its own display list in the see-through buffer, because Ocarina of Time's pause menu has only 13 KB of the other one left. Notes: `docs/custom/chaos-art.md` (new), `chaos-mode.md`, `gun.md`, `fairy-cosmetics.md`, `sabotage-shop.md`.
+- Checked: both games build with the app's compiler (MM payload 3,624 bytes free), `pnpm typecheck`. Every drawn effect, the Gun (in hand and aiming), the Furby and the Versus pages looked at in emulator screenshots of both games.
+
 ## 2026-12-21: Chaos Mode: the first two lists' effects load only while they run, Fireworks works, and Link's body effects look as pitched
 
 - Where in the app: nothing new to set; Custom > General's Chaos Mode and the Custom > Chaos page are unchanged.

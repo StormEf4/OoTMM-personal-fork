@@ -240,7 +240,7 @@ static int Base_DrawEffects(void)
 {
     const ChaosPackApi* pack;
 
-    if (Pack_Running(CHAOS_INVISIBLE_LINK))
+    if (Pack_Running(CHAOS_INVISIBLE_LINK) || PackLib_WorldBusy())
         return 1;
     for (int i = 0; i < CHAOS_PACKS; ++i)
     {
@@ -307,6 +307,8 @@ static void Base_LinkDraw(Actor* actor, PlayState* play)
         if (pack && pack->drawWorld && pack->wantsLink())
             pack->drawWorld(play);
     }
+    /* The sparks, smoke, confetti... (packlib.c) */
+    PackLib_DrawWorld(play);
 }
 
 /* While a drawing effect runs, Link is drawn through Base_LinkDraw */

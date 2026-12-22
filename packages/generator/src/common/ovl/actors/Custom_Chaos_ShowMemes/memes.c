@@ -1,5 +1,5 @@
 /*
- * Fork: Chaos Mode's effect pack "Show" (see show_local.h): the memes. Press
+ * Fork: Chaos Mode's "Show" packs (see show_local.h): the memes. Press
  * F, Sus, Ight Imma Head Out, UNO Reverse, Only in Ohio, POV, Clickbait and
  * Yeet.
  *
@@ -74,8 +74,7 @@ static const char* const kOhioText[] = {
 };
 
 static const u16 kPressButtons[] = { A_BUTTON, B_BUTTON, Z_TRIG, R_TRIG, L_CBUTTONS, D_CBUTTONS, R_CBUTTONS };
-static const char* const kPressNames[] = { "A", "B", "Z", "R", "C<", "Cv", "C>" };
-static const u32 kPressColors[] = { 0x3060ffff, 0x30c040ff, 0x909090ff, 0x909090ff, 0xf0d020ff, 0xf0d020ff, 0xf0d020ff };
+static const char* const kPressNames[] = { ART_A, ART_B, ART_Z, ART_R, ART_CLEFT, ART_CDOWN, ART_CRIGHT };
 
 static struct
 {
@@ -164,26 +163,24 @@ static void Memes_PressF(PlayState* play, Player* link)
 static void Memes_DrawPressF(PlayState* play, Gfx** dl)
 {
     char buf[32];
-    int w;
-    int x;
 
     if (sMemes.fWait)
     {
-        Pack_Rect(dl, 0, 0, SCREEN_W, SCREEN_H, 0x00000070);
-        Pack_Box(dl, 40, 92, 280, 148, 0x101010e0, 0xffffffff);
-        Show_TextCentered(dl, 100, "An enemy has fallen.", 0xc0c0c0ff);
-        w = Pack_TextWidth("Press    to pay respects");
-        x = (SCREEN_W - w) / 2;
-        Pack_Text(dl, x, 124, "Press", 0xffffffff);
-        Pack_Circle(dl, x + Pack_TextWidth("Press ") + 6, 128, 8, kPressColors[sMemes.fButton]);
-        Pack_TextCentered(dl, x + Pack_TextWidth("Press ") + 6, 124, kPressNames[sMemes.fButton], 0xffffffff);
-        Pack_Text(dl, x + Pack_TextWidth("Press    "), 124, "to pay respects", 0xffffffff);
+        /* A somber card over a darkened screen */
+        Art_Fill(dl, 0, 0, SCREEN_W, SCREEN_H, 0x00000050);
+        Art_Vignette(dl, 0.5f, 0x000000c0);
+        Art_Panel(dl, 40, 84, 280, 152, 0x24242cf0, 0x08080cf0, 0xffffff70);
+        Show_TextCentered(dl, 92, "An enemy has fallen.", 0xb8b8c0ff);
+        Show_Copy(buf, "Press ");
+        Show_Cat(buf, kPressNames[sMemes.fButton]);
+        Show_Cat(buf, " to pay respects");
+        Art_Text(dl, (SCREEN_W - Art_TextWidth(buf, 15.f)) * 0.5f, 118, buf, 0xffffffff, 15.f, ART_SHADOW);
     }
     if (sMemes.fPaid)
     {
         Show_Copy(buf, "Respects paid: ");
         Show_Number(buf + 15, sMemes.fPaid);
-        Pack_Text(dl, 8, 212, buf, 0xc0c0c0ff);
+        Art_Text(dl, 8, 225, buf, 0xd0d0d8ff, 12.f, ART_SHADOW);
     }
 }
 
@@ -312,8 +309,9 @@ static void Memes_DrawSus(PlayState* play, Gfx** dl)
     pos.y += 30.f;
     if (!Pack_Project(play, &pos, &x, &y, &w))
         return;
-    Pack_Box(dl, (int)x - 16, (int)y - 10, (int)x + 16, (int)y + 6, 0xc02020e0, 0xffffffff);
-    Pack_TextCentered(dl, (int)x, (int)y - 8, "SUS", 0xffffffff);
+    Art_Glow(dl, x, y - 2, 26, 0xff202050);
+    Art_Panel(dl, x - 18, y - 11, x + 18, y + 7, 0xf03838f0, 0xa01818f0, 0xffffffd0);
+    Art_Text(dl, x - Art_TextWidth("SUS", 13.f) * 0.5f, y - 9, "SUS", 0xffffffff, 13.f, ART_TITLE);
 }
 
 /*
@@ -444,7 +442,7 @@ static void Memes_DrawHeadOut(PlayState* play, Gfx** dl)
         pos = l->actor->focus.pos;
         pos.y += 20.f;
         if (Pack_Project(play, &pos, &x, &y, &w))
-            Show_Bubble(dl, (int)x, (int)y, "ight imma head out", 0xffffffe0, 0x202020ff);
+            Art_Bubble(dl, x, y, "ight imma head out", 0xffffffe0, 0x202020ff);
     }
 }
 
@@ -477,6 +475,7 @@ static void Memes_DrawCard(PlayState* play, Gfx** dl)
     int t;
     int half;
     int cx;
+    int ax;
 
     if (!sMemes.card)
         return;
@@ -485,14 +484,18 @@ static void Memes_DrawCard(PlayState* play, Gfx** dl)
     half = (int)(40.f * fabsf(Math_CosS((s16)(t * 0x500))));
     if (half < 3)
         half = 3;
-    Pack_Rect(dl, cx - half - 3, 57, cx + half + 3, 183, 0xffffffff);
-    Pack_Rect(dl, cx - half, 60, cx + half, 180, 0xd02020ff);
+    /* A white card with a red face, turning */
+    Art_Glow(dl, cx, 120, 90, 0xffe02040);
+    Art_Panel(dl, cx - half - 3, 57, cx + half + 3, 183, 0xffffffff, 0xe0e0e0ff, 0x505050ff);
+    Art_Gradient(dl, cx - half, 60, cx + half, 180, 0xe83030ff, 0xb01818ff);
     if (half > 24)
     {
-        Show_Ellipse(dl, cx, 120, half - 8, 44, 0xffffffff);
-        Pack_TextBig(dl, cx - 14, 96, "<", 0xd02020ff, 3);
-        Pack_TextBig(dl, cx - 2, 120, ">", 0xd02020ff, 3);
-        Pack_Text(dl, cx - half + 4, 64, "UNO", 0xffe020ff);
+        /* The tilted white oval and the two arrows turning back on each other */
+        Art_Oval(dl, cx, 120, half - 8, 46, 0xffffffff);
+        ax = (half - 8) * 2 / 5;
+        Show_Arrow(dl, cx - ax, 148, cx - ax, 96, 5, 0xe02020ff);
+        Show_Arrow(dl, cx + ax, 92, cx + ax, 144, 5, 0xe02020ff);
+        Art_Text(dl, cx - half + 4, 63, "UNO", 0xffe020ff, 11.f, ART_TITLE);
     }
     Show_BigCentered(dl, 190, "UNO REVERSE", 0xffe020ff, 2);
 }
@@ -641,6 +644,8 @@ static void Memes_OhioPreDraw(PlayState* play)
     Actor* a;
     f32 height;
 
+    if (sMemes.povLeft)
+        Pack_FullScreen(play);
     sMemes.ohioSaved = 0;
     if (!Pack_Running(CHAOS_ONLY_IN_OHIO))
         return;
@@ -672,10 +677,19 @@ static void Memes_OhioPostDraw(PlayState* play)
 
 static void Memes_DrawOhio(PlayState* play, Gfx** dl)
 {
-    Pack_Box(dl, 96, 186, 224, 204, 0x000000b0, 0xffffffff);
-    Show_TextCentered(dl, 190, "Only in Ohio", 0xffffffff);
+    f32 w;
+    f32 w2;
+
+    w = Art_TextWidth("Only in Ohio", TEXT_SIZE);
     if (sMemes.ohio != OHIO_NONE)
-        Show_TextCentered(dl, 208, kOhioText[sMemes.ohio], 0xffff80ff);
+    {
+        w2 = Art_TextWidth(kOhioText[sMemes.ohio], TEXT_SIZE);
+        w = w2 > w ? w2 : w;
+    }
+    Art_Panel(dl, (SCREEN_W - w) * 0.5f - 10, 184, (SCREEN_W + w) * 0.5f + 10, sMemes.ohio != OHIO_NONE ? 224 : 206, 0x282830d0, 0x000000d8, 0xffffff90);
+    Show_TextCentered(dl, 189, "Only in Ohio", 0xffffffff);
+    if (sMemes.ohio != OHIO_NONE)
+        Show_TextCentered(dl, 207, kOhioText[sMemes.ohio], 0xffff80ff);
 }
 
 /*
@@ -749,10 +763,16 @@ static void Memes_Pov(PlayState* play, Player* link)
 
 static void Memes_DrawPov(PlayState* play, Gfx** dl)
 {
+    const char* text;
+    f32 size;
+
     if (!sMemes.povLeft)
         return;
-    Pack_Rect(dl, 0, 24, SCREEN_W, 44, 0x000000c0);
-    Show_TextCentered(dl, 30, kPovText[sMemes.pov], 0xffffffff);
+    text = kPovText[sMemes.pov];
+    Art_Gradient(dl, 0, 20, SCREEN_W, 48, 0x00000000, 0x000000a0);
+    size = Art_TextWidth(text, 15.f);
+    size = size > 304.f ? 15.f * 304.f / size : 15.f;
+    Art_Text(dl, (SCREEN_W - Art_TextWidth(text, size)) * 0.5f, 27, text, 0xffffffff, size, ART_TITLE);
 }
 
 /*
@@ -827,10 +847,11 @@ static void Memes_DrawClickbait(PlayState* play, Gfx** dl)
     f32 x;
     f32 y;
     f32 w;
+    f32 pulse;
     int r;
-    int ax;
-    int ay;
+    int side;
 
+    pulse = 0.5f + 0.5f * Math_SinS((s16)(gChaosState.ticks * 0xc00));
     for (int i = 0; i < sMemes.baitCount; ++i)
     {
         if (!Pack_Project(play, &sMemes.baitPos[i], &x, &y, &w))
@@ -840,21 +861,22 @@ static void Memes_DrawClickbait(PlayState* play, Gfx** dl)
             r = 10;
         if (r > 50)
             r = 50;
-        Pack_Ring(dl, (int)x, (int)y, r, 3, 0xff1010ff);
-        /* An arrow from up and to the side */
-        ax = (int)x + ((i & 1) ? 1 : -1) * (r + 40);
-        ay = (int)y - r - 34;
-        Show_Line(dl, ax, ay, (int)x + ((i & 1) ? r / 2 : -r / 2), (int)y - r / 2 - 2, 5, 0xff1010ff);
-        Pack_Rect(dl, (int)x + ((i & 1) ? r / 2 : -r / 2) - 6, (int)y - r / 2 - 8, (int)x + ((i & 1) ? r / 2 : -r / 2) + 6, (int)y - r / 2 + 4, 0xff1010ff);
+        /* The red circle, glowing, and a big arrow from up and to the side */
+        Art_Glow(dl, x, y, r + 14, (0xff2020u << 8) | (u32)(40 + 50 * pulse));
+        Art_Ring(dl, x + 1, y + 2, r, 4, 0x00000060);
+        Art_Ring(dl, x, y, r, 4, 0xff1818ff);
+        side = (i & 1) ? 1 : -1;
+        Show_Arrow(dl, (int)x + side * (r + 40), (int)y - r - 34, (int)x + side * (r / 2 + 2), (int)y - r / 2 - 2, 4, 0xff1818ff);
     }
-    Pack_TextBig(dl, (SCREEN_W - Pack_TextWidth("YOU WON'T") * 2) / 2 + 2, 30, "YOU WON'T", 0x000000ff, 2);
-    Show_BigCentered(dl, 28, "YOU WON'T", 0xffe020ff, 2);
-    Pack_TextBig(dl, (SCREEN_W - Pack_TextWidth("BELIEVE THIS") * 2) / 2 + 2, 52, "BELIEVE THIS", 0x000000ff, 2);
-    Show_BigCentered(dl, 50, "BELIEVE THIS", 0xffe020ff, 2);
-    Pack_Rect(dl, 244, 150, 310, 216, 0xff1010ff);
-    Pack_Rect(dl, 247, 153, 307, 213, 0x80c0ffff);
+    /* The title, as thumbnails do it: big, yellow, a thick black edge; on the
+     * left, clear of the buttons */
+    Art_Text(dl, 12, 90, "YOU WON'T", 0xffe020ff, 22.f, ART_TITLE);
+    Art_Text(dl, 12, 114, "BELIEVE THIS", 0xffe020ff, 22.f, ART_TITLE);
+    /* His shocked face in the corner */
+    Art_Panel(dl, 242, 148, 312, 218, 0xff2828ff, 0xd01010ff, 0);
+    Art_Gradient(dl, 246, 152, 308, 214, 0x98d8ffff, 0x4888e0ff);
     Show_Face(dl, 277, 186, 40, FACE_SHOCK);
-    Pack_Text(dl, 230, 220, "(GONE WRONG)", 0xff4040ff);
+    Art_Text(dl, 277 - Art_TextWidth("(GONE WRONG)", 11.f) * 0.5f, 220, "(GONE WRONG)", 0xff4040ff, 11.f, ART_TITLE);
 }
 
 /*

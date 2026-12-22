@@ -24,10 +24,11 @@
  * Each file gives its hooks in a DarePart (any of them may be NULL), which
  * dare.c calls in turn.
  *
- * The files are split in packs small enough to load in MM's heap, each with
- * its own copy of dare.c (which says at its top which files it calls):
- *   Custom_Chaos_Dare: mobs.c, dares.c
- *   Custom_Chaos_DareGear: moves.c, items.c, luck.c, crossover.c
+ * The files are split in packs small enough for MM to run a few at once, each
+ * with its own copy of dare.c (which says at its top which files it calls):
+ *   Custom_Chaos_Dare: dares.c
+ *   Custom_Chaos_DareGear: crossover.c, items.c, luck.c, moves.c
+ *   Custom_Chaos_DareMobs: mobs.c
  *
  * Notes: docs/custom/chaos-mode.md.
  */
@@ -115,12 +116,7 @@ Actor*  Dare_NearestEnemy(PlayState* play, const Vec3f* pos, f32 range);
 void    Dare_Number(char* buf, int n);
 void    Dare_Cat(char* dst, const char* src);
 void    Dare_Copy(char* dst, const char* src);
-void    Dare_Ellipse(Gfx** dl, int cx, int cy, int rx, int ry, u32 rgba);
 void    Dare_LinkLights(PlayState* play, u32 rgb);
-void    Dare_TextCentered(Gfx** dl, int y, const char* str, u32 rgba);
-void    Dare_BigCentered(Gfx** dl, int y, const char* str, u32 rgba, int scale);
-void    Dare_Heart(Gfx** dl, int x, int y, int px, u32 rgba);
-void    Dare_Bubble(Gfx** dl, int cx, int bottom, const char* text, u32 fill, u32 ink);
 Actor*  Dare_Clonable(PlayState* play, const Vec3f* near, f32 range);
 Actor*  Dare_Clone(PlayState* play, s16 id, s16 params, const Vec3f* pos, f32 scale);
 int     Dare_CanClone(s16 id);

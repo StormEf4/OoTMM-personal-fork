@@ -1,10 +1,10 @@
 /*
- * Fork: Chaos Mode's effect pack "Plus" (see plus_local.h): Zelda's items
+ * Fork: Chaos Mode's "Plus" packs (see plus_local.h): Zelda's items
  * and magic, and the lucky breaks.
  *
  * Notes: docs/custom/chaos-mode.md.
  */
-#include "plus_local.h"
+#include "../Custom_Chaos_Plus/plus_local.h"
 #include <combo/common/actors/En_GirlA.h>
 
 #define MAX_FLAMES      12
@@ -817,70 +817,77 @@ static void Gear_Update(PlayState* play, Player* link)
 /*
  * Drawing
  */
-static void Gear_DrawLine(PlayState* play, Gfx** dl, const Vec3f* a, const Vec3f* b, int dots, int size, u32 color)
-{
-    Vec3f p;
-    f32 x;
-    f32 y;
-    f32 w;
-    f32 t;
 
-    for (int i = 0; i <= dots; ++i)
+
+/* Hookshot Yank: the chain to the wall, its links turned one way then the other */
+static void Gear_WorldChain(PlayState* play, Player* link)
+{
+    Vec3f hand;
+    Vec3f pos;
+    MtxF f;
+    f32 d;
+    s16 yaw;
+    s16 pitch;
+    int links;
+
+    hand = link->actor.world.pos;
+    hand.y += 30.f;
+    d = Math_Vec3f_DistXYZ(&hand, &sGear.yankPos);
+    yaw = Math_Vec3f_Yaw(&hand, &sGear.yankPos);
+    pitch = -Math_Vec3f_Pitch(&hand, &sGear.yankPos);
+    links = (int)(d / 9.f);
+    links = links < 1 ? 1 : links > 40 ? 40 : links;
+    K3_Begin(play, 0);
+    for (int i = 0; i < links; ++i)
     {
-        t = (f32)i / dots;
-        p.x = a->x + (b->x - a->x) * t;
-        p.y = a->y + (b->y - a->y) * t;
-        p.z = a->z + (b->z - a->z) * t;
-        if (Pack_Project(play, &p, &x, &y, &w))
-            Pack_Rect(dl, (int)x - size / 2, (int)y - size / 2, (int)x + (size + 1) / 2, (int)y + (size + 1) / 2, color);
+        pos.x = hand.x + (sGear.yankPos.x - hand.x) * i / links;
+        pos.y = hand.y + (sGear.yankPos.y - hand.y) * i / links;
+        pos.z = hand.z + (sGear.yankPos.z - hand.z) * i / links;
+        K3_Frame(&f, &pos, pitch, yaw, (s16)((i & 1) ? 0x4000 : 0), 1.f);
+        K3_Part(K3_BALL, &f, 0.f, 0.f, 0.f, 4.5f, 1.8f, 11.f, 0xb4bccaff);
     }
+    /* The hook in the wall */
+    K3_Frame(&f, &sGear.yankPos, pitch, yaw, 0, 1.f);
+    K3_PartR(K3_CONE, &f, 0.f, 0.f, 0.f, 0x4000, 0, 0, 9.f, 16.f, 9.f, 0xe0b040ff);
+    K3_Part(K3_BALL, &f, 0.f, 0.f, -7.f, 7.f, 7.f, 7.f, 0x8890a0ff);
 }
 
-static void Gear_DrawHud(PlayState* play, Gfx** dl)
+/* Bodyguard Fairy: her light, her four wings beating, and her zaps */
+static void Gear_WorldFairy(PlayState* play, Player* link)
 {
-    Player* link;
-    Vec3f hand;
     Vec3f fairy;
-    f32 x;
-    f32 y;
-    f32 w;
-    int r;
+    Vec3f from;
+    Vec3f to;
+    MtxF f;
+    s16 flap;
 
-    link = GET_PLAYER(play);
-    if (!link)
-        return;
-
-    /* Hookshot Yank: the chain to the wall */
-    if (Pack_Running(CHAOS_HOOKSHOT_YANK) && sGear.yankLeft)
+    fairy = link->actor.world.pos;
+    fairy.x += Math_SinS(sGear.fairyAngle) * 45.f;
+    fairy.y += 45.f + Math_SinS((s16)(sGear.fairyAngle * 3)) * 6.f;
+    fairy.z += Math_CosS(sGear.fairyAngle) * 45.f;
+    flap = (s16)(Math_SinS((s16)(gChaosState.ticks * 0x3800)) * 0x1800);
+    K3_Begin(play, 1);
+    K3_Glow(1);
+    K3_Frame(&f, &fairy, 0, (s16)(sGear.fairyAngle + 0x4000), 0, 1.f);
+    for (int side = -1; side <= 1; side += 2)
     {
-        hand = link->actor.world.pos;
-        hand.y += 30.f;
-        Gear_DrawLine(play, dl, &hand, &sGear.yankPos, 16, 2, 0xb0b0c0ff);
-        if (Pack_Project(play, &sGear.yankPos, &x, &y, &w))
-            Pack_Circle(dl, (int)x, (int)y, 3, 0xe0e0f0ff);
+        K3_PartR(K3_BALL, &f, side * 7.f, 5.f, -2.f, 0, side * 0x0800, (s16)(side * (0x1400 + flap)), 15.f, 7.f, 0.8f, 0xffe0ffb0);
+        K3_PartR(K3_BALL, &f, side * 5.5f, -3.f, -2.f, 0, side * 0x0800, (s16)(side * (-0x1400 - flap / 2)), 11.f, 5.f, 0.8f, 0xffd0f8a0);
     }
-
-    /* Bodyguard Fairy: a little glow going round him, and her zaps */
-    if (Pack_Running(CHAOS_BODYGUARD_FAIRY))
+    K3_At(K3_BALL, &fairy, 22.f, 0xff70c838);
+    K3_At(K3_BALL, &fairy, 14.f, 0xffa0e070);
+    K3_At(K3_BALL, &fairy, 7.f, 0xffffffff);
+    if (!sGear.zapLeft)
+        return;
+    from = sGear.zapFrom;
+    for (int i = 1; i <= 6; ++i)
     {
-        fairy = link->actor.world.pos;
-        fairy.x += Math_SinS(sGear.fairyAngle) * 45.f;
-        fairy.y += 45.f + Math_SinS((s16)(sGear.fairyAngle * 3)) * 6.f;
-        fairy.z += Math_CosS(sGear.fairyAngle) * 45.f;
-        if (Pack_Project(play, &fairy, &x, &y, &w))
-        {
-            r = Plus_Pixels(7.f, w);
-            if (r < 2)
-                r = 2;
-            if (r < 30)
-            {
-                Pack_Circle(dl, (int)x, (int)y, r + 2, 0xff80d060);
-                Pack_Circle(dl, (int)x, (int)y, r, 0xffd0f0c0);
-                Pack_Circle(dl, (int)x, (int)y, r / 2 + 1, 0xffffffff);
-            }
-        }
-        if (sGear.zapLeft)
-            Gear_DrawLine(play, dl, &sGear.zapFrom, &sGear.zapTo, 20, 3, (sGear.zapLeft & 1) ? 0xffffa0ff : 0xffffffff);
+        to.x = sGear.zapFrom.x + (sGear.zapTo.x - sGear.zapFrom.x) * i / 6.f + (i < 6 ? Pack_RandF(-6.f, 6.f) : 0.f);
+        to.y = sGear.zapFrom.y + (sGear.zapTo.y - sGear.zapFrom.y) * i / 6.f + (i < 6 ? Pack_RandF(-6.f, 6.f) : 0.f);
+        to.z = sGear.zapFrom.z + (sGear.zapTo.z - sGear.zapFrom.z) * i / 6.f + (i < 6 ? Pack_RandF(-6.f, 6.f) : 0.f);
+        K3_Beam(&from, &to, 4.5f, 0xff80d060);
+        K3_Beam(&from, &to, 1.5f, (sGear.zapLeft & 1) ? 0xffffa0ff : 0xffffffff);
+        from = to;
     }
 }
 
@@ -1044,11 +1051,18 @@ static void Gear_NewScene(void)
 
 static int Gear_WantsLink(void)
 {
-    return sGear.domeLeft != 0;
+    return sGear.domeLeft || sGear.yankLeft || Pack_Running(CHAOS_BODYGUARD_FAIRY);
 }
 
 static void Gear_DrawWorld(PlayState* play)
 {
+    Player* link;
+
+    link = GET_PLAYER(play);
+    if (link && Pack_Running(CHAOS_HOOKSHOT_YANK) && sGear.yankLeft)
+        Gear_WorldChain(play, link);
+    if (link && Pack_Running(CHAOS_BODYGUARD_FAIRY))
+        Gear_WorldFairy(play, link);
     if (sGear.domeLeft)
         Gear_DrawDome(play);
 }
@@ -1067,7 +1081,7 @@ const PlusPart kPlusGear = {
     Gear_NewScene,
     NULL,
     NULL,
-    Gear_DrawHud,
+    NULL,
     Gear_WantsLink,
     NULL,
     Gear_Busy,

@@ -47,9 +47,10 @@
 #define EXTEND_FRAMES   (30 * FPS)      /* "Extend" */
 
 #define SCREEN_W        320
-#define LIST_X          312             /* Right edge of the list of effects */
-#define LIST_Y          70              /* Below the C buttons */
+#define LIST_X          8               /* Left edge of the list of effects... */
+#define LIST_Y          56              /* ...under the hearts and the magic meter, clear of the buttons */
 #define LIST_LINES      7
+#define TEST_HINT_FRAMES    (10 * FPS)  /* "hold L" shown this long in each new place */
 
 /*
  * Each effect's kind and group, in the order of chaos.h. Their names are in
@@ -265,7 +266,7 @@ const ChaosEffect kChaosEffects[CHAOS_MAX] = {
     [CHAOS_HALF_DURATION]       = { F_TIMED,          G_DURATION },
     [CHAOS_DOUBLE_DURATION]     = { F_TIMED,          G_DURATION },
     [CHAOS_DOOMSDAY]            = { F_TIMED,          G_LIGHT },
-    [CHAOS_RE_INVOKE]           = { 0,                G_NONE },    /* The effect pack Custom_Chaos_Fun (CHAOS_PACK_FUN) */
+    [CHAOS_RE_INVOKE]           = { 0,                G_NONE },    /* The third list (packs Fun...) */
     [CHAOS_T_POSE]              = { F_TIMED,          G_BODY },
     [CHAOS_TINY_LEGS]           = { F_TIMED,          G_NONE },
     [CHAOS_NOODLE_ARMS]         = { F_TIMED,          G_NONE },
@@ -343,7 +344,7 @@ const ChaosEffect kChaosEffects[CHAOS_MAX] = {
     [CHAOS_BUBBLES]             = { F_TIMED,          G_NONE },
     [CHAOS_GIANT_FOOTSTEPS]     = { F_TIMED,          G_NONE },
     [CHAOS_SLIP_N_SLIDE]        = { F_TIMED,          G_NONE },
-    /* The effect pack Custom_Chaos_Plus (CHAOS_PACK_PLUS) */
+    /* The fourth list (packs Plus...) */
     [CHAOS_FIRE_TRAIL]          = { F_TIMED,          G_NONE },
     [CHAOS_FROST_TOUCH]         = { F_TIMED,          G_NONE },
     [CHAOS_DINS_HICCUPS]        = { F_TIMED,          G_NONE },
@@ -511,7 +512,7 @@ const ChaosEffect kChaosEffects[CHAOS_MAX] = {
     [CHAOS_THREE_HIT_SHIELD]    = { F_TIMED,          G_DAMAGE },
     [CHAOS_SLOW_ENEMIES]        = { F_TIMED,          G_NONE },
     [CHAOS_UNSHAKABLE]          = { F_TIMED,          G_KNOCK },
-    /* The effect pack Custom_Chaos_Show (CHAOS_PACK_SHOW) */
+    /* The sixth list: memes, borrowed, scenes, the screen (packs Show...) */
     [CHAOS_PRESS_F]             = { F_TIMED,          G_NONE },
     [CHAOS_SUS]                 = { F_TIMED,          G_NONE },
     [CHAOS_HEAD_OUT]            = { F_TIMED,          G_NONE },
@@ -550,7 +551,7 @@ const ChaosEffect kChaosEffects[CHAOS_MAX] = {
     [CHAOS_HELMET_CAM]          = { F_TIMED,          G_CAMERA },
     [CHAOS_FILM_NOIR]           = { F_TIMED,          G_MONO },
     [CHAOS_JUMPSCARE]           = { F_TIMED,          G_NONE },
-    /* The effect pack Custom_Chaos_Brawl (CHAOS_PACK_BRAWL) */
+    /* The sixth list: enemies, items, dares, Link's body (packs Brawl...) */
     [CHAOS_GIGACHAD]            = { F_TIMED,          G_MONO },
     [CHAOS_ENEMY_SHIELDS]       = { F_TIMED,          G_NONE },
     [CHAOS_TWINS]               = { F_TIMED,          G_NONE },
@@ -1031,7 +1032,6 @@ static const char* Chaos_Name(int effect)
 #define TEST_Y          44
 #define TEST_LINE       12
 
-static void Chaos_Rect(Gfx** dl, int x0, int y0, int x1, int y1, u8 r, u8 g, u8 b, u8 a);
 
 static struct
 {
@@ -1181,65 +1181,51 @@ static void Chaos_TestNumber(char* buf, int n)
     *buf = 0;
 }
 
-static void Chaos_TestText(Gfx** dl, int x, int y, const char* str, u32 rgb)
-{
-    gDPSetPrimColor((*dl)++, 0, 0, rgb >> 16, (rgb >> 8) & 0xff, rgb & 0xff, 255);
-    FontCustom_DrawStr(dl, x, y, str);
-}
-
 /* The list (numbers as on the Chaos page's order, from 1), and the note */
 static void Chaos_TestDraw(Gfx** dlp)
 {
     Gfx* dl;
-    char line[48];
+    char line[8];
     const char* name;
     int effect;
     int y;
-    int n;
     u32 color;
 
     dl = *dlp;
     if (sTest.open)
     {
         Draw_Init2D(&dl);
-        Chaos_Rect(&dl, TEST_X - 4, TEST_Y - 4, TEST_X + 236, TEST_Y + (TEST_LINES + 2) * TEST_LINE + 2, 0, 0, 0, 190);
-        Chaos_Rect(&dl, TEST_X - 4, TEST_Y + 1 + (TEST_LINES / 2 + 1) * TEST_LINE - 2, TEST_X + 236, TEST_Y + 1 + (TEST_LINES / 2 + 2) * TEST_LINE - 1, 90, 40, 140, 220);
-        FontCustom_Setup(&dl);
-        gDPSetTextureFilter(dl++, G_TF_POINT);
-        Chaos_TestText(&dl, TEST_X, TEST_Y, "CHAOS TEST", 0xff60ff);
+        Art_Panel(&dl, TEST_X - 6, TEST_Y - 6, TEST_X + 240, TEST_Y + (TEST_LINES + 2) * TEST_LINE + 6, 0x201838e0, 0x08060ff0, 0x9060ffc0);
+        y = TEST_Y + 1 + (TEST_LINES / 2 + 1) * TEST_LINE;
+        Art_Panel(&dl, TEST_X - 3, y - 1, TEST_X + 237, y + TEST_LINE + 1, 0x9050f0e0, 0x5020a0e0, 0);
+        Art_Text(&dl, TEST_X, TEST_Y - 3, "CHAOS TEST", 0xff80ffff, 15.f, ART_TITLE);
         for (int i = 0; i < TEST_LINES; ++i)
         {
             effect = (sTest.cursor + i - TEST_LINES / 2 + CHAOS_MAX) % CHAOS_MAX;
             Chaos_TestNumber(line, effect + 1);
-            n = strlen(line);
-            while (n < 4)
-                line[n++] = ' ';
             name = Chaos_Name(effect);
-            for (int k = 0; name[k] && n < 4 + 26; ++k)
-                line[n++] = name[k];
-            line[n] = 0;
             if (effect == sTest.cursor)
-                color = 0xffff50;
+                color = 0xffff70ff;
             else if (Chaos_Allowed(effect))
-                color = 0xffffff;
+                color = 0xffffffff;
             else
-                color = 0x909090;      /* Switched off on the Chaos page (A still runs it) */
-            Chaos_TestText(&dl, TEST_X, TEST_Y + 1 + (i + 1) * TEST_LINE, line, color);
+                color = 0x909090ff;     /* Switched off on the Chaos page (A still runs it) */
+            y = TEST_Y + 1 + (i + 1) * TEST_LINE;
+            Art_Text(&dl, TEST_X + 24 - Art_TextWidth(line, 11.f), y, line, (color & 0xffffff00) | 0xa0, 11.f, ART_SHADOW);
+            Art_Text(&dl, TEST_X + 30, y, name, color, 11.f, ART_SHADOW);
         }
-        y = TEST_Y + 1 + (TEST_LINES + 1) * TEST_LINE;
-        Chaos_TestText(&dl, TEST_X, y, "D-pad pick  A run  B stop all", 0x78dcff);
+        y = TEST_Y + 1 + (TEST_LINES + 1) * TEST_LINE + 1;
+        Art_Text(&dl, TEST_X, y, "D-pad pick   " ART_A " run   " ART_B " stop all", 0xa0e0ffff, 11.f, ART_SHADOW);
     }
     if (sTest.noteLeft)
     {
         /* What A did: started, or not here and now (see its rule on the Chaos page) */
-        y = TEST_Y + (TEST_LINES + 2) * TEST_LINE + 8;
+        y = TEST_Y + (TEST_LINES + 2) * TEST_LINE + 12;
         name = Chaos_Name(sTest.noteEffect);
         Draw_Init2D(&dl);
-        Chaos_Rect(&dl, TEST_X - 4, y - 3, TEST_X + 236, y + 2 * TEST_LINE, 0, 0, 0, 190);
-        FontCustom_Setup(&dl);
-        gDPSetTextureFilter(dl++, G_TF_POINT);
-        Chaos_TestText(&dl, TEST_X, y, sTest.noteBad ? "Can't run here now:" : "Started:", sTest.noteBad ? 0xff5050 : 0x60ff60);
-        Chaos_TestText(&dl, TEST_X, y + TEST_LINE, name, 0xffffff);
+        Art_Panel(&dl, TEST_X - 6, y - 4, TEST_X + 240, y + 2 * TEST_LINE + 3, 0x201838e0, 0x08060ff0, sTest.noteBad ? 0xff5050c0 : 0x60ff60c0);
+        Art_Text(&dl, TEST_X, y, sTest.noteBad ? "Can't run here now:" : "Started:", sTest.noteBad ? 0xff6060ff : 0x70ff70ff, TEXT_SIZE, ART_SHADOW);
+        Art_Text(&dl, TEST_X, y + TEST_LINE, name, 0xffffffff, TEXT_SIZE, ART_SHADOW);
     }
     *dlp = dl;
 }
@@ -1371,6 +1357,7 @@ static void Chaos_ModUpdate(PlayState* play)
     u32 step;
 
     Chaos_LoadConfig();
+    Art_Init();
 
     if (play->pauseCtx.state)
     {
@@ -1481,23 +1468,14 @@ static void Chaos_ModUpdate(PlayState* play)
 
 /*
  * On screen: a bar at the top that fills up to the next effect, and the
- * effects on the right, each with a bar of its time left
+ * effects on the right, each on its own panel with a bar of its time left
+ * (art.c draws them)
  */
-static void Chaos_Rect(Gfx** dl, int x0, int y0, int x1, int y1, u8 r, u8 g, u8 b, u8 a)
-{
-    if (x1 <= x0 || y1 <= y0)
-        return;
-    gDPPipeSync((*dl)++);
-    gDPSetCombineMode((*dl)++, G_CC_PRIMITIVE, G_CC_PRIMITIVE);
-    gDPSetPrimColor((*dl)++, 0, 0, r, g, b, a);
-    gDPFillRectangle((*dl)++, x0, y0, x1, y1);
-}
-
-/* DVD Screensaver: the list's top right corner bounces off the edges (at a
+/* DVD Screensaver: the list's top left corner bounces off the edges (at a
  * width that fits the longest name) */
 static void Chaos_Bounce(int* x, int* y)
 {
-    static s16 sX = 200;
+    static s16 sX = 60;
     static s16 sY = 60;
     static s8 sDx = 2;
     static s8 sDy = 1;
@@ -1506,52 +1484,63 @@ static void Chaos_Bounce(int* x, int* y)
     {
         sX += sDx;
         sY += sDy;
-        if (sX >= SCREEN_W - 8 || sX <= 170)
+        if (sX >= SCREEN_W - 170 || sX <= 8)
             sDx = -sDx;
-        if (sY >= 240 - 8 - LIST_LINES * 18 || sY <= 10)
+        if (sY >= 240 - 8 - LIST_LINES * 21 || sY <= 10)
             sDy = -sDy;
     }
     *x = sX;
     *y = sY;
 }
 
-static void Chaos_DrawList(Gfx** dlp)
+static void Chaos_DrawList(PlayState* play, Gfx** dlp)
 {
     Gfx* dl;
     ChaosSlot* slot;
     const char* name;
     u32 interval;
     u32 color;
-    int fill;
-    int width;
+    u32 accent;
+    f32 fill;
+    f32 width;
+    f32 x;
+    f32 slide;
     int lines;
     int listX;
-    int x;
     int y;
 
     dl = *dlp;
     Draw_Init2D(&dl);
 
-    /* Time to the next effect */
+    /* Time to the next effect: a bar across the top, glowing where it fills */
     interval = (u32)gChaosState.config.interval * FPS * 2;
-    fill = interval ? (int)(SCREEN_W * (gChaosState.timer > interval ? interval : gChaosState.timer) / interval) : 0;
-    Chaos_Rect(&dl, 0, 0, SCREEN_W, 6, 0, 0, 0, 140);
+    fill = interval ? (f32)(gChaosState.timer > interval ? interval : gChaosState.timer) / interval : 0.f;
     if (Pack_Running(CHAOS_OVERDRIVE))
-        Chaos_Rect(&dl, 0, 1, fill, 5, 255, 60, 255, 230);
+        accent = 0xff50ffff;
     else if (Pack_Running(CHAOS_SLOWDOWN))
-        Chaos_Rect(&dl, 0, 1, fill, 5, 60, 120, 255, 230);
+        accent = 0x4c8cffff;
     else
-        Chaos_Rect(&dl, 0, 1, fill, 5, 170, 60, 255, 230);
-    if (Chaos_TestMode() && !sTest.open)
+        accent = 0xa850ffff;
+    Art_Bar(&dl, 4.f, 2.f, SCREEN_W - 4.f, 9.f, fill, accent);
+    if (fill > 0.02f)
+        Art_Glow(&dl, 5.f + (SCREEN_W - 10.f) * fill, 5.5f, 9.f, (Art_Shade(accent, 0.5f) & 0xffffff00) | 0x90);
+    if (Chaos_TestMode() && !sTest.open && play->gameplayFrames < TEST_HINT_FRAMES)
     {
-        Chaos_Rect(&dl, 4, 8, 4 + 7 * 21 + 6, 22, 0, 0, 0, 140);
-        FontCustom_Setup(&dl);
-        gDPSetTextureFilter(dl++, G_TF_POINT);
-        Chaos_TestText(&dl, 7, 10, "CHAOS TEST: hold L", 0xff60ff);
-        Draw_Init2D(&dl);
+        /* For a while in each new place, at the bottom (above MM's clock),
+         * then it fades away */
+        u32 left = TEST_HINT_FRAMES - play->gameplayFrames;
+        u32 a = (left < 40) ? left * 6 : 240;
+#if defined(GAME_OOT)
+        const f32 y = 223.f;
+#else
+        const f32 y = 154.f;
+#endif
+
+        Art_Panel(&dl, 108.f, y, 212.f, y + 14.f, 0x20183800 | (a * 13 / 16), 0x08060f00 | (a * 14 / 16), 0x9060ff00 | (a * 10 / 16));
+        Art_Text(&dl, 113.f, y, "CHAOS TEST: hold " ART_L, 0xff90ff00 | a, 11.f, ART_SHADOW);
     }
 
-    /* The effects: name on a dark box, and a bar of the time left */
+    /* The effects */
     listX = LIST_X;
     y = LIST_Y;
     if (Pack_Running(CHAOS_DVD_SCREENSAVER))
@@ -1565,33 +1554,44 @@ static void Chaos_DrawList(Gfx** dlp)
         lines++;
 
         name = Chaos_Name(slot->effect);
-        width = strlen(name) * 7 + 1;
-        x = listX - width;
-        Draw_Init2D(&dl);
-        Chaos_Rect(&dl, x - 3, y, listX + 3, y + 16, 0, 0, 0, 120);
-        if (slot->state == SLOT_TIMED)
-            Chaos_Rect(&dl, x, y + 13, x + (int)(width * slot->left / (slot->total ? slot->total : 1)), y + 15, 170, 60, 255, 230);
-
-        FontCustom_Setup(&dl);
-        gDPSetTextureFilter(dl++, G_TF_POINT);
+        width = Art_TextWidth(name, TEXT_SIZE);
+        /* A new one slides in from the left */
+        slide = slot->age < 8 ? (8 - slot->age) * (8 - slot->age) * -2.4f : 0.f;
+        x = listX + 5.f + slide;
         /* Yellow when new, white while it lasts, blue once it happened */
         if (slot->age < NEW_FRAMES)
-            color = 0xffff50;
+        {
+            color = 0xffff60ff;
+            accent = 0xffd040ff;
+        }
         else if (slot->state == SLOT_TIMED)
-            color = 0xffffff;
+        {
+            color = 0xffffffff;
+            accent = 0xa850ffff;
+        }
         else
-            color = 0x78dcff;
-        gDPSetPrimColor(dl++, 0, 0, color >> 16, (color >> 8) & 0xff, color & 0xff, 255);
-        FontCustom_DrawStr(&dl, x, y + 1, name);
-        y += 18;
+        {
+            color = 0x90e0ffff;
+            accent = 0x50b0ffff;
+        }
+        Art_Panel(&dl, x - 5.f, y, x + width + 6.f, y + (slot->state == SLOT_TIMED ? 20 : 16), 0x181430b8, 0x020208d0, (accent & 0xffffff00) | 0x70);
+        if (slot->age < NEW_FRAMES)
+            Art_Glow(&dl, x + width * 0.5f, y + 8.f, width * 0.5f + 14.f, (accent & 0xffffff00) | (0x60 * (NEW_FRAMES - slot->age) / NEW_FRAMES));
+        Art_Text(&dl, x, y + 1.f, name, color, TEXT_SIZE, ART_SHADOW);
+        if (slot->state == SLOT_TIMED)
+            Art_Bar(&dl, x - 2.f, y + 14.f, x + width + 3.f, y + 18.f, (f32)slot->left / (slot->total ? slot->total : 1), accent);
+        y += 22;
     }
     *dlp = dl;
 }
 
+static u8 sHud;     /* This frame has a HUD: no text box, photo or cutscene */
+
 /* Drawn into the opaque display list's buffer and called from the overlay's,
  * as the wisps' names are (multi_pos.c): the overlay buffer is small and the
- * game's HUD and text boxes need it */
-static void Chaos_DrawHud(PlayState* play, int hud)
+ * game's HUD and text boxes need it. First what goes under the game's HUD
+ * (its drawing hasn't begun): tints, darkness, snow */
+static void Chaos_DrawUnder(PlayState* play)
 {
     Gfx* polyOpa;
     Gfx* dl;
@@ -1600,33 +1600,51 @@ static void Chaos_DrawHud(PlayState* play, int hud)
     polyOpa = POLY_OPA_DISP;
     dl = Gfx_Open(polyOpa);
     gSPDisplayList(OVERLAY_DISP++, dl);
-    Draw_Init2D(&dl);
+    PackLib_HudSetup(play, &dl);
 
-    /* Under the HUD and the bar */
     ChaosBase_DrawUnder(play, &dl);
     for (int i = 0; i < CHAOS_PACKS; ++i)
     {
         if (sPacks[i].api && sPacks[i].api->drawUnder)
             sPacks[i].api->drawUnder(play, &dl);
     }
-    if (hud && !Player_InCsMode(play))
+    PackLib_HudEnd(&dl);
+
+    gDPPipeSync(dl++);
+    gSPEndDisplayList(dl++);
+    Gfx_Close(polyOpa, dl);
+    POLY_OPA_DISP = dl;
+    CLOSE_DISPS();
+}
+
+/* Over everything the game drew, its HUD too: the packs' screens, then the
+ * timer and the list, which stay readable on top of them */
+static void Chaos_DrawHud(PlayState* play)
+{
+    Gfx* polyOpa;
+    Gfx* dl;
+
+    OPEN_DISPS(play->state.gfxCtx);
+    polyOpa = POLY_OPA_DISP;
+    dl = Gfx_Open(polyOpa);
+    gSPDisplayList(OVERLAY_DISP++, dl);
+    if (Chaos_PacksLoaded())
     {
-        if (!Pack_Running(CHAOS_HIDDEN_CHAOS))
-            Chaos_DrawList(&dl);
-        if (Chaos_PacksLoaded())
+        /* The packs' confetti and such, then each pack's own */
+        PackLib_HudBegin(play, &dl);
+        for (int i = 0; i < CHAOS_PACKS; ++i)
         {
-            /* The packs' confetti and such, then each pack's own */
-            PackLib_HudBegin(play, &dl);
-            for (int i = 0; i < CHAOS_PACKS; ++i)
-            {
-                if (sPacks[i].api)
-                    sPacks[i].api->drawHud(play, &dl);
-            }
-            PackLib_HudEnd(&dl);
+            if (sPacks[i].api)
+                sPacks[i].api->drawHud(play, &dl);
         }
-        if (Chaos_TestMode())
-            Chaos_TestDraw(&dl);
+        PackLib_HudEnd(&dl);
     }
+    PackLib_HudSetup(play, &dl);
+    if (!Pack_Running(CHAOS_HIDDEN_CHAOS) && !PackLib_FullScreen())
+        Chaos_DrawList(play, &dl);
+    if (Chaos_TestMode())
+        Chaos_TestDraw(&dl);
+    PackLib_HudEnd(&dl);
 
     gDPPipeSync(dl++);
     gSPEndDisplayList(dl++);
@@ -1639,6 +1657,7 @@ static void Chaos_ModDraw(PlayState* play, int hud)
 {
     ChaosSlot* slot;
 
+    gChaosInfo.hudHidden = 0;
     if (play->pauseCtx.state)
         return;
 
@@ -1668,11 +1687,20 @@ static void Chaos_ModDraw(PlayState* play, int hud)
         }
     }
 
-    Chaos_DrawHud(play, hud);
+    /* The drawing helpers (art.c): a new frame's letters */
+    Art_NewFrame();
+    sHud = hud && !Player_InCsMode(play);
+    Chaos_DrawUnder(play);
 }
 
 static void Chaos_ModPostDraw(PlayState* play)
 {
+    /* While what the packs changed for the picture still holds: the camera
+     * they project with is this frame's */
+    if (sHud && !play->pauseCtx.state)
+        Chaos_DrawHud(play);
+    sHud = 0;
+    PackLib_ShowHud(play);
     /* What was changed only for the picture goes back, paused or not: the
      * last pack first, as they changed things in order (one may have kept
      * what another had put in its place). The Basic pack, last, draws its

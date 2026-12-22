@@ -1,5 +1,5 @@
 /*
- * Fork: Chaos Mode's effect pack "Show" (see show_local.h): its entry points,
+ * Fork: Chaos Mode's "Show" packs (see show_local.h): its entry points,
  * what its files share, and its gPackCore (the helpers every pack shares are
  * in the module: Custom_Chaos/chaos_lib.h).
  *
@@ -10,8 +10,8 @@
 /*
  * The files of this pack (kParts), and its number: Custom_Chaos_Show's own,
  * unless another pack of the Show family includes this file with its own
- * (the Show effects are split in packs small enough for MM's heap, each
- * pack with a copy of what the files share)
+ * (the Show effects are split in packs small enough for MM to run a few
+ * at once, each pack with a copy of what the files share)
  */
 #if !defined(SHOW_PACK)
 # define SHOW_PACK      CHAOS_PACK_SHOW
@@ -280,83 +280,56 @@ void Show_Copy(char* dst, const char* src)
 
 void Show_Ellipse(Gfx** dl, int cx, int cy, int rx, int ry, u32 rgba)
 {
-    f32 t;
-    int half;
-
-    if (rx < 1 || ry < 1)
-        return;
-    for (int dy = -ry; dy < ry; dy += 2)
-    {
-        t = (f32)(dy + 1) / ry;
-        t = 1.f - t * t;
-        if (t <= 0.f)
-            continue;
-        half = (int)(rx * sqrtf(t));
-        Pack_Rect(dl, cx - half, cy + dy, cx + half + 1, cy + dy + 2, rgba);
-    }
+    Art_Oval(dl, cx, cy, rx, ry, rgba);
 }
 
-/* A line drawn as small squares along it */
 void Show_Line(Gfx** dl, int x0, int y0, int x1, int y1, int thick, u32 rgba)
 {
-    int dx;
-    int dy;
-    int steps;
-    int half;
-    int x;
-    int y;
+    Art_Line(dl, x0, y0, x1, y1, thick, rgba);
+}
+
+/* An arrow from (x0, y0) pointing at (x1, y1), a dark edge around it */
+void Show_Arrow(Gfx** dl, int x0, int y0, int x1, int y1, int thick, u32 rgba)
+{
+    f32 dx;
+    f32 dy;
+    f32 len;
+    f32 head;
+    int hx[2];
+    int hy[2];
 
     dx = x1 - x0;
     dy = y1 - y0;
-    steps = ABS(dx) > ABS(dy) ? ABS(dx) : ABS(dy);
-    if (thick < 1)
-        thick = 1;
-    half = thick / 2;
-    steps /= (thick > 1) ? thick - 1 : 1;
-    if (steps < 1)
-        steps = 1;
-    if (steps > 96)
-        steps = 96;
-    for (int i = 0; i <= steps; ++i)
+    len = sqrtf(dx * dx + dy * dy);
+    if (len < 1.f)
+        return;
+    dx /= len;
+    dy /= len;
+    head = thick * 2.5f + 4.f;
+    /* The head's two strokes, 30 degrees off the shaft */
+    hx[0] = x1 - (int)(head * (dx * 0.866f - dy * 0.5f));
+    hy[0] = y1 - (int)(head * (dx * 0.5f + dy * 0.866f));
+    hx[1] = x1 - (int)(head * (dx * 0.866f + dy * 0.5f));
+    hy[1] = y1 - (int)(head * (-dx * 0.5f + dy * 0.866f));
+    for (int pass = 0; pass < 2; ++pass)
     {
-        x = x0 + dx * i / steps;
-        y = y0 + dy * i / steps;
-        if (x < -thick || x > SCREEN_W + thick || y < -thick || y > SCREEN_H + thick)
-            continue;
-        Pack_Rect(dl, x - half, y - half, x - half + thick, y - half + thick, rgba);
+        int t = pass ? thick : thick + 2;
+        u32 c = pass ? rgba : (Art_Shade(rgba, -0.6f) & 0xffffff00) | (rgba & 0xff);
+
+        Show_Line(dl, x0, y0, x1, y1, t, c);
+        Show_Line(dl, x1, y1, hx[0], hy[0], t, c);
+        Show_Line(dl, x1, y1, hx[1], hy[1], t, c);
     }
 }
 
 void Show_TextCentered(Gfx** dl, int y, const char* str, u32 rgba)
 {
-    Pack_TextCentered(dl, SCREEN_W / 2, y, str, rgba);
+    Art_Text(dl, (SCREEN_W - Art_TextWidth(str, TEXT_SIZE)) * 0.5f, y, str, rgba, TEXT_SIZE, ART_SHADOW);
 }
 
 void Show_BigCentered(Gfx** dl, int y, const char* str, u32 rgba, int scale)
 {
-    Pack_TextBig(dl, (SCREEN_W - Pack_TextWidth(str) * scale) / 2, y, str, rgba, scale);
-}
-
-/* A speech bubble, its tail pointing down at (cx, bottom) */
-void Show_Bubble(Gfx** dl, int cx, int bottom, const char* text, u32 fill, u32 ink)
-{
-    int w;
-    int x0;
-
-    w = Pack_TextWidth(text) + 8;
-    x0 = cx - w / 2;
-    if (x0 < 2)
-        x0 = 2;
-    if (x0 + w > SCREEN_W - 2)
-        x0 = SCREEN_W - 2 - w;
-    if (bottom < 24)
-        bottom = 24;
-    if (bottom > SCREEN_H - 4)
-        bottom = SCREEN_H - 4;
-    Pack_Box(dl, x0, bottom - 22, x0 + w, bottom - 6, fill, ink);
-    Pack_Rect(dl, cx - 3, bottom - 7, cx + 3, bottom - 4, fill);
-    Pack_Rect(dl, cx - 1, bottom - 4, cx + 1, bottom - 1, fill);
-    Pack_Text(dl, x0 + 4, bottom - 20, text, ink);
+    Art_Text(dl, (SCREEN_W - Art_TextWidth(str, TEXT_SIZE * scale)) * 0.5f, y, str, rgba, TEXT_SIZE * scale, ART_TITLE);
 }
 
 /* A text box like the game's, at the bottom: up to three lines */
@@ -367,7 +340,8 @@ void Show_TextBox(Gfx** dl, const char* text, int chars)
     int n;
     int i;
 
-    Pack_Box(dl, 34, 160, 286, 222, 0x000000c8, 0xffffffff);
+    /* Like the game's: dark, rounded, see-through, the words with a shadow */
+    Art_Panel(dl, 34, 160, 286, 222, 0x181828d0, 0x000008e0, 0xffffff30);
     row = 0;
     n = 0;
     for (i = 0; text[i] && i < chars && row < 3; ++i)
@@ -375,7 +349,7 @@ void Show_TextBox(Gfx** dl, const char* text, int chars)
         if (text[i] == '\n' || n >= (int)sizeof(line) - 1)
         {
             line[n] = 0;
-            Pack_Text(dl, 44, 168 + row * 16, line, 0xffffffff);
+            Art_Text(dl, 46, 167 + row * 16, line, 0xffffffff, 13.f, ART_SHADOW);
             row++;
             n = 0;
             if (text[i] == '\n')
@@ -386,58 +360,82 @@ void Show_TextBox(Gfx** dl, const char* text, int chars)
     if (row < 3 && n)
     {
         line[n] = 0;
-        Pack_Text(dl, 44, 168 + row * 16, line, 0xffffffff);
+        Art_Text(dl, 46, 167 + row * 16, line, 0xffffffff, 13.f, ART_SHADOW);
+    }
+    /* All of it shown: the game's bobbing green arrow */
+    if (!text[i])
+    {
+        f32 by = 212.f + Math_SinS((s16)(gChaosState.ticks * 0x1000)) * 1.5f;
+
+        for (int k = 0; k < 4; ++k)
+            Art_Fill(dl, 156 + k, by + k, 165 - k, by + k + 1, 0x40e060ff);
     }
 }
 
 /* Link's face: his skin, his hat and hair, his eyes and mouth by mood */
 void Show_Face(Gfx** dl, int cx, int cy, int size, int mood)
 {
-    int r;
-    int eye;
+    /* In hundredths of his face's half width */
+    static const ArtPiece kHead[] = {
+        /* The hat's tip flopping back, his pointed ears */
+        { ART_OVAL, 95, -95, 55, 30, { 0x307e30ff } },
+        { ART_OVAL | ART_MIRROR, 105, 0, 38, 15, { 0xcfaa88ff } },
+        /* His face with a darker edge, his cheeks */
+        { ART_OVAL, 0, 5, 106, 109, { 0xaa8c70ff } },
+        { ART_OVAL, 0, 0, 100, 102, { 0xf4c8a0ff } },
+        { (ART_SOFT + ART_GLOW) | ART_MIRROR, 55, 32, 30, 30, { 0xff707060 } },
+        /* His bangs, then the hat over them */
+        { ART_OVAL, 0, -50, 95, 30, { 0xf0c840ff } },
+        { ART_OVAL | ART_MIRROR, 56, -31, 28, 24, { 0xf0c840ff } },
+        { ART_OVAL, 0, -78, 102, 42, { 0x40a840ff } },
+        { ART_SOFT + ART_GLOW, -35, -90, 40, 34, { 0xffffff50 } },
+    };
+    static const ArtPiece kCalm[] = {
+        { ART_OVAL | ART_MIRROR, 45, 0, 20, 28, { 0xffffffff } },
+        { ART_OVAL | ART_MIRROR, 47, 4, 14, 21, { 0x2060c0ff } },
+        { ART_OVAL | ART_MIRROR, 47, 5, 7, 8, { 0x101830ff } },
+        { ART_OVAL | ART_MIRROR, 42, -6, 6, 6, { 0xffffffff } },
+        { ART_OVAL, 0, 48, 24, 12, { 0x904030ff } },
+        { ART_OVAL, 0, 42, 26, 10, { 0xf4c8a0ff } },
+    };
+    static const ArtPiece kGrin[] = {
+        { ART_OVAL, 0, 42, 50, 27, { 0x602020ff } },
+        { ART_OVAL, 0, 38, 44, 15, { 0xffffffff } },
+        { ART_FILL, -55, 12, 55, 28, { 0xf4c8a0ff } },
+    };
+    static const ArtPiece kShock[] = {
+        { ART_OVAL | ART_MIRROR, 45, 0, 29, 31, { 0xffffffff } },
+        { ART_OVAL | ART_MIRROR, 45, 0, 8, 8, { 0x202020ff } },
+        { ART_OVAL, 0, 54, 25, 31, { 0x602020ff } },
+        { ART_OVAL, 0, 66, 15, 12, { 0xe05060ff } },
+    };
+    f32 r;
+    f32 k;
+    f32 eye;
 
-    r = size / 2;
-    /* Hat, hair, face, ears */
-    Pack_Rect(dl, cx - r, cy - r - r / 3, cx + r, cy - r / 3, 0x38a038ff);
-    Pack_Rect(dl, cx + r / 3, cy - r - r / 2, cx + r + r / 2, cy - r, 0x38a038ff);
-    Show_Ellipse(dl, cx, cy, r, r, 0xf0c090ff);
-    Pack_Rect(dl, cx - r, cy - r / 2, cx + r, cy - r / 4, 0xe8c040ff);
-    Pack_Rect(dl, cx - r - r / 3, cy - r / 6, cx - r + 1, cy + r / 6, 0xf0c090ff);
-    Pack_Rect(dl, cx + r - 1, cy - r / 6, cx + r + r / 3, cy + r / 6, 0xf0c090ff);
-    /* Eyes */
-    eye = (r / 5 > 1) ? r / 5 : 1;
+    r = size * 0.5f;
+    k = r * 0.01f;
+    Art_Pieces(dl, kHead, ARRAY_COUNT(kHead), cx, cy, k);
     if (mood == FACE_SHOCK)
-    {
-        Pack_Rect(dl, cx - r / 2 - eye, cy - eye, cx - r / 2 + eye + 1, cy + eye + 1, 0xffffffff);
-        Pack_Rect(dl, cx + r / 2 - eye, cy - eye, cx + r / 2 + eye + 1, cy + eye + 1, 0xffffffff);
-        Pack_Rect(dl, cx - r / 2, cy, cx - r / 2 + 1 + eye / 2, cy + 1 + eye / 2, 0x2040a0ff);
-        Pack_Rect(dl, cx + r / 2, cy, cx + r / 2 + 1 + eye / 2, cy + 1 + eye / 2, 0x2040a0ff);
-    }
+        Art_Pieces(dl, kShock, ARRAY_COUNT(kShock), cx, cy, k);
     else if (mood == FACE_HURT)
     {
-        Show_Line(dl, cx - r / 2 - eye, cy - eye, cx - r / 2 + eye, cy + eye, 1, 0x202020ff);
-        Show_Line(dl, cx - r / 2 - eye, cy + eye, cx - r / 2 + eye, cy - eye, 1, 0x202020ff);
-        Show_Line(dl, cx + r / 2 - eye, cy - eye, cx + r / 2 + eye, cy + eye, 1, 0x202020ff);
-        Show_Line(dl, cx + r / 2 - eye, cy + eye, cx + r / 2 + eye, cy - eye, 1, 0x202020ff);
+        /* Crossed-out eyes, a flat mouth */
+        eye = r * 0.2f > 1.f ? r * 0.2f : 1.f;
+        for (int s = -1; s <= 1; s += 2)
+        {
+            Show_Line(dl, cx + s * r * 0.45f - eye, cy - eye, cx + s * r * 0.45f + eye, cy + eye, 2, 0x202020ff);
+            Show_Line(dl, cx + s * r * 0.45f - eye, cy + eye, cx + s * r * 0.45f + eye, cy - eye, 2, 0x202020ff);
+        }
+        Show_Line(dl, cx - r * 0.3f, cy + r * 0.55f, cx + r * 0.3f, cy + r * 0.5f, 2, 0x602020ff);
     }
     else
     {
-        Pack_Rect(dl, cx - r / 2 - eye / 2, cy - eye, cx - r / 2 + eye / 2 + 1, cy + eye, 0x2040a0ff);
-        Pack_Rect(dl, cx + r / 2 - eye / 2, cy - eye, cx + r / 2 + eye / 2 + 1, cy + eye, 0x2040a0ff);
+        /* The grin goes over the calm eyes, in place of the smile */
+        Art_Pieces(dl, kCalm, mood == FACE_GRIN ? 4 : ARRAY_COUNT(kCalm), cx, cy, k);
+        if (mood == FACE_GRIN)
+            Art_Pieces(dl, kGrin, ARRAY_COUNT(kGrin), cx, cy, k);
     }
-    /* Mouth */
-    if (mood == FACE_SHOCK)
-        Show_Ellipse(dl, cx, cy + r / 2, r / 4 + 1, r / 4 + 1, 0x602020ff);
-    else if (mood == FACE_GRIN)
-    {
-        Pack_Rect(dl, cx - r / 2, cy + r / 3, cx + r / 2, cy + r / 3 + eye + 1, 0xffffffff);
-        Pack_Rect(dl, cx - r / 2, cy + r / 3 - eye, cx - r / 2 + eye, cy + r / 3, 0x602020ff);
-        Pack_Rect(dl, cx + r / 2 - eye, cy + r / 3 - eye, cx + r / 2, cy + r / 3, 0x602020ff);
-    }
-    else if (mood == FACE_HURT)
-        Pack_Rect(dl, cx - r / 3, cy + r / 2, cx + r / 3, cy + r / 2 + 2, 0x602020ff);
-    else
-        Pack_Rect(dl, cx - r / 4, cy + r / 2, cx + r / 4, cy + r / 2 + 1, 0x804030ff);
 }
 
 void Show_Banner(const char* text, u32 rgba, u8 frames)
@@ -753,8 +751,6 @@ static void Show_PostDraw(PlayState* play)
 
 static void Show_DrawHud(PlayState* play, Gfx** dl)
 {
-    u32 a;
-
     Pack_LibHudBegin(play, dl);
     for (int i = 0; i < PART_COUNT; ++i)
     {
@@ -762,11 +758,7 @@ static void Show_DrawHud(PlayState* play, Gfx** dl)
             kParts[i]->drawHud(play, dl);
     }
     if (sShow.bannerLeft)
-    {
-        a = (sShow.bannerLeft < 10) ? sShow.bannerLeft * 25 : 250;
-        Pack_Rect(dl, 0, 100, SCREEN_W, 130, a * 2 / 3);
-        Show_TextCentered(dl, 109, sShow.banner, (sShow.bannerColor & 0xffffff00) | a);
-    }
+        Art_Banner(dl, sShow.banner, sShow.bannerColor, sShow.bannerLeft);
     Pack_LibHudEnd(dl);
 }
 

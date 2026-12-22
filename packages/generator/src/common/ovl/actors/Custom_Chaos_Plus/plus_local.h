@@ -24,11 +24,14 @@
  * Each file gives its hooks in a PlusPart (any of them may be NULL), which
  * plus.c calls in turn.
  *
- * The files are split in packs small enough to load in MM's heap, each with
- * its own copy of plus.c (which says at its top which files it calls):
- *   Custom_Chaos_Plus: gear.c, view.c
- *   Custom_Chaos_PlusSky: sky.c, foes.c
- *   Custom_Chaos_PlusArcade: arcade.c, motion.c, trials.c
+ * The files are split in packs small enough for MM to run a few at once, each
+ * with its own copy of plus.c (which says at its top which files it calls):
+ *   Custom_Chaos_Plus: view.c
+ *   Custom_Chaos_PlusArcade: arcade.c, motion.c
+ *   Custom_Chaos_PlusFoes: foes.c
+ *   Custom_Chaos_PlusGear: gear.c
+ *   Custom_Chaos_PlusSky: sky.c
+ *   Custom_Chaos_PlusTrials: trials.c
  *
  * Notes: docs/custom/chaos-mode.md.
  */

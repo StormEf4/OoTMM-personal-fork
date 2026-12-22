@@ -1,5 +1,5 @@
 /*
- * Fork: Chaos Mode's effect pack "Meme" (see meme_local.h): the memes. To Be
+ * Fork: Chaos Mode's "Meme" packs (see meme_local.h): the memes. To Be
  * Continued, Much Wow, Emergency Meeting, Wide Link, Stonks, Wait That's
  * Illegal, Over 9000, Directed By, Deep Fried, Touch Grass and the
  * Unskippable Cutscene.
@@ -157,21 +157,33 @@ static void Joke_Tbc(PlayState* play, Player* link, Input* input)
 
 static void Joke_DrawTbc(Gfx** dl)
 {
+    f32 in;
+    f32 x;
+    f32 half;
     int t;
-    int x;
-    int w;
-    int y;
 
     t = TBC_FREEZE - sJoke.tbcLeft;
-    /* The arrow slides in from the left, pointing left */
-    w = 170;
-    x = 12 - w + (w + 12) * ((t < 10) ? t : 10) / 10;
-    y = 196;
-    for (int i = 0; i < 13; ++i)
-        Pack_Rect(dl, x + 13 - i, y + 13 - i, x + 14, y + 14 + i, 0x5a4a1cf0);
-    Pack_Rect(dl, x + 14, y, x + w, y + 27, 0x5a4a1cf0);
-    Pack_Rect(dl, x + 14, y + 2, x + w - 2, y + 25, 0xb09a50f0);
-    Pack_Text(dl, x + 26, y + 8, "To Be Continued", 0x3a2a08ff);
+    in = (t < 10) ? t / 10.f : 1.f;
+    /* The picture yellows like old paper */
+    Art_Fill(dl, 0, 0, SCREEN_W, SCREEN_H, 0xc08020ff & (0xffffff00 | (int)(in * 0x48)));
+    Art_Vignette(dl, 0.35f, 0x30180000 | (int)(in * 0xb0));
+    /* The arrow slides in from the left, slowing down, its point to the left: rim, then parchment */
+    in = 1.f - (1.f - in) * (1.f - in);
+    x = -190.f + in * 200.f;
+    for (int pass = 0; pass < 2; ++pass)
+    {
+        u32 top = pass ? 0xf0dca0ff : 0x2c1c08ff;
+        u32 bottom = pass ? 0xb08c48ff : 0x2c1c08ff;
+        f32 rim = pass ? 0.f : 2.f;
+
+        for (int i = 0; i < 22; ++i)
+        {
+            half = (i + 1) * 0.95f + rim;
+            Art_Gradient(dl, x + i - rim, 201 - half, x + i + 1 + rim, 201 + half, top, bottom);
+        }
+        Art_Gradient(dl, x + 22 - rim, 201 - 12 - rim, x + 184 + rim, 201 + 12 + rim, top, bottom);
+    }
+    Art_Text(dl, x + 26, 192, "To Be Continued", 0x3a2408ff, 18.f, ART_DARK_INK);
 }
 
 /*
@@ -213,6 +225,7 @@ static void Joke_Wow(void)
 static void Joke_DrawWow(Gfx** dl)
 {
     JokeWow* w;
+    f32 size;
     u32 a;
 
     for (int i = 0; i < WOW_MAX; ++i)
@@ -220,11 +233,10 @@ static void Joke_DrawWow(Gfx** dl)
         w = &sJoke.wows[i];
         if (!w->life)
             continue;
-        a = (w->life < 10) ? w->life * 25 : 250;
-        if (w->word == 0)
-            Pack_TextBig(dl, w->x, w->y, kWows[w->word], (kPackColors[w->color] & 0xffffff00) | a, 2);
-        else
-            Pack_Text(dl, w->x, w->y, kWows[w->word], (kPackColors[w->color] & 0xffffff00) | a);
+        a = (w->life < 10) ? w->life * 25 : 255;
+        /* Every word its own size, "wow" the biggest */
+        size = (w->word == 0 || w->word == 12) ? 26.f : 13.f + (w->word * 5 % 4) * 2.f;
+        Art_Text(dl, w->x, w->y, kWows[w->word], (kPackColors[w->color] & 0xffffff00) | a, size, ART_TITLE);
     }
 }
 
@@ -388,25 +400,57 @@ static void Joke_MeetPostDraw(PlayState* play)
     }
 }
 
+/* A little crewmate at (x, y), k times its size (about 20 high) */
+static void Joke_Crew(Gfx** dl, f32 x, f32 y, f32 k, u32 color)
+{
+    u32 dark;
+
+    dark = Art_Shade(color, -0.45f);
+    Art_Oval(dl, x - 7.f * k, y + 1.f * k, 3.5f * k, 6.f * k, dark);                /* His pack */
+    Art_Fill(dl, x - 5.5f * k, y + 4.f * k, x - 0.8f * k, y + 11.f * k, dark);      /* Legs */
+    Art_Fill(dl, x + 1.2f * k, y + 4.f * k, x + 5.8f * k, y + 11.f * k, dark);
+    Art_Oval(dl, x, y - 1.f * k, 6.6f * k, 9.6f * k, dark);
+    Art_Oval(dl, x + 0.4f * k, y - 1.8f * k, 5.8f * k, 8.6f * k, color);
+    Art_Oval(dl, x + 3.f * k, y - 4.f * k, 5.2f * k, 3.2f * k, 0x203848ff);         /* His visor */
+    Art_Oval(dl, x + 3.4f * k, y - 4.4f * k, 4.f * k, 2.1f * k, 0x90d0e8ff);
+    Art_Oval(dl, x + 4.4f * k, y - 5.f * k, 1.8f * k, 0.8f * k, 0xffffffff);
+}
+
 static void Joke_DrawMeet(Gfx** dl)
 {
     char buf[24];
+    f32 x;
+    f32 pulse;
     int y;
     int n;
     int e;
 
     if (sJoke.meetStep < MEET_ALARM)
     {
-        Pack_Rect(dl, 0, 0, SCREEN_W, SCREEN_H, (sJoke.meetStep & 4) ? 0xc0000060 : 0x60000030);
-        Meme_BigCentered(dl, 90, "EMERGENCY", 0xff3030ff, 3);
-        Meme_BigCentered(dl, 130, "MEETING", 0xff3030ff, 3);
+        /* The alarm: red light sweeping in from the edges, a torn black band with the news */
+        pulse = 0.5f + 0.5f * Math_SinS(sJoke.meetStep * 0x1800);
+        Art_Vignette(dl, 0.8f, 0xe0000000 | (int)(90 + pulse * 150));
+        x = (sJoke.meetStep < 6) ? (6 - sJoke.meetStep) * 50.f : 0.f;
+        Art_Gradient(dl, -x, 72, SCREEN_W - x, 164, 0x300000f0, 0x080000f0);
+        Art_Gradient(dl, -x, 69, SCREEN_W - x, 73, 0xffffffff, 0xff4040ff);
+        Art_Gradient(dl, x, 163, SCREEN_W + x, 167, 0xff4040ff, 0xffffffff);
+        for (int i = -1; i <= 1; i += 2)
+        {
+            Art_Glow(dl, SCREEN_W / 2 + i * 132 + x, 118, 44, 0xff202000 | (int)(pulse * 200));
+            Joke_Crew(dl, SCREEN_W / 2 + i * 132 + x, 118, 1.9f, (i < 0) ? 0xe03030ff : 0x3070e0ff);
+        }
+        Art_Text(dl, (SCREEN_W - Art_TextWidth("EMERGENCY", 34.f)) * 0.5f - x, 80, "EMERGENCY", 0xff4848ff, 34.f, ART_TITLE);
+        Art_Text(dl, (SCREEN_W - Art_TextWidth("MEETING", 34.f)) * 0.5f + x, 118, "MEETING", 0xffffffff, 34.f, ART_TITLE);
         return;
     }
     if (sJoke.meetStep < MEET_VOTE)
     {
-        Pack_Box(dl, 196, 26, 314, 46 + 14 * (sJoke.memberCount + 1), 0x203040e0, 0xc0c0c0ff);
-        Pack_Text(dl, 202, 30, "Who is sus?", 0xffffffff);
-        y = 46;
+        /* The tablet: a row for everyone, the votes as little crewmates */
+        n = 54 + 17 * (sJoke.memberCount + 1);
+        Art_Panel(dl, 176, 50, 316, n + 24, 0x606870ff, 0x30363cff, 0x101418ff);
+        Art_Panel(dl, 181, 55, 311, n + 19, 0xd0e4f4f8, 0xa0bcd4f8, 0x182028ff);
+        Art_Text(dl, 246 - Art_TextWidth("Who is sus?", 13.f) * 0.5f, 56, "Who is sus?", 0x18242cff, 13.f, ART_DARK_INK);
+        y = 71;
         e = 0;
         n = 0;
         for (int i = -1; i < sJoke.memberCount; ++i)
@@ -423,23 +467,35 @@ static void Joke_DrawMeet(Gfx** dl)
                 Meme_Copy(buf, "Person ");
                 Meme_Number(buf + 7, ++n);
             }
-            Pack_Text(dl, 202, y, buf, 0xe0e0e0ff);
+            Art_Panel(dl, 185, y, 307, y + 15, 0xffffffff, 0xe0e8f0ff, 0x60788cff);
+            Joke_Crew(dl, 194, y + 7, 0.55f, (i < 0) ? 0x40b040ff : kPackColors[i & 7]);
+            Art_Text(dl, 203, y + 1, buf, 0x202830ff, 12.f, 0);
             for (int v = 0; v < sJoke.votes[i + 1]; ++v)
-                Pack_Circle(dl, 270 + v * 5, y + 5, 2, kPackColors[(i + v) & 7]);
-            y += 14;
+                Joke_Crew(dl, 302 - (sJoke.votes[i + 1] - 1 - v) * 6, y + 8, 0.45f, kPackColors[(i + v + 3) & 7]);
+            y += 17;
         }
         return;
     }
-    Pack_Rect(dl, 0, 96, SCREEN_W, 140, 0x000000c0);
+    /* Out into space: stars going by, whoever it was drifting off */
+    n = sJoke.meetStep - MEET_VOTE;
+    Art_Gradient(dl, 0, 72, SCREEN_W, 168, 0x04040cf4, 0x0c1024f4);
+    Art_Fill(dl, 0, 71, SCREEN_W, 72, 0x8090b0ff);
+    Art_Fill(dl, 0, 168, SCREEN_W, 169, 0x8090b0ff);
+    for (int i = 0; i < 26; ++i)
+    {
+        x = (i * 67 + n * (1 + i % 3)) % (SCREEN_W + 8) - 4;
+        Art_Icon(dl, ART_SPARK, x, 76 + (i * 37) % 88, 1.5f + i % 3, 0xffffffd0);
+    }
+    Joke_Crew(dl, -20 + n * 6, 106 + Math_SinS(n * 0x500) * 8.f, 1.7f, (sJoke.victim < 0) ? 0x40b040ff : 0xe03030ff);
     if (sJoke.victim < 0)
     {
-        Meme_TextCentered(dl, 104, "Link was ejected.", 0xffffffff);
-        Meme_TextCentered(dl, 120, "Link was not The Impostor.", 0xc0c0c0ff);
+        Art_Text(dl, (SCREEN_W - Art_TextWidth("Link was ejected.", 18.f)) * 0.5f, 104, "Link was ejected.", 0xffffffff, 18.f, ART_OUTLINE);
+        Meme_TextCentered(dl, 130, "Link was not The Impostor.", 0xc0c8d8ff);
     }
     else
     {
-        Meme_TextCentered(dl, 104, "The enemy was ejected.", 0xffffffff);
-        Meme_TextCentered(dl, 120, "It was The Impostor.", 0xff6060ff);
+        Art_Text(dl, (SCREEN_W - Art_TextWidth("The enemy was ejected.", 18.f)) * 0.5f, 104, "The enemy was ejected.", 0xffffffff, 18.f, ART_OUTLINE);
+        Meme_TextCentered(dl, 130, "It was The Impostor.", 0xff7070ff);
     }
 }
 
@@ -498,19 +554,42 @@ static void Joke_StonksEnd(void)
     PlaySound(step > 0 ? SFX_ITEM : SFX_ERROR);
 }
 
+/* The market's arrow: up (or down) to the right, with a thicker dark one behind it */
+static void Joke_StonkArrow(Gfx** dl, f32 x, f32 y, f32 k, int up, u32 color)
+{
+    static const s8 kZig[][2] = { { -50, 26 }, { -22, 2 }, { -6, 14 }, { 36, -26 } };
+    f32 s;
+
+    s = up ? k : -k;
+    for (int pass = 0; pass < 2; ++pass)
+    {
+        u32 c = pass ? color : Art_Shade(color, -0.65f);
+        f32 thick = pass ? 7.f * k : 7.f * k + 4.f;
+
+        for (int i = 1; i < ARRAY_COUNT(kZig); ++i)
+            Art_Line(dl, x + kZig[i - 1][0] * k, y + kZig[i - 1][1] * s, x + kZig[i][0] * k, y + kZig[i][1] * s, thick, c);
+        /* The head: its corner at the tip, both its edges along the axes */
+        Art_Line(dl, x + 12.f * k, y - 28.f * s, x + 38.f * k, y - 28.f * s, thick, c);
+        Art_Line(dl, x + 38.f * k, y - 28.f * s, x + 38.f * k, y - 2.f * s, thick, c);
+    }
+}
+
 static void Joke_DrawStonks(Gfx** dl, int live)
 {
     char buf[16];
     s16 lo;
     s16 hi;
-    int x0;
-    int y0;
-    int y;
+    f32 x0;
+    f32 y0;
+    f32 x;
+    f32 y;
+    f32 px;
+    f32 py;
+    int up;
     u32 color;
 
-    x0 = 212;
-    y0 = 52;
-    Pack_Box(dl, x0, y0, x0 + 100, y0 + 62, 0x101820d0, 0x80a0c0ff);
+    x0 = 204;
+    y0 = 98;
     lo = hi = sJoke.stonkCount ? sJoke.stonks[0] : 0;
     for (int i = 0; i < sJoke.stonkCount; ++i)
     {
@@ -521,18 +600,41 @@ static void Joke_DrawStonks(Gfx** dl, int live)
     }
     if (hi == lo)
         hi = lo + 1;
-    color = (sJoke.stonkLast >= 0) ? 0x40ff60ff : 0xff4040ff;
+    up = sJoke.stonkLast >= 0;
+    color = up ? 0x48e070ff : 0xff5048ff;
+    /* The screen: a title strip, a grid, the line with its shade below */
+    Art_Panel(dl, x0, y0, x0 + 108, y0 + 66, 0x182838f0, 0x0a1018f0, 0x7898b8ff);
+    Art_Gradient(dl, x0 + 2, y0 + 2, x0 + 106, y0 + 15, 0x2c4864ff, 0x1c3044ff);
+    Meme_Copy(buf, up ? "HYRL +" : "HYRL ");
+    Meme_Number(buf + strlen(buf), sJoke.stonkLast);
+    Art_Text(dl, x0 + 5, y0 + 2, buf, 0xffffffff, 12.f, ART_SHADOW);
+    Art_Triangle(dl, x0 + 97, up ? y0 + 4 : y0 + 13, 5.f, up ? 9.f : -9.f, color);
+    for (int i = 0; i < 4; ++i)
+        Art_Fill(dl, x0 + 4, y0 + 22 + i * 13, x0 + 104, y0 + 23 + i * 13, 0x6080a030);
+    px = py = 0;
     for (int i = 0; i < sJoke.stonkCount; ++i)
     {
-        y = y0 + 54 - (sJoke.stonks[i] - lo) * 40 / (hi - lo);
-        Pack_Rect(dl, x0 + 4 + i * 4, y, x0 + 8 + i * 4, y + 3, color);
+        x = x0 + 6 + i * 4;
+        y = y0 + 59 - (sJoke.stonks[i] - lo) * 36.f / (hi - lo);
+        Art_Gradient(dl, x - 2, y, x + 2, y0 + 62, (color & 0xffffff00) | 0x70, (color & 0xffffff00) | 0x08);
+        if (i)
+            Art_Line(dl, px, py, x, y, 2.f, color);
+        px = x;
+        py = y;
     }
-    Meme_Copy(buf, (sJoke.stonkLast >= 0) ? "STONKS +" : "STONKS ");
-    Meme_Number(buf + strlen(buf), sJoke.stonkLast);
-    Pack_Text(dl, x0 + 4, y0 + 2, buf, color);
+    if (sJoke.stonkCount)
+        Art_Glow(dl, px, py, 6, 0xffffffff);
     if (!live)
     {
-        Meme_BigCentered(dl, 100, (sJoke.stonkLast >= 0) ? "STONKS" : "NOT STONKS", color, 3);
+        /* The meme: the big arrow over a wall of numbers */
+        Art_Gradient(dl, 0, 58, SCREEN_W, 182, 0x0c2850b0, 0x0c1830b0);
+        for (int i = 0; i < 12; ++i)
+        {
+            Meme_Number(buf, 1000 + ((i * 7919) ^ (i << 9)) % 8000);
+            Art_Text(dl, 8 + (i % 4) * 80, 66 + (i / 4) * 40, buf, 0x80b8ff40, 18.f, 0);
+        }
+        Joke_StonkArrow(dl, 160, 124, 1.6f, up, up ? 0xff9820ff : 0xe03828ff);
+        Meme_BigCentered(dl, 98, up ? "STONKS" : "NOT STONKS", 0xffffffff, 3);
     }
 }
 
@@ -716,15 +818,39 @@ static void Joke_Power(PlayState* play, Player* link, Input* input)
 
 static void Joke_DrawPower(Gfx** dl)
 {
-    char buf[24];
+    char buf[12];
+    f32 shake;
+    f32 r;
 
-    /* The scouter */
-    Pack_Box(dl, 8, 180, 120, 198, 0x00401880, 0x40ff80ff);
-    Meme_Copy(buf, "POWER ");
-    Meme_Number(buf + 6, sJoke.power);
-    Pack_Text(dl, 14, 184, buf, 0x80ff80ff);
-    if (sJoke.overText)
-        Meme_BigCentered(dl, 70, "IT'S OVER 9000!!!", (gChaosState.ticks & 2) ? 0xffff40ff : 0xff8020ff, 2);
+    /* The scouter: its green glass at the left, marks turning around the reading */
+    Art_Oval(dl, 58, 172, 57, 31, 0x103018ff);
+    Art_Oval(dl, 58, 172, 55, 29, 0x208040ff);
+    Art_Oval(dl, 58, 170, 50, 25, 0x40c068ff);
+    Art_Oval(dl, 46, 160, 26, 9, 0xb0ffc868);
+    Art_Ring(dl, 58, 172, 24, 1.5f, 0x105020ff);
+    for (int i = 0; i < 4; ++i)
+    {
+        s16 a = gChaosState.ticks * 0x300 + i * 0x4000;
+
+        Art_Circle(dl, 58 + Math_SinS(a) * 24.f, 172 + Math_CosS(a) * 24.f, 2.5f, 0xfff060ff);
+    }
+    Meme_Number(buf, sJoke.power);
+    Art_Text(dl, 58 - Art_TextWidth("POWER", 10.f) * 0.5f, 156, "POWER", 0x083010ff, 10.f, 0);
+    Art_Text(dl, 58 - Art_TextWidth(buf, 20.f) * 0.5f, 164, buf, 0xf8ff90ff, 20.f, ART_OUTLINE);
+    if (!sJoke.overText)
+        return;
+    /* It breaks: rays of light, the words shaking */
+    r = 1.f - (f32)sJoke.overText / (2 * FPS);
+    Art_Glow(dl, SCREEN_W / 2, 96, 90 + r * 160, 0xffd04000 | (int)(200 * (1.f - r) + 40));
+    for (int i = 0; i < 12; ++i)
+    {
+        s16 a = i * 0x1555 + gChaosState.ticks * 0x80;
+
+        Art_Icon(dl, ART_SPARK, SCREEN_W / 2 + Math_SinS(a) * (60 + r * 120), 96 + Math_CosS(a) * (30 + r * 70), 10, 0xffffa0ff);
+    }
+    shake = (gChaosState.ticks & 1) ? 1.5f : -1.5f;
+    Art_Text(dl, (SCREEN_W - Art_TextWidth("IT'S OVER", 24.f)) * 0.5f - shake, 66, "IT'S OVER", 0xffffffff, 24.f, ART_TITLE);
+    Art_Text(dl, (SCREEN_W - Art_TextWidth("9000!!!", 40.f)) * 0.5f + shake, 88, "9000!!!", (gChaosState.ticks & 2) ? 0xffe040ff : 0xff8020ff, 40.f, ART_TITLE);
 }
 
 /*
@@ -785,44 +911,70 @@ static void Joke_DrawDirected(Gfx** dl)
 {
     int t;
     int card;
-    int x;
-    u32 bg;
+    f32 x;
+    f32 y;
+    u32 c;
 
     if (sJoke.dirStep < DIR_ZOOM)
         return;
     if (sJoke.dirStep < DIR_CARD)
     {
-        Pack_Rect(dl, 0, 0, SCREEN_W, SCREEN_H, 0x000000ff);
-        Meme_TextCentered(dl, 96, "Directed by", 0xffffffff);
-        Meme_BigCentered(dl, 116, FAIRY_NAME, 0xffffffff, 3);
+        Art_Fill(dl, 0, 0, SCREEN_W, SCREEN_H, 0x000000ff);
+        Meme_TextCentered(dl, 92, "Directed by", 0xffffffff);
+        Art_Text(dl, (SCREEN_W - Art_TextWidth(FAIRY_NAME, 34.f)) * 0.5f, 110, FAIRY_NAME, 0xffffffff, 34.f, 0);
         return;
     }
-    /* A sitcom's opening over the frozen picture: the title, then the cast */
+    /* A sitcom's opening over the frozen picture: its loud shapes drifting along the edges, the title, then the cast */
     t = sJoke.dirStep - DIR_CARD;
-    Pack_Rect(dl, 0, 0, SCREEN_W, 18, 0xff80c0ff);
-    Pack_Rect(dl, 0, SCREEN_H - 18, SCREEN_W, SCREEN_H, 0x60c0ffff);
-    for (int i = 0; i < 8; ++i)
-        Pack_Rect(dl, i * 40 + ((t * 2) % 40), 4, i * 40 + ((t * 2) % 40) + 10, 14, 0xffff80ff);
+    Art_Gradient(dl, 0, 0, SCREEN_W, 26, 0xff70b8ff, 0xffa860ff);
+    Art_Gradient(dl, 0, SCREEN_H - 26, SCREEN_W, SCREEN_H, 0x40c8d8ff, 0x3878d8ff);
+    Art_Fill(dl, 0, 26, SCREEN_W, 28, 0xffffffff);
+    Art_Fill(dl, 0, SCREEN_H - 28, SCREEN_W, SCREEN_H - 26, 0xffffffff);
+    for (int i = 0; i < 16; ++i)
+    {
+        x = (i * 46 + ((i & 1) ? t * 2 : SCREEN_W * 8 - t * 2)) % (SCREEN_W + 48) - 24;
+        y = (i & 1) ? 13 : SCREEN_H - 13;
+        c = kPackColors[(i * 3) & 7];
+        if (i % 3 == 0)
+            Art_Triangle(dl, x, y - 8, 9, 15, c);
+        else if (i % 3 == 1)
+            Art_Ring(dl, x, y, 8, 3, c);
+        else
+        {
+            Art_Line(dl, x - 10, y + 4, x - 4, y - 4, 3, c);
+            Art_Line(dl, x - 4, y - 4, x + 2, y + 4, 3, c);
+            Art_Line(dl, x + 2, y + 4, x + 8, y - 4, 3, c);
+        }
+    }
     if (sJoke.dirStep < DIR_TITLE)
     {
-        Pack_Box(dl, 40, 70, 280, 150, 0xffd060f0, 0xff4080ff);
-        Meme_BigCentered(dl, 84, "HYRULE", 0xd02060ff, 3);
-        Meme_BigCentered(dl, 122, "& FRIENDS", 0x2060d0ff, 2);
+        /* The title pops in over a tilted stack of cards and a big sun */
+        x = (t < 6) ? 6 - t : 0;
+        Art_Circle(dl, 160, 112 + x * 20, 62, 0xffe060ff);
+        Art_Circle(dl, 160, 112 + x * 20, 54, 0xffb040ff);
+        Art_Panel(dl, 44, 86 + x * 12, 288, 152 + x * 12, 0x30b0c8ff, 0x2080a8ff, 0x104058ff);
+        Art_Panel(dl, 36, 78 - x * 12, 280, 144 - x * 12, 0xff78b8ff, 0xe04088ff, 0xffffffff);
+        Art_Text(dl, 158 - Art_TextWidth("HYRULE", 40.f) * 0.5f, 78 - x * 12, "HYRULE", 0xfff060ff, 40.f, ART_TITLE);
+        Art_Text(dl, 158 - Art_TextWidth("& FRIENDS", 24.f) * 0.5f, 114 - x * 12, "& FRIENDS", 0xffffffff, 24.f, ART_TITLE);
         return;
     }
     card = (sJoke.dirStep - DIR_TITLE) / DIR_CAST_TIME;
     if (card >= DIR_CAST_COUNT)
     {
-        Meme_BigCentered(dl, 104, "...and " FAIRY_NAME "!", 0xffffffff, 2);
+        Art_Glow(dl, 160, 116, 120, 0xffc04080);
+        Meme_BigCentered(dl, 104, "...and " FAIRY_NAME "!", 0xfff060ff, 2);
         return;
     }
     card = (card + sJoke.dirYaw) % ARRAY_COUNT(kCast);
     t = (sJoke.dirStep - DIR_TITLE) % DIR_CAST_TIME;
-    x = (t < 6) ? -200 + t * 40 : 40;
-    bg = kPackColors[card & 7];
-    Pack_Box(dl, x, 168, x + 240, 212, (bg & 0xffffff00) | 0xd0, 0xffffffff);
-    Pack_TextBig(dl, x + 10, 172, kCast[card][0], 0xffffffff, 2);
-    Pack_Text(dl, x + 12, 198, kCast[card][1], 0x202020ff);
+    /* A card from the left, a second one behind it a moment later */
+    x = (t < 6) ? -(6 - t) * (6 - t) * 9.f : 0.f;
+    c = kPackColors[card & 7];
+    Art_Panel(dl, 28 + x * 1.3f, 166, 262 + x * 1.3f, 206, Art_Shade(c, -0.55f), Art_Shade(c, -0.7f), 0x00000080);
+    Art_Panel(dl, 22 + x, 160, 256 + x, 200, Art_Shade(c, 0.15f), Art_Shade(c, -0.35f), 0xffffffff);
+    Art_Badge(dl, ART_STAR, 40 + x, 180, 13, 0xffe860ff);
+    Art_Text(dl, 58 + x, 159, kCast[card][0], 0xffffffff, 24.f, ART_TITLE);
+    Art_Text(dl, 60 + x, 183, kCast[card][1], 0xffffffff, 13.f, ART_SHADOW);
 }
 
 /*
@@ -909,15 +1061,30 @@ static void Joke_Fried(PlayState* play)
 
 static void Joke_DrawFlare(Gfx** dl, int x, int y, int r, u32 color)
 {
-    Pack_Circle(dl, x, y, r * 2, (color & 0xffffff00) | 0x30);
-    Pack_Circle(dl, x, y, r, (color & 0xffffff00) | 0x90);
-    Pack_Circle(dl, x, y, r / 2 + 1, 0xffffffe0);
-    Pack_Rect(dl, x - r * 4, y - 1, x + r * 4, y + 1, (color & 0xffffff00) | 0x80);
-    Pack_Rect(dl, x - 1, y - r * 3, x + 1, y + r * 3, (color & 0xffffff00) | 0x60);
+    color &= 0xffffff00;
+    Art_Glow(dl, x, y, r * 5, color | 0x70);
+    Art_Glow(dl, x, y, r * 2, color | 0xff);
+    Art_Icon(dl, ART_SPARK, x, y, r * 6, color | 0xe0);
+    Art_Icon(dl, ART_SPARK, x, y, r * 3, 0xffffffff);
+    Art_Circle(dl, x, y, r * 0.6f, 0xffffffff);
 }
 
 static void Joke_DrawFried(PlayState* play, Gfx** dl)
 {
+    /* Crying with laughter, of course */
+    static const ArtPiece kLaugh[] = {
+        { ART_SOFT + ART_GLOW, 0, 0, 34, 34, { 0xff600090 } },
+        { ART_OVAL, 0, 0, 22, 22, { 0x904000ff } },
+        { ART_OVAL, 0, 0, 20, 20, { 0xffa000ff } },
+        { ART_OVAL, 0, -2, 18, 17, { 0xffd820ff } },
+        { ART_OVAL, 0, 6, 12, 9, { 0x601000ff } },
+        { ART_FILL, -12, -3, 12, 4, { 0xffd820ff } },
+        { ART_FILL, -10, 4, 10, 7, { 0xffffffff } },
+        { ART_OVAL | ART_MIRROR, 9, -4, 6, 4, { 0x601000ff } },
+        { ART_OVAL | ART_MIRROR, 9, -1, 6, 4, { 0xffd820ff } },
+        { ART_OVAL | ART_MIRROR, 19, 4, 4, 7, { 0x2090ffff } },
+        { ART_OVAL | ART_MIRROR, 18, 2, 2, 3, { 0xc0f0ffff } },
+    };
     Player* link;
     JokeFlare* f;
     Vec3f eyes;
@@ -927,18 +1094,26 @@ static void Joke_DrawFried(PlayState* play, Gfx** dl)
     int r;
     s16 yaw;
 
-    /* Crust: blocks of too much color */
-    for (int i = 0; i < 14; ++i)
+    /* Too much of every color, and the crust of a picture saved too many times */
+    Art_Fill(dl, 0, 0, SCREEN_W, SCREEN_H, 0xff600020);
+    Art_Vignette(dl, 0.6f, 0xa01000b0);
+    for (int i = 0; i < 24; ++i)
     {
         r = (gChaosState.ticks / 3 + i * 37) & 0xff;
-        Pack_Rect(dl, (r * 53) % SCREEN_W, (r * 29) % SCREEN_H, (r * 53) % SCREEN_W + 8, (r * 29) % SCREEN_H + 8, (kPackColors[i & 7] & 0xffffff00) | 0x28);
+        x = ((r * 53) % SCREEN_W) & ~7;
+        y = ((r * 29) % SCREEN_H) & ~7;
+        Art_Fill(dl, x, y, x + 8, y + 8, (kPackColors[i & 7] & 0xffffff00) | 0x40);
     }
-    Pack_Rect(dl, 0, 0, SCREEN_W, SCREEN_H, 0xff600018);
     for (int i = 0; i < FLARES; ++i)
     {
         f = &sJoke.flares[i];
         if (f->life)
             Joke_DrawFlare(dl, f->x, f->y, f->size, (i & 1) ? 0xffe080ff : 0x80c0ffff);
+    }
+    for (int i = 0; i < 3; ++i)
+    {
+        r = gChaosState.ticks * 0x500 + i * 0x5555;
+        Art_Pieces(dl, kLaugh, ARRAY_COUNT(kLaugh), (i == 1) ? 288 : 34 + i * 8, 90 + i * 50 + Math_SinS(r) * 5.f, 0.75f + 0.1f * Math_CosS(r * 2));
     }
     /* His eyes */
     link = GET_PLAYER(play);
@@ -1086,16 +1261,35 @@ static void Joke_CutPostDraw(void)
 
 static void Joke_DrawCut(Gfx** dl)
 {
-    Pack_Rect(dl, 0, 0, SCREEN_W, 32, 0x000000ff);
-    Pack_Rect(dl, 0, SCREEN_H - 32, SCREEN_W, SCREEN_H, 0x000000ff);
+    const char* text;
+    f32 in;
+    f32 w;
+
+    /* The bars slide in */
+    in = (sJoke.cutStep < 10) ? sJoke.cutStep * 3.2f : 32.f;
+    Art_Fill(dl, 0, 0, SCREEN_W, in, 0x000000ff);
+    Art_Fill(dl, 0, SCREEN_H - in, SCREEN_W, SCREEN_H, 0x000000ff);
     if (sJoke.cutKind == 3 && sJoke.cutStep > 2 * FPS)
-        Pack_Rect(dl, 0, 32, SCREEN_W, SCREEN_H - 32, (kPackColors[(sJoke.cutStep / 6) & 7] & 0xffffff00) | 0x50);
+    {
+        /* The disco: spots of light going around over a wash of color */
+        Art_Fill(dl, 0, 32, SCREEN_W, SCREEN_H - 32, (kPackColors[(sJoke.cutStep / 6) & 7] & 0xffffff00) | 0x30);
+        for (int i = 0; i < 8; ++i)
+        {
+            s16 a = sJoke.cutStep * 0x280 + i * 0x2000;
+
+            Art_Glow(dl, 160 + Math_SinS(a) * 140.f, 120 + Math_CosS(a * 2 + i * 0x900) * 62.f, 34, (kPackColors[(i + sJoke.cutStep / 6) & 7] & 0xffffff00) | 0xb0);
+        }
+    }
     if (sJoke.cutStep > FPS)
-        Meme_TextCentered(dl, SCREEN_H - 24, kCutLines[sJoke.cutKind], 0xffffffff);
-    if (sJoke.cutNope)
-        Pack_Text(dl, 230, 12, "Can't skip!", 0xff6060ff);
-    else if (gChaosState.ticks & 16)
-        Pack_Text(dl, 214, 12, "Press A to skip", 0xc0c0c0ff);
+        Art_Text(dl, (SCREEN_W - Art_TextWidth(kCutLines[sJoke.cutKind], 14.f)) * 0.5f, SCREEN_H - 25, kCutLines[sJoke.cutKind], 0xffffffff, 14.f, ART_SHADOW);
+    text = sJoke.cutNope ? "Can't skip!" : ART_A " Skip";
+    w = Art_TextWidth(text, 13.f);
+    in = sJoke.cutNope ? ((sJoke.cutNope & 2) ? 2.f : -2.f) : 0.f;
+    if (sJoke.cutNope || sJoke.cutStep > 10)
+    {
+        Art_Panel(dl, 296 - w + in, 8, 312 + in, 26, sJoke.cutNope ? 0x801818ff : 0x303038ff, sJoke.cutNope ? 0x500808ff : 0x18181cff, sJoke.cutNope ? 0xff8080ff : 0xffffff60);
+        Art_Text(dl, 304 - w + in, 10, text, 0xffffffff, 13.f, ART_SHADOW);
+    }
 }
 
 /*
@@ -1137,6 +1331,8 @@ static void Joke_PreDraw(PlayState* play)
     link = GET_PLAYER(play);
     if (!link)
         return;
+    if (sJoke.tbcLeft || sJoke.dirStep || sJoke.cutStep || sJoke.meetStep)
+        Pack_FullScreen(play);
     if (sJoke.tbcLeft)
         Meme_Mono(255, 214, 150, 255);
     if (sJoke.dirStep && !(link->stateFlags1 & P1_FIRST_PERSON))
@@ -1155,6 +1351,22 @@ static void Joke_PostDraw(PlayState* play)
     Joke_CutPostDraw();
 }
 
+/* Touch Grass: a sign with grass growing along it, swaying */
+static void Joke_DrawGrass(Gfx** dl)
+{
+    f32 x;
+    f32 sway;
+
+    for (int i = 0; i < 26; ++i)
+    {
+        x = 106 + i * 4.3f;
+        sway = Math_SinS(gChaosState.ticks * 0x300 + i * 0x700) * 2.5f;
+        Art_Line(dl, x, 180, x + sway + (i % 3 - 1) * 2, 172 - (i * 7 % 6), 2.f, (i & 1) ? 0x50c038ff : 0x2c8a28ff);
+    }
+    Art_Panel(dl, 102, 177, 218, 197, 0x9a6a38ff, 0x5c3a18ff, 0x2c1a08ff);
+    Art_Text(dl, 160 - Art_TextWidth("touch grass", 15.f) * 0.5f, 178, "touch grass", (gChaosState.ticks & 8) ? 0xd8ff90ff : 0xffffffff, 15.f, ART_OUTLINE);
+}
+
 static void Joke_DrawHud(PlayState* play, Gfx** dl)
 {
     if (Pack_Running(CHAOS_DEEP_FRIED))
@@ -1167,13 +1379,17 @@ static void Joke_DrawHud(PlayState* play, Gfx** dl)
         Joke_DrawStonks(dl, 0);
     if (sJoke.illegalText)
     {
-        Meme_BigCentered(dl, 90, "WAIT, THAT'S", 0xff4040ff, 2);
-        Meme_BigCentered(dl, 120, "ILLEGAL", 0xff4040ff, 3);
+        /* Police lights, one side then the other */
+        int side = (sJoke.illegalText >> 2) & 1;
+
+        Art_Glow(dl, side ? 0 : SCREEN_W, 120, 190, side ? 0xff2020c0 : 0x2050ffc0);
+        Art_Text(dl, (SCREEN_W - Art_TextWidth("Wait, that's", 24.f)) * 0.5f, 84, "Wait, that's", 0xffffffff, 24.f, ART_OUTLINE);
+        Art_Text(dl, (SCREEN_W - Art_TextWidth("ILLEGAL", 44.f)) * 0.5f, 106, "ILLEGAL", side ? 0xff5048ff : 0x60a0ffff, 44.f, ART_TITLE);
     }
     if (Pack_Running(CHAOS_POWER_LEVEL))
         Joke_DrawPower(dl);
-    if (Pack_Running(CHAOS_TOUCH_GRASS) && !sJoke.onGrass && (gChaosState.ticks & 8))
-        Meme_TextCentered(dl, 200, "touch grass", 0x60ff60ff);
+    if (Pack_Running(CHAOS_TOUCH_GRASS) && !sJoke.onGrass)
+        Joke_DrawGrass(dl);
     if (sJoke.meetStep)
         Joke_DrawMeet(dl);
     if (sJoke.dirStep)

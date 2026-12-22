@@ -1,5 +1,5 @@
 /*
- * Fork: Chaos Mode's effect pack "Show" (see show_local.h): what comes from
+ * Fork: Chaos Mode's "Show" packs (see show_local.h): what comes from
  * other games. Minecraft's creeper, Tetris, Breath of the Wild's breaking
  * swords, Doom's face, Halo's Grunt Birthday Party, Hotline Miami, Kirby's
  * inhale, a Pokemon battle, Sonic's rings, Smash's Smash Ball, Animal
@@ -436,15 +436,28 @@ static void Games_Tetris(PlayState* play)
         Games_Lock();
 }
 
-static void Games_Cell(Gfx** dl, int x, int y, u32 color)
+/* One layer of a block: its black edge, its shaded face, its lit top left, its
+ * dark foot. Layer by layer, so the drawing state changes as little as can be */
+static void Games_Cell(Gfx** dl, int layer, int x, int y, u32 color)
 {
-    int x0;
-    int y0;
-
-    x0 = x * CELL;
-    y0 = y * CELL;
-    Pack_Rect(dl, x0, y0, x0 + CELL, y0 + CELL, 0x101010ff);
-    Pack_Rect(dl, x0 + 1, y0 + 1, x0 + CELL - 1, y0 + CELL - 1, color);
+    x *= CELL;
+    y *= CELL;
+    switch (layer)
+    {
+    case 0:
+        Art_Fill(dl, x, y, x + CELL, y + CELL, 0x101018ff);
+        break;
+    case 1:
+        Art_Gradient(dl, x + 1, y + 1, x + CELL - 1, y + CELL - 1, Art_Shade(color, 0.3f), Art_Shade(color, -0.3f));
+        break;
+    case 2:
+        Art_Fill(dl, x + 1, y + 1, x + CELL - 1, y + 3, 0xffffff70);
+        Art_Fill(dl, x + 1, y + 3, x + 3, y + CELL - 1, 0xffffff70);
+        break;
+    case 3:
+        Art_Fill(dl, x + 3, y + CELL - 3, x + CELL - 1, y + CELL - 1, 0x00000060);
+        break;
+    }
 }
 
 static void Games_DrawTetris(PlayState* play, Gfx** dl)
@@ -454,21 +467,21 @@ static void Games_DrawTetris(PlayState* play, Gfx** dl)
 
     if (!Pack_Room(dl, 1600))
         return;
-    for (y = 0; y < GRID_H; ++y)
+    for (int layer = 0; layer < 4; ++layer)
     {
-        for (x = 0; x < GRID_W; ++x)
+        for (y = 0; y < GRID_H; ++y)
         {
-            if (sGames.grid[y][x])
-                Games_Cell(dl, x, y, sGames.clearFlash ? 0xffffffff : kPieceColors[sGames.grid[y][x]]);
+            for (x = 0; x < GRID_W; ++x)
+            {
+                if (sGames.grid[y][x])
+                    Games_Cell(dl, layer, x, y, sGames.clearFlash ? 0xffffffff : kPieceColors[sGames.grid[y][x]]);
+            }
         }
-    }
-    if (sGames.pieceOn)
-    {
-        for (int i = 0; i < 4; ++i)
+        for (int i = 0; sGames.pieceOn && i < 4; ++i)
         {
             y = sGames.pieceY + sGames.cells[i][1];
             if (y >= 0)
-                Games_Cell(dl, sGames.pieceX + sGames.cells[i][0], y, kPieceColors[sGames.piece + 1]);
+                Games_Cell(dl, layer, sGames.pieceX + sGames.cells[i][0], y, kPieceColors[sGames.piece + 1]);
         }
     }
 }
@@ -507,19 +520,18 @@ static void Games_Durability(PlayState* play, Player* link)
 static void Games_DrawDurability(PlayState* play, Gfx** dl)
 {
     int left;
-    int w;
-    u32 color;
 
-    Pack_Box(dl, 128, 40, 192, 52, 0x000000a0, 0xffffffff);
     if (sGames.broken)
     {
-        Pack_TextCentered(dl, 160, 42, "BROKEN", 0xff4040ff);
+        Art_Glow(dl, 160, 46, 40, 0xff202060);
+        Pack_TextCentered(dl, 160, 40, "BROKEN", 0xff5050ff);
         return;
     }
     left = DUR_BREAK - sGames.durHits;
-    w = 60 * left / DUR_BREAK;
-    color = (left > 10) ? 0x40e040ff : (left > 5) ? 0xf0d020ff : 0xff4040ff;
-    Pack_Rect(dl, 130, 42, 130 + w, 50, color);
+    /* Nearly gone: it blinks */
+    if (left <= 5 && (gChaosState.ticks & 8))
+        Art_Glow(dl, 160, 46, 44, 0xff202070);
+    Art_Bar(dl, 124, 41, 196, 51, (f32)left / DUR_BREAK, (left > 10) ? 0x40e040ff : (left > 5) ? 0xf0d020ff : 0xff4040ff);
 }
 
 /*
@@ -537,42 +549,55 @@ static void Games_Doom(PlayState* play, Player* link)
         sGames.ouch = FPS / 2;
 }
 
+static void Games_DoomNumber(Gfx** dl, int cx, const char* str, const char* label)
+{
+    Art_Text(dl, cx - Art_TextWidth(str, 24.f) * 0.5f, 203, str, 0xe02018ff, 24.f, ART_TITLE);
+    Art_Text(dl, cx - Art_TextWidth(label, 10.f) * 0.5f, 228, label, 0xe8e0d0ff, 10.f, ART_SHADOW);
+}
+
 static void Games_DrawDoom(PlayState* play, Gfx** dl)
 {
+    /* Where he bleeds, more of them the lower his health: x, y, how far it runs */
+    static const u8 kBlood[4][3] = { { 152, 212, 8 }, { 169, 222, 9 }, { 157, 226, 9 }, { 172, 210, 14 } };
     char buf[12];
     s16 health;
     s16 max;
     int pct;
     int mood;
     int blood;
+    u32 h;
 
     health = gSave.info.playerData.health;
     max = gSave.info.playerData.healthCapacity;
     pct = max ? health * 100 / max : 0;
-    Pack_Rect(dl, 0, 204, SCREEN_W, SCREEN_H, 0x5a5a5aff);
-    Pack_Rect(dl, 0, 204, SCREEN_W, 206, 0x8a8a8aff);
-    Pack_Rect(dl, 138, 206, 182, SCREEN_H, 0x303030ff);
+    /* The bar: speckled stone with a lit edge, split by grooves */
+    Art_Gradient(dl, 0, 204, SCREEN_W, SCREEN_H, 0x807a72ff, 0x3c3834ff);
+    for (int i = 0; i < 80; ++i)
+    {
+        h = (u32)i * 2654435761u;
+        Art_Fill(dl, h % SCREEN_W, 206 + (h >> 12) % 33, h % SCREEN_W + 2 + (i & 1), 207 + (h >> 12) % 33, i < 40 ? 0x00000048 : 0xffffff20);
+    }
+    Art_Fill(dl, 0, 203, SCREEN_W, 204, 0x181614ff);
+    Art_Fill(dl, 0, 204, SCREEN_W, 206, 0xb8b0a4ff);
+    for (int i = 0; i < 2; ++i)
+    {
+        Art_Fill(dl, i ? 183 : 135, 206, i ? 185 : 137, SCREEN_H, 0x201c18ff);
+        Art_Fill(dl, i ? 185 : 134, 206, i ? 186 : 135, SCREEN_H, 0xa8a094ff);
+    }
+    Art_Gradient(dl, 137, 206, 183, SCREEN_H, 0x141010ff, 0x3c2c24ff);
     Show_Number(buf, pct);
     Show_Cat(buf, "%");
-    Pack_TextBig(dl, 20, 210, buf, 0xd01010ff, 2);
-    Pack_Text(dl, 26, 228, "HEALTH", 0xe0e0e0ff);
+    Games_DoomNumber(dl, 67, buf, "HEALTH");
     Show_Number(buf, gSave.info.playerData.rupees);
-    Pack_TextBig(dl, 214, 210, buf, 0xd01010ff, 2);
-    Pack_Text(dl, 220, 228, "RUPEES", 0xe0e0e0ff);
+    Games_DoomNumber(dl, 253, buf, "RUPEES");
     mood = sGames.grin ? FACE_GRIN : sGames.ouch ? FACE_SHOCK : (pct < 25) ? FACE_HURT : FACE_CALM;
-    Show_Face(dl, 160, 222, 30, mood);
-    /* The lower his health, the more blood */
+    Show_Face(dl, 160, 224, 28, mood);
     blood = (pct >= 80) ? 0 : (pct >= 60) ? 1 : (pct >= 40) ? 2 : (pct >= 20) ? 3 : 4;
-    if (blood >= 1)
-        Pack_Rect(dl, 148, 214, 152, 220, 0xb00000ff);
-    if (blood >= 2)
-        Pack_Rect(dl, 166, 224, 172, 230, 0xb00000ff);
-    if (blood >= 3)
-        Pack_Rect(dl, 152, 228, 158, 236, 0xb00000ff);
-    if (blood >= 4)
+    for (int i = 0; i < blood; ++i)
     {
-        Pack_Rect(dl, 168, 210, 174, 218, 0xb00000ff);
-        Pack_Rect(dl, 144, 222, 148, 232, 0xb00000ff);
+        Art_Oval(dl, kBlood[i][0], kBlood[i][1], 3.f, 2.f, 0xa80000ff);
+        Art_Oval(dl, kBlood[i][0], kBlood[i][1] + kBlood[i][2] * 0.5f, 1.5f, kBlood[i][2] * 0.5f, 0xa80000ff);
+        Art_Circle(dl, kBlood[i][0], kBlood[i][1] + kBlood[i][2], 2.f, 0xd01010ff);
     }
 }
 
@@ -637,13 +662,21 @@ static void Games_HotlinePreDraw(PlayState* play)
 
 static void Games_DrawHotline(PlayState* play, Gfx** dl)
 {
-    u32 teal;
+    u32 a;
+    f32 dx;
 
-    teal = ((sGames.hotTicks >> 3) & 1) ? 0x00e0d040 : 0x00e0d028;
-    Pack_Rect(dl, 0, 0, SCREEN_W, 30, teal);
-    Pack_Rect(dl, 0, 210, SCREEN_W, SCREEN_H, teal);
+    /* Neon bands breathing at the top and the bottom, dark lines over them */
+    a = 0x60 + (int)(Math_SinS((s16)(sGames.hotTicks * 0x600)) * 32.f);
+    Art_Gradient(dl, 0, 0, SCREEN_W, 40, 0x00f0e000 | a, 0xff209000);
+    Art_Gradient(dl, 0, 196, SCREEN_W, SCREEN_H, 0x8020ff00, 0xff30b000 | a);
+    for (int y = 0; y < 12; ++y)
+        Art_Fill(dl, 0, y < 6 ? y * 5 : 180 + y * 5, SCREEN_W, (y < 6 ? y * 5 : 180 + y * 5) + 1, 0x00000040);
     if ((sGames.hotTicks % 60) < 40)
-        Pack_TextBig(dl, 10, 214, "ONE HIT", 0xff40c0ff, 2);
+    {
+        dx = 1.5f + Math_SinS((s16)(sGames.hotTicks * 0x900)) * 1.f;
+        Art_Text(dl, 10 + dx, 210, "ONE HIT", 0x00f0e0c0, 26.f, 0);
+        Art_Text(dl, 10 - dx, 210, "ONE HIT", 0xff40c0ff, 26.f, ART_TITLE);
+    }
 }
 
 /*
@@ -767,10 +800,11 @@ static void Games_DrawStar(PlayState* play)
 
 static void Games_DrawKirby(PlayState* play, Gfx** dl)
 {
-    if (sGames.mouthful)
-        Pack_Text(dl, 8, 200, "Mouthful! B: spit a star", 0xffc0e0ff);
-    else
-        Pack_Text(dl, 8, 200, "Hold B: inhale", 0xffc0e0ff);
+    const char* text;
+
+    text = sGames.mouthful ? "Mouthful!  " ART_B " spit a star" : "Hold " ART_B " to inhale";
+    Art_Panel(dl, 6, 184, 18 + Art_TextWidth(text, 13.f), 202, 0xff98c8d8, 0xb84080d8, 0xffffffa0);
+    Art_Text(dl, 12, 186, text, 0xffffffff, 13.f, ART_SHADOW);
 }
 
 /*
@@ -884,20 +918,25 @@ static void Games_Battle(PlayState* play, Player* link)
 
 static void Games_HpBar(Gfx** dl, int x, int y, int value, int max)
 {
-    int w;
-    u32 color;
-
     if (max < 1)
         max = 1;
     if (value < 0)
         value = 0;
     if (value > max)
         value = max;
-    w = 80 * value / max;
-    color = (value * 2 > max) ? 0x40d040ff : (value * 5 > max) ? 0xf0c020ff : 0xe03030ff;
-    Pack_Text(dl, x, y - 2, "HP", 0xf0a020ff);
-    Pack_Rect(dl, x + 20, y, x + 102, y + 6, 0x303030ff);
-    Pack_Rect(dl, x + 21, y + 1, x + 21 + w, y + 5, color);
+    /* "HP" on its dark tab, the bar right of it */
+    Art_Panel(dl, x, y - 2, x + 106, y + 9, 0x48505cff, 0x30343cff, 0);
+    Art_Text(dl, x + 4, y - 2, "HP", 0xffc040ff, 10.f, ART_SHADOW);
+    Art_Bar(dl, x + 20, y, x + 103, y + 7, (f32)value / max, (value * 2 > max) ? 0x40d840ff : (value * 5 > max) ? 0xf0c020ff : 0xe83030ff);
+}
+
+/* A name plate: cream, a dark rim, a green stripe down its side */
+static void Games_Plate(Gfx** dl, int x, int y, const char* name, int hp, int max)
+{
+    Art_Panel(dl, x, y, x + 132, y + 34, 0xfffff0ff, 0xe0dcc0ff, 0x383c44ff);
+    Art_Gradient(dl, x + 2, y + 4, x + 6, y + 30, 0x70c060ff, 0x307838ff);
+    Art_Text(dl, x + 11, y + 3, name, 0x282828ff, 13.f, 0);
+    Games_HpBar(dl, x + 14, y + 21, hp, max);
 }
 
 static void Games_DrawBattle(PlayState* play, Gfx** dl)
@@ -905,54 +944,58 @@ static void Games_DrawBattle(PlayState* play, Gfx** dl)
     char buf[48];
     const char* name;
     int foeHp;
+    f32 bob;
 
     if (sGames.battle == BATTLE_NONE || !sGames.foe)
         return;
     name = Games_Name(sGames.foe->id);
     foeHp = sGames.foeDown ? 0 : sGames.foe->colChkInfo.health;
-    Pack_Rect(dl, 0, 0, SCREEN_W, SCREEN_H, 0xf8f8f040);
-    /* The enemy's box, up left; Link's, down right */
-    Pack_Box(dl, 16, 20, 146, 52, 0xf8f8e8ff, 0x404040ff);
-    Pack_Text(dl, 22, 24, name, 0x202020ff);
-    Games_HpBar(dl, 22, 40, foeHp, sGames.foeMax);
-    Pack_Box(dl, 170, 120, 304, 152, 0xf8f8e8ff, 0x404040ff);
+    Art_Gradient(dl, 0, 0, SCREEN_W, SCREEN_H, 0xf8f8f050, 0x80c08038);
+    /* The enemy's plate, up left; Link's, down right, bobbing in the menu */
+    bob = (sGames.battle == BATTLE_MENU && (gChaosState.ticks & 8)) ? 1 : 0;
+    Games_Plate(dl, 16, 20, name, foeHp, sGames.foeMax);
     Show_Copy(buf, "LINK  Lv");
     Show_Number(buf + 8, gSave.info.playerData.healthCapacity / ONE_HEART);
-    Pack_Text(dl, 176, 124, buf, 0x202020ff);
-    Games_HpBar(dl, 176, 140, gSave.info.playerData.health, gSave.info.playerData.healthCapacity);
-    /* The message, or the menu */
-    Pack_Box(dl, 8, 168, 312, 228, 0x283850f0, 0xf8f8f8ff);
+    Games_Plate(dl, 174, 122 + (int)bob, buf, gSave.info.playerData.health, gSave.info.playerData.healthCapacity);
+    /* The message, in a double frame */
+    Art_Panel(dl, 5, 164, 315, 232, 0xe8b850ff, 0xa87020ff, 0x40301cff);
+    Art_Panel(dl, 10, 169, 310, 227, 0x3c6c80ff, 0x1c3c4cff, 0xf0f8ffff);
     switch (sGames.battle)
     {
     case BATTLE_INTRO:
         Show_Copy(buf, "A wild ");
         Show_Cat(buf, name);
         Show_Cat(buf, " appeared!");
-        Pack_Text(dl, 20, 180, buf, 0xffffffff);
         break;
     case BATTLE_MENU:
-        Pack_Text(dl, 20, 180, "What will LINK do?", 0xffffffff);
-        Pack_Text(dl, 210, 180, sGames.cursor == 0 ? ">FIGHT" : " FIGHT", 0xffffffff);
-        Pack_Text(dl, 210, 200, sGames.cursor == 1 ? ">RUN" : " RUN", 0xffffffff);
+        Show_Copy(buf, "What will\nLINK do?");
+        /* The choices on their own white panel, a red arrow at the cursor */
+        Art_Panel(dl, 198, 166, 313, 230, 0xffffffff, 0xe0e4f0ff, 0x485068ff);
+        for (int i = 0; i < 2; ++i)
+            Art_Text(dl, 226, 176 + i * 23, i ? "RUN" : "FIGHT", 0x303038ff, 17.f, 0);
+        for (int i = 0; i < 5; ++i)
+            Art_Fill(dl, 212 + i, 179 + sGames.cursor * 23 + i, 213 + i, 189 + sGames.cursor * 23 - i, 0xe03030ff);
         break;
     case BATTLE_FIGHT:
-        Pack_Text(dl, 20, 180, "LINK used SWORD!", 0xffffffff);
+        Show_Copy(buf, "LINK used SWORD!");
         break;
     case BATTLE_FOE:
         Show_Copy(buf, name);
         Show_Cat(buf, " attacks!");
-        Pack_Text(dl, 20, 180, buf, 0xffffffff);
         break;
     case BATTLE_RUN:
-        Pack_Text(dl, 20, 180, "Got away safely!", 0xffffffff);
+        Show_Copy(buf, "Got away safely!");
         break;
     case BATTLE_WON:
         Show_Copy(buf, "The wild ");
         Show_Cat(buf, name);
         Show_Cat(buf, " fainted!");
-        Pack_Text(dl, 20, 180, buf, 0xffffffff);
+        break;
+    default:
+        buf[0] = 0;
         break;
     }
+    Art_Text(dl, 20, 178, buf, 0xffffffff, 15.f, ART_SHADOW);
 }
 
 /*
@@ -1107,11 +1150,13 @@ static void Games_DrawLoan(PlayState* play, Gfx** dl)
 {
     char buf[24];
 
-    Pack_Box(dl, 210, 52, 312, 84, 0x2a6a3ae0, 0xf8f0c0ff);
-    Pack_Text(dl, 216, 56, "NOOK LOAN", 0xf8f0c0ff);
+    /* A leaf green card, what he owes beside a rupee */
+    Art_Panel(dl, 208, 106, 314, 142, 0x58b068f0, 0x246038f0, 0xf8f0c0ff);
+    Art_Text(dl, 261 - Art_TextWidth("NOOK LOAN", 12.f) * 0.5f, 109, "NOOK LOAN", 0xfff4c0ff, 12.f, ART_TITLE);
+    Art_Badge(dl, ART_RUPEE, 219, 131, 7, 0x40e060ff);
     Show_Copy(buf, "Owed: ");
     Show_Number(buf + 6, sGames.debt);
-    Pack_Text(dl, 216, 70, buf, 0xffffffff);
+    Art_Text(dl, 229, 125, buf, 0xffffffff, 12.f, ART_SHADOW);
 }
 
 /*
@@ -1208,10 +1253,19 @@ static void Games_Qwop(PlayState* play, Player* link)
 
 static void Games_DrawQwop(PlayState* play, Gfx** dl)
 {
-    Pack_Box(dl, 120, 200, 156, 226, sGames.legFlash[0] ? 0xf0f0f0ff : 0x303030c0, 0xffffffff);
-    Pack_Box(dl, 164, 200, 200, 226, sGames.legFlash[1] ? 0xf0f0f0ff : 0x303030c0, 0xffffffff);
-    Pack_TextCentered(dl, 138, 208, "L", sGames.legFlash[0] ? 0x000000ff : 0xffffffff);
-    Pack_TextCentered(dl, 182, 208, "R", sGames.legFlash[1] ? 0x000000ff : 0xffffffff);
+    /* Two key caps, pushed down and lit while pressed */
+    for (int i = 0; i < 2; ++i)
+    {
+        int down = sGames.legFlash[i] != 0;
+        int x = 120 + i * 44;
+        int y = 198 + (down ? 3 : 0);
+
+        if (down)
+            Art_Glow(dl, x + 18, y + 13, 34, 0xffffff80);
+        Art_Panel(dl, x, 202, x + 36, 230, 0x505058ff, 0x282830ff, 0);
+        Art_Panel(dl, x + 1, y, x + 35, y + 25, down ? 0xffffffff : 0xb8b8c4ff, down ? 0xe0e0f0ff : 0x787884ff, 0xffffff80);
+        Art_Text(dl, x + 18 - Art_TextWidth(i ? "R" : "L", 18.f) * 0.5f, y + 4, i ? "R" : "L", 0x202028ff, 18.f, 0);
+    }
 }
 
 /*

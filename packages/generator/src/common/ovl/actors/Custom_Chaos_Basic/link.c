@@ -1,8 +1,8 @@
 /*
- * Fork: Chaos Mode's effect pack "Basic" (see basic_local.h): Link, his
+ * Fork: Chaos Mode's "Basic" packs (see basic_local.h): Link, his
  * size, how he moves and how he is drawn.
  *
- * Pushes (wind, conveyor, whirlpool, magnets, ice, super speed, stumbles)
+ * Pushes (wind, conveyor, whirlpool, magnets, ice, super speed)
  * all go through the player's own "pushed" speed, the one water currents and
  * conveyor floors use: they add up with the other effects' into one push
  * (Pack_Push), set every frame before the player's update, which adds it to
@@ -52,8 +52,6 @@ static struct
     f32         iceX;
     f32         iceZ;
     u8          iceOn;
-    s16         stumbleYaw;
-    u8          stumbleLeft;
 
     /* Jumps and floors */
     u8          wasGround;
@@ -232,11 +230,6 @@ static void Chaos_Pushes(PlayState* play, Player* link)
             if (d < 200.f)
                 Chaos_Push(&vx, &vz, 7.f * (1.f - d / 200.f), Math_Vec3f_Yaw(&a->world.pos, &link->actor.world.pos));
         }
-    }
-    if (sLink.stumbleLeft)
-    {
-        sLink.stumbleLeft--;
-        Chaos_Push(&vx, &vz, 4.f, sLink.stumbleYaw);
     }
     if (ChaosFx_Running(CHAOS_SUPER_SPEED) && ground && (link->actor.bgCheckFlags & BGCHECKFLAG_GROUND))
     {
@@ -733,7 +726,6 @@ void BasicLink_NewScene(void)
 {
     sLink.sizeSet = 0;
     sLink.iceOn = 0;
-    sLink.stumbleLeft = 0;
     sLink.slowSkip = 0;
     sLink.lagCount = 0;
     sLink.sit = 0;
@@ -879,13 +871,6 @@ void BasicLink_Update(PlayState* play, Player* link)
         link->actor.shape.rot.y += 0x700;
         link->actor.world.rot.y += 0x700;
         LINK_YAW(link) += 0x700;
-    }
-
-    if (ChaosFx_Running(CHAOS_EARTHQUAKE) && !sLink.stumbleLeft && ground && !ChaosFx_Rand(2 * FPS))
-    {
-        /* A stumble, now and then */
-        sLink.stumbleYaw = (s16)Rand_Next();
-        sLink.stumbleLeft = FPS / 2;
     }
 
     if (!(link->stateFlags1 & (P1_NOT_FREE)) && !Player_InCsMode(play))

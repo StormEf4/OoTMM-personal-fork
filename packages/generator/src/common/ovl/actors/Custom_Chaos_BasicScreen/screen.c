@@ -1,5 +1,5 @@
 /*
- * Fork: Chaos Mode's effect pack "Basic" (see basic_local.h): the picture and
+ * Fork: Chaos Mode's "Basic" packs (see basic_local.h): the picture and
  * the sounds: lights, the camera, tints, shakes, and what is drawn over the
  * picture.
  *
@@ -12,7 +12,7 @@
  * Play_Draw lays over the world when its color isn't see-through: the color
  * is set just before the frame is drawn and taken away right after.
  */
-#include "basic_local.h"
+#include "../Custom_Chaos_Basic/basic_local.h"
 #include <combo/effect.h>
 
 #define SCREEN_W        320
@@ -95,6 +95,8 @@ static struct
     u8          quakeOn;
     u16         tremorLeft;
     u8          tremorCount;
+    s16         stumbleYaw;         /* Earthquake: Link is thrown this way */
+    u8          stumbleLeft;
 
     /* Fireworks: frames to the next burst */
     u8          fireworkLeft;
@@ -635,23 +637,6 @@ void BasicScreen_View(PlayState* play)
     sScr.viewSet = 1;
 }
 
-static void Chaos_HideHud(PlayState* play)
-{
-    InterfaceContext* ifc;
-
-    /* The game raises these again by itself, a little each frame */
-    ifc = &play->interfaceCtx;
-    ifc->aAlpha = 0;
-    ifc->bAlpha = 0;
-    ifc->cLeftAlpha = 0;
-    ifc->cDownAlpha = 0;
-    ifc->cRightAlpha = 0;
-    ifc->healthAlpha = 0;
-    ifc->magicAlpha = 0;
-    ifc->minimapAlpha = 0;
-    ifc->startAlpha = 0;
-}
-
 /*
  * Drawn over the picture
  */
@@ -665,7 +650,8 @@ static void Chaos_Rect(Gfx** dl, int x0, int y0, int x1, int y1, u8 r, u8 g, u8 
     gDPFillRectangle((*dl)++, x0, y0, x1, y1);
 }
 
-static void Chaos_Text(Gfx** dl, int x, int y, const char* str, u32 color)
+/* The crash screen's own small square letters */
+static void Chaos_PixelText(Gfx** dl, int x, int y, const char* str, u32 color)
 {
     FontCustom_Setup(dl);
     gDPSetTextureFilter((*dl)++, G_TF_POINT);
@@ -673,9 +659,10 @@ static void Chaos_Text(Gfx** dl, int x, int y, const char* str, u32 color)
     FontCustom_DrawStr(dl, x, y, str);
 }
 
-static void Chaos_TextCentered(Gfx** dl, int y, const char* str, u32 color)
+/* The game's letters, centered: rgba, size in pixels, ART_* style */
+static void Chaos_TextCentered(Gfx** dl, f32 y, const char* str, u32 rgba, f32 size, int style)
 {
-    Chaos_Text(dl, (SCREEN_W - (int)strlen(str) * 7) / 2, y, str, color);
+    Art_Text(dl, (SCREEN_W - Art_TextWidth(str, size)) * 0.5f, y, str, rgba, size, style);
 }
 
 /* The look of the game's crash screen */
@@ -696,10 +683,11 @@ static void Chaos_DrawCrash(Gfx** dl)
         "F00:+0.000E+00 F02:+5.000E-01 F04:+1.000E+00",
     };
 
+    Pack_FullScreen(NULL);
     Draw_Init2D(dl);
     Chaos_Rect(dl, 0, 0, SCREEN_W, SCREEN_H, 0, 0, 0, 255);
     for (int i = 0; i < ARRAY_COUNT(kLines); ++i)
-        Chaos_Text(dl, 12, 24 + i * 15, kLines[i], 0xffffff);
+        Chaos_PixelText(dl, 12, 24 + i * 15, kLines[i], 0xffffff);
 }
 
 static void Chaos_DrawGameOver(Gfx** dl, ChaosSlot* slot)
@@ -710,6 +698,8 @@ static void Chaos_DrawGameOver(Gfx** dl, ChaosSlot* slot)
 
     total = slot->total ? slot->total : 1;
     t = (int)slot->age * 100 / total;
+    if (t >= 20 && t < 95)
+        Pack_FullScreen(NULL);
     Draw_Init2D(dl);
     if (t < 45)
         a = (u8)(t * 230 / 45);
@@ -717,12 +707,24 @@ static void Chaos_DrawGameOver(Gfx** dl, ChaosSlot* slot)
         a = 230;
     else
         a = (u8)((100 - t) * 230 / 10);
-    Chaos_Rect(dl, 0, 0, SCREEN_W, SCREEN_H, 40, 0, 0, a);
+    /* Red, darker at the edges */
+    Art_Gradient(dl, 0, 0, SCREEN_W, SCREEN_H / 2, 0x0a0000ff & (0xffffff00 | a), 0x500808ff & (0xffffff00 | a));
+    Art_Gradient(dl, 0, SCREEN_H / 2, SCREEN_W, SCREEN_H, 0x500808ff & (0xffffff00 | a), 0x0a0000ff & (0xffffff00 | a));
     if (t >= 25 && t < 70)
-        Chaos_TextCentered(dl, 112, "GAME OVER", 0xffffff);
+    {
+        /* Big letters settling in from bigger, fading in */
+        f32 k = (t < 33) ? (33 - t) / 8.f : 0.f;
+        u32 fade = (t < 33) ? (u32)(255 - k * 200) : 255;
+
+        Art_Glow(dl, SCREEN_W / 2, 118, 110, 0xff202000 | (fade / 3));
+        Chaos_TextCentered(dl, 104 - k * 10, "GAME OVER", 0xff3a2a00 | fade, 30.f + k * 14.f, ART_TITLE);
+    }
     else if (t >= 70 && t < 92)
     {
-        Chaos_TextCentered(dl, 112, "Just kidding!", 0xffff50);
+        f32 bounce = (t < 76) ? (76 - t) * 2.5f : 0.f;
+
+        Art_Glow(dl, SCREEN_W / 2, 118, 100, 0xffe04060);
+        Chaos_TextCentered(dl, 106 - bounce, "Just kidding!", 0xffe040ff, 24.f, ART_TITLE);
         if (!sScr.gameOverChime)
         {
             PlaySound(SFX_CHIME);
@@ -740,20 +742,18 @@ static void Chaos_DrawSnow(Gfx** dl)
     int size;
 
     t = gChaosState.ticks;
-    Draw_Init2D(dl);
-    gDPPipeSync((*dl)++);
-    gDPSetCombineMode((*dl)++, G_CC_PRIMITIVE, G_CC_PRIMITIVE);
-    gDPSetPrimColor((*dl)++, 0, 0, 255, 255, 255, 220);
     for (int i = 0; i < SNOW_FLAKES; ++i)
     {
         u32 h = (u32)i * 2654435761u;
 
+        /* Near flakes are bigger, faster and brighter */
         size = 2 + (h >> 30);
         y = (int)(((h >> 8) & 0xff) + t * (1 + ((h >> 4) & 3))) % 250 - 10;
         x = (int)((h >> 16) % SCREEN_W) + (int)(Math_SinS((s16)(t * 0x300 + i * 0x1234)) * 10.f);
-        if (x < 0 || x + size > SCREEN_W || y < 0 || y + size > SCREEN_H)
+        if (x < -6 || x > SCREEN_W + 6 || y < -6 || y > SCREEN_H + 6)
             continue;
-        gDPFillRectangle((*dl)++, x, y, x + size, y + size);
+        Art_Glow(dl, x, y, size * 1.6f, 0xffffff00 | (150 + size * 20));
+        Art_Circle(dl, x, y, size * 0.55f, 0xffffffe0);
     }
 }
 
@@ -792,24 +792,30 @@ static void Chaos_DrawBinoculars(Gfx** dl)
     int half[2];
     int dy;
 
-    Draw_Init2D(dl);
-    for (int y = 0; y < SCREEN_H; y += 3)
+    for (int y = 0; y < SCREEN_H; y += 2)
     {
         dy = y + 1 - SCREEN_H / 2;
         for (int i = 0; i < 2; ++i)
             half[i] = (dy * dy < r * r) ? (int)sqrtf((f32)(r * r - dy * dy)) : -1;
         if (half[0] < 0)
         {
-            Chaos_Rect(dl, 0, y, SCREEN_W, y + 3, 0, 0, 0, 255);
+            Chaos_Rect(dl, 0, y, SCREEN_W, y + 2, 0, 0, 0, 255);
             continue;
         }
         lo = kCx[0] - half[0];
         hi = kCx[1] + half[1];
-        Chaos_Rect(dl, 0, y, (lo < 0) ? 0 : lo, y + 3, 0, 0, 0, 255);
-        Chaos_Rect(dl, (hi > SCREEN_W) ? SCREEN_W : hi, y, SCREEN_W, y + 3, 0, 0, 0, 255);
+        Chaos_Rect(dl, 0, y, (lo < 0) ? 0 : lo, y + 2, 0, 0, 0, 255);
+        Chaos_Rect(dl, (hi > SCREEN_W) ? SCREEN_W : hi, y, SCREEN_W, y + 2, 0, 0, 0, 255);
         /* Between the lenses, where they don't meet */
         if (kCx[0] + half[0] < kCx[1] - half[1])
-            Chaos_Rect(dl, kCx[0] + half[0], y, kCx[1] - half[1], y + 3, 0, 0, 0, 255);
+            Chaos_Rect(dl, kCx[0] + half[0], y, kCx[1] - half[1], y + 2, 0, 0, 0, 255);
+    }
+    /* A smooth dark edge inside each lens (the steps hidden), and the glass's shine */
+    for (int i = 0; i < 2; ++i)
+    {
+        Art_Ring(dl, kCx[i], SCREEN_H / 2, r + 1, 10, 0x000000ff);
+        Art_Ring(dl, kCx[i], SCREEN_H / 2, r - 7, 14, 0x00000060);
+        Art_Ring(dl, kCx[i] - 4, SCREEN_H / 2 - 6, r - 16, 3, 0xc0e0ff28);
     }
 }
 
@@ -864,7 +870,12 @@ static void Chaos_DrawCredits(Gfx** dl, ChaosSlot* slot)
         y = top + i * 16;
         if (!line[0] || y < 8 || y > SCREEN_H - 20)
             continue;
-        Chaos_TextCentered(dl, y, line, (i == 0 || (i > 0 && !kCredits[i - 1][0] && i + 1 < ARRAY_COUNT(kCredits) && kCredits[i + 1][0])) ? 0xffff50 : 0xffffff);
+        if (i == 0 || i + 1 == ARRAY_COUNT(kCredits))
+            Chaos_TextCentered(dl, y - 4, line, 0xffd850ff, 18.f, ART_TITLE);
+        else if (!kCredits[i - 1][0] && i + 1 < ARRAY_COUNT(kCredits) && kCredits[i + 1][0])
+            Chaos_TextCentered(dl, y, line, 0xa0c8ffff, 11.f, ART_SHADOW);
+        else
+            Chaos_TextCentered(dl, y, line, 0xffffffff, 14.f, ART_OUTLINE);
     }
 }
 
@@ -903,42 +914,53 @@ static void Chaos_DrawCracks(Gfx** dl, ChaosSlot* slot)
 
     /* Each step: across, then down (a jagged line) */
     steps = CRACK_SPOTS * CRACK_LINES * CRACK_STEPS;
-    shown = steps * progress * 14 / 10000;
-    seed = sScr.crackSeed;
-    gDPPipeSync((*dl)++);
-    gDPSetCombineMode((*dl)++, G_CC_PRIMITIVE, G_CC_PRIMITIVE);
-    gDPSetPrimColor((*dl)++, 0, 0, 20, 20, 25, 230);
-    for (int s = 0; s < CRACK_SPOTS; ++s)
+    for (int pass = 0; pass < 2; ++pass)
     {
-        int cx = 30 + Chaos_CrackRand(&seed, SCREEN_W - 60);
-        int cy = 30 + Chaos_CrackRand(&seed, SCREEN_H - 60);
-
-        for (int l = 0; l < CRACK_LINES; ++l)
+        shown = steps * progress * 14 / 10000;
+        seed = sScr.crackSeed;
+        gDPPipeSync((*dl)++);
+        gDPSetCombineMode((*dl)++, G_CC_PRIMITIVE, G_CC_PRIMITIVE);
+        if (pass == 0)
         {
-            x = cx;
-            y = cy;
-            dir = (s16)(l * (0x10000 / CRACK_LINES) + Chaos_CrackRand(&seed, 0x2000));
-            for (int k = 0; k < CRACK_STEPS; ++k)
-            {
-                int len = 8 + Chaos_CrackRand(&seed, 10);
-                dir += (s16)(Chaos_CrackRand(&seed, 0x2000) - 0x1000);
-                nx = x + (int)(Math_SinS(dir) * len);
-                ny = y + (int)(Math_CosS(dir) * len);
-                if (shown-- > 0)
-                {
-                    int x0 = (x < nx) ? x : nx;
-                    int x1 = (x < nx) ? nx : x;
-                    int y0 = (y < ny) ? y : ny;
-                    int y1 = (y < ny) ? ny : y;
+            gDPSetPrimColor((*dl)++, 0, 0, 10, 12, 18, 200);
+        }
+        else
+        {
+            gDPSetPrimColor((*dl)++, 0, 0, 235, 245, 255, 230);
+        }
+        for (int s = 0; s < CRACK_SPOTS; ++s)
+        {
+            int cx = 30 + Chaos_CrackRand(&seed, SCREEN_W - 60);
+            int cy = 30 + Chaos_CrackRand(&seed, SCREEN_H - 60);
 
-                    if (x0 >= 0 && x1 < SCREEN_W && y0 >= 0 && y1 < SCREEN_H)
+            for (int l = 0; l < CRACK_LINES; ++l)
+            {
+                x = cx;
+                y = cy;
+                dir = (s16)(l * (0x10000 / CRACK_LINES) + Chaos_CrackRand(&seed, 0x2000));
+                for (int k = 0; k < CRACK_STEPS; ++k)
+                {
+                    int len = 8 + Chaos_CrackRand(&seed, 10);
+                    dir += (s16)(Chaos_CrackRand(&seed, 0x2000) - 0x1000);
+                    nx = x + (int)(Math_SinS(dir) * len);
+                    ny = y + (int)(Math_CosS(dir) * len);
+                    if (shown-- > 0)
                     {
-                        gDPFillRectangle((*dl)++, x0, y, x1 + 1, y + 1);
-                        gDPFillRectangle((*dl)++, nx, y0, nx + 1, y1 + 1);
+                        int x0 = (x < nx) ? x : nx;
+                        int x1 = (x < nx) ? nx : x;
+                        int y0 = (y < ny) ? y : ny;
+                        int y1 = (y < ny) ? ny : y;
+
+                        /* The shadow a pixel down and right of the light line */
+                        if (x0 >= 0 && x1 + 2 < SCREEN_W && y0 >= 0 && y1 + 2 < SCREEN_H)
+                        {
+                            gDPFillRectangle((*dl)++, x0 + 1 - pass, y + 1 - pass, x1 + 2 - pass, y + 2 - pass);
+                            gDPFillRectangle((*dl)++, nx + 1 - pass, y0 + 1 - pass, nx + 2 - pass, y1 + 2 - pass);
+                        }
                     }
+                    x = nx;
+                    y = ny;
                 }
-                x = nx;
-                y = ny;
             }
         }
     }
@@ -970,7 +992,7 @@ void BasicScreen_DrawUnder(PlayState* play, Gfx** dl)
     ChaosSlot* slot;
 
     if (ChaosFx_Running(CHAOS_NO_HUD))
-        Chaos_HideHud(play);
+        Pack_HideHud(play);
     if (ChaosFx_Running(CHAOS_NO_MINIMAP))
         play->interfaceCtx.minimapAlpha = 0;
 
@@ -1114,7 +1136,7 @@ void BasicScreen_PostDraw(PlayState* play)
     polyOpa = POLY_OPA_DISP;
     dl = Gfx_Open(polyOpa);
     gSPDisplayList(OVERLAY_DISP++, dl);
-    Draw_Init2D(&dl);
+    Pack_LibHudBegin(play, &dl);
 
     slot = ChaosFx_Slot(CHAOS_BLINK);
     if (slot)
@@ -1147,6 +1169,7 @@ void BasicScreen_PostDraw(PlayState* play)
     if (ChaosFx_Running(CHAOS_FAKE_CRASH))
         Chaos_DrawCrash(&dl);
 
+    Pack_LibHudEnd(&dl);
     gDPPipeSync(dl++);
     gSPEndDisplayList(dl++);
     Gfx_Close(polyOpa, dl);
@@ -1314,6 +1337,7 @@ void BasicScreen_NewScene(void)
     sScr.lockSet = 0;
     sScr.skySet = 0;
     sScr.rainOn = 0;
+    sScr.stumbleLeft = 0;
 }
 
 /* Still putting something back: the view (once nothing changes it), a
@@ -1321,6 +1345,23 @@ void BasicScreen_NewScene(void)
 int BasicScreen_Busy(void)
 {
     return sScr.viewSet || sScr.quakeOn || sScr.rainOn || sScr.envSaved;
+}
+
+/* Earthquake: Link stumbles, now and then */
+static void Chaos_Stumble(PlayState* play, Player* link)
+{
+    if (!(link->actor.bgCheckFlags & BGCHECKFLAG_GROUND) || (link->stateFlags1 & P1_NOT_FREE) || Player_InCsMode(play))
+        return;
+    if (sScr.stumbleLeft)
+    {
+        sScr.stumbleLeft--;
+        Pack_Push(4.f * Math_SinS(sScr.stumbleYaw), 4.f * Math_CosS(sScr.stumbleYaw));
+    }
+    else if (!ChaosFx_Rand(2 * FPS))
+    {
+        sScr.stumbleYaw = (s16)Rand_Next();
+        sScr.stumbleLeft = FPS / 2;
+    }
 }
 
 void BasicScreen_Update(PlayState* play, Player* link)
@@ -1347,6 +1388,16 @@ void BasicScreen_Update(PlayState* play, Player* link)
     if (!gChaosState.ctrl)
         return;
 
+    /* Fake Crash, Fake Game Over and Fake Teleport: the game seems to be gone */
+    if (ChaosFx_Running(CHAOS_FAKE_CRASH) || ChaosFx_Running(CHAOS_FAKE_GAME_OVER) || ChaosFx_Running(CHAOS_FAKE_TELEPORT))
+    {
+        Input* input = &play->state.input[0];
+
+        bzero(&input->cur, sizeof(input->cur));
+        bzero(&input->press, sizeof(input->press));
+        bzero(&input->rel, sizeof(input->rel));
+    }
+
     if (ChaosFx_Running(CHAOS_STORMY_WEATHER))
         Chaos_Storm(play, link, 0);
     else if (ChaosFx_Running(CHAOS_DOOMSDAY))
@@ -1367,6 +1418,7 @@ void BasicScreen_Update(PlayState* play, Player* link)
         Chaos_QuakeKeep(play, 9, 6, 20000);
         if (!(gChaosState.ticks % (2 * FPS)))
             PlaySound(SFX_EARTHQUAKE);
+        Chaos_Stumble(play, link);
     }
     else if (ChaosFx_Running(CHAOS_MOON_TREMORS))
     {

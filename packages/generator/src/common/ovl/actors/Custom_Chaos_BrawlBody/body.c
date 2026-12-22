@@ -1,5 +1,5 @@
 /*
- * Fork: Chaos Mode's effect pack "Brawl" (see brawl_local.h): Link's body.
+ * Fork: Chaos Mode's "Brawl" packs (see brawl_local.h): Link's body.
  * Gigachad, Muscle Link, Puppet Strings, Cucco Head, Anime Run, Sweaty Link
  * and Clown Shoes.
  *
@@ -197,9 +197,8 @@ static void Body_Cucco(PlayState* play, Player* link)
     PlaySound(NA_SE_EV_CHICKEN_CRY_M);
 }
 
-/* In his head's frame (the game's own numbers for it: x the way his face
- * looks, -y up, z across; 1100 forward and 700 up is where his eyes look
- * from): a cucco's head where his was */
+/* A cucco's head where his was, feathers down to his neck (in his head's
+ * frame, Pack_HeadFrame: +x forward, -y up) */
 static void Body_DrawCucco(PlayState* play, const MtxF* h)
 {
     s16 peck;
@@ -207,14 +206,19 @@ static void Body_DrawCucco(PlayState* play, const MtxF* h)
     /* Its beak bobs down when it clucks */
     peck = (sBody.peck & 2) ? 0x900 : 0;
     K3_Begin(play, 0);
-    K3_Part(K3_BALL, h, 350.f, -850.f, 0.f, 1500.f, 1500.f, 1300.f, 0xffffffff);
-    K3_Part(K3_BALL, h, 200.f, -250.f, 0.f, 1100.f, 900.f, 1000.f, 0xf4f4f0ff);
-    K3_Part(K3_CUBE, h, 250.f, -1650.f, 0.f, 700.f, 500.f, 220.f, 0xe02020ff);
-    K3_Part(K3_CUBE, h, 500.f, -1800.f, 0.f, 300.f, 350.f, 200.f, 0xe02020ff);
-    K3_PartR(K3_CONE, h, 1200.f, -800.f, 0.f, 0, 0, (s16)(-0x4000 + peck), 420.f, 650.f, 380.f, 0xf8c030ff);
-    K3_Part(K3_BALL, h, 1000.f, -450.f, 0.f, 320.f, 500.f, 260.f, 0xe02020ff);
-    K3_Part(K3_CUBE, h, 880.f, -1050.f, 460.f, 160.f, 220.f, 180.f, 0x101010ff);
-    K3_Part(K3_CUBE, h, 880.f, -1050.f, -460.f, 160.f, 220.f, 180.f, 0x101010ff);
+    K3_Part(K3_BALL, h, 300.f, -600.f, 0.f, 1280.f, 1280.f, 1160.f, 0xffffffff);
+    K3_Part(K3_BALL, h, 180.f, -60.f, 0.f, 1050.f, 640.f, 1000.f, 0xf0f0ecff);
+    /* Its comb, three lobes */
+    for (int i = 0; i < 3; ++i)
+        K3_Part(K3_BALL, h, 560.f - i * 270.f, i == 1 ? -1330.f : -1240.f, 0.f, 330.f, 460.f, 170.f, 0xe02828ff);
+    K3_PartR(K3_CONE, h, 1040.f, -560.f, 0.f, 0, 0, (s16)(-0x4000 + peck), 420.f, 560.f, 380.f, 0xf8b828ff);
+    for (int e = -1; e <= 1; e += 2)
+    {
+        /* Its wattles, and its beady eyes */
+        K3_Part(K3_BALL, h, 860.f, -230.f, e * 90.f, 200.f, 400.f, 170.f, 0xe02828ff);
+        K3_Part(K3_BALL, h, 740.f, -760.f, e * 390.f, 170.f, 210.f, 150.f, 0x14100cff);
+        K3_Part(K3_BALL, h, 815.f, -815.f, e * 410.f, 55.f, 60.f, 55.f, 0xffffffff);
+    }
 }
 
 /* Gigachad: a big square jaw under his nose, its chin out in front with a
@@ -222,10 +226,12 @@ static void Body_DrawCucco(PlayState* play, const MtxF* h)
 static void Body_DrawJaw(PlayState* play, const MtxF* h)
 {
     K3_Begin(play, 0);
-    K3_Part(K3_CUBE, h, 560.f, -190.f, 0.f, 640.f, 360.f, 1000.f, 0xf0c8a0ff);
-    K3_Part(K3_CUBE, h, 900.f, -120.f, 0.f, 120.f, 220.f, 560.f, 0xe8bc94ff);
-    K3_Part(K3_CUBE, h, 962.f, -130.f, 0.f, 12.f, 160.f, 36.f, 0x8a5040ff);
-    K3_Part(K3_CUBE, h, 884.f, -300.f, 0.f, 10.f, 24.f, 320.f, 0x8a5040ff);
+    K3_Part(K3_CUBE, h, 500.f, 55.f, 0.f, 640.f, 230.f, 680.f, 0xf0c8a0ff);
+    K3_Part(K3_CUBE, h, 830.f, 90.f, 0.f, 150.f, 190.f, 380.f, 0xf0c8a0ff);
+    K3_Part(K3_CUBE, h, 906.f, 95.f, 0.f, 10.f, 130.f, 30.f, 0x9a6048ff);
+    K3_Part(K3_CUBE, h, 822.f, -25.f, 0.f, 12.f, 22.f, 230.f, 0x8a4038ff);
+    for (int e = -1; e <= 1; e += 2)
+        K3_PartR(K3_CUBE, h, 700.f, 90.f, e * 270.f, 0, (s16)(e * 0x1000), 0, 260.f, 170.f, 160.f, 0xe8bc94ff);
 }
 
 /*

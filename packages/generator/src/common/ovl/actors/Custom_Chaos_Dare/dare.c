@@ -1,5 +1,5 @@
 /*
- * Fork: Chaos Mode's effect pack "Dare" (see dare_local.h): its entry points,
+ * Fork: Chaos Mode's "Dare" packs (see dare_local.h): its entry points,
  * what its files share, and its gPackCore (the helpers every pack shares are
  * in the module: Custom_Chaos/chaos_lib.h).
  *
@@ -10,12 +10,12 @@
 /*
  * The files of this pack (kParts), and its number: Custom_Chaos_Dare's own,
  * unless another pack of the Dare family includes this file with its own
- * (the Dare effects are split in packs small enough for MM's heap, each
- * pack with a copy of what the files share)
+ * (the Dare effects are split in packs small enough for MM to run a few
+ * at once, each pack with a copy of what the files share)
  */
 #if !defined(DARE_PACK)
 # define DARE_PACK      CHAOS_PACK_DARE
-# define DARE_PARTS     &kDareMobs, &kDareDares
+# define DARE_PARTS     &kDareDares
 #endif
 #include "../Custom_Chaos/chaos_pack.inc"
 
@@ -248,24 +248,6 @@ void Dare_Copy(char* dst, const char* src)
     Dare_Cat(dst, src);
 }
 
-void Dare_Ellipse(Gfx** dl, int cx, int cy, int rx, int ry, u32 rgba)
-{
-    f32 t;
-    int half;
-
-    if (rx < 1 || ry < 1)
-        return;
-    for (int dy = -ry; dy < ry; dy += 2)
-    {
-        t = (f32)(dy + 1) / ry;
-        t = 1.f - t * t;
-        if (t <= 0.f)
-            continue;
-        half = (int)(rx * sqrtf(t));
-        Pack_Rect(dl, cx - half, cy + dy, cx + half + 1, cy + dy + 2, rgba);
-    }
-}
-
 /* Two sets of lights, one for the frame being drawn and one for the next */
 static Lights1 sDareLights[2];
 
@@ -294,59 +276,6 @@ void Dare_LinkLights(PlayState* play, u32 rgb)
     gSPSetLights1(POLY_OPA_DISP++, (*l));
     gSPSetLights1(POLY_XLU_DISP++, (*l));
     CLOSE_DISPS();
-}
-
-void Dare_TextCentered(Gfx** dl, int y, const char* str, u32 rgba)
-{
-    Pack_TextCentered(dl, SCREEN_W / 2, y, str, rgba);
-}
-
-void Dare_BigCentered(Gfx** dl, int y, const char* str, u32 rgba, int scale)
-{
-    Pack_TextBig(dl, (SCREEN_W - Pack_TextWidth(str) * scale) / 2, y, str, rgba, scale);
-}
-
-/* A little heart: px is the size of its squares */
-void Dare_Heart(Gfx** dl, int x, int y, int px, u32 rgba)
-{
-    static const u8 kRuns[6][4] = {
-        { 1, 3, 4, 6 },
-        { 0, 7, 0, 0 },
-        { 0, 7, 0, 0 },
-        { 1, 6, 0, 0 },
-        { 2, 5, 0, 0 },
-        { 3, 4, 0, 0 },
-    };
-
-    x -= 7 * px / 2;
-    for (int r = 0; r < 6; ++r)
-    {
-        for (int k = 0; k < 4; k += 2)
-        {
-            if (kRuns[r][k] != kRuns[r][k + 1])
-                Pack_Rect(dl, x + kRuns[r][k] * px, y + r * px, x + kRuns[r][k + 1] * px, y + (r + 1) * px, rgba);
-        }
-    }
-}
-
-/* A speech bubble, its tail pointing down at (cx, bottom) */
-void Dare_Bubble(Gfx** dl, int cx, int bottom, const char* text, u32 fill, u32 ink)
-{
-    int w;
-    int x0;
-
-    w = Pack_TextWidth(text) + 8;
-    x0 = cx - w / 2;
-    if (x0 < 2)
-        x0 = 2;
-    if (x0 + w > SCREEN_W - 2)
-        x0 = SCREEN_W - 2 - w;
-    if (bottom < 24)
-        bottom = 24;
-    Pack_Box(dl, x0, bottom - 22, x0 + w, bottom - 6, fill, ink);
-    Pack_Rect(dl, cx - 3, bottom - 7, cx + 3, bottom - 4, fill);
-    Pack_Rect(dl, cx - 1, bottom - 4, cx + 1, bottom - 1, fill);
-    Pack_Text(dl, x0 + 4, bottom - 20, text, ink);
 }
 
 int Dare_CanClone(s16 id)
@@ -565,8 +494,6 @@ static void Dare_PostDraw(PlayState* play)
 
 static void Dare_DrawHud(PlayState* play, Gfx** dl)
 {
-    u32 a;
-
     Pack_LibHudBegin(play, dl);
     for (int i = 0; i < PART_COUNT; ++i)
     {
@@ -574,11 +501,7 @@ static void Dare_DrawHud(PlayState* play, Gfx** dl)
             kParts[i]->drawHud(play, dl);
     }
     if (sDare.bannerLeft)
-    {
-        a = (sDare.bannerLeft < 10) ? sDare.bannerLeft * 25 : 250;
-        Pack_Rect(dl, 0, 100, SCREEN_W, 130, a * 2 / 3);
-        Dare_TextCentered(dl, 109, sDare.banner, (sDare.bannerColor & 0xffffff00) | a);
-    }
+        Art_Banner(dl, sDare.banner, sDare.bannerColor, sDare.bannerLeft);
     Pack_LibHudEnd(dl);
 }
 

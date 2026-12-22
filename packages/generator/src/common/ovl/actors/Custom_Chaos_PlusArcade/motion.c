@@ -1,5 +1,5 @@
 /*
- * Fork: Chaos Mode's effect pack "Plus" (see plus_local.h): how Link moves.
+ * Fork: Chaos Mode's "Plus" packs (see plus_local.h): how Link moves.
  * Most of these hold or turn the stick for him, or push him (the Chaos
  * module's fling) the way the game pushes him when he is hit.
  *

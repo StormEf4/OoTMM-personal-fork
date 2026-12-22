@@ -6,10 +6,11 @@
  * pack includes. Being loaded anywhere there's room, a pack can't use the
  * Chaos module's functions or data by name: what it needs comes through
  * gPackCore (ChaosCore), set by its init entry point (Pack_LibInit). The
- * helpers every pack shares (chaos_lib.h) are in the module, once: the
- * macros below give them their usual names (Pack_Rect, K3_Part, gPackEv...)
- * and call them through gPackCore->lib. The module's names a pack must not
- * use point nowhere, so using one by mistake doesn't link.
+ * helpers every pack shares (chaos_lib.h) are in the module, once: a pack
+ * calls them by their usual names (Pack_Rect, Art_Panel, K3_Part...), which
+ * are jumps through gPackCore->lib (chaos_pack.inc; only those it uses stay
+ * in it). The module's names a pack must not use point nowhere, so using one
+ * by mistake doesn't link.
  *
  * A pack's main file includes chaos_pack.inc (where gPackCore is) once.
  *
@@ -43,57 +44,6 @@ extern const ChaosCore* gPackCore;
 /* The pack library, through gPackCore->lib */
 #define gPackEv             (*PACK_LIB->ev)
 #define kPackColors         (PACK_LIB->colors)
-#define Pack_Running        (PACK_LIB->running)
-#define Pack_Slot           (PACK_LIB->slot)
-#define Pack_Rand           (PACK_LIB->rand)
-#define Pack_RandF          (PACK_LIB->randF)
-#define Pack_End            (PACK_LIB->end)
-#define Pack_Explode        (PACK_LIB->explode)
-#define Pack_Arrow          (PACK_LIB->arrow)
-#define Pack_Enemies        (PACK_LIB->enemies)
-#define Pack_LiveEnemy      (PACK_LIB->liveEnemy)
-#define Pack_EnemyCount     (PACK_LIB->enemyCount)
-#define Pack_PeopleCount    (PACK_LIB->peopleCount)
-#define Pack_Person         (PACK_LIB->person)
-#define Pack_Trip           (PACK_LIB->trip)
-#define Pack_Hurt           (PACK_LIB->hurt)
-#define Pack_Heal           (PACK_LIB->heal)
-#define Pack_SetHealth      (PACK_LIB->setHealth)
-#define Pack_AddRupees      (PACK_LIB->addRupees)
-#define Pack_Voice          (PACK_LIB->voice)
-#define Pack_Standing       (PACK_LIB->standing)
-#define Pack_Free           (PACK_LIB->free)
-#define Pack_Floor          (PACK_LIB->floor)
-#define Pack_FreezeAll      (PACK_LIB->freezeAll)
-#define Pack_Blast          (PACK_LIB->blast)
-#define Pack_Project        (PACK_LIB->project)
-#define Pack_Room           (PACK_LIB->room)
-#define Pack_Color          (PACK_LIB->color)
-#define Pack_Rect           (PACK_LIB->rect)
-#define Pack_Circle         (PACK_LIB->circle)
-#define Pack_Ring           (PACK_LIB->ring)
-#define Pack_Text           (PACK_LIB->text)
-#define Pack_TextBig        (PACK_LIB->textBig)
-#define Pack_TextCentered   (PACK_LIB->textCentered)
-#define Pack_Box            (PACK_LIB->box)
-#define Pack_TextWidth      (PACK_LIB->textWidth)
-#define Pack_Particle       (PACK_LIB->particle)
-#define Pack_Confetti       (PACK_LIB->confetti)
-#define Pack_FloatText      (PACK_LIB->floatText)
-#define Pack_Rolling        (PACK_LIB->rolling)
-#define K3_Begin            (PACK_LIB->k3Begin)
-#define K3_Glow             (PACK_LIB->k3Glow)
-#define K3_Shape            (PACK_LIB->k3Shape)
-#define K3_Frame            (PACK_LIB->k3Frame)
-#define K3_LimbFrame        (PACK_LIB->k3LimbFrame)
-#define K3_Part             (PACK_LIB->k3Part)
-#define K3_PartR            (PACK_LIB->k3PartR)
-#define K3_Beam             (PACK_LIB->k3Beam)
-#define K3_At               (PACK_LIB->k3At)
-#define K3_Cucco            (PACK_LIB->k3Cucco)
-#define K3_Tint             (PACK_LIB->k3Tint)
-#define K3_TintEnd          (PACK_LIB->k3TintEnd)
-#define Pack_Push           (PACK_LIB->push)
 
 /* A pack's entry points: init keeps the module's ChaosCore; the module itself
  * works out what happened each frame, before the packs' update, and draws the
@@ -105,11 +55,14 @@ extern const ChaosCore* gPackCore;
 #define Pack_LibHudBegin(play, dl)  (PACK_LIB->hudSetup(play, dl))
 #define Pack_LibHudEnd(dl)          (PACK_LIB->hudEnd(dl))
 
-/* In Link's head limb hook: his head's frame, for 3D parts put on it. Measured
- * on Ocarina of Time's child Link: +x the way his face looks, -y up from his
- * neck, z across (his chin about 830 forward and 160 up, his nose 430 up, his
- * eyes 650 up, the top of his head 1,200 up). The adult's head is about 1.15
- * times as big. 0 while he has a transformation mask's body, whose limbs
+/* In Link's head limb hook: his head's frame, for 3D parts put on it: +x the
+ * way his face looks, -y up from his neck, z across. Read from the head's
+ * triangles of child Link in both games (the same face): his chin 120 below 0
+ * and up to 830 forward, his mouth at 0 (680 forward), under his nose 100 up
+ * (720), its tip 165 up (830), his eyes 300 up (700, each 150 to the side),
+ * his brow 430 up (725), his hair to 930, his hat to 1,200. The face is 240
+ * wide to each side at the mouth, 370 at the eyes. The adult's head is about
+ * 1.15 times as big. 0 while he has a transformation mask's body, whose limbs
  * aren't his */
 static inline int Pack_HeadFrame(Player* link, MtxF* out, Vec3f* pos, Vec3s* rot)
 {

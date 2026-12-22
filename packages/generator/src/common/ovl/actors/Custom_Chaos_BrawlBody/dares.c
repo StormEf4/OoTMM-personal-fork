@@ -1,5 +1,5 @@
 /*
- * Fork: Chaos Mode's effect pack "Brawl" (see brawl_local.h): the dares.
+ * Fork: Chaos Mode's "Brawl" packs (see brawl_local.h): the dares.
  * Mirror Damage, Exploding Doors, Laser Grid, Back to Square One, Vampire,
  * No Pause, Cursed Blade, Overheat and Ankle Weights.
  *
@@ -307,25 +307,41 @@ static void Dares_Vampire(PlayState* play, Player* link)
 
 static void Dares_DrawVampire(PlayState* play, Gfx** dl)
 {
-    int x;
-    int y;
+    const char* word;
+    f32 x;
+    f32 y;
+    f32 r;
 
-    x = 300;
-    y = 60;
+    x = 292;
+    y = 114;
     if (sDares.burning)
     {
-        /* A sun, and a warning */
-        Pack_Circle(dl, x, y, 9, 0xffd040ff);
-        Pack_Ring(dl, x, y, 12, 2, (gChaosState.ticks & 4) ? 0xff8000ff : 0xffd040ff);
-        Pack_TextCentered(dl, x - 4, y + 15, "BURN", (gChaosState.ticks & 8) ? 0xff4040ff : 0xffa0a0ff);
+        /* A blazing sun, its rays turning; the edges of the screen on fire */
+        Art_Vignette(dl, 0.25f, 0xff600000 | (int)(120 + 60 * Math_SinS((s16)(gChaosState.ticks * 0x1000))));
+        Art_Glow(dl, x, y, 30, 0xffa020c0);
+        for (int i = 0; i < 8; ++i)
+        {
+            s16 a = (s16)(i * 0x2000 + gChaosState.ticks * 0x180);
+
+            r = (i & 1) ? 16.f : 19.f;
+            Art_Line(dl, x + Math_SinS(a) * 11.f, y + Math_CosS(a) * 11.f, x + Math_SinS(a) * r, y + Math_CosS(a) * r, 3.f, 0xffc030ff);
+        }
+        Art_Circle(dl, x, y, 11, 0xf08010ff);
+        Art_Circle(dl, x, y, 10, 0xffc828ff);
+        Art_Glow(dl, x - 3, y - 3, 8, 0xffffffc0);
+        word = "BURN";
     }
     else
     {
-        /* A moon */
-        Pack_Circle(dl, x, y, 9, 0xe0e0ffff);
-        Pack_Circle(dl, x + 5, y - 3, 7, 0x202048ff);
-        Pack_TextCentered(dl, x - 4, y + 15, "SAFE", 0xc0c0ffff);
+        /* A crescent moon, stars by it */
+        Art_Glow(dl, x, y, 26, 0x80a0ff80);
+        Art_Circle(dl, x, y, 12, 0xfff4c8ff);
+        Art_Circle(dl, x + 5, y - 3, 10, 0x182048ff);
+        Art_Icon(dl, ART_SPARK, x + 7, y - 4, 4.f + Math_SinS((s16)(gChaosState.ticks * 0x600)), 0xffffffff);
+        Art_Icon(dl, ART_SPARK, x + 3, y + 3, 3, 0xc0d0ffff);
+        word = "SAFE";
     }
+    Art_Text(dl, x - Art_TextWidth(word, 14.f) * 0.5f, y + 15, word, sDares.burning ? ((gChaosState.ticks & 8) ? 0xff5030ff : 0xffe060ff) : 0xc0d0ffff, 14.f, ART_TITLE);
 }
 
 /*
@@ -416,29 +432,35 @@ static void Dares_Overheat(PlayState* play, Player* link)
 
 static void Dares_DrawOverheat(PlayState* play, Gfx** dl)
 {
-    int x0;
-    int y0;
-    int w;
-    u32 color;
     char buf[4];
+    f32 k;
+    u32 color;
+    int blink;
 
-    x0 = 26;
-    y0 = 58;
-    w = (int)(sDares.heat * 80.f / HEAT_MAX);
+    k = sDares.heat / HEAT_MAX;
+    blink = (gChaosState.ticks & 4) != 0;
     if (sDares.lockLeft)
-        color = (gChaosState.ticks & 4) ? 0xff2020ff : 0xffa020ff;
-    else if (sDares.heat > 70.f)
-        color = 0xff6020ff;
+        color = blink ? 0xff3020ff : 0xffa020ff;
     else
-        color = 0xffc040ff;
-    Pack_Text(dl, x0 - 22, y0 - 1, "HEAT", 0xffffffff);
-    Pack_Box(dl, x0 + 8, y0, x0 + 90, y0 + 7, 0x000000a0, 0xffffffff);
-    if (w > 0)
-        Pack_Rect(dl, x0 + 9, y0 + 1, x0 + 9 + w, y0 + 6, color);
+        color = k > 0.7f ? 0xff6020ff : 0xffc040ff;
+    /* Red hot, steam and a warning while it cools down */
+    if (sDares.lockLeft)
+    {
+        Art_Vignette(dl, 0.15f, 0xff200000 | (blink ? 0xa0 : 0x60));
+        for (int i = 0; i < 4; ++i)
+        {
+            f32 t = ((gChaosState.ticks + i * 5) % 20) / 20.f;
+
+            Art_Icon(dl, ART_SMOKE, 112 + i * 32 + 4.f * Math_SinS((s16)(gChaosState.ticks * 0x400 + i * 0x3000)), 143 - t * 22.f, 7.f + t * 8.f, 0xf0f0f000 | (u32)(160 * (1.f - t)));
+        }
+    }
+    Art_Panel(dl, 94, 144, 226, 164, 0x383038f0, 0x141014f0, sDares.lockLeft ? color : 0xffffff70);
+    Art_Icon(dl, ART_FLAME, 106, 153, 6.f + 5.f * k, color);
+    Art_Bar(dl, 118, 150, 204, 158, k, color);
     if (sDares.lockLeft)
     {
         Brawl_Number(buf, (sDares.lockLeft + FPS - 1) / FPS);
-        Pack_Text(dl, x0 + 94, y0 - 1, buf, 0xff4040ff);
+        Art_Text(dl, 209, 145, buf, 0xff6050ff, 16.f, ART_OUTLINE);
     }
 }
 

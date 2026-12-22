@@ -56,8 +56,4 @@ void Sabotage_Update(PlayState* play);
 void Sabotage_MenuUpdate(PlayState* play);
 void Sabotage_MenuDraw(PlayState* play);
 
-/* menu.c */
-void Menu_PrintStr(PlayState* play, const char* str, int x, int y);
-void Menu_PrintNum(PlayState* play, int num, int x, int y); /* 3 digits */
-
 #endif

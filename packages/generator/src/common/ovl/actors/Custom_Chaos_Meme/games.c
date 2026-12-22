@@ -1,5 +1,5 @@
 /*
- * Fork: Chaos Mode's effect pack "Meme" (see meme_local.h): what comes from
+ * Fork: Chaos Mode's "Meme" packs (see meme_local.h): what comes from
  * other games. Mario Kart's blue shell and banana peels, Mario's Bullet Bill,
  * Katamari, Mortal Kombat's FINISH HIM!, Smash's damage percent, Sonic's spin
  * dash, Metal Gear's cardboard box, Pokemon's wild encounters, Dark Souls'
@@ -858,22 +858,47 @@ static void Game_DrawFinishWorld(PlayState* play)
     }
 }
 
+/* Dripping red letters over a dark band */
+static void Game_GoreText(Gfx** dl, f32 y, const char* text, f32 size, u32 color)
+{
+    f32 w;
+    f32 x;
+    f32 len;
+
+    w = Art_TextWidth(text, size);
+    x = (SCREEN_W - w) * 0.5f;
+    Art_Gradient(dl, 0, y - 12, SCREEN_W, y + size * 0.5f, 0x20000000, 0x100000c0);
+    Art_Gradient(dl, 0, y + size * 0.5f, SCREEN_W, y + size + 16, 0x100000c0, 0x20000000);
+    Art_Text(dl, x, y, text, color, size, ART_TITLE);
+    for (int i = 0; i < 8; ++i)
+    {
+        len = ((gChaosState.ticks + i * 37) % 80) * 0.25f;
+        x = (SCREEN_W - w) * 0.5f + w * (0.06f + 0.125f * i);
+        Art_Gradient(dl, x, y + size * 0.78f, x + 1.8f, y + size * 0.78f + len, 0xc01010ff, 0x700404ff);
+        Art_Circle(dl, x + 0.9f, y + size * 0.78f + len, 1.8f, 0x900808ff);
+    }
+}
+
 static void Game_DrawFinish(PlayState* play, Gfx** dl)
 {
+    f32 k;
+
     if (sGame.finishStep == 1)
     {
-        Pack_Rect(dl, 0, 0, SCREEN_W, SCREEN_H, (gChaosState.ticks & 8) ? 0x80000030 : 0x80000018);
-        Meme_BigCentered(dl, 60, "FINISH HIM!", (gChaosState.ticks & 4) ? 0xff2020ff : 0xffc020ff, 3);
+        Art_Vignette(dl, 0.5f, 0x30000000 | (int)(190 + 50 * Math_SinS((s16)(gChaosState.ticks * 0x1000))));
+        k = 42.f + 2.f * Math_SinS((s16)(gChaosState.ticks * 0x1000));
+        Game_GoreText(dl, 82 - k * 0.5f, "FINISH HIM!", k, (gChaosState.ticks & 4) ? 0xff3018ff : 0xffc828ff);
     }
     else if (sGame.finishStep == 2)
     {
+        Art_Vignette(dl, 0.6f, 0x400000e0);
         if (sGame.finishTime < FATALITY_TEAR)
-            Pack_Rect(dl, 0, 0, SCREEN_W, SCREEN_H, ((sGame.finishTime & 3) == 0) ? 0xff000060 : 0x40000030);
+            Art_Fill(dl, 0, 0, SCREEN_W, SCREEN_H, ((sGame.finishTime & 3) == 0) ? 0xff000060 : 0x40000030);
         else
         {
-            Meme_BigCentered(dl, 70, "FATALITY", 0xd01010ff, 3);
+            Game_GoreText(dl, 62, "FATALITY", 46.f, 0xd81818ff);
             if (sGame.flawless && sGame.finishTime > FATALITY_TEAR + FPS)
-                Meme_BigCentered(dl, 120, "FLAWLESS VICTORY", 0xffd040ff, 2);
+                Art_Center(dl, 122, "FLAWLESS VICTORY", 0xffd850ff, 24.f, ART_TITLE);
         }
     }
 }
@@ -927,11 +952,13 @@ static void Game_Smash(PlayState* play, Player* link)
 static void Game_DrawSmash(Gfx** dl)
 {
     char buf[8];
+    f32 x;
+    f32 y;
+    f32 k;
     u32 color;
-    int x;
 
     Meme_Number(buf, sGame.percent);
-    Meme_Cat(buf, "%");
+    /* White, through yellow and orange, to a deep red */
     if (sGame.percent < 50)
         color = 0xffffffff;
     else if (sGame.percent < 100)
@@ -939,12 +966,24 @@ static void Game_DrawSmash(Gfx** dl)
     else if (sGame.percent < 150)
         color = 0xff9030ff;
     else
-        color = 0xff3020ff;
-    x = (SCREEN_W - Pack_TextWidth(buf) * 3) / 2;
+        color = 0xe02818ff;
+    x = 160;
+    y = 134;
     if (sGame.percentShake)
+    {
         x += (sGame.percentShake & 2) ? 3 : -3;
-    Pack_TextBig(dl, x + 2, 196, buf, 0x000000c0, 3);
-    Pack_TextBig(dl, x, 194, buf, color, 3);
+        y += (sGame.percentShake & 1) ? 2 : -2;
+    }
+    /* The player's plate: a slanted green card, the Triforce faint behind the number */
+    for (int i = 0; i < 7; ++i)
+        Art_Gradient(dl, 113 - i * 2, 138 + i * 5, 213 - i * 2, 143 + i * 5, Art_Shade(0x30a040ff, -0.08f * i), Art_Shade(0x30a040ff, -0.08f * (i + 1)));
+    for (int i = 0; i < 3; ++i)
+        Art_Triangle(dl, 124 + (i == 0 ? 0 : i == 1 ? -8 : 8), i ? 157 : 143, 8, 14, 0xffe070a0);
+    k = sGame.percentShake ? 40.f : 34.f;
+    k += (sGame.percent > 100) ? 4.f : 0.f;
+    Art_Text(dl, x + 10 - Art_TextWidth(buf, k) * 0.5f, y + 20 - k * 0.5f, buf, color, k, ART_TITLE);
+    Art_Text(dl, x + 12 + Art_TextWidth(buf, k) * 0.5f, y + 16, "%", color, 18.f, ART_TITLE);
+    Art_Text(dl, 140, 162, "LINK", 0xffffffff, 11.f, ART_SHADOW);
 }
 
 /*
@@ -1167,24 +1206,32 @@ static void Game_Encounter(PlayState* play, Player* link)
 
 static void Game_DrawEncounter(Gfx** dl)
 {
+    f32 w;
     int t;
-    int w;
 
     t = ENCOUNTER_FLASH - sGame.encounterFlash;
-    /* Flashes, then black bars closing in from both sides */
+    /* Flashes, then black bars with bright tips closing in from both sides */
     if (t < 12)
     {
-        if (t & 2)
-            Pack_Rect(dl, 0, 0, SCREEN_W, SCREEN_H, 0xffffffc0);
+        w = Math_SinS((s16)(t * 0x1555));
+        Art_Fill(dl, 0, 0, SCREEN_W, SCREEN_H, (t & 4 ? 0x00000000 : 0xffffff00) | (int)(220 * (w < 0.f ? -w : w)));
         return;
     }
-    w = (t - 12) * SCREEN_W / (ENCOUNTER_FLASH - 12);
-    for (int i = 0; i < 8; ++i)
+    for (int i = 0; i < 12; ++i)
     {
+        w = (t - 12 - (i % 3) * 0.7f) * (SCREEN_W + 24) / (ENCOUNTER_FLASH - 14);
+        if (w <= 0.f)
+            continue;
         if (i & 1)
-            Pack_Rect(dl, SCREEN_W - w, i * 30, SCREEN_W, i * 30 + 30, 0x000000ff);
+        {
+            Art_Fill(dl, SCREEN_W - w, i * 20, SCREEN_W, i * 20 + 20, 0x000000ff);
+            Art_Fill(dl, SCREEN_W - w - 3, i * 20, SCREEN_W - w, i * 20 + 20, 0xffffffff);
+        }
         else
-            Pack_Rect(dl, 0, i * 30, w, i * 30 + 30, 0x000000ff);
+        {
+            Art_Fill(dl, 0, i * 20, w, i * 20 + 20, 0x000000ff);
+            Art_Fill(dl, w, i * 20, w + 3, i * 20 + 20, 0xffffffff);
+        }
     }
 }
 
@@ -1459,8 +1506,8 @@ static void Game_DrawCucco(PlayState* play, Gfx** dl)
     /* Its HONK, over it */
     pos = sGame.cuccoPos;
     pos.y += 40.f;
-    if ((gChaosState.ticks % 40) < 12 && Pack_Project(play, &pos, &x, &y, &w))
-        Pack_TextCentered(dl, (int)x, (int)y, "HONK", 0xffffffff);
+    if ((gChaosState.ticks % 40) < 14 && Pack_Project(play, &pos, &x, &y, &w))
+        Art_Bubble(dl, x, y, "HONK!", 0xfffff0f0, 0xd03010ff);
 }
 
 /*
@@ -1522,41 +1569,26 @@ static void Game_PostDraw(PlayState* play)
 
 static void Game_DrawBanner(Gfx** dl)
 {
+    static const struct { const char* text; u32 color; } kBanners[] = {
+        [BANNER_INVADED] = { "Dark Link has invaded!", 0xe84040ff },
+        [BANNER_DEFEATED] = { "INVADER DEFEATED", 0xffd060ff },
+        [BANNER_WON] = { "Dark Link has won. He leaves.", 0xe84040ff },
+        [BANNER_LEFT] = { "Dark Link returned to his world", 0xd0d0d0ff },
+        [BANNER_HONK] = { "HONK! A cucco took your item!", 0xffffffff },
+        [BANNER_CAUGHT] = { "Got it back!", 0x80ff80ff },
+        [BANNER_DROPPED] = { "The cucco dropped your item.", 0xffffffff },
+    };
     char buf[40];
-    u32 a;
 
-    a = (sGame.bannerLeft < 10) ? sGame.bannerLeft * 25 : 250;
-    Pack_Rect(dl, 0, 100, SCREEN_W, 136, a * 2 / 3);
-    switch (sGame.banner)
+    if (sGame.banner == BANNER_ENCOUNTER)
     {
-    case BANNER_INVADED:
-        Meme_TextCentered(dl, 112, "Dark Link has invaded!", 0xd04040ff & (0xffffff00 | a));
-        break;
-    case BANNER_DEFEATED:
-        Meme_TextCentered(dl, 112, "INVADER DEFEATED", 0xffd060ff & (0xffffff00 | a));
-        break;
-    case BANNER_WON:
-        Meme_TextCentered(dl, 112, "Dark Link has won. He leaves.", 0xd04040ff & (0xffffff00 | a));
-        break;
-    case BANNER_LEFT:
-        Meme_TextCentered(dl, 112, "Dark Link returned to his world", 0xc0c0c0ff & (0xffffff00 | a));
-        break;
-    case BANNER_ENCOUNTER:
         Meme_Copy(buf, "A wild ");
         Meme_Cat(buf, sGame.encounterName);
         Meme_Cat(buf, " appeared!");
-        Meme_TextCentered(dl, 112, buf, 0xffffffff & (0xffffff00 | a));
-        break;
-    case BANNER_HONK:
-        Meme_TextCentered(dl, 112, "HONK! A cucco took your item!", 0xffffffff & (0xffffff00 | a));
-        break;
-    case BANNER_CAUGHT:
-        Meme_TextCentered(dl, 112, "Got it back!", 0x80ff80ff & (0xffffff00 | a));
-        break;
-    case BANNER_DROPPED:
-        Meme_TextCentered(dl, 112, "The cucco dropped your item.", 0xffffffff & (0xffffff00 | a));
-        break;
+        Art_Banner(dl, buf, 0xffffffff, sGame.bannerLeft);
     }
+    else if (sGame.banner < ARRAY_COUNT(kBanners) && kBanners[sGame.banner].text)
+        Art_Banner(dl, kBanners[sGame.banner].text, kBanners[sGame.banner].color, sGame.bannerLeft);
 }
 
 static void Game_DrawHud(PlayState* play, Gfx** dl)

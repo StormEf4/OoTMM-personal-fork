@@ -1,5 +1,5 @@
 /*
- * Fork: Chaos Mode's effect pack "Plus" (see plus_local.h): enemies, pots,
+ * Fork: Chaos Mode's "Plus" packs (see plus_local.h): enemies, pots,
  * grass and bushes.
  *
  * Sizes and poses (Elite Enemy, Shrinking and Growing Enemies, Respectful
@@ -959,18 +959,10 @@ static void Foes_PostDraw(PlayState* play)
     sFoes.savedCount = 0;
 }
 
-static void Foes_DrawBar(Gfx** dl, int x0, int y0, int x1, int y1, int health, int most, u32 color)
-{
-    int fill;
 
-    if (most < 1)
-        most = 1;
-    if (health > most)
-        health = most;
-    fill = x0 + 1 + (x1 - x0 - 2) * health / most;
-    Pack_Rect(dl, x0, y0, x1, y1, 0x000000c0);
-    Pack_Rect(dl, x0 + 1, y0 + 1, x1 - 1, y1 - 1, 0x801010c0);
-    Pack_Rect(dl, x0 + 1, y0 + 1, fill, y1 - 1, color);
+static f32 Foes_Share(int health, int most)
+{
+    return (most < 1 || health >= most) ? 1.f : (f32)health / most;
 }
 
 static void Foes_DrawHud(PlayState* play, Gfx** dl)
@@ -980,6 +972,7 @@ static void Foes_DrawHud(PlayState* play, Gfx** dl)
     f32 x;
     f32 y;
     f32 w;
+    f32 k;
     int shown;
 
     if (Pack_Running(CHAOS_HEALTH_BARS))
@@ -993,16 +986,24 @@ static void Foes_DrawHud(PlayState* play, Gfx** dl)
             pos.y += 25.f;
             if (!Pack_Project(play, &pos, &x, &y, &w) || w > 1500.f)
                 continue;
+            /* Green, then yellow, then red; wider up close */
             most = Plus_ActorByte(a, BYTE_MAX_HEALTH, 0);
-            Foes_DrawBar(dl, (int)x - 12, (int)y - 3, (int)x + 12, (int)y + 1, a->colChkInfo.health, most ? *most : a->colChkInfo.health, 0x40e040ff);
+            k = Foes_Share(a->colChkInfo.health, most ? *most : a->colChkInfo.health);
+            w = 5200.f / w;
+            w = w < 13.f ? 13.f : w > 26.f ? 26.f : w;
+            Art_Bar(dl, x - w, y - 4, x + w, y + 3, k, k > 0.6f ? 0x48e050ff : k > 0.3f ? 0xffd030ff : 0xff4030ff);
             shown++;
         }
     }
 
     if (Pack_Running(CHAOS_ELITE_ENEMY) && Foes_EliteOk(play))
     {
-        Plus_TextCentered(dl, 196, "ELITE ENEMY", 0xffd040ff);
-        Foes_DrawBar(dl, 70, 210, 250, 217, sFoes.elite->colChkInfo.health, sFoes.eliteHealth, 0xffc030ff);
+        k = Foes_Share(sFoes.elite->colChkInfo.health, sFoes.eliteHealth);
+        Art_Center(dl, 138, "ELITE ENEMY", 0xffd850ff, 18.f, ART_TITLE);
+        Art_Panel(dl, 62, 158, 258, 172, 0x584010ff, 0x281800ff, 0xffd860ff);
+        Art_Bar(dl, 66, 161, 254, 169, k, 0xe83828ff);
+        for (int i = -1; i <= 1; i += 2)
+            Art_Badge(dl, ART_SKULL, 160 + i * 101, 164, 11, 0xffe080ff);
     }
 }
 

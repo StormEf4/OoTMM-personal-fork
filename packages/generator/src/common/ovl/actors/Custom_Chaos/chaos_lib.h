@@ -143,6 +143,8 @@ void        Pack_Blast(PlayState* play, const Vec3f* pos);   /* Looks and sounds
 void        Pack_Push(f32 x, f32 z);             /* Pushes Link this frame (every effect's push adds up: PackLib_ApplyPush) */
 
 /* Drawing on the screen */
+void        Pack_HideHud(PlayState* play);       /* From preDraw: the game's HUD isn't drawn this frame */
+void        Pack_FullScreen(PlayState* play);    /* Nor the timer bar and the list (play NULL: only those, from drawHud) */
 int         Pack_Project(PlayState* play, const Vec3f* pos, f32* x, f32* y, f32* w);   /* 0: behind the camera */
 int         Pack_Room(Gfx** dl, int commands);   /* The display list still has room */
 void        Pack_Color(Gfx** dl, u32 rgba);
@@ -154,6 +156,109 @@ void        Pack_TextBig(Gfx** dl, int x, int y, const char* str, u32 rgba, int 
 void        Pack_TextCentered(Gfx** dl, int cx, int y, const char* str, u32 rgba);
 void        Pack_Box(Gfx** dl, int x0, int y0, int x1, int y1, u32 fill, u32 border);
 int         Pack_TextWidth(const char* str);
+
+/*
+ * How things look (art.c): the game's own letters, smooth circles, rings and
+ * glows, rounded shaded panels and bars, a pack's own pictures
+ */
+enum
+{
+    ART_GLOW,       /* Textures of its own: a soft round glow... */
+    ART_SPARK,      /* ...a four-pointed sparkle */
+    ART_SMOKE,
+    ART_NOTE,       /* A music note */
+    ART_BUBBLE,
+    ART_FLAME,
+    ART_LENS,       /* Clear in the middle, full toward the rim (Art_Vignette) */
+    ART_TEXTURES,
+};
+
+/* Badges: little shaded pictures (Art_Badge), times a color */
+enum
+{
+    ART_HEART,
+    ART_RUPEE,
+    ART_STAR,
+    ART_SKULL,
+    ART_BADGES,
+};
+
+/*
+ * A drawing as data (Art_Pieces): its shapes in order. Rectangles go from
+ * (x, y) to (w, h); ovals, rings and soft shapes are at (x, y), w and h their
+ * half sizes (a ring's: its radius and thickness).
+ */
+typedef struct
+{
+    s16 kind;       /* ART_FILL..., | ART_MIRROR: also on the other side of x = 0 */
+    s16 x;
+    s16 y;
+    s16 w;
+    s16 h;
+    u32 color[3];   /* A ramp's top and bottom; a panel's top, bottom and border */
+}
+ArtPiece;
+
+enum
+{
+    ART_FILL,
+    ART_RAMP,
+    ART_PANEL,
+    ART_OVAL,
+    ART_RING,
+    ART_TRIANGLE,   /* Its tip at (x, y), w its base's half, h its height (< 0: the tip down) */
+    ART_SOFT,       /* + ART_GLOW, ART_SPARK... */
+    ART_MIRROR = 0x40,
+};
+
+/* Text styles (Art_Text) */
+#define ART_SHADOW      (1 << 0)        /* A soft shadow down and right */
+#define ART_OUTLINE     (1 << 1)        /* A dark rim all around (big letters) */
+#define ART_SHINE       (1 << 2)        /* Lighter at the top, deeper at the bottom */
+#define ART_DARK_INK    (1 << 3)        /* The shadow or rim light: for dark letters on light */
+#define ART_TITLE       (ART_OUTLINE | ART_SHINE)
+
+/* The game's button icons, in text: "Press " ART_A " now" (each its own string) */
+#define ART_A           "\x01"
+#define ART_B           "\x02"
+#define ART_C           "\x03"
+#define ART_L           "\x04"
+#define ART_R           "\x05"
+#define ART_Z           "\x06"
+#define ART_CUP         "\x07"
+#define ART_CDOWN       "\x08"
+#define ART_CLEFT       "\x09"
+#define ART_CRIGHT      "\x0e"          /* (0x0a is a new line) */
+#define ART_STICK       "\x0c"
+
+#define TEXT_SIZE       12.f            /* Pack_Text's letters: a line 12 pixels high */
+
+int         Art_Init(void);
+void        Art_Begin(void);
+void        Art_NewFrame(void);                             /* Once a frame, before drawing */
+const u8*   Art_Texture(int kind);                          /* 32x32 I4 */
+u32         Art_Shade(u32 rgba, f32 amount);                /* Lighter toward white (> 0) or darker (< 0) */
+void        Art_Fill(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, u32 rgba);
+void        Art_Gradient(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, u32 top, u32 bottom);
+void        Art_Circle(Gfx** dl, f32 cx, f32 cy, f32 r, u32 rgba);
+void        Art_Oval(Gfx** dl, f32 cx, f32 cy, f32 rx, f32 ry, u32 rgba);
+void        Art_Ring(Gfx** dl, f32 cx, f32 cy, f32 r, f32 thick, u32 rgba);
+void        Art_Glow(Gfx** dl, f32 cx, f32 cy, f32 r, u32 rgba);
+void        Art_Icon(Gfx** dl, int kind, f32 cx, f32 cy, f32 r, u32 rgba);      /* One of the textures above, flat */
+void        Art_Vignette(Gfx** dl, f32 reach, u32 rgba);                         /* The screen's edges darkened: reach 0 (corners) to 1 */
+void        Art_Line(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, f32 thick, u32 rgba);
+void        Art_Triangle(Gfx** dl, f32 x, f32 y, f32 w, f32 h, u32 rgba);       /* Its tip at (x, y), w its base's half, h its height (< 0: the tip down) */
+void        Art_Pieces(Gfx** dl, const ArtPiece* p, int count, f32 cx, f32 cy, f32 k);    /* A drawing at (cx, cy), k times its size */
+void        Art_Spot(Gfx** dl, f32 cx, f32 cy, f32 hw, f32 hh, u32 rgba);       /* Dark but a clear oval (smooth edge) */
+void        Art_Badge(Gfx** dl, int kind, f32 cx, f32 cy, f32 r, u32 rgba);       /* A badge (ART_HEART...), r its half size */
+void        Art_Panel(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, u32 top, u32 bottom, u32 border);
+void        Art_Bar(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, f32 fill, u32 rgba);
+void        Art_Picture(Gfx** dl, const void* tex, int fmt, int siz, int tw, int th, f32 x, f32 y, f32 w, f32 h, u32 rgba); /* 8, 16 or 32 bits a texel */
+void        Art_Text(Gfx** dl, f32 x, f32 y, const char* str, u32 rgba, f32 size, int style);
+f32         Art_TextWidth(const char* str, f32 size);
+void        Art_Center(Gfx** dl, f32 y, const char* str, u32 rgba, f32 size, int style);        /* In the middle of the screen */
+void        Art_Bubble(Gfx** dl, f32 cx, f32 bottom, const char* text, u32 fill, u32 ink);      /* A speech bubble, its tail's tip at (cx, bottom) */
+void        Art_Banner(Gfx** dl, const char* text, u32 rgba, int left);                         /* A ribbon across the screen, fading out in its last 10 frames */
 
 /* Confetti, stars and the like, in the world */
 enum
@@ -178,9 +283,13 @@ void        PackLib_Idle(void);                                 /* Every frame w
 void        PackLib_NewScene(void);
 void        PackLib_HudBegin(PlayState* play, Gfx** dl);       /* Before the packs' drawHud: sets up drawing, draws the particles */
 void        PackLib_HudSetup(PlayState* play, Gfx** dl);       /* A pack's drawHud begins: sets up drawing */
+int         PackLib_FullScreen(void);                           /* Something covers the screen this frame */
+void        PackLib_ShowHud(PlayState* play);                   /* After the drawing: undoes Pack_HideHud */
 void        PackLib_HudEnd(Gfx** dl);                          /* After each pack's drawHud */
 int         Pack_Rolling(Player* link);                        /* In a roll */
 void        PackLib_ApplyPush(Player* link);                   /* After the packs' update: this frame's pushes, on Link's own pushed speed */
+int         PackLib_WorldBusy(void);                           /* Particles to draw in the world (Link is drawn through the module) */
+void        PackLib_DrawWorld(PlayState* play);                /* After Link: the particles, in the world */
 
 /* Things in the world: the 3D kit (k3.c) */
 #include "chaos_3d.h"
@@ -246,6 +355,33 @@ struct ChaosPackLib
     void        (*k3Tint)(PlayState* play, u8 r, u8 g, u8 b, s16 far, const Lights1* lights);
     void        (*k3TintEnd)(PlayState* play);
     void        (*push)(f32 x, f32 z);
+    /* How things look (art.c) */
+    u32         (*artShade)(u32 rgba, f32 amount);
+    void        (*artFill)(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, u32 rgba);
+    void        (*artGradient)(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, u32 top, u32 bottom);
+    void        (*artCircle)(Gfx** dl, f32 cx, f32 cy, f32 r, u32 rgba);
+    void        (*artRing)(Gfx** dl, f32 cx, f32 cy, f32 r, f32 thick, u32 rgba);
+    void        (*artGlow)(Gfx** dl, f32 cx, f32 cy, f32 r, u32 rgba);
+    void        (*artIcon)(Gfx** dl, int kind, f32 cx, f32 cy, f32 r, u32 rgba);
+    void        (*artPanel)(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, u32 top, u32 bottom, u32 border);
+    void        (*artBar)(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, f32 fill, u32 rgba);
+    void        (*artPicture)(Gfx** dl, const void* tex, int fmt, int siz, int tw, int th, f32 x, f32 y, f32 w, f32 h, u32 rgba);
+    void        (*artText)(Gfx** dl, f32 x, f32 y, const char* str, u32 rgba, f32 size, int style);
+    f32         (*artTextWidth)(const char* str, f32 size);
+    const u8*   (*artTexture)(int kind);
+    void        (*artVignette)(Gfx** dl, f32 reach, u32 rgba);
+    void        (*artBadge)(Gfx** dl, int kind, f32 cx, f32 cy, f32 r, u32 rgba);
+    void        (*artOval)(Gfx** dl, f32 cx, f32 cy, f32 rx, f32 ry, u32 rgba);
+    void        (*artSpot)(Gfx** dl, f32 cx, f32 cy, f32 hw, f32 hh, u32 rgba);
+    void        (*artPieces)(Gfx** dl, const ArtPiece* p, int count, f32 cx, f32 cy, f32 k);
+    void        (*artLine)(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, f32 thick, u32 rgba);
+    void        (*artTriangle)(Gfx** dl, f32 x, f32 y, f32 w, f32 h, u32 rgba);
+    void        (*hideHud)(PlayState* play);
+    void        (*artCenter)(Gfx** dl, f32 y, const char* str, u32 rgba, f32 size, int style);
+    void        (*artBubble)(Gfx** dl, f32 cx, f32 bottom, const char* text, u32 fill, u32 ink);
+    void        (*artBanner)(Gfx** dl, const char* text, u32 rgba, int left);
+    void        (*k3Bomb)(const MtxF* f, int hot);
+    void        (*fullScreen)(PlayState* play);
 };
 
 extern const ChaosPackLib kChaosPackLib;

@@ -24,6 +24,7 @@
 #define MAX_OURS        16
 #define MAX_FOES        48
 #define MAX_CUCCOS      4
+#define MAX_GOLD        24
 
 #define BOOM_COOLDOWN   (3 * FPS / 2)   /* Explosive Combat: one explosion per enemy every 1.5 seconds */
 #define RELOAD_FRAMES   (3 * FPS / 2)   /* One Bullet: the next one is ready 1.5 seconds after a shot */
@@ -70,6 +71,17 @@ typedef struct
 }
 CombatCucco;
 
+typedef void (*ActorDrawFunc)(Actor* actor, PlayState* play);
+
+/* Midas Touch: an enemy turned gold */
+typedef struct
+{
+    Actor*          actor;
+    ActorDrawFunc   draw;           /* Its own, while it is drawn with Combat_GoldDraw */
+    s16             id;
+}
+CombatGold;
+
 static struct
 {
     CombatShot  shots[MAX_SHOTS];
@@ -101,8 +113,14 @@ static struct
     s16         strikeYaw;
 
     CombatCucco cuccos[MAX_CUCCOS];
+
+    CombatGold  gold[MAX_GOLD];
+    u8          goldCount;
 }
 sCombat;
+
+/* Gold: a gold glare and gold light */
+static Lights1 sCombatGoldLights = gdSPDefLights1(0x70, 0x50, 0x08, 0xff, 0xd0, 0x40, 0x28, 0x50, 0x28);
 
 static const u8 kAmmoSlots[AMMO_SLOTS] = {
     ITS_NATIVE_BOMBS,
@@ -518,6 +536,38 @@ static void Combat_Aimbot(PlayState* play, Player* link)
 /*
  * Hits on enemies
  */
+static void Combat_GoldDraw(Actor* actor, PlayState* play)
+{
+    for (int i = 0; i < sCombat.goldCount; ++i)
+    {
+        if (sCombat.gold[i].actor == actor && sCombat.gold[i].draw)
+        {
+            K3_Tint(play, 255, 200, 40, 1500, &sCombatGoldLights);
+            sCombat.gold[i].draw(actor, play);
+            K3_TintEnd(play);
+            return;
+        }
+    }
+}
+
+/* Midas Touch: an enemy Link hits stays gold while the effect lasts */
+static void Combat_Gild(Actor* a)
+{
+    CombatGold* g;
+
+    for (int i = 0; i < sCombat.goldCount; ++i)
+    {
+        if (sCombat.gold[i].actor == a && sCombat.gold[i].id == a->id)
+            return;
+    }
+    if (sCombat.goldCount >= MAX_GOLD)
+        return;
+    g = &sCombat.gold[sCombat.goldCount++];
+    g->actor = a;
+    g->id = a->id;
+    g->draw = NULL;
+}
+
 static void Combat_Midas(PlayState* play, Actor* a)
 {
     static Color_RGBA8 kGold = { 255, 220, 60, 255 };
@@ -532,7 +582,7 @@ static void Combat_Midas(PlayState* play, Actor* a)
         vel.z = ChaosFx_RandF(-3.f, 3.f);
         EffectSsKiraKira_SpawnDispersed(play, &a->focus.pos, &vel, &accel, &kGold, &kGoldEnv, 2000, 16);
     }
-    BasicCrowd_Gild(a);
+    Combat_Gild(a);
     Item_DropCollectible(play, &a->world.pos, ChaosFx_Rand(3) ? DROP_GREEN : DROP_BLUE);
     PlaySound(0x4803);  /* NA_SE_SY_GET_RUPY */
 }
@@ -827,6 +877,9 @@ void BasicCombat_End(PlayState* play, int effect)
     case CHAOS_RAINBOW_SWORD:
         Combat_RainbowRestore(GET_PLAYER(play));
         break;
+    case CHAOS_MIDAS_TOUCH:
+        sCombat.goldCount = 0;
+        break;
     }
 }
 
@@ -926,8 +979,42 @@ void BasicCombat_NewScene(void)
     sCombat.foeCount = 0;
     sCombat.strikeLeft = 0;
     sCombat.blureSaved = 0;
+    sCombat.goldCount = 0;
     for (int i = 0; i < MAX_OURS; ++i)
         sCombat.ours[i] = NULL;
     for (int i = 0; i < MAX_CUCCOS; ++i)
         sCombat.cuccos[i].left = 0;
+}
+
+/* Gold, for the picture only: put back by BasicCombat_PostDraw */
+void BasicCombat_PreDraw(PlayState* play)
+{
+    CombatGold* g;
+
+    if (!sCombat.goldCount)
+        return;
+    for (Actor* a = ChaosFx_Enemies(play); a; a = a->next)
+    {
+        if (!a->update || !a->draw)
+            continue;
+        for (int i = 0; i < sCombat.goldCount; ++i)
+        {
+            g = &sCombat.gold[i];
+            if (g->actor != a || g->id != a->id)
+                continue;
+            g->draw = (ActorDrawFunc)a->draw;
+            a->draw = (void*)Combat_GoldDraw;
+            break;
+        }
+    }
+}
+
+void BasicCombat_PostDraw(PlayState* play)
+{
+    for (int i = 0; i < sCombat.goldCount; ++i)
+    {
+        if (sCombat.gold[i].draw)
+            sCombat.gold[i].actor->draw = (void*)sCombat.gold[i].draw;
+        sCombat.gold[i].draw = NULL;
+    }
 }

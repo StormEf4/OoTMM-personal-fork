@@ -1,5 +1,5 @@
 /*
- * Fork: Chaos Mode's effect pack "Plus" (see plus_local.h): places and
+ * Fork: Chaos Mode's "Plus" packs (see plus_local.h): places and
  * weather. A rain cloud of Link's own, heat, quicksand, lights in the sky,
  * hail, shooting stars, the storm circle of battle royale games, and hunger.
  *
@@ -698,153 +698,222 @@ static void Sky_PostDraw(PlayState* play)
     sSky.potCount = 0;
 }
 
-static void Sky_DrawCloud(PlayState* play, Gfx** dl)
+/* The cloud, in the world: puffs of grey, darker below, breathing; its bolt jagged down to him */
+static void Sky_WorldCloud(PlayState* play)
 {
-    Vec3f p;
-    Vec3f bolt;
-    f32 x;
-    f32 y;
-    f32 w;
-    f32 lx;
-    f32 ly;
-    f32 lw;
-    int r;
-    int steps;
+    static const s8 kPuffs[][4] = {
+        { -26, -2, 0, 30 }, { 25, -3, 2, 28 }, { -12, 5, 8, 36 }, { 12, 6, -6, 38 }, { 0, 12, 0, 34 },
+        { -36, -5, -2, 18 }, { 36, -6, 0, 17 }, { 4, -3, 13, 28 }, { -6, -4, -13, 28 },
+    };
     Player* link;
+    Vec3f from;
+    Vec3f to;
+    Vec3f end;
+    MtxF f;
+    f32 size;
+    u32 shade;
 
-    if (!sSky.cloudSet || !Pack_Project(play, &sSky.cloud, &x, &y, &w))
+    if (!sSky.cloudSet)
         return;
-    r = Plus_Pixels(22.f, w);
-    if (r < 3 || r > 90)
-        return;
-    Pack_Circle(dl, (int)x - r, (int)y + r / 4, r * 3 / 4, 0x606070e0);
-    Pack_Circle(dl, (int)x + r, (int)y + r / 4, r * 3 / 4, 0x606070e0);
-    Pack_Circle(dl, (int)x, (int)y, r, 0x707080f0);
-    Pack_Circle(dl, (int)x - r / 2, (int)y - r / 3, r * 2 / 3, 0x808090f0);
-
-    /* The bolt, a jagged line down to him */
+    K3_Begin(play, 0);
+    K3_Frame(&f, &sSky.cloud, 0, 0, 0, 1.f);
+    for (int i = 0; i < ARRAY_COUNT(kPuffs); ++i)
+    {
+        size = kPuffs[i][3] * (1.f + 0.05f * Math_SinS((s16)(gChaosState.ticks * 0x500 + i * 0x2f00)));
+        shade = (sSky.zapLeft & 1) ? 0xe0e4ffff : (kPuffs[i][1] < 0) ? 0x5c6070ff : 0x9498a8ff;
+        K3_Part(K3_BALL, &f, kPuffs[i][0], kPuffs[i][1], kPuffs[i][2], size, size * 0.8f, size, shade);
+    }
     link = GET_PLAYER(play);
     if (!sSky.zapLeft || !link)
         return;
-    bolt = link->actor.world.pos;
-    bolt.y += 30.f;
-    if (!Pack_Project(play, &bolt, &lx, &ly, &lw))
-        return;
-    steps = 8;
-    for (int i = 0; i < steps; ++i)
+    end = link->actor.world.pos;
+    end.y += 30.f;
+    K3_Begin(play, 1);
+    K3_Glow(1);
+    from = sSky.cloud;
+    from.y -= 8.f;
+    for (int i = 1; i <= 7; ++i)
     {
-        p.x = x + (lx - x) * i / steps + ((i & 1) ? 6 : -6);
-        p.y = y + (ly - y) * i / steps;
-        Pack_Rect(dl, (int)p.x - 2, (int)p.y, (int)p.x + 2, (int)(p.y + (ly - y) / steps) + 1, (sSky.zapLeft & 1) ? 0xffff80ff : 0xffffffff);
+        to.x = sSky.cloud.x + (end.x - sSky.cloud.x) * i / 7.f;
+        to.y = sSky.cloud.y + (end.y - sSky.cloud.y) * i / 7.f;
+        to.z = sSky.cloud.z + (end.z - sSky.cloud.z) * i / 7.f;
+        if (i < 7)
+        {
+            to.x += Pack_RandF(-7.f, 7.f);
+            to.z += Pack_RandF(-7.f, 7.f);
+        }
+        K3_Beam(&from, &to, 5.f, 0x80a0ff60);
+        K3_Beam(&from, &to, 1.8f, (sSky.zapLeft & 1) ? 0xffffa0ff : 0xffffffff);
+        /* A fork now and then */
+        if (i == 3 || i == 5)
+        {
+            Vec3f fork = to;
+
+            fork.x += Pack_RandF(-18.f, 18.f);
+            fork.y -= 10.f;
+            fork.z += Pack_RandF(-18.f, 18.f);
+            K3_Beam(&to, &fork, 1.2f, 0xe0e8ffc0);
+        }
+        from = to;
     }
+}
+
+/* The storm's wall: panels all around, brighter at the foot, sparks rising in it */
+static void Sky_WorldCircle(PlayState* play)
+{
+    Vec3f mid;
+    MtxF f;
+    f32 radius;
+    f32 wide;
+    f32 x;
+    f32 z;
+    s16 angle;
+
+    if (!sSky.circleSet)
+        return;
+    radius = Sky_CircleRadius();
+    wide = radius * 2.f * 3.1416f / CIRCLE_POSTS * 1.02f;
+    mid = sSky.circle;
+    K3_Begin(play, 1);
+    K3_Glow(1);
+    K3_Frame(&f, &mid, 0, 0, 0, 1.f);
+    for (int i = 0; i < CIRCLE_POSTS; ++i)
+    {
+        angle = (s16)(i * (0x10000 / CIRCLE_POSTS));
+        x = Math_SinS(angle) * radius;
+        z = Math_CosS(angle) * radius;
+        K3_PartR(K3_CUBE, &f, x, 60.f, z, 0, angle, 0, wide, 180.f, 1.f, 0x9030ff30);
+        K3_PartR(K3_CUBE, &f, x, 0.f, z, 0, angle, 0, wide, 44.f, 2.f, 0xc060ff48);
+        angle += (s16)(gChaosState.ticks * 0x60);
+        x = Math_SinS(angle) * radius;
+        z = Math_CosS(angle) * radius;
+        K3_PartR(K3_CUBE, &f, x, -20.f + (gChaosState.ticks * 3 + i * 53) % 170, z, 0, angle, 0, 2.f, 26.f, 3.f, 0xf0c8ffb0);
+    }
+}
+
+static void Sky_DrawWorld(PlayState* play)
+{
+    if (Pack_Running(CHAOS_STORM_CLOUD))
+        Sky_WorldCloud(play);
+    if (Pack_Running(CHAOS_STORM_CIRCLE))
+        Sky_WorldCircle(play);
 }
 
 static void Sky_DrawHeat(Gfx** dl)
 {
+    /* A thermometer's glass; its red is drawn over it, as high as it's hot */
+    static const ArtPiece kGlass[] = {
+        { ART_PANEL, -5, -30, 5, 16, { 0xf4f8ffff, 0xc8d0dcff, 0x404858ff } },
+        { ART_OVAL, 0, 18, 10, 10, { 0x404858ff } },
+        { ART_OVAL, 0, 18, 9, 9, { 0xe8ecf4ff } },
+        { ART_OVAL, 0, 18, 7, 7, { 0xe02818ff } },
+        { ART_OVAL, -2, 15, 2, 2, { 0xffb0a0ff } },
+        { ART_FILL, 1, -22, 5, -21, { 0x404858ff } },
+        { ART_FILL, 1, -14, 5, -13, { 0x404858ff } },
+        { ART_FILL, 1, -6, 5, -5, { 0x404858ff } },
+        { ART_FILL, 1, 2, 5, 3, { 0x404858ff } },
+    };
     char buf[12];
+    f32 k;
+    f32 wave;
     int sec;
-    u32 color;
+    int late;
 
-    /* A haze, and the countdown */
-    Pack_Rect(dl, 0, 0, SCREEN_W, SCREEN_H, 0xff802018);
+    /* The hotter, the redder: a haze rising in bands, the edges burning */
+    k = 1.f - (f32)sSky.heat / HEAT_TIME;
+    k = k < 0.f ? 0.f : k;
+    Art_Gradient(dl, 0, 0, SCREEN_W, SCREEN_H, 0xffc06010, 0xff601000 | (int)(0x20 + 0x38 * k));
+    Art_Vignette(dl, 0.2f + 0.3f * k, 0xff500000 | (int)(60 + 130 * k));
+    for (int i = 0; i < 5; ++i)
+    {
+        wave = (gChaosState.ticks * 1.5f + i * 48);
+        wave = 240.f - (wave - (int)(wave / 240.f) * 240.f);
+        Art_Gradient(dl, 0, wave - 8, SCREEN_W, wave, 0xffe0a000, 0xffe0a01c);
+        Art_Gradient(dl, 0, wave, SCREEN_W, wave + 8, 0xffe0a01c, 0xffe0a000);
+    }
     sec = (sSky.heat + FPS - 1) / FPS;
+    late = sec <= 5;
     buf[0] = '0';
     buf[1] = ':';
     buf[2] = '0' + sec / 10;
     buf[3] = '0' + sec % 10;
     buf[4] = 0;
-    color = (sec <= 5 && (gChaosState.ticks & 8)) ? 0xff4020ff : 0xffffffff;
-    Pack_Box(dl, 130, 36, 190, 56, 0x40100080, 0xff8030ff);
-    Pack_TextBig(dl, 160 - 14 * 2, 38, buf, color, 2);
+    Art_Panel(dl, 116, 68, 204, 98, 0x702808e8, 0x300c00e8, 0xff9040ff);
+    Art_Text(dl, 144, 69, buf, (late && (gChaosState.ticks & 8)) ? 0xff4020ff : 0xffffffff, 24.f, ART_TITLE);
+    Art_Pieces(dl, kGlass, ARRAY_COUNT(kGlass), 130, 84, 0.95f);
+    Art_Fill(dl, 128.5f, 99 - 40.f * (0.15f + 0.85f * k), 131.5f, 99, 0xe02818ff);
 }
 
 static void Sky_DrawStreaks(Gfx** dl)
 {
     SkyStreak* s;
-    int x;
-    int y;
+    f32 t;
 
     for (int i = 0; i < MAX_STREAKS; ++i)
     {
         s = &sSky.streaks[i];
         if (!s->life)
             continue;
-        for (int t = 0; t < 6; ++t)
+        /* Its tail thinner and fainter, its burning head */
+        for (int j = 4; j >= 0; --j)
         {
-            x = (int)(s->x - s->vx * t * 0.6f);
-            y = (int)(s->y - s->vy * t * 0.6f);
-            Pack_Rect(dl, x, y, x + 2, y + 2, (0xfff8d000 | (u32)(255 - t * 40)));
+            t = j * 1.6f;
+            Art_Line(dl, s->x - s->vx * (t + 1.6f), s->y - s->vy * (t + 1.6f), s->x - s->vx * t, s->y - s->vy * t, 4.f - j * 0.7f, (j < 2 ? 0xffe09000 : 0xff903000) | (230 - j * 45));
         }
+        Art_Glow(dl, s->x, s->y, 13, 0xffa030ff);
+        Art_Glow(dl, s->x, s->y, 6, 0xffffffff);
     }
 }
 
+/* The wall itself is in the world (Sky_WorldCircle) */
 static void Sky_DrawCircle(PlayState* play, Gfx** dl)
 {
-    Vec3f bottom;
-    Vec3f top;
-    f32 radius;
-    f32 x0;
-    f32 y0;
-    f32 w0;
-    f32 x1;
-    f32 y1;
-    f32 w1;
-    int half;
-    s16 angle;
-
-    if (!sSky.circleSet)
+    if (!sSky.circleSet || !sSky.outside)
         return;
-    radius = Sky_CircleRadius();
-    for (int i = 0; i < CIRCLE_POSTS; ++i)
-    {
-        angle = (s16)(i * (0x10000 / CIRCLE_POSTS) + gChaosState.ticks * 0x40);
-        bottom = sSky.circle;
-        bottom.x += Math_SinS(angle) * radius;
-        bottom.z += Math_CosS(angle) * radius;
-        bottom.y -= 20.f;
-        top = bottom;
-        top.y += 140.f;
-        if (!Pack_Project(play, &bottom, &x0, &y0, &w0) || !Pack_Project(play, &top, &x1, &y1, &w1))
-            continue;
-        half = Plus_Pixels(5.f, w0);
-        if (half < 1)
-            half = 1;
-        if (half > 10)
-            half = 10;
-        Pack_Rect(dl, (int)x0 - half, (int)y1, (int)x0 + half, (int)y0, 0xa040ff60);
-    }
-    if (sSky.outside)
-    {
-        Pack_Rect(dl, 0, 0, SCREEN_W, SCREEN_H, 0x8020c040);
-        Plus_TextCentered(dl, 60, "Get back in the circle!", 0xe0a0ffff);
-    }
+    Art_Fill(dl, 0, 0, SCREEN_W, SCREEN_H, 0x7010c030);
+    Art_Vignette(dl, 0.6f, 0x8018e0e0);
+    Art_Center(dl, 78, "Get back in the circle!", (gChaosState.ticks & 8) ? 0xffffffff : 0xe0a0ffff, 20.f, ART_TITLE);
 }
 
 static void Sky_DrawHunger(Gfx** dl)
 {
+    /* A drumstick: its bone, the meat's rim, the meat, its shine. Eaten: only the dark shape */
+    static const ArtPiece kMeat[] = {
+        { ART_OVAL, -5, 4, 2, 2, { 0x281808ff } },
+        { ART_OVAL, -3, 5, 2, 2, { 0x281808ff } },
+        { ART_OVAL, 1, -1, 5, 5, { 0x281808ff } },
+        { ART_OVAL, -4, 4, 1, 1, { 0xf8f0d8ff } },
+        { ART_FILL, -4, 2, -2, 5, { 0xf0e4c8ff } },
+        { ART_OVAL, 1, -1, 4, 4, { 0xb86830ff } },
+        { ART_OVAL, 0, -2, 2, 2, { 0xf0a868ff } },
+    };
+    static const ArtPiece kEaten[] = {
+        { ART_OVAL, -5, 4, 2, 2, { 0x18100890 } },
+        { ART_OVAL, 1, -1, 5, 5, { 0x181008a0 } },
+        { ART_OVAL, 1, -1, 4, 4, { 0x504038a0 } },
+    };
+    f32 x;
+    f32 y;
     int full;
-    int x;
-    int y;
-    u32 meat;
+    int bite;
 
-    /* Ten drumsticks, Minecraft style */
+    /* Ten of them, Minecraft style; the row shivers when he starves */
     full = (sSky.food * 20 + FOOD_MAX - 1) / FOOD_MAX;    /* Half drumsticks */
-    y = 216;
     for (int i = 0; i < 10; ++i)
     {
-        x = 100 + i * 12;
-        meat = (full >= (i + 1) * 2) ? 0xb06030ff : (full == i * 2 + 1) ? 0x905030ff : 0x404040c0;
-        if (!sSky.food && (gChaosState.ticks & 8))
-            y = 216 + ((i & 1) ? 1 : -1);
-        Pack_Circle(dl, x + 4, y, 4, meat);
-        Pack_Rect(dl, x - 2, y + 2, x + 1, y + 5, (meat & 0xff) == 0xff ? 0xf0f0e0ff : 0x808080c0);
+        x = 102 + i * 13;
+        y = 229;
+        if (sSky.food < FOOD_MAX / 5 && (gChaosState.ticks & 4))
+            y += (i & 1) ? 1.f : -1.f;
+        bite = full - i * 2;
+        Art_Pieces(dl, kEaten, ARRAY_COUNT(kEaten), x, y, 1.1f);
+        if (bite > 0)
+            Art_Pieces(dl, kMeat, ARRAY_COUNT(kMeat), x, y, (bite > 1) ? 1.1f : 0.75f);
     }
 }
 
 static void Sky_DrawHud(PlayState* play, Gfx** dl)
 {
-    if (Pack_Running(CHAOS_STORM_CLOUD))
-        Sky_DrawCloud(play, dl);
     if (Pack_Running(CHAOS_HEAT_WAVE))
         Sky_DrawHeat(dl);
     if (Pack_Running(CHAOS_METEOR_SHOWER))
@@ -857,7 +926,7 @@ static void Sky_DrawHud(PlayState* play, Gfx** dl)
 
 static int Sky_WantsLink(void)
 {
-    return sSky.sink > 0.f;
+    return sSky.sink > 0.f || Pack_Running(CHAOS_STORM_CLOUD) || Pack_Running(CHAOS_STORM_CIRCLE);
 }
 
 /* Quicksand: drawn lower, into the floor */
@@ -1003,4 +1072,5 @@ const PlusPart kPlusSky = {
     Sky_WantsLink,
     Sky_LinkMatrix,
     NULL,
+    Sky_DrawWorld,
 };

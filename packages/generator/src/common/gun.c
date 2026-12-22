@@ -1,8 +1,11 @@
 #include <combo.h>
 #include <combo/gun.h>
+#include <combo/effect.h>
+#include <combo/math.h>
 #include <combo/player.h>
 #if defined(GAME_MM)
 # include <combo/mm/asm_defs.h>
+void EffectSsDust_Spawn(PlayState* play, u16 drawFlags, Vec3f* pos, Vec3f* velocity, Vec3f* accel, Color_RGBA8* primColor, Color_RGBA8* envColor, s16 scale, s16 scaleStep, s16 life, u8 updateMode);
 #endif
 
 /*
@@ -55,10 +58,41 @@ static ColliderQuad* Gun_ArrowCollider(Actor* arrow)
     return (ColliderQuad*)((u8*)arrow + ARROW_COLLIDER_OFFSET);
 }
 
+/* The shot's flash at the muzzle, then its smoke, blown forward and drifting up */
+static void Gun_Smoke(Actor* arrow)
+{
+    static Vec3f accel = { 0.f, 0.15f, 0.f };
+    static Color_RGBA8 colors[] = { { 255, 240, 160, 255 }, { 255, 110, 0, 0 }, { 225, 225, 220, 210 }, { 110, 110, 110, 0 } };
+    Color_RGBA8* c;
+    Vec3f pos;
+    Vec3f vel;
+    f32 speed;
+
+    for (int i = 0; i < 5; ++i)
+    {
+        c = &colors[i ? 2 : 0];
+        speed = 0.5f + i * 0.9f;
+        vel.y = -Math_SinS(arrow->world.rot.x);
+        vel.x = Math_CosS(arrow->world.rot.x);
+        vel.z = vel.x * Math_CosS(arrow->world.rot.y);
+        vel.x *= Math_SinS(arrow->world.rot.y);
+        pos.x = arrow->world.pos.x + vel.x * 16.f;
+        pos.y = arrow->world.pos.y + vel.y * 16.f;
+        pos.z = arrow->world.pos.z + vel.z * 16.f;
+        vel.x *= speed;
+        vel.y *= speed;
+        vel.z *= speed;
+        EffectSsDust_Spawn(gPlay, 0, &pos, &vel, &accel, c, c + 1, i ? 40 + i * 12 : 160, i ? 14 : 30, i ? 12 + i * 2 : 4, 0);
+    }
+}
+
+/* At the moment of firing */
 void Gun_MarkBullet(Actor* arrow)
 {
-    if (arrow && arrow->id == GUN_PROJECTILE_ID)
-        Gun_ArrowCollider(arrow)->elem.atDmgInfo.dmgFlags = GUN_DMG_FLAGS;
+    if (!arrow || arrow->id != GUN_PROJECTILE_ID)
+        return;
+    Gun_ArrowCollider(arrow)->elem.atDmgInfo.dmgFlags = GUN_DMG_FLAGS;
+    Gun_Smoke(arrow);
 }
 
 static int Gun_IsBullet(Actor* actor)

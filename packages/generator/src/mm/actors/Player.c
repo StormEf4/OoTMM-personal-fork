@@ -1945,8 +1945,9 @@ static void* Player_CustomSlingshotFirstPerson(s32 limbIndex)
     Gfx* d;
     /* Fork: the Gun fires like the slingshot and takes its place in the hand */
     int isGun = Gun_InHand(GET_PLAYER(gPlay));
-    u16 eqObjectId = isGun ? CUSTOM_OBJECT_ID_EQ_GUN : CUSTOM_OBJECT_ID_EQ_SLINGSHOT;
-    u32 eqDlist = isGun ? (comboIsLinkAdult() ? CUSTOM_OBJECT_EQ_GUN_1 : CUSTOM_OBJECT_EQ_GUN_0) : CUSTOM_OBJECT_EQ_SLINGSHOT_0;
+    int isAdult = comboIsLinkAdult();
+    u16 eqObjectId = isGun ? (isAdult ? CUSTOM_OBJECT_ID_EQ_GUN_ADULT : CUSTOM_OBJECT_ID_EQ_GUN) : CUSTOM_OBJECT_ID_EQ_SLINGSHOT;
+    u32 eqDlist = isGun ? (isAdult ? CUSTOM_OBJECT_EQ_GUN_ADULT_0 : CUSTOM_OBJECT_EQ_GUN_0) : CUSTOM_OBJECT_EQ_SLINGSHOT_0;
 
     if (sCustomPlayerModels[!!comboIsLinkAdult()])
     {
@@ -2251,7 +2252,7 @@ static int Player_OverrideLimbGame(PlayState* play, s32 limbIndex, Gfx** dList, 
             }
             else if (player->itemAction == PLAYER_CUSTOM_IA_SLINGSHOT && Gun_InHand(player))
             {
-                *dList = Player_CustomEquipment(DLIST_RHAND_CLOSED, comboGetObject(CUSTOM_OBJECT_ID_EQ_GUN), comboIsLinkAdult() ? CUSTOM_OBJECT_EQ_GUN_1 : CUSTOM_OBJECT_EQ_GUN_0);
+                *dList = Player_CustomEquipment(DLIST_RHAND_CLOSED, comboGetObject(comboIsLinkAdult() ? CUSTOM_OBJECT_ID_EQ_GUN_ADULT : CUSTOM_OBJECT_ID_EQ_GUN), comboIsLinkAdult() ? CUSTOM_OBJECT_EQ_GUN_ADULT_0 : CUSTOM_OBJECT_EQ_GUN_0);
                 return FALSE;
             }
             else if (player->itemAction == PLAYER_CUSTOM_IA_SLINGSHOT)
