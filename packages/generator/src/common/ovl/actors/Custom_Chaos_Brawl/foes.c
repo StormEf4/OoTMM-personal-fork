@@ -9,6 +9,8 @@
 #include "brawl_local.h"
 #include <combo/save.h>
 #include <combo/common/actors/En_Item00.h>
+#define MESH_WORLD 1
+#include "../Custom_Chaos/chaos_mesh.inc"
 
 #if defined(GAME_OOT)
 # define OBJ_SEGMENT(play, slot)    ((play)->objectCtx.status[slot].segment)
@@ -270,11 +272,13 @@ static void Foes_Shields(PlayState* play, Player* link)
     }
 }
 
-/* An enemy's size, from its collision cylinder (or a guess) */
+/* An enemy's size, from its collision cylinder (or a guess), up to its head at least: a Stalchild's cylinder ends at its hips */
 static void Foes_Size(Actor* a, f32* radius, f32* height)
 {
     *radius = a->colChkInfo.cylRadius ? a->colChkInfo.cylRadius : 20.f;
     *height = a->colChkInfo.cylHeight ? a->colChkInfo.cylHeight : 40.f;
+    if (*height < a->focus.pos.y - a->world.pos.y + 14.f)
+        *height = a->focus.pos.y - a->world.pos.y + 14.f;
     if (*radius < 12.f)
         *radius = 12.f;
     if (*radius > 90.f)
@@ -285,47 +289,69 @@ static void Foes_Size(Actor* a, f32* radius, f32* height)
         *height = 160.f;
 }
 
-/* A bubble around it, and six panels going around it */
+#define BUBBLE_SIDES    15              /* In loads of BUBBLE_COLS columns */
+#define BUBBLE_COLS     6
+#define BUBBLE_ROWS     4
+#define MAX_BUBBLES     6               /* A bubble's vertices are over a KB */
+
+/* A bubble around it: clear in the middle, bright at the rim, light running along it */
 static void Foes_DrawShields(PlayState* play)
 {
+    static const struct { u8 radius; u8 alpha; u32 rgb; } kRows[BUBBLE_ROWS] = {
+        { 0, 26, 0x4090ff }, { 78, 62, 0x50b0ff }, { 98, 230, 0xc8f4ff }, { 108, 0, 0x60c0ff },
+    };
     FoeInfo* f;
     Actor* a;
     MtxF frame;
     Vec3f mid;
+    Vtx* v;
+    Vtx* p;
+    Gfx* dl;
     f32 radius;
     f32 height;
     f32 r;
-    s16 t;
+    f32 light;
+    s16 yaw;
+    s16 pitch;
+    s16 ang;
+    int count;
 
-    for (int pass = 0; pass < 2; ++pass)
+    count = 0;
+    dl = Mesh_Begin(play);
+    for (int i = 0; i < MAX_FOES && count < MAX_BUBBLES; ++i)
     {
-        K3_Begin(play, 1);
-        K3_Glow(pass);
-        for (int i = 0; i < MAX_FOES; ++i)
+        f = &sFoes.info[i];
+        a = f->actor;
+        if (!a || !f->shield || !Brawl_EnemyOk(play, a) || !a->draw || a->xzDistToPlayer > 1200.f)
+            continue;
+        count++;
+        Foes_Size(a, &radius, &height);
+        mid = a->world.pos;
+        mid.y += height * 0.5f;
+        r = (radius > height * 0.5f ? radius : height * 0.5f) + 8.f;
+        /* Facing the camera, in front of what it holds */
+        yaw = Math_Vec3f_Yaw(&mid, &play->view.eye);
+        pitch = Math_Vec3f_Pitch(&mid, &play->view.eye);
+        mid.x += Math_SinS(yaw) * radius * 0.8f;
+        mid.z += Math_CosS(yaw) * radius * 0.8f;
+        K3_Frame(&frame, &mid, pitch, yaw, 0, r / 100.f);
+        Matrix_Put(&frame);
+        gSPMatrix(dl++, Matrix_Finalize(play->state.gfxCtx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+        for (int k = 0; k < BUBBLE_SIDES; k += BUBBLE_COLS - 1)
         {
-            f = &sFoes.info[i];
-            a = f->actor;
-            if (!a || !f->shield || !Brawl_EnemyOk(play, a) || !a->draw || a->xzDistToPlayer > 1200.f)
-                continue;
-            Foes_Size(a, &radius, &height);
-            mid = a->world.pos;
-            mid.y += height * 0.5f;
-            r = (radius > height * 0.5f ? radius : height * 0.5f) + 12.f;
-            t = (s16)(gChaosState.ticks * 0x500 + i * 0x1234);
-            K3_Frame(&frame, &mid, 0, t, 0, 1.f);
-            if (!pass)
+            v = (Vtx*)GRAPH_ALLOC(play->state.gfxCtx, sizeof(Vtx) * BUBBLE_COLS * BUBBLE_ROWS);
+            p = v;
+            for (int c = k; c < k + BUBBLE_COLS; ++c)
             {
-                K3_Part(K3_BALL, &frame, 0.f, 0.f, 0.f, r * 2.f, r * 2.f, r * 2.f, 0x60c8ff48);
-                continue;
+                ang = (s16)(c * 0x10000 / BUBBLE_SIDES);
+                light = 0.7f + 0.3f * Math_SinS((s16)(ang * 2 + gChaosState.ticks * 0xa00 + i * 0x3000));
+                for (int n = 0; n < BUBBLE_ROWS; ++n)
+                    Mesh_Vtx(p++, Math_SinS(ang) * kRows[n].radius, Math_CosS(ang) * kRows[n].radius, 0.f, kRows[n].rgb, kRows[n].alpha * light);
             }
-            for (int k = 0; k < 6; ++k)
-            {
-                s16 ang = (s16)(k * 0x2aaa);
-                K3_PartR(K3_CUBE, &frame, r * Math_SinS(ang), Math_SinS((s16)(t * 2 + k * 0x2000)) * r * 0.3f, r * Math_CosS(ang),
-                    0, ang, 0, r * 0.5f, r * 0.6f, 1.5f, 0x90e8ffa0);
-            }
+            dl = Mesh_Quads(dl, v, BUBBLE_COLS, BUBBLE_ROWS);
         }
     }
+    Mesh_End(play, dl);
 }
 
 
@@ -1428,7 +1454,7 @@ static void Foes_FrontArmor(PlayState* play, Player* link)
     }
 }
 
-/* A steel plate in front of each enemy, its sides bent back, with rivets */
+/* A steel breastplate in front of each enemy: bent back at the sides, a gold trim and star, rivets */
 static void Foes_DrawArmor(PlayState* play)
 {
     MtxF frame;
@@ -1438,6 +1464,7 @@ static void Foes_DrawArmor(PlayState* play)
     f32 w;
     f32 h;
     f32 z;
+    f32 rim;
 
     K3_Begin(play, 0);
     for (Actor* a = Pack_Enemies(play); a; a = a->next)
@@ -1448,16 +1475,26 @@ static void Foes_DrawArmor(PlayState* play)
         mid = a->world.pos;
         mid.y += height * 0.5f;
         K3_Frame(&frame, &mid, 0, a->shape.rot.y, 0, 1.f);
+        h = height * 0.66f;
         w = radius * 1.3f;
-        h = height * 0.75f;
-        z = radius + 6.f;
-        K3_Part(K3_CUBE, &frame, 0.f, 0.f, z, w, h, 3.f, 0x98a0b0ff);
-        K3_PartR(K3_CUBE, &frame, w * 0.62f, 0.f, z - w * 0.2f, 0, 0x2400, 0, w * 0.5f, h * 0.9f, 3.f, 0x8890a0ff);
-        K3_PartR(K3_CUBE, &frame, -w * 0.62f, 0.f, z - w * 0.2f, 0, -0x2400, 0, w * 0.5f, h * 0.9f, 3.f, 0x8890a0ff);
-        K3_Part(K3_CUBE, &frame, 0.f, h * 0.5f, z, w * 1.05f, 3.f, 4.f, 0x707888ff);
-        K3_Part(K3_CUBE, &frame, 0.f, 0.f, z + 1.5f, 3.f, h * 0.8f, 2.f, 0xb8c0ccff);
-        for (int k = 0; k < 4; ++k)
-            K3_Part(K3_CUBE, &frame, ((k & 1) ? 0.38f : -0.38f) * w, ((k & 2) ? 0.36f : -0.36f) * h, z + 1.8f, 2.5f, 2.5f, 2.f, 0x505868ff);
+        /* Broad enough for its height */
+        if (w < h * 0.6f)
+            w = h * 0.6f;
+        z = radius * 0.8f + 6.f;
+        rim = 2.f + h * 0.02f;
+        K3_Part(K3_CUBE, &frame, 0.f, 0.f, z, w, h, 3.f, 0xc4ccdcff);
+        K3_PartR(K3_CUBE, &frame, w * 0.66f, 0.f, z - w * 0.13f, 0, 0x1a00, 0, w * 0.42f, h * 0.92f, 3.f, 0xa8b0c4ff);
+        K3_PartR(K3_CUBE, &frame, -w * 0.66f, 0.f, z - w * 0.13f, 0, -0x1a00, 0, w * 0.42f, h * 0.92f, 3.f, 0xa8b0c4ff);
+        for (int k = -1; k <= 1; k += 2)
+        {
+            K3_Part(K3_CUBE, &frame, 0.f, k * h * 0.5f, z + 0.6f, w * 1.04f, rim, 4.5f, 0xe0b040ff);
+            K3_PartR(K3_CUBE, &frame, w * 0.66f, k * h * 0.46f, z - w * 0.13f, 0, 0x1a00, 0, w * 0.44f, rim, 4.5f, 0xc89830ff);
+            K3_PartR(K3_CUBE, &frame, -w * 0.66f, k * h * 0.46f, z - w * 0.13f, 0, -0x1a00, 0, w * 0.44f, rim, 4.5f, 0xc89830ff);
+            K3_Part(K3_BALL, &frame, k * w * 0.4f, h * 0.38f, z + 1.8f, 3.6f, 3.6f, 3.f, 0xf0f4ffff);
+            K3_Part(K3_BALL, &frame, k * w * 0.4f, -h * 0.38f, z + 1.8f, 3.6f, 3.6f, 3.f, 0xf0f4ffff);
+        }
+        K3_Part(K3_BALL, &frame, 0.f, h * 0.04f, z, w * 0.7f, h * 0.5f, 9.f, 0xd4dcecff);
+        K3_Part(K3_STAR, &frame, 0.f, h * 0.04f, z + 5.5f, w * 0.42f, w * 0.42f, 3.f, 0xffd050ff);
     }
 }
 

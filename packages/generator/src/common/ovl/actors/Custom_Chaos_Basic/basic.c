@@ -187,6 +187,7 @@ static void Basic_DrawHud(PlayState* play, Gfx** dl)
 static int Basic_WantsLink(void)
 {
     LINK(if (BasicLink_WantsLink()) return 1;)
+    CROWD(if (ChaosFx_Running(CHAOS_BLACK_HOLE)) return 1;)
     return 0;
 }
 
@@ -199,6 +200,12 @@ static void Basic_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, 
 {
     LINK(BasicLink_Limb(play, limbIndex, dList, pos, rot);)
 }
+
+#if BASIC_CROWD
+# define BASIC_DRAW_WORLD   BasicCrowd_DrawWorld
+#else
+# define BASIC_DRAW_WORLD   NULL
+#endif
 
 #if BASIC_SCREEN
 # define BASIC_VIEW         BasicScreen_View
@@ -224,7 +231,7 @@ static const ChaosPackApi kBasicApi = {
     Basic_WantsLink,
     Basic_LinkMatrix,
     Basic_Limb,
-    NULL,
+    BASIC_DRAW_WORLD,
     BASIC_VIEW,
     BASIC_DRAW_UNDER,
 };

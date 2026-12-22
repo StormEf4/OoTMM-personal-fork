@@ -17,6 +17,8 @@
  */
 #include "../Custom_Chaos_Basic/basic_local.h"
 #include <combo/effect.h>
+#define MESH_WORLD 1
+#include "../Custom_Chaos/chaos_mesh.inc"
 
 #define MAX_SAVED       64
 #define MAX_PEOPLE      24
@@ -609,61 +611,149 @@ static void Crowd_BlackHole(PlayState* play)
     }
 }
 
-/* Drawn over the picture where the orb is: no depth, it is a hole in the world */
-static void Crowd_DrawHole(PlayState* play, Gfx** dl)
+#define HOLE_SIDES      20              /* Around a ring; in loads of HOLE_COLS columns */
+#define HOLE_COLS       6
+#define HOLE_ROWS       5
+#define HOLE_BITS       12
+
+typedef struct
 {
-    MtxF* m;
-    Vec3f* p;
-    f32 x;
-    f32 y;
-    f32 w;
-    int cx;
-    int cy;
-    int r;
-    int half;
-    f32 pulse;
+    u8  radius;
+    u8  alpha;
+    u32 rgb;
+}
+HoleRing;
 
-    m = &play->viewProjectionMtxF;
-    p = &sCrowd.hole;
-    w = m->ww + p->x * m->wx + p->y * m->wy + p->z * m->wz;
-    if (w < 10.f)
-        return;
-    x = m->xw + p->x * m->xx + p->y * m->xy + p->z * m->xz;
-    y = m->yw + p->x * m->yx + p->y * m->yy + p->z * m->yz;
-    cx = (int)(160.f + x / w * 160.f);
-    cy = (int)(120.f - y / w * 120.f);
-    pulse = 1.f + Math_SinS((s16)(gChaosState.ticks * 0x900)) * 0.1f;
-    r = (int)(35.f * 280.f / w * pulse);
-    if (r < 3)
-        r = 3;
-    if (r > 90)
-        r = 90;
-    if (cx < -r || cx > SCREEN_W + r || cy < -r || cy > 240 + r)
-        return;
+/*
+ * A disc of light from ring to ring, in the plane of u and v around the
+ * hole; swirl: brighter along that many arms, wound up and turning.
+ */
+static Gfx* Crowd_HoleDisc(PlayState* play, Gfx* dl, const HoleRing* rings, const Vec3f* u, const Vec3f* v, int swirl)
+{
+    Vtx* vtx;
+    Vtx* p;
+    f32 c;
+    f32 s;
+    f32 r;
+    f32 a;
+    s16 angle;
 
-    Draw_Init2D(dl);
-    gDPPipeSync((*dl)++);
-    gDPSetCombineMode((*dl)++, G_CC_PRIMITIVE, G_CC_PRIMITIVE);
-    for (int pass = 0; pass < 2; ++pass)
+    for (int i = 0; i < HOLE_SIDES; i += HOLE_COLS - 1)
     {
-        int rr = pass ? r : r + r / 3 + 2;
-
-        if (pass)
+        vtx = (Vtx*)GRAPH_ALLOC(play->state.gfxCtx, sizeof(Vtx) * HOLE_COLS * HOLE_ROWS);
+        p = vtx;
+        for (int j = i; j < i + HOLE_COLS; ++j)
         {
-            gDPSetPrimColor((*dl)++, 0, 0, 0, 0, 0, 255);
+            angle = (s16)(j * 0x10000 / HOLE_SIDES);
+            c = Math_CosS(angle);
+            s = Math_SinS(angle);
+            for (int k = 0; k < HOLE_ROWS; ++k)
+            {
+                /* Times 8: the vertices are whole numbers */
+                r = rings[k].radius * 8.f;
+                a = rings[k].alpha;
+                if (swirl)
+                    a *= 0.62f + 0.38f * Math_SinS((s16)(angle * swirl + gChaosState.ticks * 0x900 + k * 0x2800));
+                Mesh_Vtx(p++, (u->x * c + v->x * s) * r, (u->y * c + v->y * s) * r, (u->z * c + v->z * s) * r, rings[k].rgb, a);
+            }
         }
-        else
-        {
-            gDPSetPrimColor((*dl)++, 0, 0, 140, 40, 200, 110);
-        }
-        for (int dy = -rr; dy < rr; dy += 2)
-        {
-            half = (int)sqrtf((f32)(rr * rr - dy * dy));
-            if (cy + dy < 0 || cy + dy >= 240)
-                continue;
-            gDPFillRectangle((*dl)++, (cx - half < 0) ? 0 : cx - half, cy + dy, (cx + half > SCREEN_W) ? SCREEN_W : cx + half, cy + dy + 2);
-        }
+        dl = Mesh_Quads(dl, vtx, HOLE_COLS, HOLE_ROWS);
     }
+    return dl;
+}
+
+/* A black ball, the light bent around it, a tilted disc of what it eats, and crumbs falling in */
+static void Crowd_WorldHole(PlayState* play)
+{
+    static const HoleRing kHalo[HOLE_ROWS] = {
+        { 30, 255, 0xfff0d8 }, { 35, 255, 0xffd8a0 }, { 41, 150, 0xf07840 }, { 62, 70, 0x8030c0 }, { 100, 0, 0x4010a0 },
+    };
+    static const HoleRing kDisc[HOLE_ROWS] = {
+        { 38, 0, 0xffffff }, { 44, 255, 0xfff4d0 }, { 62, 220, 0xffa040 }, { 88, 120, 0xd04888 }, { 122, 0, 0x6020a0 },
+    };
+    ChaosSlot* slot;
+    MtxF f;
+    Vec3f u;
+    Vec3f v;
+    Vec3f n;
+    Vec3f side;
+    Vec3f pos;
+    f32 size;
+    f32 len;
+    f32 t;
+    f32 r;
+    s16 tilt;
+    s16 angle;
+    Gfx* dl;
+
+    slot = ChaosFx_Slot(CHAOS_BLACK_HOLE);
+    if (!slot)
+        return;
+    /* It opens, throbs, and closes */
+    size = 1.f + 0.05f * Math_SinS((s16)(gChaosState.ticks * 0x900));
+    if (slot->age < FPS / 2)
+        size *= (f32)(slot->age + 1) / (FPS / 2);
+    if (slot->left < FPS / 2)
+        size *= (f32)slot->left / (FPS / 2);
+    if (size < 0.02f)
+        return;
+
+    K3_Begin(play, 0);
+    K3_Glow(1);
+    K3_At(K3_BALL, &sCrowd.hole, 64.f * size, 0x000000ff);
+    /* From it to the camera: how far across the ground, and to the side */
+    n.x = play->view.eye.x - sCrowd.hole.x;
+    n.y = play->view.eye.y - sCrowd.hole.y;
+    n.z = play->view.eye.z - sCrowd.hole.z;
+    len = sqrtf(n.x * n.x + n.z * n.z);
+    if (len < 0.1f)
+    {
+        n.z = 0.1f;
+        len = 0.1f;
+    }
+    side.x = n.z / len;
+    side.y = 0.f;
+    side.z = -n.x / len;
+    /* The disc's plane: its near edge lower, so that it is seen from above, and leaning to a side, wobbling slowly */
+    tilt = (s16)(0x0a00 + 0x300 * Math_SinS((s16)(gChaosState.ticks * 0x120)));
+    u.x = side.x * Math_CosS(tilt);
+    u.y = Math_SinS(tilt);
+    u.z = side.z * Math_CosS(tilt);
+    v.x = n.x / len * 0.95f;
+    v.y = -0.31f;
+    v.z = n.z / len * 0.95f;
+    for (int i = 0; i < HOLE_BITS; ++i)
+    {
+        /* Each from the rim to the middle in two seconds, faster as it nears */
+        t = (f32)((gChaosState.ticks + i * 17) % (2 * FPS)) / (2 * FPS);
+        r = (125.f - 95.f * t * t) * size;
+        angle = (s16)(i * 0x3700 - (gChaosState.ticks + i * 17) / (2 * FPS) * 0x2900 - (s32)(t * t * 0x18000));
+        pos.x = sCrowd.hole.x + (u.x * Math_CosS(angle) + v.x * Math_SinS(angle)) * r;
+        pos.y = sCrowd.hole.y + (u.y * Math_CosS(angle) + v.y * Math_SinS(angle)) * r + ((i % 3) - 1) * 5.f * (1.f - t);
+        pos.z = sCrowd.hole.z + (u.z * Math_CosS(angle) + v.z * Math_SinS(angle)) * r;
+        K3_Frame(&f, &pos, (s16)(gChaosState.ticks * 0x700 + i * 0x1000), (s16)(gChaosState.ticks * 0x500), 0, 1.f);
+        len = (4.5f + (i & 1) * 2.f) * (1.f - 0.7f * t) * size;
+        K3_Part((i % 3) ? K3_CUBE : K3_CONE, &f, 0.f, 0.f, 0.f, len, len, len, (i & 1) ? 0x705848ff : 0x606880ff);
+    }
+
+    dl = Mesh_Begin(play);
+    K3_Frame(&f, &sCrowd.hole, 0, 0, 0, size / 8.f);
+    Matrix_Put(&f);
+    gSPMatrix(dl++, Matrix_Finalize(play->state.gfxCtx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+    dl = Crowd_HoleDisc(play, dl, kDisc, &u, &v, 3);
+    /* The halo faces the camera */
+    len = 1.f / sqrtf(n.x * n.x + n.y * n.y + n.z * n.z);
+    v.x = n.y * len * side.z;
+    v.y = (n.z * side.x - n.x * side.z) * len;
+    v.z = -n.y * len * side.x;
+    dl = Crowd_HoleDisc(play, dl, kHalo, &side, &v, 0);
+    Mesh_End(play, dl);
+}
+
+void BasicCrowd_DrawWorld(PlayState* play)
+{
+    if (ChaosFx_Running(CHAOS_BLACK_HOLE))
+        Crowd_WorldHole(play);
 }
 
 /*
@@ -1008,35 +1098,30 @@ void BasicCrowd_PostDraw(PlayState* play)
     sCrowd.savedCount = 0;
 }
 
-/* Wanted's stars under the bar, and the Black Hole */
+/* Wanted's stars, the newest one flashing */
 void BasicCrowd_DrawHud(PlayState* play, Gfx** dl)
 {
     int stars;
-    int x;
-
-    if (ChaosFx_Running(CHAOS_BLACK_HOLE))
-        Crowd_DrawHole(play, dl);
+    f32 x;
 
     if (!ChaosFx_Running(CHAOS_WANTED))
         return;
     stars = Crowd_WantedStars();
-    Draw_Init2D(dl);
-    gDPPipeSync((*dl)++);
-    gDPSetCombineMode((*dl)++, G_CC_PRIMITIVE, G_CC_PRIMITIVE);
+    Art_Panel(dl, 110, 48, 210, 70, 0x141824c0, 0x080a10c0, 0x00000000);
     for (int i = 0; i < 5; ++i)
     {
-        x = SCREEN_W - 16 - (4 - i) * 14;
-        /* A star: a plus and a smaller square turned into its middle */
+        x = 122 + i * 19;
         if (i < stars)
         {
-            gDPSetPrimColor((*dl)++, 0, 0, 255, 220, 40, 255);
+            if (i == stars - 1 && (gChaosState.ticks & 8))
+            {
+                Art_Glow(dl, x, 59, 14, 0xff403090);
+                Art_Badge(dl, ART_STAR, x, 59, 10, 0xffffffff);
+            }
+            else
+                Art_Badge(dl, ART_STAR, x, 59, 9, 0xffd040ff);
         }
         else
-        {
-            gDPSetPrimColor((*dl)++, 0, 0, 60, 60, 60, 200);
-        }
-        gDPFillRectangle((*dl)++, x + 4, 10, x + 7, 21);
-        gDPFillRectangle((*dl)++, x, 14, x + 11, 17);
-        gDPFillRectangle((*dl)++, x + 2, 12, x + 9, 19);
+            Art_Badge(dl, ART_STAR, x, 59, 8, 0x40485ca0);
     }
 }

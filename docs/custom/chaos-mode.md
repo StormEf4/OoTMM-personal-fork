@@ -451,7 +451,7 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Floating Enemies | 30 s | Enemies drift up off the ground and bob in the air like balloons, still attacking. |
 | Magnetic Enemies | 30 s | Enemies are pulled toward each other and bump together into a pile. |
 | Lovestruck | 30 s | Hearts pop over enemies and they follow Link without attacking, until he hits one: then they all turn angry and fast. |
-| Enemy Shields | 45 s | A spinning barrier orbits every enemy and blocks the first hit it takes. |
+| Enemy Shields | 45 s | A shining bubble around every enemy blocks the first hit it takes. |
 | Twins | 30 s | Every enemy gets a shadow twin that copies its every move from the other side of Link. Hitting a twin hurts the real one. |
 | Hungry Enemies | 45 s | Enemies race Link to dropped rupees and hearts, and grow bigger and tougher with every one they eat. |
 | Sore Losers | 45 s | Every defeated enemy bursts into three angry cuccos that peck at Link. A sword swing shoos one away. |
@@ -649,9 +649,9 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Personal Storm Cloud | 30 s | A little rain cloud follows Link and rains only on him, with the odd lightning zap (a quarter heart). |
 | Heat Wave | 40 s | A 15-second hot-room countdown starts wherever Link is; at zero he catches fire, and it starts over. A Goron Tunic or the Goron form keeps him safe, and water cools him off. |
 | Quicksand | 30 s | Standing still makes Link slowly sink into the floor and slows him down; walking pulls him back out. |
-| Northern Lights | 45 s | The sky and fog slowly cycle through aurora colors. |
-| Eclipse | 30 s | The light fades to a dim orange glow, as if the sun went out, then slowly comes back. |
-| Haunted Room | 30 s | The lights flicker, a cold fog rolls in, ghosts laugh and every pot in the room trembles. |
+| Northern Lights | 45 s | Aurora curtains wave across a darkened sky, and their light plays on the ground. |
+| Eclipse | 30 s | The sky darkens around a black sun with a burning crown, a band of dusk along the horizon, then the light slowly comes back. |
+| Haunted Room | 30 s | The lights flicker, a cold fog rolls in, laughing ghosts drift around Link and every pot in the room trembles. |
 | Hailstorm | 30 s | Hail pours down; standing in the open costs a quarter heart now and then, unless Link holds up his shield. Only outdoors. |
 | Meteor Shower | 30 s | Shooting stars streak across the sky; every so often one lands nearby with a harmless boom and leaves rupees. Only outdoors. |
 
@@ -882,6 +882,9 @@ choices below). From the sixth list, all 79 were built too (see Sixth-list choic
     `ChaosCore.fling`, safe falls, the white flash, and Ocarina of Time's blur (I Need Glasses, Motion Blur).
   - `packlib.c`, `art.c` and `k3.c`: the pack library (`chaos_lib.h`), what every pack uses (see below), the art kit
     (text, shapes, glows, pictures on the screen) and the 3D kit: how to draw with them is in `chaos-art.md`.
+  - `room.c`: the memory all this is drawn in. In Ocarina of Time it is Chaos Mode's own (224 KB of the fork's heap),
+    because the game's has only about 30 KB free; in both games a pack without room left is not drawn that frame
+    (`chaos-art.md`, Room to draw in).
     Pushes: Link is pushed through the player's own "pushed" speed (the one water currents use), which the game
     only slows down by itself (1 a frame, 0.5 in water; the same in both games), so it is set once a frame: every
     pack adds its push with `Pack_Push(x, z)`, and the module sets the sum after all the packs' updates

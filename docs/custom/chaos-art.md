@@ -58,6 +58,55 @@ hair up to 930 and hat to 1,200; the face is 240 to each side at the mouth and 3
 2026-12-22 were about 280 too high: the mustache was on his eyes.) The adult's head is about 1.15 times as big, which the
 frame already does. It returns 0 on transformation bodies.
 
+## Meshes of an effect's own: `Custom_Chaos/chaos_mesh.inc`
+
+What the 3D kit's shapes can't do (smooth fades across a surface) is a mesh
+with its own vertices, made each frame, their color and alpha the only
+shading. A pack includes the file after `#define MESH_WORLD 1` (in the world,
+from `drawWorld`: `Mesh_Begin`, `Mesh_Vtx`, `Mesh_Quads`, `Mesh_End`) or
+`MESH_HUD 1` (on the screen, last of all: `Mesh_Screen`, ...,
+`Mesh_ScreenEnd`). Up to 32 vertices a load, and at most about 6 KB of them a
+frame. Used by the aurora, the eclipse and the ghosts
+(`Custom_Chaos_PlusSky/sky.c`), the Black Hole (`Custom_Chaos_BasicCrowd`),
+Enemy Shields (`Custom_Chaos_Brawl/foes.c`), and on the screen by Shattered
+Screen and Blink (`Custom_Chaos_BasicScreen`).
+
+- **In the sky** (`Sky_MeshBegin` in `sky.c`): drawn around the camera at the
+  depth buffer's far end (`G_ZS_PRIM`), so that everything in the world hides
+  it and no far plane cuts it. Only where the scene has a sky (`Sky_Outdoors`).
+- Columns stand at fixed angles of the world, only those in view are made;
+  their waves are whole numbers of turns around the circle, so that nothing
+  jumps when the camera turns.
+- The game's lens flare whitens the whole screen wherever the sun is, also
+  behind a drawn sky: `Sky_HideSun` moves `envCtx.sunPos` behind the camera
+  after the sky is drawn, and the next update puts it back.
+
+## Room to draw in: `Custom_Chaos/room.c`
+
+A game whose display lists are full sends no picture that frame, and none
+until there is room again: the picture stands still while the game goes on.
+Nothing crashes, so a run that only looks for a freeze doesn't see it. It
+happened: Ocarina of Time's opaque list, where vertices and matrices go too,
+has about 30 KB free in Kokiri Forest (Majora's Mask: 86 KB), the test menu
+takes 24 KB, and Shattered Screen's first hit was more than what was left.
+
+- **Ocarina of Time**: Chaos Mode draws in memory of its own, two buffers of
+  112 KB (96 opaque, 16 see-through) in the fork's heap. Between `Room_Begin`
+  and `Room_End` (`chaos.c`, `base.c`) the game's two lists are those buffers,
+  so packs draw as always; at the end the game's lists come back with a call
+  to what was drawn. Link himself and the enemies are drawn in the game's own.
+- **Both games**: before each pack draws, `Room_Has` checks that enough is
+  left for what comes after it. A pack without room is left out of that
+  frame. The Basic pack's screen effects check for themselves
+  (`SCREEN_ROOM`), as they are the last. While the test menu is open, its
+  24 KB are kept free, so that it always shows.
+- What one effect takes in Ocarina of Time, with the list (all 534 measured):
+  most under 10 KB; the most are Fake Crash (22 KB), Snow (17), Are You Sure?
+  and Shattered Screen (16). Keep a new one under 16 KB.
+- To check: `gameplayFrames` must not run ahead of the pictures sent, and the
+  least left of each list (`end - append` in `GraphicsContext`) is what counts,
+  also with the menu open and with several effects running.
+
 ## Checking how something looks
 
 Nothing here can be judged from the code: take screenshots. In the emulator plugins that run without a graphics card, Rice

@@ -14,6 +14,8 @@
  */
 #include "../Custom_Chaos_Basic/basic_local.h"
 #include <combo/effect.h>
+#define MESH_HUD 1
+#include "../Custom_Chaos/chaos_mesh.inc"
 
 #define SCREEN_W        320
 #define SCREEN_H        240
@@ -21,9 +23,12 @@
 #define P1_FIRST_PERSON (1 << 20)
 #define RAIN_DROPS      20              /* As many as the Song of Storms brings */
 #define SNOW_FLAKES     64
-#define CRACK_SPOTS     4               /* Shattered Screen: where the screen was hit... */
-#define CRACK_LINES     5               /* ...cracks from each... */
-#define CRACK_STEPS     12              /* ...each this many steps long */
+#define CRACK_SPOTS     3               /* Shattered Screen: where the screen was hit... */
+#define CRACK_LINES     7               /* ...cracks from each... */
+#define CRACK_RINGS     5               /* ...with rings of cracks between them (the first: the spot itself) */
+#define SCREEN_ROOM     0x5c00          /* The most this pack's screens take of the opaque list: Fake Crash */
+#define NOISE_SIZE      32              /* Static: a square of noise */
+#define SFX_GLASS       0x28c2          /* NA_SE_EV_GRAVE_EXPLOSION: the TV breaks */
 #define SFX_WARP        0x2826          /* NA_SE_EV_LINK_WARP */
 
 /* Vanilla: the color of the black and white filter, see-through when its alpha is 0 */
@@ -68,6 +73,9 @@ static struct
 
     /* Shattered Screen: the cracks come from this seed */
     u32         crackSeed;
+
+    /* Static: made when it starts, drawn from another corner each frame */
+    u8          noise[NOISE_SIZE * NOISE_SIZE] __attribute__((aligned(8)));
 
     /* The view as the game left it, and as this module last set it */
     u8          viewSet;
@@ -757,29 +765,41 @@ static void Chaos_DrawSnow(Gfx** dl)
     }
 }
 
-/* Static: a new snow of gray dots every frame, and a rolling band */
+/* Static: noise all over, a brighter band rolling down, and torn lines */
 static void Chaos_DrawStatic(Gfx** dl)
 {
     u32 r;
-    u8 v;
-    int x;
-    int y;
-    int band;
+    f32 band;
+    f32 y;
 
     Draw_Init2D(dl);
     gDPPipeSync((*dl)++);
-    gDPSetCombineMode((*dl)++, G_CC_PRIMITIVE, G_CC_PRIMITIVE);
-    for (int i = 0; i < 140; ++i)
+    gDPSetTextureFilter((*dl)++, G_TF_POINT);
+    gDPSetCombineLERP((*dl)++, TEXEL0, 0, PRIMITIVE, 0, 0, 0, 0, PRIMITIVE, TEXEL0, 0, PRIMITIVE, 0, 0, 0, 0, PRIMITIVE);
+    gDPLoadTextureBlock((*dl)++, sScr.noise, G_IM_FMT_I, G_IM_SIZ_8b, NOISE_SIZE, NOISE_SIZE, 0, G_TX_WRAP, G_TX_WRAP, 5, 5, G_TX_NOLOD, G_TX_NOLOD);
+    r = Rand_Next();
+    gDPSetPrimColor((*dl)++, 0, 0, 230, 235, 245, 72);
+    gSPTextureRectangle((*dl)++, 0, 0, SCREEN_W << 2, SCREEN_H << 2, G_TX_RENDERTILE, (r & 31) << 5, ((r >> 8) & 31) << 5, 1 << 9, 1 << 9);
+    band = (f32)((gChaosState.ticks * 3) % (SCREEN_H + 80)) - 40.f;
+    /* The noise is thicker in the band */
+    y = band < 0.f ? 0.f : band;
+    if (band + 34.f > y && y < SCREEN_H)
+    {
+        int y1 = (band + 34.f > SCREEN_H) ? SCREEN_H : (int)(band + 34.f);
+
+        gDPPipeSync((*dl)++);
+        gDPSetPrimColor((*dl)++, 0, 0, 255, 255, 255, 90);
+        gSPTextureRectangle((*dl)++, 0, (int)y << 2, SCREEN_W << 2, y1 << 2, G_TX_RENDERTILE, ((r >> 16) & 31) << 5, ((r >> 21) & 31) << 5, 1 << 8, 1 << 9);
+    }
+    Pack_Color(dl, 0xffffffff);
+    Art_Gradient(dl, 0, band - 6, SCREEN_W, band + 14, 0xffffff00, 0xffffff48);
+    Art_Gradient(dl, 0, band + 14, SCREEN_W, band + 40, 0xffffff48, 0xffffff00);
+    for (int i = 0; i < 3; ++i)
     {
         r = Rand_Next();
-        v = r & 0xff;
-        x = (r >> 8) % (SCREEN_W - 6);
-        y = (r >> 17) % (SCREEN_H - 3);
-        gDPSetPrimColor((*dl)++, 0, 0, v, v, v, 150);
-        gDPFillRectangle((*dl)++, x, y, x + 2 + ((r >> 28) & 3), y + 2);
+        y = r % SCREEN_H;
+        Art_Fill(dl, 0, y, SCREEN_W, y + 1 + ((r >> 12) & 1), (r & 0x10000) ? 0xffffff50 : 0x00000070);
     }
-    band = (gChaosState.ticks * 3) % (SCREEN_H + 40) - 20;
-    Chaos_Rect(dl, 0, (band < 0) ? 0 : band, SCREEN_W, (band + 14 > SCREEN_H) ? SCREEN_H : band + 14, 200, 200, 200, 50);
 }
 
 /* Binoculars: black around two round lenses side by side */
@@ -879,110 +899,236 @@ static void Chaos_DrawCredits(Gfx** dl, ChaosSlot* slot)
     }
 }
 
-/* Shattered Screen: cracks from a few spots, longer as time goes on, and
- * the glass turns milky until the game is barely seen */
+/*
+ * Shattered Screen: it is hit again and again. Each hit breaks the glass
+ * into shards, each catching the light its own way, between jagged cracks
+ * with a bright and a dark edge; toward the end it all turns milky.
+ */
 static u32 Chaos_CrackRand(u32* seed, u32 n)
 {
     *seed = *seed * 1103515245u + 12345u;
     return (*seed >> 16) % n;
 }
 
-static void Chaos_DrawCracks(Gfx** dl, ChaosSlot* slot)
+/* How far the cracks of a hit have come by now, 0 to 1 */
+static f32 Chaos_CrackReach(int age)
 {
-    u32 seed;
-    int progress;
-    int shown;
-    int steps;
-    int x;
-    int y;
-    int nx;
-    int ny;
-    s16 dir;
-    u8 milk;
+    f32 k;
 
-    progress = slot->total ? (int)slot->age * 1000 / slot->total : 1000;
+    if (age < 0)
+        return 0.f;
+    k = (f32)(age + 2) / (FPS / 4);
+    if (k >= 1.f)
+        return 1.f;
+    return 1.f - (1.f - k) * (1.f - k);
+}
+
+static void Chaos_DrawHit(PlayState* play, Gfx** dl, u32 seed, int age)
+{
+    static const s16 kReach[CRACK_RINGS] = { 3, 22, 54, 104, 190 };
+    f32 px[CRACK_LINES + 1][CRACK_RINGS];
+    f32 py[CRACK_LINES + 1][CRACK_RINGS];
+    Vtx* v;
+    Vtx* p;
+    Gfx* g;
+    f32 cx;
+    f32 cy;
+    f32 k;
+    f32 r;
+    f32 dx;
+    f32 dy;
+    f32 len;
+    f32 w;
+    s16 angle;
+    u32 light;
+
+    k = Chaos_CrackReach(age);
+    cx = 50 + Chaos_CrackRand(&seed, SCREEN_W - 100);
+    cy = 45 + Chaos_CrackRand(&seed, SCREEN_H - 90);
+    for (int i = 0; i < CRACK_LINES; ++i)
+    {
+        angle = (s16)(i * (0x10000 / CRACK_LINES) + Chaos_CrackRand(&seed, 0x1400));
+        for (int j = 0; j < CRACK_RINGS; ++j)
+        {
+            angle += (s16)(Chaos_CrackRand(&seed, 0x900) - 0x480);
+            r = kReach[j] * (0.75f + 0.5f * Chaos_CrackRand(&seed, 256) / 256.f) * k;
+            px[i][j] = (cx + Math_SinS(angle) * r) * MESH_SCREEN;
+            py[i][j] = (cy + Math_CosS(angle) * r) * MESH_SCREEN;
+        }
+    }
+    for (int j = 0; j < CRACK_RINGS; ++j)
+    {
+        px[CRACK_LINES][j] = px[0][j];
+        py[CRACK_LINES][j] = py[0][j];
+    }
+
+    g = *dl;
+    /* The shards: each a corner that shines and corners that don't */
+    for (int i = 0; i < CRACK_LINES; ++i)
+    {
+        v = (Vtx*)GRAPH_ALLOC(play->state.gfxCtx, sizeof(Vtx) * 4 * (CRACK_RINGS - 1));
+        p = v;
+        gSPVertex(g++, v, 4 * (CRACK_RINGS - 1), 0);
+        for (int j = 0; j < CRACK_RINGS - 1; ++j)
+        {
+            light = Chaos_CrackRand(&seed, 4) ? 0xe0f0ff : 0x102038;
+            w = 12.f + Chaos_CrackRand(&seed, 74) * (1.f - j * 0.15f);
+            Mesh_Vtx(p++, px[i][j], py[i][j], 0.f, light, w);
+            Mesh_Vtx(p++, px[i][j + 1], py[i][j + 1], 0.f, light, w * 0.25f);
+            Mesh_Vtx(p++, px[i + 1][j + 1], py[i + 1][j + 1], 0.f, light, w * 0.1f);
+            Mesh_Vtx(p++, px[i + 1][j], py[i + 1][j], 0.f, light, w * 0.6f);
+            gSP2Triangles(g++, j * 4, j * 4 + 1, j * 4 + 2, 0, j * 4, j * 4 + 2, j * 4 + 3, 0);
+        }
+    }
+    /* The cracks out from the spot, thinner as they go: dark, bright, gone */
+    for (int i = 0; i < CRACK_LINES; ++i)
+    {
+        v = (Vtx*)GRAPH_ALLOC(play->state.gfxCtx, sizeof(Vtx) * CRACK_RINGS * 3);
+        p = v;
+        for (int j = 0; j < CRACK_RINGS; ++j)
+        {
+            dx = px[i][j] - cx * MESH_SCREEN;
+            dy = py[i][j] - cy * MESH_SCREEN;
+            len = sqrtf(dx * dx + dy * dy) + 0.1f;
+            w = (1.7f - j * 0.3f) * MESH_SCREEN;
+            dx = -dy / len * w;
+            dy = (px[i][j] - cx * MESH_SCREEN) / len * w;
+            Mesh_Vtx(p++, px[i][j] - dx, py[i][j] - dy, 0.f, 0x081020, 170 - j * 25);
+            Mesh_Vtx(p++, px[i][j], py[i][j], 0.f, 0xf4faff, 255 - j * 30);
+            Mesh_Vtx(p++, px[i][j] + dx, py[i][j] + dy, 0.f, 0xa0c0e0, 0.f);
+        }
+        g = Mesh_Quads(g, v, CRACK_RINGS, 3);
+    }
+    /* And from crack to crack, not all of them */
+    for (int j = 1; j < CRACK_RINGS - 1; ++j)
+    {
+        v = (Vtx*)GRAPH_ALLOC(play->state.gfxCtx, sizeof(Vtx) * CRACK_LINES * 4);
+        p = v;
+        gSPVertex(g++, v, CRACK_LINES * 4, 0);
+        for (int i = 0; i < CRACK_LINES; ++i)
+        {
+            w = Chaos_CrackRand(&seed, 5) ? 220.f - j * 35.f : 0.f;
+            /* Outward from the spot, a pixel */
+            dx = px[i][j] - cx * MESH_SCREEN;
+            dy = py[i][j] - cy * MESH_SCREEN;
+            len = 1.2f * MESH_SCREEN / (sqrtf(dx * dx + dy * dy) + 0.1f);
+            Mesh_Vtx(p++, px[i][j], py[i][j], 0.f, 0xf4faff, w);
+            Mesh_Vtx(p++, px[i][j] + dx * len, py[i][j] + dy * len, 0.f, 0x304050, w * 0.5f);
+            dx = px[i + 1][j] - cx * MESH_SCREEN;
+            dy = py[i + 1][j] - cy * MESH_SCREEN;
+            len = 1.2f * MESH_SCREEN / (sqrtf(dx * dx + dy * dy) + 0.1f);
+            Mesh_Vtx(p++, px[i + 1][j] + dx * len, py[i + 1][j] + dy * len, 0.f, 0x304050, w * 0.5f);
+            Mesh_Vtx(p++, px[i + 1][j], py[i + 1][j], 0.f, 0xf4faff, w);
+            if (w > 0.f)
+            {
+                gSP2Triangles(g++, i * 4, i * 4 + 1, i * 4 + 2, 0, i * 4, i * 4 + 2, i * 4 + 3, 0);
+            }
+        }
+    }
+    *dl = g;
+}
+
+static void Chaos_DrawCracks(PlayState* play, Gfx** dl, ChaosSlot* slot)
+{
+    static const u8 kWhen[CRACK_SPOTS] = { 0, 22, 45 };    /* Percent of its time */
+    int progress;
+    int total;
+    int age;
+    u32 milk;
+
+    total = slot->total ? slot->total : 1;
+    progress = (int)slot->age * 1000 / total;
     if (progress > 1000)
         progress = 1000;
 
     /* The milky glass: from 40% of the time to nearly opaque at the end */
-    Draw_Init2D(dl);
     if (progress > 400)
     {
-        milk = (u8)((progress - 400) * 225 / 600);
-        Chaos_Rect(dl, 0, 0, SCREEN_W, SCREEN_H, 190, 195, 205, milk);
+        milk = (u32)((progress - 400) * 225 / 600);
+        Art_Gradient(dl, 0, 0, SCREEN_W, SCREEN_H, 0xd0d8e400 | milk, 0xa8b0c000 | milk);
     }
-
-    /* Each step: across, then down (a jagged line) */
-    steps = CRACK_SPOTS * CRACK_LINES * CRACK_STEPS;
-    for (int pass = 0; pass < 2; ++pass)
+    Mesh_Screen(play, dl);
+    for (int i = 0; i < CRACK_SPOTS; ++i)
     {
-        shown = steps * progress * 14 / 10000;
-        seed = sScr.crackSeed;
-        gDPPipeSync((*dl)++);
-        gDPSetCombineMode((*dl)++, G_CC_PRIMITIVE, G_CC_PRIMITIVE);
-        if (pass == 0)
-        {
-            gDPSetPrimColor((*dl)++, 0, 0, 10, 12, 18, 200);
-        }
-        else
-        {
-            gDPSetPrimColor((*dl)++, 0, 0, 235, 245, 255, 230);
-        }
-        for (int s = 0; s < CRACK_SPOTS; ++s)
-        {
-            int cx = 30 + Chaos_CrackRand(&seed, SCREEN_W - 60);
-            int cy = 30 + Chaos_CrackRand(&seed, SCREEN_H - 60);
-
-            for (int l = 0; l < CRACK_LINES; ++l)
-            {
-                x = cx;
-                y = cy;
-                dir = (s16)(l * (0x10000 / CRACK_LINES) + Chaos_CrackRand(&seed, 0x2000));
-                for (int k = 0; k < CRACK_STEPS; ++k)
-                {
-                    int len = 8 + Chaos_CrackRand(&seed, 10);
-                    dir += (s16)(Chaos_CrackRand(&seed, 0x2000) - 0x1000);
-                    nx = x + (int)(Math_SinS(dir) * len);
-                    ny = y + (int)(Math_CosS(dir) * len);
-                    if (shown-- > 0)
-                    {
-                        int x0 = (x < nx) ? x : nx;
-                        int x1 = (x < nx) ? nx : x;
-                        int y0 = (y < ny) ? y : ny;
-                        int y1 = (y < ny) ? ny : y;
-
-                        /* The shadow a pixel down and right of the light line */
-                        if (x0 >= 0 && x1 + 2 < SCREEN_W && y0 >= 0 && y1 + 2 < SCREEN_H)
-                        {
-                            gDPFillRectangle((*dl)++, x0 + 1 - pass, y + 1 - pass, x1 + 2 - pass, y + 2 - pass);
-                            gDPFillRectangle((*dl)++, nx + 1 - pass, y0 + 1 - pass, nx + 2 - pass, y1 + 2 - pass);
-                        }
-                    }
-                    x = nx;
-                    y = ny;
-                }
-            }
-        }
+        age = slot->age - kWhen[i] * total / 100;
+        if (age < 0)
+            break;
+        Chaos_DrawHit(play, dl, sScr.crackSeed + i * 0x51ed, age);
+        /* A thud and a flash of light where it hits */
+        if (i > 0 && age == 0 && gChaosState.ctrl)
+            PlaySound(SFX_GLASS);
     }
+    Mesh_ScreenEnd(dl);
 }
 
+/* Fake Teleport: beams of light rise around him as when he warps, all white, and he is still there */
 static void Chaos_DrawWarp(Gfx** dl, ChaosSlot* slot)
 {
     int t;
-    int a;
+    f32 x;
+    f32 h;
+    f32 w;
+    u32 a;
 
-    /* White in, held, then out: as if Link warped, and he is still there */
     t = slot->total ? (int)slot->age * 100 / slot->total : 100;
+    if (t < 40)
+    {
+        for (int i = 0; i < 14; ++i)
+        {
+            u32 r = (u32)i * 2654435761u;
+
+            x = 160.f + ((i & 1) ? 1.f : -1.f) * (4.f + (r >> 25)) * (1.f - i * 0.02f);
+            w = 3.f + ((r >> 12) & 7);
+            h = (t * 9.f - i * 9.f);
+            if (h <= 0.f)
+                continue;
+            if (h > SCREEN_H)
+                h = SCREEN_H;
+            Art_Gradient(dl, x - w, SCREEN_H - h, x + w, SCREEN_H, 0x80b0ff00, 0xc0e0ffb0);
+            Art_Gradient(dl, x - w * 0.3f, SCREEN_H - h, x + w * 0.3f, SCREEN_H, 0xffffff00, 0xffffffc0);
+            Art_Icon(dl, ART_SPARK, x, SCREEN_H - h, 5 + (r >> 30), 0xe0f0ffe0);
+        }
+    }
+    /* White in, held, then out */
     if (t < 30)
-        a = t * 255 / 30;
+        a = t * t * 255 / 900;
     else if (t < 55)
         a = 255;
     else
-        a = (100 - t) * 255 / 45;
-    if (a < 0)
-        a = 0;
-    Draw_Init2D(dl);
-    Chaos_Rect(dl, 0, 0, SCREEN_W, SCREEN_H, 255, 255, 255, (u8)a);
+        a = (t < 100) ? (100 - t) * 255 / 45 : 0;
+    Art_Gradient(dl, 0, 0, SCREEN_W, SCREEN_H, 0xf0f8ff00 | a, 0xffffff00 | a);
+}
+
+/* Blink: two eyelids meet, with a soft edge; shut: 0 to 1 */
+static void Chaos_DrawLids(PlayState* play, Gfx** dl, f32 shut)
+{
+    Vtx* v;
+    Vtx* p;
+    f32 x;
+    f32 bow;
+    f32 y;
+    f32 side;
+
+    Mesh_Screen(play, dl);
+    for (int lid = 0; lid < 2; ++lid)
+    {
+        v = (Vtx*)GRAPH_ALLOC(play->state.gfxCtx, sizeof(Vtx) * 10 * 3);
+        p = v;
+        for (int i = 0; i < 10; ++i)
+        {
+            x = -4.f + i * (SCREEN_W + 8.f) / 9.f;
+            bow = (x - 160.f) / 160.f;
+            bow = bow * bow * 60.f;
+            /* The upper lid does most of the way */
+            y = lid ? SCREEN_H + 70.f - bow * (1.f - shut) - shut * 130.f : -80.f + bow * (1.f - shut) + shut * 260.f;
+            side = lid ? 1.f : -1.f;
+            Mesh_Vtx(p++, x * MESH_SCREEN, (lid ? SCREEN_H + 90.f : -100.f) * MESH_SCREEN, 0.f, 0x000000, 255.f);
+            Mesh_Vtx(p++, x * MESH_SCREEN, (y + side * 12.f) * MESH_SCREEN, 0.f, 0x0c0404, 255.f);
+            Mesh_Vtx(p++, x * MESH_SCREEN, (y - side * 14.f) * MESH_SCREEN, 0.f, 0x180808, 0.f);
+        }
+        *dl = Mesh_Quads(*dl, v, 10, 3);
+    }
+    Mesh_ScreenEnd(dl);
 }
 
 
@@ -1112,7 +1258,6 @@ void BasicScreen_PostDraw(PlayState* play)
     Gfx* polyOpa;
     Gfx* dl;
     int t;
-    u8 a;
 
     for (int i = 0; i < sHeatCount; ++i)
         sHeat[i].actor->draw = sHeat[i].draw;
@@ -1134,6 +1279,9 @@ void BasicScreen_PostDraw(PlayState* play)
 
     OPEN_DISPS(play->state.gfxCtx);
     polyOpa = POLY_OPA_DISP;
+    /* The last to draw: not without room (Custom_Chaos/room.c) */
+    if ((u8*)__gfx->polyOpa.end - (u8*)polyOpa < SCREEN_ROOM)
+        return;
     dl = Gfx_Open(polyOpa);
     gSPDisplayList(OVERLAY_DISP++, dl);
     Pack_LibHudBegin(play, &dl);
@@ -1143,13 +1291,13 @@ void BasicScreen_PostDraw(PlayState* play)
     {
         /* Shut for half a second, every 3 seconds */
         t = slot->age % (3 * FPS);
-        a = (t < 2) ? 140 : (t < 10) ? 255 : (t < 12) ? 140 : 0;
-        Chaos_Rect(&dl, 0, 0, SCREEN_W, SCREEN_H, 0, 0, 0, a);
+        if (t < 13)
+            Chaos_DrawLids(play, &dl, (t < 3) ? (t + 1) / 4.f : (t < 10) ? 1.f : (13 - t) / 4.f);
     }
 
     slot = ChaosFx_Slot(CHAOS_SHATTERED_SCREEN);
     if (slot)
-        Chaos_DrawCracks(&dl, slot);
+        Chaos_DrawCracks(play, &dl, slot);
 
     slot = ChaosFx_Slot(CHAOS_FAKE_TELEPORT);
     if (slot)
@@ -1270,7 +1418,12 @@ void BasicScreen_Start(PlayState* play, int effect)
         break;
     case CHAOS_SHATTERED_SCREEN:
         sScr.crackSeed = Rand_Next();
-        PlaySound(0x28c2);  /* NA_SE_EV_GRAVE_EXPLOSION: the TV breaks */
+        PlaySound(SFX_GLASS);
+        break;
+    case CHAOS_TV_STATIC:
+        for (int i = 0; i < NOISE_SIZE * NOISE_SIZE; ++i)
+            sScr.noise[i] = (u8)(Rand_Next() >> 13);
+        osWritebackDCache(sScr.noise, sizeof(sScr.noise));
         break;
     case CHAOS_FAKE_TELEPORT:
         PlaySound(SFX_WARP);

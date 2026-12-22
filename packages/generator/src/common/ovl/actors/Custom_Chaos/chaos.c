@@ -1596,6 +1596,7 @@ static void Chaos_DrawUnder(PlayState* play)
     Gfx* polyOpa;
     Gfx* dl;
 
+    Room_Begin(play);
     OPEN_DISPS(play->state.gfxCtx);
     polyOpa = POLY_OPA_DISP;
     dl = Gfx_Open(polyOpa);
@@ -1615,6 +1616,7 @@ static void Chaos_DrawUnder(PlayState* play)
     Gfx_Close(polyOpa, dl);
     POLY_OPA_DISP = dl;
     CLOSE_DISPS();
+    Room_End(play);
 }
 
 /* Over everything the game drew, its HUD too: the packs' screens, then the
@@ -1624,6 +1626,7 @@ static void Chaos_DrawHud(PlayState* play)
     Gfx* polyOpa;
     Gfx* dl;
 
+    Room_Begin(play);
     OPEN_DISPS(play->state.gfxCtx);
     polyOpa = POLY_OPA_DISP;
     dl = Gfx_Open(polyOpa);
@@ -1634,7 +1637,7 @@ static void Chaos_DrawHud(PlayState* play)
         PackLib_HudBegin(play, &dl);
         for (int i = 0; i < CHAOS_PACKS; ++i)
         {
-            if (sPacks[i].api)
+            if (sPacks[i].api && Room_Has(play, dl, ROOM_HUD))
                 sPacks[i].api->drawHud(play, &dl);
         }
         PackLib_HudEnd(&dl);
@@ -1642,7 +1645,8 @@ static void Chaos_DrawHud(PlayState* play)
     PackLib_HudSetup(play, &dl);
     if (!Pack_Running(CHAOS_HIDDEN_CHAOS) && !PackLib_FullScreen())
         Chaos_DrawList(play, &dl);
-    if (Chaos_TestMode())
+    Room_Keep(0);
+    if (Chaos_TestMode() && (!sTest.open || Room_Has(play, dl, ROOM_PICKER)))
         Chaos_TestDraw(&dl);
     PackLib_HudEnd(&dl);
 
@@ -1651,6 +1655,7 @@ static void Chaos_DrawHud(PlayState* play)
     Gfx_Close(polyOpa, dl);
     POLY_OPA_DISP = dl;
     CLOSE_DISPS();
+    Room_End(play);
 }
 
 static void Chaos_ModDraw(PlayState* play, int hud)
@@ -1658,6 +1663,9 @@ static void Chaos_ModDraw(PlayState* play, int hud)
     ChaosSlot* slot;
 
     gChaosInfo.hudHidden = 0;
+    Room_NewFrame(play);
+    if (Chaos_TestMode() && sTest.open)
+        Room_Keep(ROOM_PICKER);
     if (play->pauseCtx.state)
         return;
 
@@ -1705,6 +1713,7 @@ static void Chaos_ModPostDraw(PlayState* play)
      * last pack first, as they changed things in order (one may have kept
      * what another had put in its place). The Basic pack, last, draws its
      * screen effects over the others' */
+    Room_Begin(play);
     for (int i = CHAOS_PACKS - 1; i >= 0; --i)
     {
         if (sPacks[i].api)
@@ -1713,6 +1722,8 @@ static void Chaos_ModPostDraw(PlayState* play)
     /* The white flash, over everything */
     if (!play->pauseCtx.state)
         ChaosBase_PostDraw(play);
+    Room_End(play);
+    Room_EndFrame();
 }
 
 static const ChaosApi kChaosApi = {

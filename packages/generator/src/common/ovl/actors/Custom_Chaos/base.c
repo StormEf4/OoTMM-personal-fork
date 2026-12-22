@@ -301,14 +301,17 @@ static void Base_LinkDraw(Actor* actor, PlayState* play)
     CLOSE_DISPS();
 
     /* What the packs put in the world (chaos_3d.h), with the scene's camera */
+    Room_Begin(play);
     for (int i = 0; i < CHAOS_PACKS; ++i)
     {
         pack = ChaosFx_Pack(i);
-        if (pack && pack->drawWorld && pack->wantsLink())
+        if (pack && pack->drawWorld && pack->wantsLink() && Room_Has(play, NULL, ROOM_WORLD))
             pack->drawWorld(play);
     }
     /* The sparks, smoke, confetti... (packlib.c) */
-    PackLib_DrawWorld(play);
+    if (Room_Has(play, NULL, ROOM_WORLD))
+        PackLib_DrawWorld(play);
+    Room_End(play);
 }
 
 /* While a drawing effect runs, Link is drawn through Base_LinkDraw */

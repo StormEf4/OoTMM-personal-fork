@@ -103,5 +103,6 @@ void BasicCrowd_NewScene(void);
 void BasicCrowd_PreDraw(PlayState* play);
 void BasicCrowd_PostDraw(PlayState* play);
 void BasicCrowd_DrawHud(PlayState* play, Gfx** dl);
+void BasicCrowd_DrawWorld(PlayState* play);
 
 #endif
