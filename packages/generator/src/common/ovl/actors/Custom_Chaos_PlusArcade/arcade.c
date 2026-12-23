@@ -1,5 +1,5 @@
 /*
- * Fork: Chaos Mode's effect pack "Plus" (see plus_local.h): what comes from
+ * Fork: Chaos Mode's "Plus" packs (see plus_local.h): what comes from
  * other games. Minecraft's creepers and hunger (sky.c), cartoon crates, the
  * Wallmasters' shadow, Dark Souls' death screen, stamina and dodge rolls,
  * Mario's fall damage, jumps, stomps, stars and lightning, and Thick Skin
@@ -143,8 +143,19 @@ static void Arcade_Crate(PlayState* play, Player* link, Input* input)
  */
 static void Arcade_Shadow(PlayState* play, Player* link, Input* input)
 {
+    f32 k;
+    f32 closed;
+
     if (sArc.grabbed)
         return;
+    if (sArc.shadow > 10)
+    {
+        /* Under him, wider and darker, then closing on him */
+        k = (f32)sArc.shadow / SHADOW_GRAB;
+        closed = (k > 0.55f) ? (k - 0.55f) * (1.f / 0.45f) : 0.f;
+        Pack_Sign(NULL, SIGN_HAND, 26.f + 40.f * k - 12.f * closed, (s16)(link->actor.shape.rot.y + Math_SinS(gChaosState.ticks * 0x300) * 0x300),
+            (u32)(closed * 255.f), 0x06000c00 | (u32)(70.f + 170.f * k));
+    }
     if (Pack_Standing(link) && Plus_StickAmount(input) < 12.f)
     {
         sArc.shadow++;
@@ -233,6 +244,8 @@ static void Arcade_Damage(PlayState* play, Player* link)
     if (Pack_Running(CHAOS_THICK_SKIN))
     {
         Pack_SetHealth(health + hurt / 2);
+        Pack_Note(play, "-50%", 0xffd090ff);
+        PlaySound(SFX_THUD);
         return;
     }
     if (!Pack_Running(CHAOS_DODGE_MASTER))
@@ -398,11 +411,20 @@ static void Arcade_Bolt(PlayState* play)
     }
 }
 
+/* What shows the effects that only change how he plays (Custom_Chaos/signs.c) */
+static const SignRow kSigns[] = {
+    { CHAOS_THICK_SKIN, SIGN_GLOW, 48, { 0 }, 0x201408ff, 0xd8a868a0 },
+    { CHAOS_THICK_SKIN, SIGN_STONES, 34, { 0 }, 0x6c5038ff, 0xa88458ff },
+    { CHAOS_DODGE_MASTER, SIGN_STREAKS, 1, { 0 }, 0x20c060ff, 0xb0ffc8b0 },
+    { CHAOS_GLASS_ANKLES, SIGN_AIR + ART_SPARK, 7, { 0, 2, 0 }, 0, 0xc8f0ffe0 },
+};
+
 static void Arcade_Update(PlayState* play, Player* link)
 {
     Input* input;
     u8* wait;
 
+    Pack_SignTable(play, kSigns, ARRAY_COUNT(kSigns));
     if (!gChaosState.ctrl)
         return;
     input = &play->state.input[0];
@@ -488,10 +510,30 @@ static void Arcade_PostDraw(PlayState* play)
 
 static void Arcade_DrawCrate(Gfx** dl, int x, int y, int half)
 {
-    Pack_Box(dl, x - half, y - half, x + half, y + half, 0xa8743cff, 0x4a2a10ff);
-    Pack_Rect(dl, x - half + 2, y - 1, x + half - 2, y + 1, 0x5a3a1aff);
-    Pack_Rect(dl, x - 1, y - half + 2, x + 1, y + half - 2, 0x5a3a1aff);
-    Pack_Rect(dl, x - half + 2, y - half + 2, x + half - 2, y - half + 4, 0xc8944cff);
+    /* In fiftieths of its half size: planks, the frame around them, nails */
+    static const ArtPiece kPlanks[] = {
+        { ART_PANEL, -50, -50, 50, 50, { 0xc08848ff, 0x7c4c20ff, 0x3c200cff } },
+        { ART_RAMP, -38, -38, 38, -13, { 0x9c6834ff, 0x845424ff } },
+        { ART_RAMP, -38, -13, 38, 12, { 0xa87038ff, 0x885828ff } },
+        { ART_RAMP, -38, 12, 38, 38, { 0x986430ff, 0x7c4c20ff } },
+        { ART_FILL, -38, -14, 38, -12, { 0x3c200cff } },
+        { ART_FILL, -38, 11, 38, 13, { 0x3c200cff } },
+        { ART_FILL, -38, -40, 38, -36, { 0x3c200c90 } },
+        { ART_FILL, -40, -38, -36, 38, { 0x3c200c90 } },
+    };
+    static const ArtPiece kNails[] = {
+        { ART_FILL, -48, -48, 48, -45, { 0xf0c07880 } },
+        { ART_OVAL | ART_MIRROR, 43, -43, 3, 3, { 0x282020ff } },
+        { ART_OVAL | ART_MIRROR, 43, 43, 3, 3, { 0x282020ff } },
+    };
+    f32 k;
+
+    k = half / 50.f;
+    Art_Pieces(dl, kPlanks, ARRAY_COUNT(kPlanks), x, y, k);
+    /* The brace across */
+    Art_Line(dl, x - 32 * k, y + 32 * k, x + 32 * k, y - 32 * k, 15.f * k, 0x4c2c10ff);
+    Art_Line(dl, x - 32 * k, y + 32 * k, x + 32 * k, y - 32 * k, 11.f * k, 0xb87c40ff);
+    Art_Pieces(dl, kNails, ARRAY_COUNT(kNails), x, y, k);
 }
 
 static void Arcade_DrawHud(PlayState* play, Gfx** dl)
@@ -501,6 +543,8 @@ static void Arcade_DrawHud(PlayState* play, Gfx** dl)
     f32 x;
     f32 y;
     f32 w;
+    f32 k;
+    u32 color;
     int half;
     int top;
     int a;
@@ -529,37 +573,26 @@ static void Arcade_DrawHud(PlayState* play, Gfx** dl)
         }
     }
 
-    /* Shadow Hand: the shadow under him, darker and wider */
-    if (Pack_Running(CHAOS_SHADOW_HAND) && sArc.shadow > 10)
-    {
-        pos = link->actor.world.pos;
-        if (Pack_Project(play, &pos, &x, &y, &w))
-        {
-            half = Plus_Pixels(10.f + 40.f * sArc.shadow / SHADOW_GRAB, w);
-            if (half > 120)
-                half = 120;
-            a = 0x40 + 0x90 * sArc.shadow / SHADOW_GRAB;
-            Plus_Ellipse(dl, (int)x, (int)y, half, half / 3 + 1, 0x10001000 | (u32)a);
-            if (sArc.shadow > SHADOW_GRAB / 2)
-            {
-                /* Fingers */
-                for (int i = -2; i <= 2; ++i)
-                    Pack_Rect(dl, (int)x + i * half / 3 - 1, (int)y - half / 3 - half / 4, (int)x + i * half / 3 + 2, (int)y, 0x100010c0);
-            }
-        }
-    }
-
     /* Lightning Bolt: three jagged bolts from the top */
     if (sArc.boltLeft)
     {
-        for (int i = 0; i < 3; ++i)
+        /* A violet haze, then each bolt's white heart; they branch halfway */
+        Art_Fill(dl, 0, 0, SCREEN_W, SCREEN_H, (gChaosState.ticks & 1) ? 0xd0d0ff38 : 0x8080ff18);
+        for (int pass = 0; pass < 2; ++pass)
         {
-            x = sArc.boltX[i];
-            for (int s = 0; s < 10; ++s)
+            for (int i = 0; i < 3; ++i)
             {
-                t = s * 20;
-                x += ((s + i) & 1) ? 10.f : -8.f;
-                Pack_Rect(dl, (int)x - 2, t, (int)x + 2, t + 21, 0xffffa0ff);
+                x = sArc.boltX[i];
+                for (int s = 0; s < 10; ++s)
+                {
+                    t = s * 20;
+                    w = x + (((s + i) & 1) ? 10.f : -8.f);
+                    Art_Line(dl, x, t, w, t + 20, pass ? 2.f : 6.f, pass ? 0xffffffff : 0x9080ffff);
+                    if (s == 4 + i)
+                        Art_Line(dl, x, t, x + ((i & 1) ? -26.f : 26.f), t + 34, pass ? 1.f : 4.f, pass ? 0xffffffff : 0x9080ffff);
+                    x = w;
+                }
+                Art_Glow(dl, x, 200, 34, 0xd0d0ff90);
             }
         }
     }
@@ -567,11 +600,22 @@ static void Arcade_DrawHud(PlayState* play, Gfx** dl)
     /* Stamina Bar */
     if (Pack_Running(CHAOS_STAMINA_BAR))
     {
-        Pack_Box(dl, 26, 58, 130, 66, 0x00000080, 0x000000ff);
         if (sArc.restLeft)
-            Pack_Rect(dl, 27, 59, 129, 65, (gChaosState.ticks & 4) ? 0xe03020ff : 0x801010ff);
+        {
+            k = 1.f;
+            color = (gChaosState.ticks & 4) ? 0xf04030ff : 0x801010ff;
+        }
         else
-            Pack_Rect(dl, 27, 59, 27 + 102 * sArc.stamina / STAMINA_MAX, 65, 0x40c040ff);
+        {
+            k = (f32)sArc.stamina / STAMINA_MAX;
+            color = (k > 0.3f) ? 0x50d050ff : 0xf0b030ff;
+        }
+        Art_Panel(dl, 112, 57, 208, 73, 0x283040d0, 0x101420d0, 0x90a0b8c0);
+        /* A little lightning bolt */
+        Art_Line(dl, 123, 59, 118, 65, 2.2f, color);
+        Art_Line(dl, 118, 65, 124, 65, 2.2f, color);
+        Art_Line(dl, 124, 65, 119, 71, 2.2f, color);
+        Art_Bar(dl, 130, 60, 204, 70, k, color);
     }
 
     /* YOU DIED */
@@ -581,13 +625,17 @@ static void Arcade_DrawHud(PlayState* play, Gfx** dl)
         a = (t < 20) ? t * 12 : (sArc.diedLeft < 15) ? sArc.diedLeft * 16 : 240;
         if (a > 240)
             a = 240;
-        Pack_Rect(dl, 0, 92, SCREEN_W, 148, (u32)(a * 3 / 4));
-        Plus_BigCentered(dl, 102, "YOU DIED", 0xb01010ff & (0xffffff00 | (u32)a), 3);
+        /* A dark band fading out above and below, the words growing slowly */
+        Art_Gradient(dl, 0, 76, SCREEN_W, 96, 0x00000000, (u32)(a * 7 / 8));
+        Art_Fill(dl, 0, 96, SCREEN_W, 144, (u32)(a * 7 / 8));
+        Art_Gradient(dl, 0, 144, SCREEN_W, 164, (u32)(a * 7 / 8), 0x00000000);
+        w = 40.f + t * 0.08f;
+        Art_Text(dl, 160 - Art_TextWidth("YOU DIED", w) * 0.5f, 120 - w * 0.5f, "YOU DIED", 0x98100c00 | (u32)a, w, ART_SHADOW);
     }
 
     /* Dodge Master: the window still open */
     if (Pack_Running(CHAOS_DODGE_MASTER) && sArc.wasRolling)
-        Plus_TextCentered(dl, 200, "i-frames", 0x80ff80c0);
+        Art_Center(dl, 196, "i-frames", 0x90ff90e0, 16.f, ART_TITLE);
 
 }
 

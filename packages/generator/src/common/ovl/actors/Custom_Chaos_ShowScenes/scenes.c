@@ -1,5 +1,5 @@
 /*
- * Fork: Chaos Mode's effect pack "Show" (see show_local.h): the fake
+ * Fork: Chaos Mode's "Show" packs (see show_local.h): the fake
  * cutscenes. Flashback, Plot Twist, Live Studio Audience, Previously On,
  * Dramatic Death, Dream Sequence, Villain Monologue, Cliffhanger, Behind the
  * Scenes, Opening Credits and Cool Guys Walk Away.
@@ -183,8 +183,20 @@ static void Scenes_SlowMotion(PlayState* play, u16 tick)
 
 static void Scenes_Letterbox(Gfx** dl, int h)
 {
-    Pack_Rect(dl, 0, 0, SCREEN_W, h, 0x000000ff);
-    Pack_Rect(dl, 0, SCREEN_H - h, SCREEN_W, SCREEN_H, 0x000000ff);
+    Art_Fill(dl, 0, 0, SCREEN_W, h, 0x000000ff);
+    Art_Fill(dl, 0, SCREEN_H - h, SCREEN_W, SCREEN_H, 0x000000ff);
+    Art_Gradient(dl, 0, h, SCREEN_W, h + 8, 0x00000060, 0x00000000);
+    Art_Gradient(dl, 0, SCREEN_H - h - 8, SCREEN_W, SCREEN_H - h, 0x00000000, 0x00000060);
+}
+
+/* Who is talking: a name plate on the text box's top edge */
+static void Scenes_NamePlate(Gfx** dl, const char* name, u32 color)
+{
+    f32 w;
+
+    w = Art_TextWidth(name, 13.f);
+    Art_Panel(dl, 40, 145, 58 + w, 163, Art_Shade(color, 0.1f), Art_Shade(color, -0.5f), 0xffffffc0);
+    Art_Text(dl, 49, 146, name, 0xffffffff, 13.f, ART_OUTLINE);
 }
 
 static void Scenes_Place(Player* link, const Vec3f* pos, s16 yaw)
@@ -232,15 +244,26 @@ static void Scenes_FlashbackPreDraw(PlayState* play)
 
 static void Scenes_DrawFlashback(PlayState* play, Gfx** dl)
 {
+    f32 k;
     u32 a;
+    f32 x;
 
-    a = (sScenes.flashTicks < 10) ? sScenes.flashTicks * 25 : 250;
-    for (int i = 0; i < 4; ++i)
+    /* A memory: warm light, its edges glowing white, motes drifting up */
+    k = (sScenes.flashTicks < 10) ? sScenes.flashTicks / 10.f : 1.f;
+    a = (u32)(k * 255);
+    Art_Fill(dl, 0, 0, SCREEN_W, SCREEN_H, 0xffc87000 | (a / 7));
+    Art_Vignette(dl, 0.75f, 0xfff4d800 | a);
+    for (int i = 0; i < 14; ++i)
     {
-        Pack_Rect(dl, 0, i * 6, SCREEN_W, i * 6 + 6, 0xffffff00 | (a * (4 - i) / 12));
-        Pack_Rect(dl, 0, SCREEN_H - i * 6 - 6, SCREEN_W, SCREEN_H - i * 6, 0xffffff00 | (a * (4 - i) / 12));
+        x = (i * 83) % SCREEN_W + Math_SinS(sScenes.flashTicks * 0x180 + i * 0x1100) * 10.f;
+        Art_Glow(dl, x, SCREEN_H + 8 - (sScenes.flashTicks * (1 + i % 3) + i * 47) % (SCREEN_H + 16), 3 + i % 4, 0xffffe000 | (a * 3 / 4));
     }
-    Show_BigCentered(dl, 190, "Earlier that day...", 0xfff0d000 | a, 2);
+    x = (SCREEN_W - Art_TextWidth("Earlier that day...", 26.f)) * 0.5f;
+    Art_Text(dl, x, 178, "Earlier that day...", 0xfff4c800 | a, 26.f, ART_TITLE);
+    /* A line under it, drawn from the middle */
+    k = (sScenes.flashTicks < 20) ? sScenes.flashTicks * 5.f : 100.f;
+    Art_Fill(dl, SCREEN_W / 2 - k, 208, SCREEN_W / 2 + k, 209, 0xffffff00 | a);
+    Art_Icon(dl, ART_SPARK, SCREEN_W / 2, 208.5f, 7, 0xffffff00 | a);
 }
 
 /*
@@ -269,11 +292,24 @@ static void Scenes_Twist(PlayState* play, Player* link)
 static void Scenes_DrawTwist(PlayState* play, Gfx** dl)
 {
     int t;
+    f32 k;
 
     t = TWIST_TIME - sScenes.twistLeft;
-    Pack_Box(dl, 34, 140, 130, 156, 0x800000e0, 0xffffffff);
-    Pack_Text(dl, 42, 142, "PLOT TWIST", 0xffff60ff);
+    /* The shock: the edges go dark red, lines rush in toward the middle */
+    k = (t < 8) ? t / 8.f : 1.f;
+    Art_Vignette(dl, 0.5f, 0x30000000 | (int)(k * 0xe0));
+    if (t < 14)
+    {
+        for (int i = 0; i < 20; ++i)
+        {
+            s16 a = i * 0xccd + (t & 2) * 0x200;
+            f32 in = 90.f + (i * 31 % 40);
+
+            Art_Line(dl, 160 + Math_SinS(a) * in * 1.3f, 100 + Math_CosS(a) * in, 160 + Math_SinS(a) * 215.f, 100 + Math_CosS(a) * 165.f, 2.f, 0xffffff00 | (200 - t * 12));
+        }
+    }
     Show_TextBox(dl, kTwists[sScenes.twist], t);
+    Scenes_NamePlate(dl, "PLOT TWIST", 0xc02020ff);
 }
 
 /*
@@ -324,27 +360,48 @@ static void Scenes_Audience(PlayState* play, Player* link)
 static void Scenes_DrawAudience(PlayState* play, Gfx** dl)
 {
     const char* word;
-    u32 lit;
-    int bob;
-    int x;
+    f32 bob;
+    f32 x;
+    int on;
+    u32 hair;
 
-    /* The sign: lit while it says something */
-    word = (sScenes.sign == SIGN_CLAP) ? "APPLAUSE" : "LAUGHTER";
-    if (sScenes.signLeft)
-        lit = ((sScenes.signLeft >> 2) & 1) ? 0xff2020ff : 0xff6040ff;
-    else
-        lit = 0x401010ff;
-    Pack_Box(dl, 112, 30, 208, 52, 0x100000e0, lit);
-    Pack_TextCentered(dl, SCREEN_W / 2, 36, sScenes.signLeft ? word : "ON AIR", sScenes.signLeft ? 0xffffffff : 0x806060ff);
-    /* The audience: heads along the bottom, bobbing when they laugh or clap */
-    for (int i = 0; i < 12; ++i)
+    /* The sign: its bulbs chase each other while it says something */
+    on = sScenes.signLeft != 0;
+    word = on ? ((sScenes.sign == SIGN_CLAP) ? "APPLAUSE" : "LAUGHTER") : "ON AIR";
+    if (on)
+        Art_Glow(dl, 212, 82, 88, 0xff503090);
+    Art_Fill(dl, 174, 62, 176, 70, 0x30303cff);
+    Art_Fill(dl, 248, 62, 250, 70, 0x30303cff);
+    Art_Panel(dl, 156, 68, 268, 97, 0x505864ff, 0x20242cff, 0x0c0c10ff);
+    Art_Panel(dl, 162, 73, 262, 92, on ? 0xff6848ff : 0x481818ff, on ? 0xd01818ff : 0x280808ff, 0x080000ff);
+    Art_Text(dl, 212 - Art_TextWidth(word, 18.f) * 0.5f, 72, word, on ? 0xffffffff : 0x906060ff, 18.f, on ? ART_OUTLINE : 0);
+    for (int i = 0; i < 26; ++i)
     {
-        x = 14 + i * 27;
-        bob = 0;
-        if (sScenes.signLeft)
-            bob = ((sScenes.crowdTicks + i * 3) >> 2) & 1 ? 3 : 0;
-        Show_Ellipse(dl, x, SCREEN_H - 6 - bob, 11, 10, 0x101018e0);
-        Pack_Rect(dl, x - 15, SCREEN_H - 4, x + 15, SCREEN_H, 0x101018e0);
+        int lit = on && ((i + (sScenes.crowdTicks >> 2)) & 1);
+
+        x = 160 + (i % 13) * 8.7f;
+        Art_Circle(dl, x, (i < 13) ? 70.5f : 94.5f, 1.6f, lit ? 0xffffa0ff : 0x806830ff);
+    }
+    /* The audience from behind: two rows, lit from the stage, bobbing when they laugh or clap */
+    for (int row = 0; row < 2; ++row)
+    {
+        for (int i = 0; i < 12 + row; ++i)
+        {
+            x = 14 + i * 27 - row * 14;
+            bob = on ? ((((sScenes.crowdTicks + i * 3 + row * 5) >> 2) & 1) ? 3.f : 0.f) : 0.f;
+            bob += row * 13.f - 13.f;
+            hair = Art_Shade((i * 5 + row * 3) % 4 == 0 ? 0x402818ff : 0x181420ff, 0);
+            if (on && sScenes.sign == SIGN_CLAP)
+            {
+                f32 gap = (((sScenes.crowdTicks + i) >> 1) & 1) ? 5.f : 1.5f;
+
+                Art_Oval(dl, x - gap, SCREEN_H - 33 + bob, 3, 5, 0xc89870ff);
+                Art_Oval(dl, x + gap, SCREEN_H - 33 + bob, 3, 5, 0xe0b088ff);
+            }
+            Art_Oval(dl, x, SCREEN_H + 5 + bob, 17, 13, Art_Shade(hair, -0.3f));
+            Art_Circle(dl, x, SCREEN_H - 14 + bob, 10.5f, 0xffd89850);
+            Art_Circle(dl, x, SCREEN_H - 13 + bob, 10, hair);
+        }
     }
 }
 
@@ -411,21 +468,13 @@ static void Scenes_Prev(PlayState* play, Player* link)
     sScenes.prevLeft--;
 }
 
-/* A camera at `off` from where it looks, brought closer if a wall is in the way */
+/* A camera at `off` from where it looks, where there is room for it */
 static void Scenes_PrevEye(PlayState* play, Vec3f* eye, const Vec3f* at, f32 x, f32 y, f32 z)
 {
-    static const f32 kTry[] = { 1.f, 0.6f, 0.35f, 0.2f };
-    Vec3f e;
-
-    for (int i = 0; i < (int)ARRAY_COUNT(kTry); ++i)
-    {
-        e.x = at->x + x * kTry[i];
-        e.y = at->y + y * kTry[i];
-        e.z = at->z + z * kTry[i];
-        if (!Show_Blocked(play, at, &e))
-            break;
-    }
-    *eye = e;
+    eye->x = at->x + x;
+    eye->y = at->y + y;
+    eye->z = at->z + z;
+    Pack_Camera(play, at, eye, 1);
 }
 
 static void Scenes_PrevPreDraw(PlayState* play)
@@ -483,8 +532,11 @@ static void Scenes_PrevPreDraw(PlayState* play)
 
 static void Scenes_DrawPrev(PlayState* play, Gfx** dl)
 {
+    const char* text;
     int cut;
     int t;
+    f32 size;
+    f32 x;
     u32 a;
 
     cut = (PREV_CUTS * CUT_TIME - sScenes.prevLeft) / CUT_TIME;
@@ -492,14 +544,25 @@ static void Scenes_DrawPrev(PlayState* play, Gfx** dl)
     if (cut >= PREV_CUTS)
         return;
     Scenes_Letterbox(dl, 30);
-    /* Each cut comes out of black */
+    Art_Fill(dl, 0, 30, SCREEN_W, SCREEN_H - 30, 0x3048801c);
+    Art_Vignette(dl, 0.4f, 0x000010a0);
+    /* Each cut comes out of a white flash */
     if (t < 5)
-        Pack_Rect(dl, 0, 30, SCREEN_W, SCREEN_H - 30, 0x00000000 | (255 - t * 50));
+        Art_Fill(dl, 0, 30, SCREEN_W, SCREEN_H - 30, 0xffffff00 | (255 - t * 50));
     a = (t < 6) ? t * 40 + 15 : 255;
+    text = sScenes.prevText[cut];
+    size = cut ? 15.f : 19.f;
+    x = Art_TextWidth(text, size);
+    if (x > 300.f)
+    {
+        size *= 300.f / x;
+        x = 300.f;
+    }
+    x = (SCREEN_W - x) * 0.5f;
     if (cut == 0)
-        Show_TextCentered(dl, 9, sScenes.prevText[0], 0xffffff00 | a);
+        Art_Text(dl, x, 104, text, 0xffffff00 | a, size, ART_TITLE);
     else
-        Show_TextCentered(dl, SCREEN_H - 21, sScenes.prevText[cut], 0xffffff00 | a);
+        Art_Text(dl, x, SCREEN_H - 24, text, 0xffe8b000 | a, size, ART_SHADOW);
 }
 
 /*
@@ -540,7 +603,7 @@ static void Scenes_DrawDeath(PlayState* play, Gfx** dl)
     pos = sScenes.deathPos;
     pos.y += 30.f;
     if (t > 4 && Pack_Project(play, &pos, &x, &y, &w))
-        Show_Bubble(dl, (int)x, (int)y, kLastWords[sScenes.deathLine], 0xffffffe8, 0x000000ff);
+        Art_Bubble(dl, x, y, kLastWords[sScenes.deathLine], 0xffffffe8, 0x000000ff);
 }
 
 /*
@@ -612,12 +675,25 @@ static void Scenes_DreamPreDraw(PlayState* play)
 
 static void Scenes_DrawDream(PlayState* play, Gfx** dl)
 {
-    for (int i = 0; i < 4; ++i)
+    f32 x;
+    f32 y;
+
+    /* The edges lost in pink clouds, slowly rolling; sparkles come and go */
+    Art_Vignette(dl, 0.7f, 0xffe0f8e0);
+    for (int i = 0; i < 26; ++i)
     {
-        Pack_Rect(dl, 0, i * 8, SCREEN_W, i * 8 + 8, 0xffe0f000 | (0x50 - i * 0x14));
-        Pack_Rect(dl, 0, SCREEN_H - i * 8 - 8, SCREEN_W, SCREEN_H - i * 8, 0xffe0f000 | (0x50 - i * 0x14));
-        Pack_Rect(dl, i * 8, 32, i * 8 + 8, SCREEN_H - 32, 0xffe0f000 | (0x50 - i * 0x14));
-        Pack_Rect(dl, SCREEN_W - i * 8 - 8, 32, SCREEN_W - i * 8, SCREEN_H - 32, 0xffe0f000 | (0x50 - i * 0x14));
+        s16 a = i * 0x9d8 + sScenes.dreamTicks * 0x18;
+
+        x = 160 + Math_SinS(a) * (172.f + (i & 1) * 12);
+        y = 120 + Math_CosS(a) * (124.f + (i & 1) * 10);
+        Art_Glow(dl, x, y, 36 + Math_SinS(sScenes.dreamTicks * 0x200 + i * 0x1300) * 5.f, (i & 1) ? 0xffffffc0 : 0xffc8ecc0);
+    }
+    for (int i = 0; i < 10; ++i)
+    {
+        int t = (sScenes.dreamTicks + i * 11) % 44;
+        int n = (sScenes.dreamTicks + i * 11) / 44 + i * 7;
+
+        Art_Icon(dl, ART_SPARK, 20 + (n * 89) % 280, 20 + (n * 53) % 200, 8.f * Math_SinS(t * 0x2e8), 0xffffffff);
     }
 }
 
@@ -703,13 +779,13 @@ static void Scenes_DrawMonologue(PlayState* play, Gfx** dl)
 
     if (!sScenes.monoActor)
         return;
+    Art_Vignette(dl, 0.45f, 0x200030d0);
     pos = sScenes.monoActor->focus.pos;
     pos.y += 25.f;
     if (Pack_Project(play, &pos, &x, &y, &w))
-        Show_Bubble(dl, (int)x, (int)y, "Mwahaha!", 0x300030e8, 0xff80ffff);
-    Pack_Box(dl, 34, 140, 140, 156, 0x300030e0, 0xffffffff);
-    Pack_Text(dl, 42, 142, "THE VILLAIN", 0xff80ffff);
+        Art_Bubble(dl, x, y, "Mwahaha!", 0x401048f0, 0xffb0ffff);
     Show_TextBox(dl, kSpeeches[sScenes.monoSpeech], sScenes.monoChars);
+    Scenes_NamePlate(dl, "THE VILLAIN", 0x902090ff);
 }
 
 /*
@@ -776,16 +852,26 @@ static void Scenes_Cliff(PlayState* play, Player* link)
 
 static void Scenes_DrawCliff(PlayState* play, Gfx** dl)
 {
+    f32 k;
     int t;
 
     t = CLIFF_TIME - sScenes.cliffLeft;
-    Pack_Rect(dl, 0, 0, SCREEN_W, SCREEN_H, 0x000000ff);
+    Art_Fill(dl, 0, 0, SCREEN_W, SCREEN_H, 0x000000ff);
+    /* A burst of light behind the question */
+    k = (t < 20) ? t / 20.f : 1.f;
+    Art_Gradient(dl, 0, 60, SCREEN_W, 105, 0x10204000, 0x20409000 | (int)(k * 0xa0));
+    Art_Gradient(dl, 0, 105, SCREEN_W, 150, 0x20409000 | (int)(k * 0xa0), 0x10204000);
+    for (int i = 0; i < 14; ++i)
+        Art_Glow(dl, 160 + (i - 6.5f) * 26.f * k, 105 + Math_SinS(t * 0x300 + i * 0x2000) * 22.f, 14 + i % 4 * 5, 0x60a0ff50);
     if (t > 10)
-        Show_BigCentered(dl, 90, "Will Link survive?", 0xffffffff, 2);
+    {
+        k = (t < 18) ? 1.f + (18 - t) * 0.12f : 1.f;
+        Art_Text(dl, (SCREEN_W - Art_TextWidth("Will Link survive?", 30.f * k)) * 0.5f, 104 - 15.f * k, "Will Link survive?", 0xffffffff, 30.f * k, ART_TITLE);
+    }
     if (t > 40)
-        Show_TextCentered(dl, 130, "Find out next time!", 0xc0c0c0ff);
+        Art_Text(dl, (SCREEN_W - Art_TextWidth("Find out next time!", 17.f)) * 0.5f, 134, "Find out next time!", 0xa8c8ffff, 17.f, ART_SHADOW);
     if (t > 60)
-        Show_TextCentered(dl, 200, "TO BE CONTINUED...", 0xffd040ff);
+        Art_Text(dl, 306 - Art_TextWidth("TO BE CONTINUED...", 16.f), 208, "TO BE CONTINUED...", 0xffd040ff, 16.f, ART_OUTLINE);
 }
 
 /*
@@ -840,19 +926,42 @@ static void Scenes_Behind(PlayState* play, Player* link)
 static void Scenes_DrawBehind(PlayState* play, Gfx** dl)
 {
     char buf[16];
+    f32 y;
+    f32 lift;
 
-    /* The clapperboard: its striped top, then the board */
-    for (int i = 0; i < 6; ++i)
-        Pack_Rect(dl, 8 + i * 14, 50, 22 + i * 14, 58, (i & 1) ? 0xffffffff : 0x202020ff);
-    Pack_Box(dl, 8, 58, 92, 88, 0x202020f0, 0xffffffff);
-    Pack_Text(dl, 13, 61, "SCENE 1", 0xffffffff);
+    /* The clapperboard: its striped stick snaps shut on a take, then the slate */
+    lift = sScenes.clapLeft > CLAP_TIME - 8 ? (sScenes.clapLeft - (CLAP_TIME - 8)) * 1.2f : 0.f;
+    Art_Fill(dl, 9, 103, 101, 114, 0x101014ff);
+    for (int i = 0; i < 90; ++i)
+    {
+        /* The stick swings up around its left end; the stripes lean */
+        y = 92.f - lift * i / 60.f;
+        Art_Fill(dl, 10 + i, y, 11 + i, y + 10, ((i / 9) & 1) ? 0xf4f4f4ff : 0x202024ff);
+    }
+    for (int i = 0; i < 10; ++i)
+    {
+        for (int j = 0; j < 5; ++j)
+        {
+            if (i & 1)
+                Art_Fill(dl, 10 + i * 9 + 4 - j, 104 + j * 2, 19 + i * 9 + 4 - j < 100 ? 19 + i * 9 + 4 - j : 100, 106 + j * 2, 0xf4f4f4ff);
+        }
+    }
+    Art_Panel(dl, 8, 114, 102, 164, 0x34343cff, 0x18181cff, 0xe8e8e8ff);
+    Art_Fill(dl, 10, 130, 100, 131, 0xffffff90);
+    Art_Fill(dl, 10, 147, 100, 148, 0xffffff90);
+    Art_Text(dl, 14, 116, "HYRULE: THE MOVIE", 0xffe070ff, 9.f, 0);
+    Art_Text(dl, 14, 132, "SCENE 1", 0xffffffff, 13.f, 0);
     Show_Copy(buf, "TAKE ");
     Show_Number(buf + 5, sScenes.take);
-    Pack_Text(dl, 13, 74, buf, 0xffffffff);
+    Art_Text(dl, 14, 149, buf, 0xffffffff, 13.f, 0);
+    Art_Circle(dl, 90, 156, 3.5f, (gChaosState.ticks & 8) ? 0xff3030ff : 0x601010ff);
     if (sScenes.clapLeft)
     {
-        Show_BigCentered(dl, 80, "CUT!", 0xff3030ff, 3);
-        Show_TextCentered(dl, 124, sScenes.clapLeft > CLAP_TIME / 2 ? "No no no! From the top!" : "Places, everyone!", 0xffffffff);
+        const char* line = sScenes.clapLeft > CLAP_TIME / 2 ? "No no no! From the top!" : "Places, everyone!";
+
+        lift = 1.f + (sScenes.clapLeft > CLAP_TIME - 5 ? (sScenes.clapLeft - (CLAP_TIME - 5)) * 0.12f : 0.f);
+        Art_Text(dl, 160 - Art_TextWidth("CUT!", 48.f * lift) * 0.5f, 88 - 24.f * lift, "CUT!", 0xff4038ff, 48.f * lift, ART_TITLE);
+        Art_Text(dl, 160 - Art_TextWidth(line, 16.f) * 0.5f + 20, 118, line, 0xffffffff, 16.f, ART_OUTLINE);
     }
 }
 
@@ -872,9 +981,12 @@ static void Scenes_Credits(PlayState* play, Player* link)
 static void Scenes_DrawCredits(PlayState* play, Gfx** dl)
 {
     const char* big;
+    f32 size;
+    f32 w;
+    f32 x;
+    f32 in;
     int t;
     u32 a;
-    int scale;
 
     t = CREDIT_TIME - sScenes.creditLeft;
     if (t < 10)
@@ -882,11 +994,18 @@ static void Scenes_DrawCredits(PlayState* play, Gfx** dl)
     else if (sScenes.creditLeft < 10)
         a = sScenes.creditLeft * 25;
     else
-        a = 250;
+        a = 255;
     big = kCredits[sScenes.credit][1];
-    scale = (Pack_TextWidth(big) * 2 <= 300) ? 2 : 1;
-    Show_TextCentered(dl, 150, kCredits[sScenes.credit][0], 0xd0d0d000 | a);
-    Show_BigCentered(dl, 166, big, 0xffe09000 | a, scale);
+    w = Art_TextWidth(big, 28.f);
+    size = (w > 280.f) ? 28.f * 280.f / w : 28.f;
+    w = (w > 280.f) ? 280.f : w;
+    /* One at the left, one at the right, drifting slowly; a gold line grows between the two lines */
+    x = (sScenes.credit & 1) ? 300.f - w - t * 0.12f : 20.f + t * 0.12f;
+    in = (t < 20) ? t / 20.f : 1.f;
+    Art_Glow(dl, x + w * 0.5f, 172, w * 0.5f + 40, a * 5 / 8);
+    Art_Text(dl, x + 1, 148, kCredits[sScenes.credit][0], 0xe8e8f000 | a, 14.f, ART_SHADOW);
+    Art_Gradient(dl, x, 166, x + w * in, 167.5f, 0xffe8a000 | a, 0xc0803000 | a);
+    Art_Text(dl, x, 166, big, 0xffe8a800 | a, size, ART_TITLE);
 }
 
 /*
@@ -1066,6 +1185,8 @@ static void Scenes_NewScene(void)
 
 static void Scenes_PreDraw(PlayState* play)
 {
+    if (sScenes.flashLeft || sScenes.twistLeft || sScenes.prevLeft || sScenes.cliffLeft || sScenes.deathLeft || sScenes.coolLeft)
+        Pack_FullScreen(play);
     if (sScenes.flashLeft)
         Scenes_FlashbackPreDraw(play);
     if (Pack_Running(CHAOS_DREAM_SEQUENCE))
@@ -1133,11 +1254,12 @@ static void Scenes_DrawWorld(PlayState* play)
     K3_Begin(play, 0);
     for (int side = -1; side <= 1; side += 2)
     {
-        K3_Part(K3_CUBE, h, 1000.f, -720.f, side * 330.f, 60.f, 300.f, 420.f, 0x101014ff);
-        K3_Part(K3_CUBE, h, 620.f, -800.f, side * 560.f, 760.f, 60.f, 60.f, 0x18181cff);
-        K3_Part(K3_CUBE, h, 1035.f, -800.f, side * 240.f, 10.f, 70.f, 90.f, 0xe0e0e8ff);
+        K3_Part(K3_CUBE, h, 775.f, -290.f, side * 165.f, 40.f, 180.f, 270.f, 0x101014ff);
+        K3_Part(K3_CUBE, h, 768.f, -190.f, side * 160.f, 30.f, 60.f, 190.f, 0x101014ff);
+        K3_Part(K3_CUBE, h, 797.f, -330.f, side * 120.f, 6.f, 40.f, 90.f, 0xc8d8f0ff);
+        K3_PartR(K3_CUBE, h, 590.f, -350.f, side * 350.f, 0, (s16)(side * 0x500), 0, 400.f, 40.f, 26.f, 0x202026ff);
     }
-    K3_Part(K3_CUBE, h, 1010.f, -880.f, 0.f, 80.f, 70.f, 1140.f, 0x18181cff);
+    K3_Part(K3_CUBE, h, 778.f, -375.f, 0.f, 50.f, 36.f, 640.f, 0x202026ff);
 }
 
 const ShowPart kShowScenes = {

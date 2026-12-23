@@ -1,5 +1,5 @@
 /*
- * Fork: Chaos Mode's effect pack "Basic" (see basic_local.h): the controls.
+ * Fork: Chaos Mode's "Basic" packs (see basic_local.h): the controls.
  * The game reads the pad before Play_Main,
  * so these change what Link (and the camera) see this frame. They only run
  * while the player has control: text boxes, menus and cutscenes get the pad
@@ -79,13 +79,13 @@ typedef struct
 ChaosSimon;
 
 static const ChaosSimon kSimon[] = {
-    { A_BUTTON,     "A",        0x5a96ff },
-    { B_BUTTON,     "B",        0x64ff78 },
-    { Z_TRIG,       "Z",        0xd2d2d2 },
-    { R_TRIG,       "R",        0xd2d2d2 },
-    { L_CBUTTONS,   "C-Left",   0xffff32 },
-    { D_CBUTTONS,   "C-Down",   0xffff32 },
-    { R_CBUTTONS,   "C-Right",  0xffff32 },
+    { A_BUTTON,     ART_A,      0x5a96ff },
+    { B_BUTTON,     ART_B,      0x64ff78 },
+    { Z_TRIG,       ART_Z,      0xd2d2d2 },
+    { R_TRIG,       ART_R,      0xd2d2d2 },
+    { L_CBUTTONS,   ART_CLEFT,  0xffff32 },
+    { D_CBUTTONS,   ART_CDOWN,  0xffff32 },
+    { R_CBUTTONS,   ART_CRIGHT, 0xffff32 },
 };
 
 static void Chaos_Buttons(Input* input, u16 mask)
@@ -333,6 +333,13 @@ static int Chaos_IsOcarina(u8 item)
 #endif
 }
 
+/* The buttons that do nothing, crossed out on the HUD */
+static const SignRow kSigns[] = {
+    { CHAOS_NO_A,       SIGN_BUTTONS, 0, { 0 }, A_BUTTON },
+    { CHAOS_NO_B,       SIGN_BUTTONS, 0, { 0 }, B_BUTTON },
+    { CHAOS_NO_ITEMS,   SIGN_BUTTONS, 0, { 0 }, L_CBUTTONS | D_CBUTTONS | R_CBUTTONS | D_JPAD },
+};
+
 static void Chaos_BlockItems(Input* input)
 {
     static const u16 kC[3] = { L_CBUTTONS, D_CBUTTONS, R_CBUTTONS };
@@ -342,10 +349,14 @@ static void Chaos_BlockItems(Input* input)
     {
         item = C_ITEM(c);
         if (Chaos_IsOcarina(item))
+        {
             Chaos_Buttons(input, kC[c - 1]);
+            Pack_SignButtons(kC[c - 1]);
+        }
     }
     /* The D-pad's ocarina is on down (down also turns its pages) */
     Chaos_Buttons(input, D_JPAD);
+    Pack_SignButtons(D_JPAD);
 }
 
 /* Simon Says: the shown button, pressed on the pad itself, before any other
@@ -373,7 +384,7 @@ static void Chaos_Simon(u16 press)
 
 void BasicCtl_DrawHud(PlayState* play, Gfx** dl)
 {
-    static const char* const kSays = "Simon says: press ";
+    static const char* const kSays = "Simon says: press  ";
     const ChaosSimon* simon;
     ChaosSlot* slot;
     int width;
@@ -383,23 +394,14 @@ void BasicCtl_DrawHud(PlayState* play, Gfx** dl)
     if (!slot || sCtl.simonDone)
         return;
     simon = &kSimon[sCtl.simonButton];
-    width = (strlen(kSays) + strlen(simon->name)) * 7;
+    /* A card in the middle: "Simon says", then the button big in its color */
+    width = Art_TextWidth(kSays, 13.f) + Art_TextWidth(simon->name, 20.f);
     x = (SCREEN_W - width) / 2;
-
-    Draw_Init2D(dl);
-    gDPPipeSync((*dl)++);
-    gDPSetCombineMode((*dl)++, G_CC_PRIMITIVE, G_CC_PRIMITIVE);
-    gDPSetPrimColor((*dl)++, 0, 0, 0, 0, 0, 170);
-    gDPFillRectangle((*dl)++, x - 6, 100, x + width + 6, 122);
-    gDPSetPrimColor((*dl)++, 0, 0, 255, 80, 80, 230);
-    gDPFillRectangle((*dl)++, x - 6, 119, x - 6 + (width + 12) * slot->left / (slot->total ? slot->total : 1), 122);
-
-    FontCustom_Setup(dl);
-    gDPSetTextureFilter((*dl)++, G_TF_POINT);
-    gDPSetPrimColor((*dl)++, 0, 0, 255, 255, 255, 255);
-    FontCustom_DrawStr(dl, x, 103, kSays);
-    gDPSetPrimColor((*dl)++, 0, 0, simon->color >> 16, (simon->color >> 8) & 0xff, simon->color & 0xff, 255);
-    FontCustom_DrawStr(dl, x + strlen(kSays) * 7, 103, simon->name);
+    Art_Panel(dl, x - 12, 94, x + width + 12, 128, 0x302850e8, 0x100c20f0, 0xc0b0ffd0);
+    Art_Text(dl, x, 104, kSays, 0xffffffff, 13.f, ART_SHADOW);
+    Art_Glow(dl, x + Art_TextWidth(kSays, 13.f) + Art_TextWidth(simon->name, 20.f) * 0.5f, 109, 30, (simon->color << 8) | 0x60);
+    Art_Text(dl, x + Art_TextWidth(kSays, 13.f), 99, simon->name, (simon->color << 8) | 0xff, 20.f, ART_SHADOW);
+    Art_Bar(dl, x - 6, 121, x + width + 6, 125, slot->total ? (f32)slot->left / slot->total : 0.f, 0xff5050ff);
 }
 
 /* Link is on his own feet on the ground: the moves that press buttons for him */
@@ -437,7 +439,7 @@ static void Chaos_Kickflip(PlayState* play, Player* link, Input* input)
     }
 }
 
-static void Chaos_Tired(Input* input)
+static void Chaos_Tired(PlayState* play, Input* input)
 {
     /* A roll wakes him up for two seconds */
     if ((input->press.button & A_BUTTON) && !Chaos_StickIdle(input->rel.stick_x, input->rel.stick_y))
@@ -452,7 +454,9 @@ static void Chaos_Tired(Input* input)
     }
     if (sCtl.stopLeft)
     {
-        /* Stopped for a breather */
+        /* Stopped for a breather, asleep on his feet */
+        if (!(sCtl.stopLeft % 7))
+            Pack_Note(play, "z", (sCtl.stopLeft % 14) ? 0x90c0ffff : 0xd0e8ffff);
         sCtl.stopLeft--;
         Chaos_SetStick(input, 0, 0);
         return;
@@ -502,10 +506,12 @@ static void Chaos_Cruise(Player* link, Input* input)
 void BasicCtl_Update(PlayState* play, Player* link)
 {
     static const u16 kPhantom[] = { A_BUTTON, B_BUTTON, R_TRIG, Z_TRIG };
+    static const char* const kPhantomIcon[] = { ART_A, ART_B, ART_R, ART_Z };
+    static const u32 kPhantomColor[] = { 0x5a96ffff, 0x64ff78ff, 0xd2d2d2ff, 0xd2d2d2ff };
     Input* input;
     int fresh;
+    int i;
     s16 angle;
-    u16 button;
 
     if (!gChaosState.ctrl)
         return;
@@ -524,8 +530,8 @@ void BasicCtl_Update(PlayState* play, Player* link)
     /* Simon Says reads the pad as the player pressed it */
     Chaos_Simon(input->press.button);
 
-    /* Fake Crash, Fake Game Over, Fake Teleport and AFK: the game seems to be gone, or Link ignores it */
-    if (ChaosFx_Running(CHAOS_FAKE_CRASH) || ChaosFx_Running(CHAOS_FAKE_GAME_OVER) || ChaosFx_Running(CHAOS_FAKE_TELEPORT) || ChaosFx_Running(CHAOS_AFK))
+    /* AFK: Link ignores it */
+    if (ChaosFx_Running(CHAOS_AFK))
     {
         bzero(&input->cur, sizeof(input->cur));
         bzero(&input->press, sizeof(input->press));
@@ -558,9 +564,9 @@ void BasicCtl_Update(PlayState* play, Player* link)
             sCtl.phantomLeft--;
         else
         {
-            button = kPhantom[ChaosFx_Rand(ARRAY_COUNT(kPhantom))];
-            input->cur.button |= button;
-            input->press.button |= button;
+            i = ChaosFx_Rand(ARRAY_COUNT(kPhantom));
+            Chaos_Press(input, kPhantom[i]);
+            Pack_Note(play, kPhantomIcon[i], kPhantomColor[i]);
             sCtl.phantomLeft = FPS + ChaosFx_Rand(FPS * 3 / 2);
         }
     }
@@ -584,6 +590,7 @@ void BasicCtl_Update(PlayState* play, Player* link)
         else
         {
             Chaos_Press(input, D_CBUTTONS);
+            Pack_Note(play, ART_CDOWN, 0xffe030ff);
             sCtl.itchyLeft = 2 * FPS + ChaosFx_Rand(2 * FPS);
         }
     }
@@ -603,6 +610,7 @@ void BasicCtl_Update(PlayState* play, Player* link)
         Chaos_Buttons(input, L_CBUTTONS | D_CBUTTONS | R_CBUTTONS | U_JPAD | D_JPAD | L_JPAD | R_JPAD);
     if (ChaosFx_Running(CHAOS_NO_OCARINA))
         Chaos_BlockItems(input);
+    Pack_SignTable(play, kSigns, ARRAY_COUNT(kSigns));
 
     /* The stick */
     if (ChaosFx_Running(CHAOS_STUCK_DIRECTION))
@@ -659,7 +667,7 @@ void BasicCtl_Update(PlayState* play, Player* link)
     if (ChaosFx_Running(CHAOS_TANK_CONTROLS))
         Chaos_Tank(play, link, input);
     if (ChaosFx_Running(CHAOS_SO_TIRED))
-        Chaos_Tired(input);
+        Chaos_Tired(play, input);
     if (ChaosFx_Running(CHAOS_SNAIL_PACE))
     {
         /* Never more than about a third of the way: a walk */

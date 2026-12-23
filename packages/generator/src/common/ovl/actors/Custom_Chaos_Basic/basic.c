@@ -1,5 +1,5 @@
 /*
- * Fork: Chaos Mode's effect pack "Basic" (see basic_local.h): its entry
+ * Fork: Chaos Mode's "Basic" packs (see basic_local.h): its entry
  * points, and its gPackCore (the helpers every pack shares are in the
  * module: Custom_Chaos/chaos_lib.h).
  *
@@ -9,15 +9,13 @@
 
 /*
  * The files of this pack, and its number: Custom_Chaos_Basic's own
- * (controls.c, link.c, screen.c), unless Custom_Chaos_BasicWorld includes
- * this file with its own (world.c, combat.c, crowd.c): the first lists'
- * effects are split in packs small enough for MM's heap
+ * (controls.c, link.c), unless another pack of the family includes this file
+ * with its own (see basic_local.h)
  */
 #if !defined(BASIC_PACK)
 # define BASIC_PACK     CHAOS_PACK_BASIC
 # define BASIC_CTL      1
 # define BASIC_LINK     1
-# define BASIC_SCREEN   1
 #endif
 #if !defined(BASIC_CTL)
 # define BASIC_CTL      0
@@ -164,6 +162,7 @@ static void Basic_PreDraw(PlayState* play)
     LINK(BasicLink_PreDraw(play);)
     SCREEN(BasicScreen_PreDraw(play);)
     WORLD(BasicWorld_PreDraw(play);)
+    COMBAT(BasicCombat_PreDraw(play);)
     CROWD(BasicCrowd_PreDraw(play);)
 }
 
@@ -171,6 +170,7 @@ static void Basic_PreDraw(PlayState* play)
 static void Basic_PostDraw(PlayState* play)
 {
     CROWD(BasicCrowd_PostDraw(play);)
+    COMBAT(BasicCombat_PostDraw(play);)
     WORLD(BasicWorld_PostDraw(play);)
     SCREEN(BasicScreen_PostDraw(play);)
     LINK(BasicLink_PostDraw(play);)
@@ -181,12 +181,15 @@ static void Basic_DrawHud(PlayState* play, Gfx** dl)
     Pack_LibHudBegin(play, dl);
     CROWD(BasicCrowd_DrawHud(play, dl);)
     CTL(BasicCtl_DrawHud(play, dl);)
+    WORLD(BasicWorld_DrawHud(play, dl);)
+    COMBAT(BasicCombat_DrawHud(play, dl);)
     Pack_LibHudEnd(dl);
 }
 
 static int Basic_WantsLink(void)
 {
     LINK(if (BasicLink_WantsLink()) return 1;)
+    CROWD(if (ChaosFx_Running(CHAOS_BLACK_HOLE)) return 1;)
     return 0;
 }
 
@@ -199,6 +202,14 @@ static void Basic_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, 
 {
     LINK(BasicLink_Limb(play, limbIndex, dList, pos, rot);)
 }
+
+#if BASIC_CROWD
+# define BASIC_DRAW_WORLD   BasicCrowd_DrawWorld
+#elif BASIC_LINK
+# define BASIC_DRAW_WORLD   BasicLink_DrawWorld
+#else
+# define BASIC_DRAW_WORLD   NULL
+#endif
 
 #if BASIC_SCREEN
 # define BASIC_VIEW         BasicScreen_View
@@ -224,7 +235,7 @@ static const ChaosPackApi kBasicApi = {
     Basic_WantsLink,
     Basic_LinkMatrix,
     Basic_Limb,
-    NULL,
+    BASIC_DRAW_WORLD,
     BASIC_VIEW,
     BASIC_DRAW_UNDER,
 };

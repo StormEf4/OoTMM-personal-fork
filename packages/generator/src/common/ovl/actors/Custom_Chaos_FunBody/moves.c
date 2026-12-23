@@ -1,5 +1,5 @@
 /*
- * Fork: Chaos Mode's effect pack "Fun" (see fun_local.h): how Link moves,
+ * Fork: Chaos Mode's "Fun" packs (see fun_local.h): how Link moves,
  * the camera, confetti and bubbles.
  *
  * The camera is changed right before the frame is drawn and put back right
@@ -8,7 +8,7 @@
  *
  * Notes: docs/custom/chaos-mode.md.
  */
-#include "fun_local.h"
+#include "../Custom_Chaos_Fun/fun_local.h"
 
 #define JETPACK_FUEL    (3 * FPS)
 #define KILL_CAM_FRAMES (FPS * 3 / 2)
@@ -262,8 +262,16 @@ static void Moves_Bubbles(Player* link)
     Pack_Particle(&pos, &vel, PART_BUBBLE, 70, 0xc0e8ffd0);
 }
 
+/* What shows the effects that only change how he plays (Custom_Chaos/signs.c) */
+static const SignRow kSigns[] = {
+    { CHAOS_SLIP_N_SLIDE, SIGN_LIQUID, 56, { 0 }, 0x58a8d8ff, 0xffffffc0 },
+    { CHAOS_SLIP_N_SLIDE, SIGN_AIR + ART_BUBBLE, 8, { 0, 4, 0 }, 0, 0xe0f8ffe0 },
+    { CHAOS_RUBBER_LINK, SIGN_WAVE, 34, { 0 }, 0, 0xff90c8b0 },
+};
+
 void FunMoves_Update(PlayState* play, Player* link)
 {
+    Pack_SignTable(play, kSigns, ARRAY_COUNT(kSigns));
     if (!gChaosState.ctrl)
     {
         sMoves.thrusting = 0;
@@ -420,6 +428,7 @@ void FunMoves_PreDraw(PlayState* play)
         view->eye.x = face.x + Math_SinS(yaw) * 45.f;
         view->eye.y = face.y + 4.f;
         view->eye.z = face.z + Math_CosS(yaw) * 45.f;
+        Pack_Camera(play, &face, &view->eye, 1);
         view->at = face;
         view->fovy = 45.f;
         return;
@@ -463,8 +472,8 @@ void FunMoves_DrawHud(PlayState* play, Gfx** dl)
     f32 x;
     f32 y;
     f32 w;
+    f32 r;
     f32 speed;
-    int r;
     int n;
     char buf[16];
     s16 a;
@@ -473,7 +482,7 @@ void FunMoves_DrawHud(PlayState* play, Gfx** dl)
     if (!link)
         return;
 
-    /* Speed Lines: streaks from the edges toward the middle */
+    /* Speed Lines: streaks from the edges toward the middle, thinner to their tip */
     if (Pack_Running(CHAOS_SPEED_LINES))
     {
         speed = LINK_SPEED(link);
@@ -481,40 +490,42 @@ void FunMoves_DrawHud(PlayState* play, Gfx** dl)
             speed = -speed;
         if (speed > 4.f && gChaosState.ctrl)
         {
-            for (int i = 0; i < 18; ++i)
+            Art_Vignette(dl, 0.2f, 0xffffff50);
+            for (int i = 0; i < 22; ++i)
             {
                 a = (s16)Rand_Next();
-                r = 110 + Pack_Rand(30);
-                n = 3 + Pack_Rand(4);
-                for (int k = 0; k < n; ++k)
-                {
-                    x = 160.f + Math_SinS(a) * (r + k * 7) * 1.4f;
-                    y = 120.f + Math_CosS(a) * (r + k * 7);
-                    Pack_Rect(dl, (int)x, (int)y, (int)x + 2, (int)y + 2, 0xffffffb0);
-                }
+                r = 105.f + Pack_Rand(40);
+                x = Math_SinS(a) * 1.4f;
+                y = Math_CosS(a);
+                Art_Line(dl, 160 + x * (r + 35), 120 + y * (r + 35), 160 + x * 190, 120 + y * 190, 4.f, 0xffffffb0);
+                Art_Line(dl, 160 + x * r, 120 + y * r, 160 + x * (r + 35), 120 + y * (r + 35), 1.5f, 0xffffffa0);
             }
         }
     }
 
-    /* Bubble Link: the bubble around him */
+    /* Bubble Link: a soap bubble around him, its colors sliding along the rim */
     if (Pack_Running(CHAOS_BUBBLE_LINK))
     {
         Vec3f mid = link->actor.world.pos;
         mid.y += (link->actor.focus.pos.y - link->actor.world.pos.y) * 0.55f;
         if (Pack_Project(play, &mid, &x, &y, &w))
         {
-            r = (int)(4200.f / w);
-            if (r > 4 && r < 160)
+            r = 4200.f / w;
+            if (r > 4.f && r < 160.f)
             {
-                /* Its rim as 32 dots (a few commands, however big it is), and a shine */
-                for (int i = 0; i < 32; ++i)
-                {
-                    a = (s16)(i * 0x800 + gChaosState.ticks * 0x80);
-                    n = (int)x + (int)(Math_SinS(a) * r);
-                    w = y + Math_CosS(a) * r;
-                    Pack_Rect(dl, n - 1, (int)w - 1, n + 2, (int)w + 2, 0xa0e0ffc0);
-                }
-                Pack_Rect(dl, (int)x - r / 2, (int)y - r / 2, (int)x - r / 2 + 4, (int)y - r / 2 + 4, 0xffffffd0);
+                f32 wob = r * (1.f + 0.03f * Math_SinS((s16)(gChaosState.ticks * 0xc00)));
+                f32 wobY = r * 2.f - wob;
+
+                a = (s16)(gChaosState.ticks * 0x180);
+                Art_Oval(dl, x, y, wob, wobY, 0xb0e8ff20);
+                Art_Glow(dl, x + Math_SinS(a) * r * 0.6f, y + Math_CosS(a) * r * 0.6f, r * 0.5f, 0xff80d850);
+                Art_Glow(dl, x - Math_SinS(a) * r * 0.6f, y - Math_CosS(a) * r * 0.6f, r * 0.5f, 0x80ffc050);
+                Art_Ring(dl, x, y, r, r * 0.16f, 0xc0f0ff50);
+                Art_Ring(dl, x, y, r, 1.6f, 0xe0f8ffd8);
+                /* The window's reflection, and a small one opposite */
+                Art_Glow(dl, x - r * 0.46f, y - r * 0.5f, r * 0.32f, 0xffffffd0);
+                Art_Oval(dl, x - r * 0.52f, y - r * 0.54f, r * 0.09f, r * 0.055f, 0xffffffe0);
+                Art_Glow(dl, x + r * 0.52f, y + r * 0.54f, r * 0.18f, 0xffffff90);
             }
         }
     }
@@ -522,30 +533,38 @@ void FunMoves_DrawHud(PlayState* play, Gfx** dl)
     /* Jetpack: its fuel */
     if (Pack_Running(CHAOS_JETPACK) && (sMoves.thrusting || sMoves.fuel < JETPACK_FUEL))
     {
-        Pack_Box(dl, 120, 214, 200, 222, 0x000000a0, 0xffffffff);
-        Pack_Rect(dl, 121, 215, 121 + 78 * sMoves.fuel / JETPACK_FUEL, 221, sMoves.fuel < FPS / 2 ? 0xff4040ff : 0xffa020ff);
+        n = sMoves.fuel < FPS / 2;
+        Art_Panel(dl, 104, 145, 216, 163, 0x283040e0, 0x10141ce0, 0xffffff80);
+        Art_Icon(dl, ART_FLAME, 115, 153 + (sMoves.thrusting ? (gChaosState.ticks & 1) : 0), 9, sMoves.thrusting ? 0xffa030ff : 0x909090ff);
+        Art_Bar(dl, 126, 150, 211, 158, (f32)sMoves.fuel / JETPACK_FUEL, n ? ((gChaosState.ticks & 2) ? 0xff4030ff : 0xffc0a0ff) : 0xffa020ff);
     }
 
-    /* Pinball: the score */
+    /* Pinball: the score, on the table's dot display */
     if (Pack_Running(CHAOS_PINBALL) && sMoves.score)
     {
-        n = 0;
-        buf[n++] = 'S'; buf[n++] = 'C'; buf[n++] = 'O'; buf[n++] = 'R'; buf[n++] = 'E'; buf[n++] = ' ';
+        char digits[10];
+        u32 s = sMoves.score;
+        int d = 0;
+
+        do
         {
-            char digits[10];
-            u32 s = sMoves.score;
-            int d = 0;
-            do
-            {
-                digits[d++] = '0' + s % 10;
-                s /= 10;
-            }
-            while (s && d < 9);
-            while (d)
-                buf[n++] = digits[--d];
+            digits[d++] = '0' + s % 10;
+            s /= 10;
+        }
+        while (s && d < 9);
+        n = 0;
+        while (d)
+        {
+            buf[n++] = digits[--d];
+            if (d && d % 3 == 0)
+                buf[n++] = ',';
         }
         buf[n] = 0;
-        Pack_TextBig(dl, 160 - Pack_TextWidth(buf), 196, buf, 0xff60e0ff, 2);
+        Art_Panel(dl, 104, 142, 216, 172, 0x585060ff, 0x282430ff, 0xd0c8e0ff);
+        Art_Fill(dl, 108, 146, 212, 168, 0x140800ff);
+        Art_Center(dl, 145, buf, 0xff8818ff, 23.f, 0);
+        for (int i = 0; i < 11; ++i)
+            Art_Fill(dl, 108, 147 + i * 2, 212, 147.7f + i * 2, 0x14080090);
     }
 }
 

@@ -513,54 +513,53 @@ typedef struct PlayState PlayState;
 #define CHAOS_OPENING_CREDITS         484
 #define CHAOS_COOL_GUYS               485
 #define CHAOS_PHOTO_FILTERS           486
-#define CHAOS_STREAMER_MODE           487
-#define CHAOS_HELPFUL_ASSISTANT       488
-#define CHAOS_HELMET_CAM              489
-#define CHAOS_FILM_NOIR               490
-#define CHAOS_JUMPSCARE               491
-#define CHAOS_GIGACHAD                492
-#define CHAOS_ENEMY_SHIELDS           493
-#define CHAOS_TWINS                   494
-#define CHAOS_HUNGRY_ENEMIES          495
-#define CHAOS_SORE_LOSERS             496
-#define CHAOS_HECKLERS                497
-#define CHAOS_BOUNTY_TARGET           498
-#define CHAOS_PACK_TACTICS            499
-#define CHAOS_GRUDGE_HOLDER           500
-#define CHAOS_HEALERS                 501
-#define CHAOS_ADAPTIVE_ENEMIES        502
-#define CHAOS_REVENGE                 503
-#define CHAOS_HIT_AND_RUN             504
-#define CHAOS_FRONT_ARMOR             505
-#define CHAOS_ELEMENTAL_ENEMIES       506
-#define CHAOS_MEGA_ARROWS             507
-#define CHAOS_STICKY_BOMBS            508
-#define CHAOS_HOMING_BOMBCHUS         509
-#define CHAOS_BOOMERANG_THROWS        510
-#define CHAOS_HEAVY_SWORD             511
-#define CHAOS_MYSTERY_ARROWS          512
-#define CHAOS_ITEM_COOLDOWN           513
-#define CHAOS_LOOT_BOXES              514
-#define CHAOS_PAY_TO_WIN              515
-#define CHAOS_DLC_ITEMS               516
-#define CHAOS_TRIPLE_BOMBS            517
-#define CHAOS_MIRROR_DAMAGE           518
-#define CHAOS_EXPLODING_DOORS         519
-#define CHAOS_LASER_GRID              520
-#define CHAOS_SQUARE_ONE              521
-#define CHAOS_VAMPIRE                 522
-#define CHAOS_NO_PAUSE                523
-#define CHAOS_CURSED_BLADE            524
-#define CHAOS_OVERHEAT                525
-#define CHAOS_ANKLE_WEIGHTS           526
-#define CHAOS_MUSCLE_LINK             527
-#define CHAOS_PUPPET_STRINGS          528
-#define CHAOS_CUCCO_HEAD              529
-#define CHAOS_ANIME_RUN               530
-#define CHAOS_SWEATY_LINK             531
-#define CHAOS_CLOWN_SHOES             532
-#define CHAOS_TRIVIA_TIME             533
-#define CHAOS_MAX               534
+#define CHAOS_HELPFUL_ASSISTANT       487
+#define CHAOS_HELMET_CAM              488
+#define CHAOS_FILM_NOIR               489
+#define CHAOS_JUMPSCARE               490
+#define CHAOS_GIGACHAD                491
+#define CHAOS_ENEMY_SHIELDS           492
+#define CHAOS_TWINS                   493
+#define CHAOS_HUNGRY_ENEMIES          494
+#define CHAOS_SORE_LOSERS             495
+#define CHAOS_HECKLERS                496
+#define CHAOS_BOUNTY_TARGET           497
+#define CHAOS_PACK_TACTICS            498
+#define CHAOS_GRUDGE_HOLDER           499
+#define CHAOS_HEALERS                 500
+#define CHAOS_ADAPTIVE_ENEMIES        501
+#define CHAOS_REVENGE                 502
+#define CHAOS_HIT_AND_RUN             503
+#define CHAOS_FRONT_ARMOR             504
+#define CHAOS_ELEMENTAL_ENEMIES       505
+#define CHAOS_MEGA_ARROWS             506
+#define CHAOS_STICKY_BOMBS            507
+#define CHAOS_HOMING_BOMBCHUS         508
+#define CHAOS_BOOMERANG_THROWS        509
+#define CHAOS_HEAVY_SWORD             510
+#define CHAOS_MYSTERY_ARROWS          511
+#define CHAOS_ITEM_COOLDOWN           512
+#define CHAOS_LOOT_BOXES              513
+#define CHAOS_PAY_TO_WIN              514
+#define CHAOS_DLC_ITEMS               515
+#define CHAOS_TRIPLE_BOMBS            516
+#define CHAOS_MIRROR_DAMAGE           517
+#define CHAOS_EXPLODING_DOORS         518
+#define CHAOS_LASER_GRID              519
+#define CHAOS_SQUARE_ONE              520
+#define CHAOS_VAMPIRE                 521
+#define CHAOS_NO_PAUSE                522
+#define CHAOS_CURSED_BLADE            523
+#define CHAOS_OVERHEAT                524
+#define CHAOS_ANKLE_WEIGHTS           525
+#define CHAOS_MUSCLE_LINK             526
+#define CHAOS_PUPPET_STRINGS          527
+#define CHAOS_CUCCO_HEAD              528
+#define CHAOS_ANIME_RUN               529
+#define CHAOS_SWEATY_LINK             530
+#define CHAOS_CLOWN_SHOES             531
+#define CHAOS_TRIVIA_TIME             532
+#define CHAOS_MAX               533
 
 /* Words of ChaosConfig.effects: room for CHAOS_MAX effects, one bit each */
 #define CHAOS_WORDS             ((CHAOS_MAX + 31) / 32)
@@ -571,11 +570,16 @@ typedef struct PlayState PlayState;
 
 /* The effects' names, as the Chaos page has them: a file the generator adds
  * at this address, CHAOS_NAME_SIZE bytes for each effect in its order (the
- * name, then zeros), read by the module only when it shows a name, as the
- * game reads a text box (FAIRY_NAME: the file says "Navi", the module puts
- * "Tatl" in Majora's Mask) */
+ * name, then zeros), then CHAOS_HINT_SIZE for its hint (what shows next to
+ * the name: zeros if it has none, or with Chaos Hints off), read by the
+ * module only when it shows a name, as the game reads a text box
+ * (FAIRY_NAME: the file says "Navi", the module puts "Tatl" in Majora's Mask).
+ * In a hint, 1 to 14 are the font's button icons (ART_A...), and: */
+#define CHAOS_HINT_BADGE        0x10    /* + ART_HEART...: a badge */
+#define CHAOS_HINT_PAD          0x14    /* The small stick */
 #define CHAOS_NAMES_VROM        0xf1700000
 #define CHAOS_NAME_SIZE         24
+#define CHAOS_HINT_SIZE         16
 
 typedef struct
 {
@@ -604,7 +608,8 @@ typedef struct
     u32 vramEnd;
     u32 api;        /* Its ChaosApi */
     u8  limbHook;   /* Not from the generator: set by the module while it draws Link with an effect that changes his limbs (Big Head Mode, T-Pose...) */
-    u8  unused[3];
+    u8  hudHidden;  /* The same: no HUD this frame, for what the payload adds to it (OoT's D-pad items, drawn after the frame) */
+    u8  unused[2];
 }
 ChaosInfo;
 
@@ -617,27 +622,37 @@ extern const ChaosApi*  gChaos;     /* NULL until the module is loaded (Chaos_Lo
  * only while one of their effects is on, and frees again a little after.
  * The generator fills gChaosPacks (CHAOS_PACKS_OOT, CHAOS_PACKS_MM): pack i
  * is the overlay of type 0x12 whose id is i. The module calls the packs in
- * this order (the first two first: they read the pad before the others, as
+ * this order (the Basic ones first: they read the pad before the others, as
  * when they were in the module).
  */
-#define CHAOS_PACKS             17
-#define CHAOS_PACK_BASIC        0       /* Custom_Chaos_Basic: controls.c, link.c and screen.c of the first two lists */
-#define CHAOS_PACK_BASIC_WORLD  1       /* Custom_Chaos_BasicWorld: world.c, combat.c and crowd.c of the first two lists */
-#define CHAOS_PACK_FUN          2       /* Custom_Chaos_Fun: gags.c and moves.c of the third list */
-#define CHAOS_PACK_PLUS         3       /* Custom_Chaos_Plus: gear.c and view.c of the fourth list */
-#define CHAOS_PACK_MEME         4       /* Custom_Chaos_Meme: games.c of the fifth list */
-#define CHAOS_PACK_DARE         5       /* Custom_Chaos_Dare: mobs.c and dares.c of the fifth list */
-#define CHAOS_PACK_SHOW         6       /* Custom_Chaos_Show: games.c of the sixth list */
-#define CHAOS_PACK_BRAWL        7       /* Custom_Chaos_Brawl: foes.c and trivia.c of the sixth list */
-#define CHAOS_PACK_FUN_BODY     8       /* Custom_Chaos_FunBody: body.c and props.c of the third list */
-#define CHAOS_PACK_PLUS_SKY     9       /* Custom_Chaos_PlusSky: sky.c and foes.c of the fourth list */
-#define CHAOS_PACK_PLUS_ARCADE  10      /* Custom_Chaos_PlusArcade: arcade.c, motion.c and trials.c of the fourth list */
-#define CHAOS_PACK_MEME_JOKES   11      /* Custom_Chaos_MemeJokes: jokes.c of the fifth list */
-#define CHAOS_PACK_MEME_TV      12      /* Custom_Chaos_MemeTv: tv.c of the fifth list */
-#define CHAOS_PACK_DARE_GEAR    13      /* Custom_Chaos_DareGear: moves.c, items.c, luck.c of the fifth list, and crossover.c (Bees in OoT, Arwing Attack in MM) */
-#define CHAOS_PACK_SHOW_MEMES   14      /* Custom_Chaos_ShowMemes: memes.c and screen.c of the sixth list */
-#define CHAOS_PACK_SHOW_SCENES  15      /* Custom_Chaos_ShowScenes: scenes.c of the sixth list */
-#define CHAOS_PACK_BRAWL_GEAR   16      /* Custom_Chaos_BrawlGear: gear.c, body.c and dares.c of the sixth list */
+#define CHAOS_PACKS             27
+#define CHAOS_PACK_BASIC        0       /* Custom_Chaos_Basic: controls.c and link.c of the first two lists */
+#define CHAOS_PACK_BASIC_SCREEN 1       /* Custom_Chaos_BasicScreen: screen.c of the first two lists */
+#define CHAOS_PACK_BASIC_WORLD  2       /* Custom_Chaos_BasicWorld: world.c and combat.c of the first two lists */
+#define CHAOS_PACK_BASIC_CROWD  3       /* Custom_Chaos_BasicCrowd: crowd.c of the first two lists */
+#define CHAOS_PACK_FUN          4       /* Custom_Chaos_Fun: gags.c of the third list */
+#define CHAOS_PACK_PLUS         5       /* Custom_Chaos_Plus: view.c of the fourth list */
+#define CHAOS_PACK_MEME         6       /* Custom_Chaos_Meme: games.c of the fifth list */
+#define CHAOS_PACK_DARE         7       /* Custom_Chaos_Dare: dares.c of the fifth list */
+#define CHAOS_PACK_SHOW         8       /* Custom_Chaos_Show: games.c of the sixth list */
+#define CHAOS_PACK_BRAWL        9       /* Custom_Chaos_Brawl: foes.c of the sixth list */
+#define CHAOS_PACK_FUN_BODY     10      /* Custom_Chaos_FunBody: body.c and moves.c of the third list */
+#define CHAOS_PACK_FUN_PROPS    11      /* Custom_Chaos_FunProps: props.c of the third list */
+#define CHAOS_PACK_PLUS_GEAR    12      /* Custom_Chaos_PlusGear: gear.c of the fourth list */
+#define CHAOS_PACK_PLUS_SKY     13      /* Custom_Chaos_PlusSky: sky.c of the fourth list */
+#define CHAOS_PACK_PLUS_FOES    14      /* Custom_Chaos_PlusFoes: foes.c of the fourth list */
+#define CHAOS_PACK_PLUS_ARCADE  15      /* Custom_Chaos_PlusArcade: arcade.c and motion.c of the fourth list */
+#define CHAOS_PACK_PLUS_TRIALS  16      /* Custom_Chaos_PlusTrials: trials.c of the fourth list */
+#define CHAOS_PACK_MEME_JOKES   17      /* Custom_Chaos_MemeJokes: jokes.c of the fifth list */
+#define CHAOS_PACK_MEME_TV      18      /* Custom_Chaos_MemeTv: tv.c of the fifth list */
+#define CHAOS_PACK_DARE_MOBS    19      /* Custom_Chaos_DareMobs: mobs.c of the fifth list */
+#define CHAOS_PACK_DARE_GEAR    20      /* Custom_Chaos_DareGear: moves.c, items.c and luck.c of the fifth list, and crossover.c (Bees in OoT, Arwing Attack in MM) */
+#define CHAOS_PACK_SHOW_MEMES   21      /* Custom_Chaos_ShowMemes: memes.c of the sixth list */
+#define CHAOS_PACK_SHOW_SCREEN  22      /* Custom_Chaos_ShowScreen: screen.c of the sixth list */
+#define CHAOS_PACK_SHOW_SCENES  23      /* Custom_Chaos_ShowScenes: scenes.c of the sixth list */
+#define CHAOS_PACK_BRAWL_GEAR   24      /* Custom_Chaos_BrawlGear: gear.c of the sixth list */
+#define CHAOS_PACK_BRAWL_BODY   25      /* Custom_Chaos_BrawlBody: body.c and dares.c of the sixth list */
+#define CHAOS_PACK_BRAWL_TRIVIA 26      /* Custom_Chaos_BrawlTrivia: trivia.c of the third list */
 
 typedef struct
 {
@@ -653,6 +668,7 @@ extern ChaosPackInfo    gChaosPacks[CHAOS_PACKS];
 
 /* src/common/chaos.c */
 const ChaosApi* Chaos_Load(void);
+void Overlay_LoadTrim(u32 vromStart, u32 vromEnd, u32 vramStart, u32 vramEnd, void* dst);
 void Chaos_Update(PlayState* play);     /* Multi_Update, after Pranks_Update */
 void Chaos_PreDraw(PlayState* play);    /* OoT: Play_Main's call of Play_Draw. MM: Play_DrawMainWrapper */
 void Chaos_PostDraw(PlayState* play);

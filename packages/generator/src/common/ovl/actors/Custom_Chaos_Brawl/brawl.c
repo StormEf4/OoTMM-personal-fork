@@ -1,5 +1,5 @@
 /*
- * Fork: Chaos Mode's effect pack "Brawl" (see brawl_local.h): its entry
+ * Fork: Chaos Mode's "Brawl" packs (see brawl_local.h): its entry
  * points, what its files share, and its gPackCore (the helpers every pack
  * shares are in the module: Custom_Chaos/chaos_lib.h).
  *
@@ -10,13 +10,12 @@
 /*
  * The files of this pack (kParts), and its number: Custom_Chaos_Brawl's own,
  * unless another pack of the Brawl family includes this file with its own
- * (the Brawl effects are split in packs small enough for MM's heap, each
- * pack with a copy of what the files share)
+ * (the Brawl effects are split in packs small enough for MM to run a few
+ * at once, each pack with a copy of what the files share)
  */
 #if !defined(BRAWL_PACK)
 # define BRAWL_PACK      CHAOS_PACK_BRAWL
-# define BRAWL_PARTS     &kBrawlFoes, &kBrawlTrivia
-# define BRAWL_TRIVIA    1      /* Trivia Time is in this one */
+# define BRAWL_PARTS     &kBrawlFoes
 #endif
 #include "../Custom_Chaos/chaos_pack.inc"
 
@@ -287,87 +286,6 @@ void Brawl_Copy(char* dst, const char* src)
     Brawl_Cat(dst, src);
 }
 
-void Brawl_Ellipse(Gfx** dl, int cx, int cy, int rx, int ry, u32 rgba)
-{
-    f32 t;
-    int half;
-
-    if (rx < 1 || ry < 1)
-        return;
-    for (int dy = -ry; dy < ry; dy += 2)
-    {
-        t = (f32)(dy + 1) / ry;
-        t = 1.f - t * t;
-        if (t <= 0.f)
-            continue;
-        half = (int)(rx * sqrtf(t));
-        Pack_Rect(dl, cx - half, cy + dy, cx + half + 1, cy + dy + 2, rgba);
-    }
-}
-
-/* A line drawn as small squares along it */
-void Brawl_Line(Gfx** dl, int x0, int y0, int x1, int y1, int thick, u32 rgba)
-{
-    int dx;
-    int dy;
-    int steps;
-    int half;
-    int x;
-    int y;
-
-    dx = x1 - x0;
-    dy = y1 - y0;
-    steps = ABS(dx) > ABS(dy) ? ABS(dx) : ABS(dy);
-    if (thick < 1)
-        thick = 1;
-    half = thick / 2;
-    steps /= (thick > 1) ? thick - 1 : 1;
-    if (steps < 1)
-        steps = 1;
-    if (steps > 96)
-        steps = 96;
-    for (int i = 0; i <= steps; ++i)
-    {
-        x = x0 + dx * i / steps;
-        y = y0 + dy * i / steps;
-        if (x < -thick || x > SCREEN_W + thick || y < -thick || y > SCREEN_H + thick)
-            continue;
-        Pack_Rect(dl, x - half, y - half, x - half + thick, y - half + thick, rgba);
-    }
-}
-
-void Brawl_TextCentered(Gfx** dl, int y, const char* str, u32 rgba)
-{
-    Pack_TextCentered(dl, SCREEN_W / 2, y, str, rgba);
-}
-
-void Brawl_BigCentered(Gfx** dl, int y, const char* str, u32 rgba, int scale)
-{
-    Pack_TextBig(dl, (SCREEN_W - Pack_TextWidth(str) * scale) / 2, y, str, rgba, scale);
-}
-
-/* A speech bubble, its tail pointing down at (cx, bottom) */
-void Brawl_Bubble(Gfx** dl, int cx, int bottom, const char* text, u32 fill, u32 ink)
-{
-    int w;
-    int x0;
-
-    w = Pack_TextWidth(text) + 8;
-    x0 = cx - w / 2;
-    if (x0 < 2)
-        x0 = 2;
-    if (x0 + w > SCREEN_W - 2)
-        x0 = SCREEN_W - 2 - w;
-    if (bottom < 24)
-        bottom = 24;
-    if (bottom > SCREEN_H - 4)
-        bottom = SCREEN_H - 4;
-    Pack_Box(dl, x0, bottom - 22, x0 + w, bottom - 6, fill, ink);
-    Pack_Rect(dl, cx - 3, bottom - 7, cx + 3, bottom - 4, fill);
-    Pack_Rect(dl, cx - 1, bottom - 4, cx + 1, bottom - 1, fill);
-    Pack_Text(dl, x0 + 4, bottom - 20, text, ink);
-}
-
 void Brawl_Banner(const char* text, u32 rgba, u8 frames)
 {
     int i;
@@ -589,31 +507,6 @@ u8 Brawl_CItem(int c)
 #endif
 }
 
-/* A cucco: legs, body, wings, head, comb, beak and wattle */
-void Brawl_Cucco(Gfx** dl, int x, int y, int r, int facing, u32 eye)
-{
-    int flap;
-    int hx;
-
-    if (r < 2 || r > 60)
-        return;
-    flap = ((gChaosState.ticks >> 1) & 1) ? r / 2 : 0;
-    hx = x + facing * r / 2;
-    Pack_Rect(dl, x - r / 3, y + r / 2, x - r / 3 + 2, y + r + r / 3, 0xff9020ff);
-    Pack_Rect(dl, x + r / 3, y + r / 2, x + r / 3 + 2, y + r + r / 3, 0xff9020ff);
-    Brawl_Ellipse(dl, x, y, r, r * 3 / 4 + 1, 0xf8f8f0ff);
-    Brawl_Ellipse(dl, x - r, y - flap, r / 2 + 1, r / 3 + 1, 0xe8e8e0ff);
-    Brawl_Ellipse(dl, x + r, y - flap, r / 2 + 1, r / 3 + 1, 0xe8e8e0ff);
-    Pack_Circle(dl, hx, y - r, r / 2 + 1, 0xf8f8f0ff);
-    Pack_Rect(dl, hx - r / 6, y - r - r / 2 - 2, hx + r / 6 + 2, y - r - r / 3, 0xe02020ff);
-    if (facing > 0)
-        Pack_Rect(dl, hx + r / 2, y - r, hx + r / 2 + r / 3 + 2, y - r + r / 4 + 2, 0xffc020ff);
-    else
-        Pack_Rect(dl, hx - r / 2 - r / 3 - 2, y - r, hx - r / 2, y - r + r / 4 + 2, 0xffc020ff);
-    Pack_Rect(dl, hx + facing * r / 4 - 1, y - r - r / 6, hx + facing * r / 4 + 1, y - r - r / 6 + 2, eye);
-    Pack_Rect(dl, hx + facing * r / 3, y - r + r / 4 + 2, hx + facing * r / 3 + 2, y - r + r / 2, 0xe02020ff);
-}
-
 /*
  * The pack's entry points (ChaosPackApi)
  */
@@ -721,8 +614,6 @@ static void Brawl_PostDraw(PlayState* play)
 
 static void Brawl_DrawHud(PlayState* play, Gfx** dl)
 {
-    u32 a;
-
     Pack_LibHudBegin(play, dl);
     for (int i = 0; i < PART_COUNT; ++i)
     {
@@ -730,11 +621,7 @@ static void Brawl_DrawHud(PlayState* play, Gfx** dl)
             kParts[i]->drawHud(play, dl);
     }
     if (sBrawl.bannerLeft)
-    {
-        a = (sBrawl.bannerLeft < 10) ? sBrawl.bannerLeft * 25 : 250;
-        Pack_Rect(dl, 0, 100, SCREEN_W, 130, a * 2 / 3);
-        Brawl_TextCentered(dl, 109, sBrawl.banner, (sBrawl.bannerColor & 0xffffff00) | a);
-    }
+        Art_Banner(dl, sBrawl.banner, sBrawl.bannerColor, sBrawl.bannerLeft);
     Pack_LibHudEnd(dl);
 }
 

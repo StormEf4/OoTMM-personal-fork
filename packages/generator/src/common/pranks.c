@@ -19,8 +19,8 @@
 #include <combo/config.h>
 #include <combo/pranks.h>
 
-/* Vanilla: loads an overlay file and relocates it for where it was loaded */
-u32 Overlay_Load(u32 vromStart, u32 vromEnd, u32 vramStart, u32 vramEnd, void* dst);
+/* chaos.c: loads one of the fork's modules */
+void Overlay_LoadTrim(u32 vromStart, u32 vromEnd, u32 vramStart, u32 vramEnd, void* dst);
 
 /* Set by the generator */
 PranksInfo gPranksInfo;
@@ -47,7 +47,7 @@ const PranksApi* Pranks_Load(void)
         dst = malloc(gPranksInfo.vramEnd - gPranksInfo.vramStart);
         if (!dst)
             return NULL;
-        Overlay_Load(gPranksInfo.vromStart, gPranksInfo.vromEnd, gPranksInfo.vramStart, gPranksInfo.vramEnd, dst);
+        Overlay_LoadTrim(gPranksInfo.vromStart, gPranksInfo.vromEnd, gPranksInfo.vramStart, gPranksInfo.vramEnd, dst);
         gPranks = (const PranksApi*)((u32)dst + (gPranksInfo.api - gPranksInfo.vramStart));
     }
     return gPranks;

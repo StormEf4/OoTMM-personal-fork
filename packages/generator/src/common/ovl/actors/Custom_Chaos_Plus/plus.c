@@ -1,5 +1,5 @@
 /*
- * Fork: Chaos Mode's effect pack "Plus" (see plus_local.h): its entry points,
+ * Fork: Chaos Mode's "Plus" packs (see plus_local.h): its entry points,
  * what its files share, and its gPackCore (the helpers every pack shares are
  * in the module: Custom_Chaos/chaos_lib.h).
  *
@@ -10,12 +10,12 @@
 /*
  * The files of this pack (kParts), and its number: Custom_Chaos_Plus's own,
  * unless another pack of the Plus family includes this file with its own
- * (the Plus effects are split in packs small enough for MM's heap, each
- * pack with a copy of what the files share)
+ * (the Plus effects are split in packs small enough for MM to run a few
+ * at once, each pack with a copy of what the files share)
  */
 #if !defined(PLUS_PACK)
 # define PLUS_PACK      CHAOS_PACK_PLUS
-# define PLUS_PARTS     &kPlusGear, &kPlusView
+# define PLUS_PARTS     &kPlusView
 #endif
 #include "../Custom_Chaos/chaos_pack.inc"
 
@@ -182,9 +182,17 @@ static void Plus_DrawIce(PlayState* play, Gfx** dl)
         tall = Plus_Pixels(h * 0.75f, w);
         if (half < 4 || half > 140)
             continue;
-        Pack_Box(dl, (int)x - half, (int)y - tall, (int)x + half, (int)y + tall, 0x90d8ff70, 0xe0f8ffd0);
-        Pack_Rect(dl, (int)x - half + 2, (int)y - tall + 2, (int)x - half + 2 + half / 3, (int)y - tall + 4, 0xffffffc0);
-        Pack_Rect(dl, (int)x - half + 2, (int)y - tall + 2, (int)x - half + 4, (int)y - tall + 2 + tall / 2, 0xffffffa0);
+        /* A block of ice: clear at the top, deep blue at the foot, two slanted
+         * gleams across it, sparkles that come and go at its corners */
+        Art_Panel(dl, x - half, y - tall, x + half, y + tall, 0xd0f4ff68, 0x58b0ff98, 0xe8fcffd8);
+        Art_Line(dl, x - half * 0.7f, y - tall * 0.2f, x - half * 0.1f, y - tall * 0.8f, half * 0.12f + 1.f, 0xffffffb0);
+        Art_Line(dl, x - half * 0.5f, y + tall * 0.1f, x + half * 0.4f, y - tall * 0.8f, half * 0.05f + 1.f, 0xffffff90);
+        Art_Fill(dl, x - half + 2, y - tall + 2, x + half - 2, y - tall + 4, 0xffffffa0);
+        w = Math_SinS((s16)(gChaosState.ticks * 0x800 + i * 0x4000));
+        if (w > 0.f)
+            Art_Icon(dl, ART_SPARK, x + half * 0.7f, y - tall * 0.75f, 10.f * w + 2.f, 0xffffffff);
+        else
+            Art_Icon(dl, ART_SPARK, x - half * 0.75f, y + tall * 0.5f, 2.f - 8.f * w, 0xffffffe0);
     }
 }
 
@@ -399,20 +407,7 @@ void Plus_Number(char* buf, int n)
 /* Filled, in bands two pixels high (a shadow on the floor, a spotlight) */
 void Plus_Ellipse(Gfx** dl, int cx, int cy, int rx, int ry, u32 rgba)
 {
-    f32 t;
-    int half;
-
-    if (rx < 1 || ry < 1)
-        return;
-    for (int dy = -ry; dy < ry; dy += 2)
-    {
-        t = (f32)(dy + 1) / ry;
-        t = 1.f - t * t;
-        if (t <= 0.f)
-            continue;
-        half = (int)(rx * sqrtf(t));
-        Pack_Rect(dl, cx - half, cy + dy, cx + half + 1, cy + dy + 2, rgba);
-    }
+    Art_Oval(dl, cx, cy, rx, ry, rgba);
 }
 
 /* Two sets of lights, one for the frame being drawn and one for the next:
@@ -598,6 +593,11 @@ static void Plus_LinkMatrix(Actor* link, PlayState* play)
 
 static void Plus_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot)
 {
+    for (int i = 0; i < PART_COUNT; ++i)
+    {
+        if (kParts[i]->limb && kParts[i]->wantsLink && kParts[i]->wantsLink())
+            kParts[i]->limb(play, limbIndex, dList, pos, rot);
+    }
 }
 
 static void Plus_DrawWorld(PlayState* play)

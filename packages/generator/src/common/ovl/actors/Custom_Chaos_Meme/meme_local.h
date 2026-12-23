@@ -20,8 +20,8 @@
  * Each file gives its hooks in a MemePart (any of them may be NULL), which
  * meme.c calls in turn.
  *
- * The files are split in packs small enough to load in MM's heap, each with
- * its own copy of meme.c (which says at its top which files it calls):
+ * The files are split in packs small enough for MM to run a few at once, each
+ * with its own copy of meme.c (which says at its top which files it calls):
  *   Custom_Chaos_Meme: games.c
  *   Custom_Chaos_MemeJokes: jokes.c
  *   Custom_Chaos_MemeTv: tv.c
@@ -85,7 +85,6 @@ extern const MemePart kMemeTv;
 /* Player state bits (the same in both games) */
 #define P1_SHIELDING    (1 << 22)
 #define P1_CARRYING     (1 << 11)
-#define P1_FIRST_PERSON (1 << 20)
 
 #if defined(GAME_OOT)
 # define A_DO_ACTION(play)  ((play)->interfaceCtx.unk_1ee)

@@ -17,10 +17,11 @@
  *          mini-games
  * moves.c  how Link moves, the camera, confetti and bubbles
  *
- * The files are split in packs small enough to load in MM's heap, each with
- * its own copy of fun.c (which says at its top which files it calls):
- *   Custom_Chaos_Fun: gags.c, moves.c
- *   Custom_Chaos_FunBody: body.c, props.c
+ * The files are split in packs small enough for MM to run a few at once, each
+ * with its own copy of fun.c (which says at its top which files it calls):
+ *   Custom_Chaos_Fun: gags.c
+ *   Custom_Chaos_FunBody: body.c, moves.c
+ *   Custom_Chaos_FunProps: props.c
  *
  * Notes: docs/custom/chaos-mode.md.
  */
@@ -45,7 +46,6 @@ void FunProps_Update(PlayState* play, Player* link);
 void FunProps_NewScene(void);
 void FunProps_PreDraw(PlayState* play);
 void FunProps_PostDraw(PlayState* play);
-void FunProps_DrawHud(PlayState* play, Gfx** dl);
 int  FunProps_WantsLink(void);
 void FunProps_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot);
 void FunProps_DrawWorld(PlayState* play);

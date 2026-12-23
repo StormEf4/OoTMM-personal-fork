@@ -1,5 +1,5 @@
 /*
- * Fork: Chaos Mode's effect pack "Meme" (see meme_local.h): its entry points,
+ * Fork: Chaos Mode's "Meme" packs (see meme_local.h): its entry points,
  * what its files share, and its gPackCore (the helpers every pack shares are
  * in the module: Custom_Chaos/chaos_lib.h).
  *
@@ -10,8 +10,8 @@
 /*
  * The files of this pack (kParts), and its number: Custom_Chaos_Meme's own,
  * unless another pack of the Meme family includes this file with its own
- * (the Meme effects are split in packs small enough for MM's heap, each
- * pack with a copy of what the files share)
+ * (the Meme effects are split in packs small enough for MM to run a few
+ * at once, each pack with a copy of what the files share)
  */
 #if !defined(MEME_PACK)
 # define MEME_PACK      CHAOS_PACK_MEME
@@ -247,20 +247,7 @@ void Meme_Cat(char* dst, const char* src)
 
 void Meme_Ellipse(Gfx** dl, int cx, int cy, int rx, int ry, u32 rgba)
 {
-    f32 t;
-    int half;
-
-    if (rx < 1 || ry < 1)
-        return;
-    for (int dy = -ry; dy < ry; dy += 2)
-    {
-        t = (f32)(dy + 1) / ry;
-        t = 1.f - t * t;
-        if (t <= 0.f)
-            continue;
-        half = (int)(rx * sqrtf(t));
-        Pack_Rect(dl, cx - half, cy + dy, cx + half + 1, cy + dy + 2, rgba);
-    }
+    Art_Oval(dl, cx, cy, rx, ry, rgba);
 }
 
 /* Two sets of lights, one for the frame being drawn and one for the next */
@@ -295,12 +282,12 @@ void Meme_LinkLights(PlayState* play, u32 rgb)
 
 void Meme_TextCentered(Gfx** dl, int y, const char* str, u32 rgba)
 {
-    Pack_TextCentered(dl, SCREEN_W / 2, y, str, rgba);
+    Art_Text(dl, (SCREEN_W - Art_TextWidth(str, TEXT_SIZE)) * 0.5f, y, str, rgba, TEXT_SIZE, ART_SHADOW);
 }
 
 void Meme_BigCentered(Gfx** dl, int y, const char* str, u32 rgba, int scale)
 {
-    Pack_TextBig(dl, (SCREEN_W - Pack_TextWidth(str) * scale) / 2, y, str, rgba, scale);
+    Art_Text(dl, (SCREEN_W - Art_TextWidth(str, TEXT_SIZE * scale)) * 0.5f, y, str, rgba, TEXT_SIZE * scale, ART_TITLE);
 }
 
 f32 Meme_FloorAt(PlayState* play, const Vec3f* pos, f32 up)

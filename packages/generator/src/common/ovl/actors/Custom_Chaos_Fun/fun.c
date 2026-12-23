@@ -1,5 +1,5 @@
 /*
- * Fork: Chaos Mode's effect pack "Fun" (see fun_local.h): its entry points,
+ * Fork: Chaos Mode's "Fun" packs (see fun_local.h): its entry points,
  * and its gPackCore (the helpers every pack shares are in the module:
  * Custom_Chaos/chaos_lib.h).
  *
@@ -8,15 +8,13 @@
 #include "fun_local.h"
 
 /*
- * The files of this pack, and its number: Custom_Chaos_Fun's own (gags.c,
- * moves.c), unless Custom_Chaos_FunBody includes this file with its own
- * (body.c, props.c): the Fun effects are split in packs small enough for
- * MM's heap, each pack with a copy of the helpers every pack shares
+ * The files of this pack, and its number: Custom_Chaos_Fun's own (gags.c),
+ * unless another pack of the Fun family includes this file with its own (the
+ * Fun effects are split in packs small enough for MM to run a few at once)
  */
 #if !defined(FUN_PACK)
 # define FUN_PACK   CHAOS_PACK_FUN
 # define FUN_GAGS   1
-# define FUN_MOVES  1
 #endif
 #if !defined(FUN_BODY)
 # define FUN_BODY   0
@@ -134,7 +132,6 @@ static void Fun_PostDraw(PlayState* play)
 static void Fun_DrawHud(PlayState* play, Gfx** dl)
 {
     Pack_LibHudBegin(play, dl);
-    PROPS(FunProps_DrawHud(play, dl);)
     BODY(FunBody_DrawHud(play, dl);)
     MOVES(FunMoves_DrawHud(play, dl);)
     GAGS(FunGags_DrawHud(play, dl);)

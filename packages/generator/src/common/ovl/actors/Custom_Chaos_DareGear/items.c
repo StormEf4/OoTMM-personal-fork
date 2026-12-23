@@ -1,5 +1,5 @@
 /*
- * Fork: Chaos Mode's effect pack "Dare" (see dare_local.h): the gear. Spread
+ * Fork: Chaos Mode's "Dare" packs (see dare_local.h): the gear. Spread
  * Shot, Negative Rupees, Sword Toss, Blood Magic, Rusty Sword, Bombchu Swap,
  * Longest Hookshot and Stuck Mask.
  *
@@ -479,8 +479,10 @@ static void Items_Stuck(Input* input)
             PlaySound(SFX_ERROR);
         }
         Dare_Release(input, kC[c - 1]);
+        Pack_SignButtons(kC[c - 1]);
     }
     Dare_Release(input, U_JPAD | D_JPAD | L_JPAD | R_JPAD);
+    Pack_SignButtons(D_JPAD);
 }
 
 /*
@@ -534,10 +536,19 @@ static void Items_End(PlayState* play, int effect)
     }
 }
 
+/* What shows the effects that only change how he plays (Custom_Chaos/signs.c) */
+static const SignRow kSigns[] = {
+    { CHAOS_BLOOD_MAGIC, SIGN_AIR + ART_SPARK, 9, { 0, 7, 0 }, 0, 0xff3850ff },
+    { CHAOS_RUSTY_SWORD, SIGN_AIR + AIR_FLAKE, 10, { 1, -4, 1 }, 0, 0xb06028e0 },
+    { CHAOS_NEGATIVE_RUPEES, SIGN_AIR + ART_TEXTURES + ART_RUPEE, 5, { 0, 6, 0 }, 0, 0xff5048e0 },
+    { CHAOS_LONGEST_HOOKSHOT, SIGN_AIR + ART_SPARK, 5, { 0, 2, 0 }, 0, 0xa0c8ffe0 },
+};
+
 static void Items_Update(PlayState* play, Player* link)
 {
     Input* input;
 
+    Pack_SignTable(play, kSigns, ARRAY_COUNT(kSigns));
     input = &play->state.input[0];
     if (!link)
         return;
@@ -575,12 +586,14 @@ static void Items_DrawHud(PlayState* play, Gfx** dl)
 
     if (Pack_Running(CHAOS_NEGATIVE_RUPEES) && sItems.lostShow)
     {
+        /* Over his rupees, sinking */
         Dare_Copy(buf, "-");
         Dare_Number(buf + 1, sItems.lost * 2);
-        Pack_TextBig(dl, 60, 196, buf, 0xff4040ff, 2);
+        Art_Badge(dl, ART_RUPEE, 40, 192, 11, 0xff5050ff);
+        Art_Text(dl, 54, 180, buf, 0xff5040ff, 26.f, ART_TITLE);
     }
     if (sItems.stuckShow)
-        Dare_TextCentered(dl, 150, "It's stuck!", 0xffd040ff);
+        Art_Center(dl, 146, "It's stuck!", 0xffd040ff, 22.f, ART_TITLE);
 }
 
 static int Items_Busy(void)

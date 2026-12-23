@@ -219,8 +219,10 @@ const extractRaw = async (roms: DecompressedRoms, game: Game, file: string, offs
 /* Fork: textures of the fork's own features. They go after upstream's so upstream's CUSTOM_KEEP offsets never move,
  * and they live here instead of in the game code, where space is short (docs/custom/upstream-sync.md, "Code space"). */
 export const forkAssetsKeep = async (): Promise<{[k: string]: Uint8Array}> => ({
-  FAIRY_FURBY_TEXTURE: await raw('fairy_furby.rgba16.bin'), /* 32x32 RGBA16, Fairy Companion cosmetic */
-  FAIRY_GLOW_TEXTURE: await raw('fairy_glow.i8.bin'), /* 32x32 I8 */
+  FAIRY_FURBY_TEXTURE: await raw('fairy_furby.ci4.bin'), /* Fairy Companion cosmetic: CI4 body 64x64, eyelids 64x32, beak 32x16, ear 32x32 */
+  FAIRY_FURBY_TLUT: await raw('fairy_furby.tlut.bin'),
+  FAIRY_WING_TEXTURE: await raw('fairy_wing.i4.bin'), /* 32x32 I4 */
+  FAIRY_GLOW_TEXTURE: await raw('fairy_glow.i4.bin'), /* 32x32 I4 */
 });
 
 export const extractedAssets = async (roms: DecompressedRoms): Promise<{[k: string]: Uint8Array}> => ({
@@ -1439,6 +1441,9 @@ class CustomAssetsBuilder {
     await this.addFile('MQ_ROOMS', 'mq_rooms.bin', false, 'custom/mq_rooms');
     await this.addFile('MQ_SCENES', 'mq_scenes.bin', false, 'custom/mq_scenes');
     await this.addFile('MQ_MAPS', 'mq_maps.bin', true);
+
+    /* Fork: Chaos Mode's little textures (scripts/chaos-art.py), read one at a time by its module (Custom_Chaos/art.c) */
+    await this.addFile('CHAOS_ART', 'chaos_art.bin', false, 'custom/chaos-art');
 
     /* Load custom objects */
     await this.addObjectFile('TRIFORCE', 'triforce.zobj', [0x06000a30]);

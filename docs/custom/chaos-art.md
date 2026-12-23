@@ -1,0 +1,158 @@
+# How Chaos Mode draws
+
+Since 2026-12-22 ("improve all visuals of the custom effects and things added they are far too simple and poor looking") every
+effect draws with one shared art kit instead of flat rectangles and the debug font. The kit is in the Chaos module, once, and
+the packs call it through `ChaosPackLib` (see `chaos-mode.md`, How it is built). Declarations: `Custom_Chaos/chaos_lib.h`
+(2D) and `chaos_3d.h` (3D).
+
+## On the screen: `Custom_Chaos/art.c`
+
+- **Letters**: the game's own message font, read from the ROM a letter at a time and kept in 48 slots. `Art_Text(dl, x, y,
+  str, rgba, size, style)` takes any size and `ART_SHADOW`, `ART_OUTLINE`, `ART_SHINE` (a light to deep ramp down the
+  letters) or `ART_TITLE` (outline and shine: big titles); `ART_DARK_INK` for dark letters on light. `ART_A`, `ART_CUP`...
+  in a string are the game's button icons. `Art_Center`, `Art_Bubble` (a speech bubble) and `Art_Banner` (a ribbon across
+  the screen) are ready-made. `Pack_Text` and the like draw with it too.
+- **Shapes**: `Art_Panel` (rounded, a ramp, a border and always a soft drop shadow), `Art_Bar`, `Art_Gradient`, `Art_Circle`,
+  `Art_Oval`, `Art_Ring`, `Art_Line` (solid colors: its dots overlap), `Art_Triangle`. All have smooth edges: discs and rings
+  are the top left quarter of the shape, mirrored: 32x32, and from 28 pixels of radius 64x64.
+- **Soft things**: `Art_Glow`, `Art_Icon` (sparkle, smoke, note, bubble, flame), `Art_Vignette` (the edges darkened or
+  colored), `Art_Spot` (all dark but an oval).
+- **Badges**: `Art_Badge`, four little shaded pictures times a color: heart, rupee, star, skull.
+- **Drawings as data**: a table of `ArtPiece` (ovals, panels, triangles..., `ART_MIRROR` for both sides) drawn with
+  `Art_Pieces(dl, table, ARRAY_COUNT(table), cx, cy, k)`. A dozen bytes a shape, where code took fifty: use it for anything
+  of more than three or four shapes.
+- **Textures**: nothing is made in memory ahead of time. The pictures (soft shapes, badges, the discs) are one 10 KB file,
+  `packages/generator/data/static/chaos_art.bin`, drawn by `python3 scripts/chaos-art.py` and put in the ROM with the custom
+  files (`CUSTOM_CHAOS_ART_ADDR`). `Art_Pic` reads one the first time it is drawn, into one of 8 small slots (512 bytes) or
+  2 big ones (2 KB), in the place of the one not drawn for the longest time. A ring depends on its thickness, so its quarter
+  is computed instead, into the same slots. When every slot was drawn in the last two frames the new picture is left out for
+  that frame: `Art_Texture` can return NULL. To add a picture: a drawing in `chaos-art.py`, and its `ART_*` in `chaos_lib.h`.
+- **State**: the kit remembers what it set last (combiner, color, texture) and skips setting it again, as long as nothing
+  else wrote to the display list since. So mixing in raw `gDP` commands is safe, and costs one setup.
+
+Where the game's HUD is (320x240), to keep clear of: hearts and magic x 24-78, y 18-48; B, A and C x 160-312, y 17-70;
+the D-pad items x 272-290, y 70-95; rupees and keys x 28-70, y 205-222; OoT's minimap x 205-300, y 155-220; MM's clock
+x 115-205, y 175-225. The effect list is at x 8 from y 56, the timer bar at the top.
+
+**Scenes that cover the screen** (a commercial, a fake crash, To Be Continued...) call `Pack_FullScreen(play)` from `preDraw`:
+the game's HUD, OoT's D-pad items (`gChaosInfo.hudHidden`, read in `src/oot/play/play.c`), the timer bar and the effect list
+aren't drawn that frame. `Pack_FullScreen(NULL)` from `drawHud` hides only the bar and the list. `Pack_HideHud` hides only the
+game's HUD. All of them last one frame and are undone by the module after the drawing, so nothing stays hidden when an effect
+ends early.
+
+## In the world: the 3D kit, `Custom_Chaos/k3.c` (`chaos_3d.inc`)
+
+- Shapes (box, ball, cylinder, cone, and the ones made by the script below) are lit by the scene's own light, with rounded
+  shading. `K3_Begin(play, xlu)`, then `K3_Part(shape, &frame, x, y, z, w, h, d, rgba)` (sizes are whole widths) or
+  `K3_PartR` with a turn; `K3_Glow(1)` for things that give light (lasers, eyes, flames). Far away, round shapes use a
+  version with fewer sides.
+- `scripts/chaos-shapes.py` writes `chaos_3d_shapes.inc` (vertices, normals and triangle lists). Change shapes there and run
+  it again: `python3 scripts/chaos-shapes.py`.
+- A part's `drawWorld` hook only runs while its `wantsLink` says it has something to draw. Drawing with it costs nothing
+  the rest of the time.
+
+**On Link's head**: `Pack_HeadFrame` (`chaos_pack.h`) gives a frame on his head: +x out of his face, -y up, z across.
+Measured on his head's model in both games (the same face): chin's tip 830 forward and 96 below, mouth 680 forward at 0,
+under the nose 720 at 100 up, the nose's tip 830 at 165 up, eyes 700 forward at 300 up and 150 to each side, brow 430 up,
+hair up to 930 and hat to 1,200; the face is 240 to each side at the mouth and 370 at the eyes. (The numbers used until
+2026-12-22 were about 280 too high: the mustache was on his eyes.) The adult's head is about 1.15 times as big, which the
+frame already does. It returns 0 on transformation bodies.
+
+## Signs: what shows an effect that only changes how things play (`Custom_Chaos/signs.c`)
+
+An effect like Heavy Gravity, Ice Floors or No B Button used to show nothing but its name. Now each has a sign, asked for
+from the pack's **update**, every frame, and drawn by the module after Link. Nothing to end or put back: an effect that stops
+asking has no sign. At most 12 at once.
+
+- **As data**, for a sign that never changes: a table of `SignRow` (`{ effect, kind, size, velocity, dark, light }`) and one
+  `Pack_SignTable(play, kSigns, ARRAY_COUNT(kSigns))` at the top of the update. This is what most use. Several rows may name
+  the same effect.
+- **By hand**, when it depends on something: `Pack_Sign(actor or NULL for Link, kind, size, yaw, dark, light)`,
+  `Pack_SignAt(&pos, ...)`, `Pack_SignEnemies(play, kind, dark, light)` (on the enemies around, as big as each is),
+  `Pack_SignAir(picture, how many, vx, vy, vz, color)`, `Pack_SignButtons(B_BUTTON | L_CBUTTONS...)`.
+
+| Kind | What it is | Used by |
+| --- | --- | --- |
+| `SIGN_POOL` | Ground of another kind in cells, following its slope | lava, ice, cracks |
+| `SIGN_LIQUID` | The same, wet and slowly moving | soap, glue |
+| `SIGN_WHIRL` | Turning around him | Whirlpool |
+| `SIGN_WAVE` | A ring going out again and again (size < 0: coming in) | Repulsor, Enemy Magnet, Use the Force |
+| `SIGN_ARROWS` | Arrows over the ground toward yaw | Conveyor Belt, Autopilot |
+| `SIGN_HAND` | A hand's shadow that closes (`dark`'s last byte) | Shadow Hand |
+| `SIGN_GLOW` | Light rising around someone | Invincible, Double Damage, Riot |
+| `SIGN_STONES` | Stones floating up | Moon Gravity |
+| `SIGN_LIGHT` | A soft ball of light at a place | Bodyguard Fairy |
+| `SIGN_STRIP`, `SIGN_STREAKS` | Where he just was, on the ground or through the air | Super Speed, Bullet Time |
+| `SIGN_AIR + picture` | Many small things around him, all going one way: `AIR_STREAK`, tumbling `AIR_LEAF`, `AIR_FEATHER` and `AIR_FLAKE` (rust), `AIR_SNOW` (farther around, swaying), `ART_SPARK`..., `ART_TEXTURES + ART_HEART`... | Gale Force, Featherweight, Rusty Sword, Snow, Golden Hour |
+| `SIGN_BUTTONS` | A red cross over the game's own buttons | No B Button, No Items |
+
+Where each streak or stone is follows from the frame count and its number, so no memory is kept for them. The ground's
+colors follow the place's light (dark at night); light doesn't. What flies in front of the camera fades out.
+
+**Once**: `Pack_Burst(&pos, PART_*, how many, speed, color)` for a puff of sparks, hearts, rupees, smoke..., and
+`Pack_Note(play, "Nope!", color)` for a word over Link's head when an effect just did something to him (23 letters at most).
+The kit goes on drawing them after the last pack is gone.
+
+**Words**: an effect's `hint` (`custom.ts`) is shown next to its name, see `chaos-mode.md`.
+
+## Cameras: `Pack_Camera`
+
+An effect that puts the camera somewhere (`view->eye` in `preDraw`) ends with `Pack_Camera(play, &view->at, &view->eye,
+swing)`: it brings the eye in front of the walls between it and what it looks at, never into or behind one, and comes closer
+at a corner that would hide half of Link. With `swing` it may also go around to a side with more room: right for a cut, wrong
+for a camera that stays (it would jump).
+
+## Meshes of an effect's own: `Custom_Chaos/chaos_mesh.inc`
+
+What the 3D kit's shapes can't do (smooth fades across a surface) is a mesh
+with its own vertices, made each frame, their color and alpha the only
+shading. A pack includes the file after `#define MESH_WORLD 1` (in the world,
+from `drawWorld`: `Mesh_Begin`, `Mesh_Vtx`, `Mesh_Quads`, `Mesh_End`) or
+`MESH_HUD 1` (on the screen, last of all: `Mesh_Screen`, ...,
+`Mesh_ScreenEnd`). Up to 32 vertices a load, and at most about 6 KB of them a
+frame. Used by the aurora, the eclipse and the ghosts
+(`Custom_Chaos_PlusSky/sky.c`), the Black Hole (`Custom_Chaos_BasicCrowd`),
+Enemy Shields (`Custom_Chaos_Brawl/foes.c`), and on the screen by Shattered
+Screen and Blink (`Custom_Chaos_BasicScreen`).
+
+- **In the sky** (`Sky_MeshBegin` in `sky.c`): drawn around the camera at the
+  depth buffer's far end (`G_ZS_PRIM`), so that everything in the world hides
+  it and no far plane cuts it. Only where the scene has a sky (`Sky_Outdoors`).
+- Columns stand at fixed angles of the world, only those in view are made;
+  their waves are whole numbers of turns around the circle, so that nothing
+  jumps when the camera turns.
+- The game's lens flare whitens the whole screen wherever the sun is, also
+  behind a drawn sky: `Sky_HideSun` moves `envCtx.sunPos` behind the camera
+  after the sky is drawn, and the next update puts it back.
+
+## Room to draw in: `Custom_Chaos/room.c`
+
+A game whose display lists are full sends no picture that frame, and none
+until there is room again: the picture stands still while the game goes on.
+Nothing crashes, so a run that only looks for a freeze doesn't see it. It
+happened: Ocarina of Time's opaque list, where vertices and matrices go too,
+has about 30 KB free in Kokiri Forest (Majora's Mask: 86 KB), the test menu
+takes 24 KB, and Shattered Screen's first hit was more than what was left.
+
+- **Ocarina of Time**: Chaos Mode draws in memory of its own, two buffers of
+  112 KB (96 opaque, 16 see-through) in the fork's heap. Between `Room_Begin`
+  and `Room_End` (`chaos.c`, `base.c`) the game's two lists are those buffers,
+  so packs draw as always; at the end the game's lists come back with a call
+  to what was drawn. Link himself and the enemies are drawn in the game's own.
+- **Both games**: before each pack draws, `Room_Has` checks that enough is
+  left for what comes after it. A pack without room is left out of that
+  frame. The Basic pack's screen effects check for themselves
+  (`SCREEN_ROOM`), as they are the last. While the test menu is open, its
+  24 KB are kept free, so that it always shows.
+- What one effect takes in Ocarina of Time, with the list (all 534 measured):
+  most under 10 KB; the most are Fake Crash (22 KB), Snow (17), Are You Sure?
+  and Shattered Screen (16). Keep a new one under 16 KB.
+- To check: `gameplayFrames` must not run ahead of the pictures sent, and the
+  least left of each list (`end - append` in `GraphicsContext`) is what counts,
+  also with the menu open and with several effects running.
+
+## Checking how something looks
+
+Nothing here can be judged from the code: take screenshots. In the emulator plugins that run without a graphics card, Rice
+draws soft edges with a dark fringe and thin bars too thick; `glide64mk2` is close to a real console. Chaos Test Mode
+(hold L) runs any effect at once.

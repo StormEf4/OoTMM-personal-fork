@@ -1,5 +1,5 @@
 /*
- * Fork: Chaos Mode's effect pack "Fun" (see fun_local.h): enemies, people,
+ * Fork: Chaos Mode's "Fun" packs (see fun_local.h): enemies, people,
  * the fairy, swords, bombs and rupees.
  *
  * What only changes how things look (upside down, flat, huge...) is changed
@@ -725,26 +725,9 @@ void FunProps_PostDraw(PlayState* play)
 
 int FunProps_WantsLink(void)
 {
-    return Pack_Running(CHAOS_TINY_SWORD) || Pack_Running(CHAOS_GIANT_SWORD) || Pack_Running(CHAOS_MUSTACHE_DAY);
-}
-
-/* Mustache Day: Link's own is on his head, in the world: a handlebar under
- * his nose, its ends curled up past his cheeks (in his head's frame,
- * Pack_HeadFrame: +x forward, -y up) */
-void FunProps_DrawWorld(PlayState* play)
-{
-    if (!sProps.headSet)
-        return;
-    sProps.headSet = 0;
-    if (!Pack_Running(CHAOS_MUSTACHE_DAY))
-        return;
-    K3_Begin(play, 0);
-    for (int e = -1; e <= 1; e += 2)
-    {
-        K3_Part(K3_BALL, &sProps.head, 830.f, -330.f, e * 160.f, 150.f, 150.f, 340.f, 0x2a1a10ff);
-        K3_Part(K3_BALL, &sProps.head, 800.f, -390.f, e * 370.f, 130.f, 150.f, 200.f, 0x2a1a10ff);
-        K3_Part(K3_BALL, &sProps.head, 740.f, -480.f, e * 490.f, 110.f, 160.f, 110.f, 0x2a1a10ff);
-    }
+    return Pack_Running(CHAOS_TINY_SWORD) || Pack_Running(CHAOS_GIANT_SWORD) || Pack_Running(CHAOS_MUSTACHE_DAY)
+        || Pack_Running(CHAOS_GOOGLY_EYES) || Pack_Running(CHAOS_PARTY_HATS) || Pack_Running(CHAOS_BALLOON_BOMBS)
+        || Pack_Running(CHAOS_TICKING_HEAD);
 }
 
 /* Tiny and Giant Sword: the hand holding it, drawn at another size where it
@@ -781,144 +764,303 @@ void FunProps_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3
 }
 
 /*
- * Over the picture: party hats, googly eyes, mustaches, balloons, the bomb
- * on Link's head
+ * In the world: party hats, googly eyes, mustaches, balloons, the bomb on
+ * Link's head
  */
-static void Props_Hat(Gfx** dl, int x, int y, int size, u32 color)
+static int Props_Near(PlayState* play, Actor* a)
 {
-    int h;
-    int half;
-
-    h = size * 2;
-    for (int i = 0; i < h; i += 2)
-    {
-        half = size * (h - i) / h / 2 + 1;
-        Pack_Rect(dl, x - half, y - i - 2, x + half, y - i, ((i / 4) & 1) ? 0xffffffff : color);
-    }
-    Pack_Circle(dl, x, y - h - 1, size / 4 + 1, 0xffe040ff);
+    /* Not under the ground still: Wolfos are flat there, Stalchildren far below their place */
+    return a->draw && a->scale.y > a->scale.x * 0.05f && a->shape.yOffset * a->scale.y > -15.f
+        && Math_Vec3f_DistXYZ(&a->focus.pos, &play->view.eye) < DRAW_RANGE;
 }
 
-static void Props_Eyes(Gfx** dl, int x, int y, int size, int seed)
+/* The game aims at the middle of most enemies, about where their face is.
+ * These lean and bow: where their head is, from their skeleton as it stands */
+typedef struct
 {
-    int r;
-    int ox;
-    int oy;
+    s16 id;
+    u16 skelAnime;  /* Its place in the actor */
+    u8  limb;       /* The head */
+    s16 x;          /* The head's middle, in the limb */
+    s16 y;
+}
+PropHead;
 
-    r = size / 2 + 1;
+static const PropHead kHeads[] = {
+#if defined(GAME_OOT)
+    { ACTOR_EN_SKB, 0x13c, 10,  700, 800 },
+    { ACTOR_EN_WF,  0x178, 16, 1200, 600 },
+#else
+    { ACTOR_EN_SKB, 0x144, 10,  700, 800 },
+    { ACTOR_EN_WF,  0x144, 16, 1200, 600 },
+#endif
+};
+
+/* A limb of a skeleton, as in the object files */
+typedef struct
+{
+    Vec3s   pos;
+    u8      child;
+    u8      sibling;
+}
+PropLimb;
+
+/* pos: from a point of the limb `want` to where it is */
+static int Props_LimbPos(void** limbs, Vec3s* joints, int i, int want, Vec3f* pos)
+{
+    PropLimb* limb;
+    Vec3f at;
+    int found;
+
+    limb = SEGMENTED_TO_VIRTUAL(limbs[i]);
+    Math_Vec3s_ToVec3f(&at, i ? &limb->pos : joints);
+    found = i == want;
+    Matrix_Push();
+    Matrix_TranslateRotateZYX(&at, &joints[i + 1]);
+    if (found)
+    {
+        at = *pos;
+        Matrix_MultVec3f(&at, pos);
+    }
+    else if (limb->child != 0xff)
+        found = Props_LimbPos(limbs, joints, limb->child, want, pos);
+    Matrix_Pop();
+    if (!found && limb->sibling != 0xff)
+        found = Props_LimbPos(limbs, joints, limb->sibling, want, pos);
+    return found;
+}
+
+/* The middle of an actor's head: 1 if it is measured, 0 if it's only where the game aims */
+static int Props_Head(PlayState* play, Actor* a, Vec3f* pos)
+{
+    SkelAnime* skel;
+    u32 segment;
+
+    *pos = a->focus.pos;
+    for (int i = 0; i < ARRAY_COUNT(kHeads); ++i)
+    {
+        if (kHeads[i].id != a->id)
+            continue;
+        skel = (void*)((u8*)a + kHeads[i].skelAnime);
+        pos->x = kHeads[i].x;
+        pos->y = kHeads[i].y;
+        pos->z = 0.f;
+        segment = gSegments[6];
+        Actor_SetObjectDependency(play, a);
+        Matrix_Push();
+        Matrix_SetTranslateRotateYXZ(a->world.pos.x, a->world.pos.y + a->shape.yOffset * a->scale.y, a->world.pos.z, &a->shape.rot);
+        Matrix_Scale(a->scale.x, a->scale.y, a->scale.z, MTXMODE_APPLY);
+        Props_LimbPos(skel->skeleton, skel->jointTable, 0, kHeads[i].limb, pos);
+        Matrix_Pop();
+        gSegments[6] = segment;
+        return 1;
+    }
+    return 0;
+}
+
+/* The front of an actor's face, looking at the camera: r how far it is from its middle */
+static void Props_FaceFrame(PlayState* play, Actor* a, MtxF* f, f32 r, f32 y)
+{
+    Vec3f pos;
+
+    Props_Head(play, a, &pos);
+    r /= Math_Vec3f_DistXYZ(&pos, &play->view.eye);
+    pos.x += (play->view.eye.x - pos.x) * r;
+    pos.y += (play->view.eye.y - pos.y) * r + y;
+    pos.z += (play->view.eye.z - pos.z) * r;
+    K3_Frame(f, &pos, Math_Vec3f_Pitch(&pos, &play->view.eye), Math_Vec3f_Yaw(&pos, &play->view.eye), 0, 1.f);
+}
+
+/* A handlebar mustache, w half as wide */
+static void Props_FaceMustache(const MtxF* f, f32 y, f32 w)
+{
     for (int e = -1; e <= 1; e += 2)
     {
-        ox = (int)(Math_SinS((s16)(gChaosState.ticks * 0x1300 + seed * 0x2100 + e * 0x1800)) * r * 0.45f);
-        oy = (int)(Math_CosS((s16)(gChaosState.ticks * 0x1700 + seed * 0x1900)) * r * 0.45f);
-        Pack_Circle(dl, x + e * (r + 1), y, r, 0xffffffff);
-        Pack_Circle(dl, x + e * (r + 1) + ox, y + oy, r / 2 + 1, 0x101010ff);
+        K3_Part(K3_BALL, f, e * w * 0.27f, y, 0.f, w * 0.66f, w * 0.32f, w * 0.42f, 0x3a2414ff);
+        K3_Part(K3_BALL, f, e * w * 0.63f, y + w * 0.04f, 0.f, w * 0.49f, w * 0.27f, w * 0.37f, 0x3a2414ff);
+        K3_Part(K3_BALL, f, e * w * 0.87f, y + w * 0.2f, 0.f, w * 0.26f, w * 0.32f, w * 0.27f, 0x3a2414ff);
+        K3_Part(K3_BALL, f, e * w * 0.84f, y + w * 0.38f, 0.f, w * 0.19f, w * 0.23f, w * 0.19f, 0x3a2414ff);
     }
 }
 
-static void Props_Mustache(Gfx** dl, int x, int y, int size)
-{
-    int r;
-
-    r = size / 3 + 1;
-    Pack_Circle(dl, x - r, y, r, 0x2a1a10ff);
-    Pack_Circle(dl, x + r, y, r, 0x2a1a10ff);
-    Pack_Circle(dl, x - r * 2 - r / 2, y - r / 2, r / 2 + 1, 0x2a1a10ff);
-    Pack_Circle(dl, x + r * 2 + r / 2, y - r / 2, r / 2 + 1, 0x2a1a10ff);
-}
-
-static void Props_DressUp(PlayState* play, Gfx** dl, Actor* a, int i, int enemy)
+/* Two balls whose pupils roll, each its own way */
+static void Props_FaceEyes(const MtxF* f, f32 size, int seed)
 {
     f32 x;
-    f32 y;
-    f32 w;
-    int size;
+    f32 px;
+    f32 py;
 
-    if (!a->draw || Math_Vec3f_DistXYZ(&a->focus.pos, &play->view.eye) > DRAW_RANGE)
-        return;
-    if (!Pack_Project(play, &a->focus.pos, &x, &y, &w))
-        return;
-    size = (int)(2200.f / w);
-    if (size < 3)
-        return;
-    if (size > 30)
-        size = 30;
-    if (Pack_Running(CHAOS_PARTY_HATS))
-        Props_Hat(dl, (int)x, (int)y - size / 2, size, kPackColors[i % 7]);
-    if (Pack_Running(CHAOS_GOOGLY_EYES) && enemy)
-        Props_Eyes(dl, (int)x, (int)y, size, i);
-    if (Pack_Running(CHAOS_MUSTACHE_DAY))
-        Props_Mustache(dl, (int)x, (int)y + size / 2 + 1, size);
+    for (int e = -1; e <= 1; e += 2)
+    {
+        x = e * size * 0.52f;
+        px = x + Math_SinS((s16)(gChaosState.ticks * 0x1300 + seed * 0x2100 + e * 0x1800)) * size * 0.17f;
+        py = Math_CosS((s16)(gChaosState.ticks * 0x1700 + seed * 0x1900)) * size * 0.17f;
+        K3_Part(K3_BALL, f, x, 0.f, 0.f, size, size, size, 0xffffffff);
+        K3_Part(K3_BALL, f, px, py, size * 0.36f, size * 0.48f, size * 0.48f, size * 0.36f, 0x101018ff);
+        K3_Part(K3_BALL, f, px - size * 0.09f, py + size * 0.1f, size * 0.51f, size * 0.13f, size * 0.13f, size * 0.08f, 0xffffffff);
+    }
 }
 
-void FunProps_DrawHud(PlayState* play, Gfx** dl)
+static void Props_WorldFaces(PlayState* play)
+{
+    MtxF f;
+    f32 size;
+    f32 near;
+    int i;
+
+    K3_Begin(play, 0);
+    i = 0;
+    for (Actor* a = Pack_Enemies(play); a; a = a->next, ++i)
+    {
+        if (!Pack_LiveEnemy(a) || !Props_Near(play, a))
+            continue;
+        /* As big as the enemy: its hit cylinder says it */
+        size = a->colChkInfo.cylRadius * 0.7f;
+        size = size < 11.f ? 11.f : size > 24.f ? 24.f : size;
+        /* Right in front of the camera, small enough to see past */
+        near = Math_Vec3f_DistXYZ(&a->focus.pos, &play->view.eye) * 0.12f;
+        if (size > near)
+            size = near;
+        Props_FaceFrame(play, a, &f, size * 0.9f, 0.f);
+        if (Pack_Running(CHAOS_GOOGLY_EYES))
+            Props_FaceEyes(&f, size, i);
+        if (Pack_Running(CHAOS_MUSTACHE_DAY))
+            Props_FaceMustache(&f, size * -0.8f, size * 0.95f);
+    }
+    if (!Pack_Running(CHAOS_MUSTACHE_DAY))
+        return;
+    for (Actor* a = play->actorCtx.actors[ACTORCAT_NPC].first; a; a = a->next)
+    {
+        /* On people only from the front */
+        if (!Pack_Person(a) || !Props_Near(play, a)
+            || Math_CosS((s16)(Math_Vec3f_Yaw(&a->focus.pos, &play->view.eye) - a->shape.rot.y)) < 0.2f)
+            continue;
+        Props_FaceFrame(play, a, &f, 10.f, -4.f);
+        Props_FaceMustache(&f, 0.f, 8.f);
+    }
+}
+
+/* A party hat, in the world: a striped cone on the top of its head, a pompon, its base's frill */
+static void Props_WorldHat(PlayState* play, Actor* a, int i)
+{
+    Vec3f pos;
+    MtxF f;
+    f32 top;
+    f32 k;
+    u32 color;
+    int head;
+
+    if (!Props_Near(play, a))
+        return;
+    head = Props_Head(play, a, &pos);
+    pos.y += 8.f;
+    top = a->world.pos.y + a->colChkInfo.cylHeight;
+    if (!head && a->colChkInfo.cylHeight && top > pos.y && top < pos.y + 60.f)
+        pos.y = top;
+    k = a->colChkInfo.cylRadius > 30 ? 1.7f : 1.15f;
+    color = kPackColors[i % 7];
+    K3_Frame(&f, &pos, 0, a->shape.rot.y, (s16)(0x500 + Math_SinS((s16)(gChaosState.ticks * 0x400 + i * 0x3000)) * 0x200), k);
+    K3_Part(K3_CONE, &f, 0.f, 11.f, 0.f, 15.f, 24.f, 15.f, color);
+    K3_Part(K3_CYL, &f, 0.f, 3.f, 0.f, 13.6f, 2.2f, 13.6f, 0xffffffff);
+    K3_Part(K3_CYL, &f, 0.f, 9.f, 0.f, 9.8f, 2.2f, 9.8f, 0xffffffff);
+    K3_Part(K3_CYL, &f, 0.f, 15.f, 0.f, 6.f, 2.2f, 6.f, 0xffffffff);
+    K3_Part(K3_BALL, &f, 0.f, 23.5f, 0.f, 6.f, 6.f, 6.f, 0xffe040ff);
+    for (int e = 0; e < 6; ++e)
+        K3_Part(K3_BALL, &f, Math_SinS(e * 0x2aaa) * 7.f, -0.5f, Math_CosS(e * 0x2aaa) * 7.f, 3.5f, 3.f, 3.5f, 0xffe040ff);
+}
+
+static void Props_WorldHats(PlayState* play)
+{
+    int i;
+
+    K3_Begin(play, 0);
+    i = 0;
+    for (Actor* a = Pack_Enemies(play); a; a = a->next)
+    {
+        if (Pack_LiveEnemy(a))
+            Props_WorldHat(play, a, i++);
+    }
+    for (Actor* a = play->actorCtx.actors[ACTORCAT_NPC].first; a; a = a->next)
+    {
+        if (Pack_Person(a))
+            Props_WorldHat(play, a, i++);
+    }
+}
+
+/* Balloon Bombs: each hangs from a balloon */
+static void Props_WorldBalloons(PlayState* play, Player* link)
+{
+    Vec3f from;
+    Vec3f to;
+    MtxF f;
+    u32 color;
+    int i;
+
+    K3_Begin(play, 0);
+    i = 0;
+    for (Actor* a = play->actorCtx.actors[ACTORCAT_EXPLOSIVE].first; a; a = a->next)
+    {
+        if (a->id != ACTOR_EN_BOM || !a->draw || a == link->heldActor)
+            continue;
+        color = kPackColors[i % 7];
+        from = a->world.pos;
+        from.y += 12.f;
+        to = a->world.pos;
+        to.x += 3.f * Math_SinS((s16)(gChaosState.ticks * 0x500 + i * 0x4000));
+        to.y += 52.f;
+        K3_Beam(&from, &to, 0.7f, 0xe8e8e8ff);
+        K3_Frame(&f, &to, 0, 0, (s16)(Math_SinS((s16)(gChaosState.ticks * 0x500 + i * 0x4000)) * 0x500), 1.f);
+        K3_Part(K3_CONE, &f, 0.f, 1.f, 0.f, 4.f, 4.f, 4.f, color);
+        K3_Part(K3_BALL, &f, 0.f, 19.f, 0.f, 28.f, 34.f, 28.f, color);
+        K3_Part(K3_CONE, &f, 0.f, 4.f, 0.f, 17.f, -9.f, 17.f, color);
+        K3_Part(K3_BALL, &f, -6.f, 27.f, 9.f, 6.f, 8.f, 5.f, 0xffffffff);
+        i++;
+    }
+}
+
+/* Mustache Day: Link's own is on his head, in the world: a handlebar under
+ * his nose, its ends curled up past his cheeks (in his head's frame,
+ * Pack_HeadFrame: +x forward, -y up) */
+static void Props_WorldMustache(PlayState* play)
+{
+    if (!sProps.headSet)
+        return;
+    sProps.headSet = 0;
+    K3_Begin(play, 0);
+    for (int e = -1; e <= 1; e += 2)
+    {
+        K3_Part(K3_BALL, &sProps.head, 770.f, -58.f, e * 95.f, 150.f, 110.f, 230.f, 0x3a2414ff);
+        K3_Part(K3_BALL, &sProps.head, 730.f, -72.f, e * 220.f, 130.f, 95.f, 170.f, 0x3a2414ff);
+        K3_Part(K3_BALL, &sProps.head, 690.f, -125.f, e * 305.f, 95.f, 110.f, 90.f, 0x3a2414ff);
+        K3_Part(K3_BALL, &sProps.head, 680.f, -190.f, e * 295.f, 65.f, 80.f, 65.f, 0x3a2414ff);
+    }
+}
+
+void FunProps_DrawWorld(PlayState* play)
 {
     Player* link;
-    f32 x;
-    f32 y;
-    f32 w;
-    int i;
-    int r;
     Vec3f pos;
+    MtxF f;
 
     link = GET_PLAYER(play);
     if (!link)
         return;
-
-    if (Pack_Running(CHAOS_PARTY_HATS) || Pack_Running(CHAOS_GOOGLY_EYES) || Pack_Running(CHAOS_MUSTACHE_DAY))
-    {
-        i = 0;
-        for (Actor* a = Pack_Enemies(play); a; a = a->next)
-        {
-            if (Pack_LiveEnemy(a))
-                Props_DressUp(play, dl, a, i++, 1);
-        }
-        if (Pack_Running(CHAOS_PARTY_HATS) || Pack_Running(CHAOS_MUSTACHE_DAY))
-        {
-            for (Actor* a = play->actorCtx.actors[ACTORCAT_NPC].first; a; a = a->next)
-            {
-                if (Pack_Person(a))
-                    Props_DressUp(play, dl, a, i++, 0);
-            }
-        }
-    }
-
-    /* Balloon Bombs: each bomb hangs from a balloon */
+    if (Pack_Running(CHAOS_MUSTACHE_DAY))
+        Props_WorldMustache(play);
+    if (Pack_Running(CHAOS_MUSTACHE_DAY) || Pack_Running(CHAOS_GOOGLY_EYES))
+        Props_WorldFaces(play);
+    if (Pack_Running(CHAOS_PARTY_HATS))
+        Props_WorldHats(play);
     if (Pack_Running(CHAOS_BALLOON_BOMBS))
-    {
-        i = 0;
-        for (Actor* a = play->actorCtx.actors[ACTORCAT_EXPLOSIVE].first; a; a = a->next)
-        {
-            if (a->id != ACTOR_EN_BOM || !a->draw || a == link->heldActor)
-                continue;
-            pos = a->world.pos;
-            pos.y += 30.f;
-            if (!Pack_Project(play, &pos, &x, &y, &w))
-                continue;
-            r = (int)(1400.f / w);
-            if (r < 2 || r > 40)
-                continue;
-            Pack_Rect(dl, (int)x, (int)y, (int)x + 1, (int)y + r * 2, 0xe0e0e0ff);
-            Pack_Circle(dl, (int)x, (int)y - r, r, kPackColors[i++ % 7]);
-            Pack_Circle(dl, (int)x - r / 3, (int)y - r - r / 3, r / 4 + 1, 0xffffffa0);
-        }
-    }
-
-    /* Ticking Head: a lit bomb on top of Link's head */
+        Props_WorldBalloons(play, link);
     if (Pack_Running(CHAOS_TICKING_HEAD))
     {
+        /* On top of his head */
         pos = link->actor.focus.pos;
-        pos.y += 18.f;
-        if (Pack_Project(play, &pos, &x, &y, &w))
-        {
-            r = (int)(1500.f / w);
-            if (r >= 3 && r < 40)
-            {
-                Pack_Circle(dl, (int)x, (int)y, r, 0x202040ff);
-                Pack_Circle(dl, (int)x - r / 3, (int)y - r / 3, r / 4 + 1, 0x8080c0ff);
-                Pack_Rect(dl, (int)x - 1, (int)y - r - r / 2, (int)x + 1, (int)y - r + 1, 0xc0a080ff);
-                if (gChaosState.ticks & 2)
-                    Pack_Circle(dl, (int)x, (int)y - r - r / 2, r / 4 + 1, 0xffc040ff);
-            }
-        }
+        pos.y += 21.f;
+        K3_Begin(play, 0);
+        K3_Frame(&f, &pos, 0, link->actor.shape.rot.y, 0, 0.9f + 0.06f * Math_SinS((s16)(gChaosState.ticks * 0x1800)));
+        K3_Bomb(&f, 0);
     }
 }
 

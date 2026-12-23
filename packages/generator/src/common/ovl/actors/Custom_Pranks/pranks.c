@@ -36,6 +36,7 @@
 #include <combo/pranks.h>
 #include <combo/sabotage.h>
 #include <combo/text.h>
+#include "page.h"
 
 #define FPS                 20
 #define STATUS_FRAMES       40
@@ -178,9 +179,9 @@ static const char kKeys[KB_ROWS][KB_COLS + 1] = {
     "?'-:;()/&+=*#",
 };
 
-/* The action row, with the column each label starts at */
+/* The action row, with the column each label starts at, then where the last one ends */
 static const char* const kActionNames[KB_ACTIONS] = { "Space", "Delete", "Send", "Back" };
-static const u8 kActionCols[KB_ACTIONS] = { 0, 7, 15, 21 };
+static const u8 kActionCols[KB_ACTIONS + 1] = { 0, 7, 15, 21, 26 };
 
 /*
  * The host code: the D-pad, then Start three times. It can be entered any
@@ -1212,39 +1213,33 @@ static void Pranks_MenuUpdate(PlayState* play)
     }
 }
 
-static void Pranks_Color(PlayState* play, int selected)
-{
-    OPEN_DISPS(play->state.gfxCtx);
-    gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 255, 255, selected ? 0 : 255, 255);
-    CLOSE_DISPS();
-}
+#define PRANKS_ACCENT   0x3868b8ff
+#define KB_LEFT         (PAGE_LEFT + 4)
+#define KB_STEP         16
+#define KB_TOP          16
 
-/* Menu_PrintStr starts one character after x */
-static void Pranks_PrintAt(PlayState* play, const char* str, int col, int y)
+static int Pranks_StatusNow(void)
 {
-    Menu_PrintStr(play, str, -110 + 8 * col, y);
-}
-
-static void Pranks_DrawStatus(PlayState* play, int y)
-{
-    int status;
-
     if (sState.statusTimer)
-        status = sState.status;
-    else
-        status = gComboCtx.isMultiConnected ? STATUS_READY : STATUS_OFFLINE;
-    Pranks_Color(play, 0);
-    Pranks_PrintAt(play, kStatusText[status], 0, y);
+        return sState.status;
+    return gComboCtx.isMultiConnected ? STATUS_READY : STATUS_OFFLINE;
 }
 
 static void Pranks_KeyboardDraw(PlayState* play)
 {
     char buf[LINE_CHARS + 2];
+    char keys[KB_COLS * 2];
     int len;
     int selected;
+    int status;
+    int y;
+
+    /* No room for a status line here: the title says it */
+    status = Pranks_StatusNow();
+    Page_Begin(play, status == STATUS_READY ? "Your message" : kStatusText[status], PAGE_ICON_LETTER, PRANKS_ACCENT);
 
     /* The message so far, on two lines, with a cursor */
-    Pranks_Color(play, 1);
+    Page_Box(play, PAGE_LEFT + 4, 42, PAGE_W - 8, 25, 0x00000090, 0x00000060);
     for (int line = 0; line < 2; ++line)
     {
         len = sState.textLen - line * LINE_CHARS;
@@ -1256,39 +1251,52 @@ static void Pranks_KeyboardDraw(PlayState* play)
         if (len < LINE_CHARS && sState.textLen < PRANK_TEXT_MAX && (play->state.frameCount & 8))
             buf[len++] = '_';
         buf[len] = 0;
-        Pranks_PrintAt(play, buf, 0, 54 - 12 * line);
+        Page_Str(play, buf, PAGE_LEFT + 9, 42 - PAGE_ROW * line, PAGE_GOLD);
     }
 
-    Pranks_DrawStatus(play, 30);
+    /* A cap for each key */
+    for (int i = 0; i < KB_ROWS * KB_COLS; ++i)
+        Page_Row(play, KB_LEFT + KB_STEP * (i % KB_COLS), KB_TOP - PAGE_ROW * (i / KB_COLS), KB_STEP - 1,
+            i % KB_COLS == sState.kbX && i / KB_COLS == sState.kbY, PRANKS_ACCENT);
+    y = KB_TOP - PAGE_ROW * KB_ROWS;
+    for (int i = 0; i < KB_ACTIONS; ++i)
+        Page_Row(play, KB_LEFT + 8 * kActionCols[i], y, 8 * (kActionCols[i + 1] - kActionCols[i]) - 1,
+            sState.kbY == KB_ROWS && i == sState.kbX, PRANKS_ACCENT);
 
-    buf[1] = 0;
-    for (int y = 0; y < KB_ROWS; ++y)
+    /* Their letters: two columns of text each (KB_STEP), so a row is one line */
+    memset(keys, ' ', sizeof(keys));
+    for (int row = 0; row < KB_ROWS; ++row)
     {
-        for (int x = 0; x < KB_COLS; ++x)
-        {
-            selected = (x == sState.kbX && y == sState.kbY);
-            if (selected || !x)
-                Pranks_Color(play, selected);
-            buf[0] = kKeys[y][x];
-            Pranks_PrintAt(play, buf, 2 * x, 18 - 12 * y);
-            if (selected)
-                Pranks_Color(play, 0);
-        }
+        for (int col = 0; col < KB_COLS; ++col)
+            keys[col * 2] = (col == sState.kbX && row == sState.kbY) ? ' ' : kKeys[row][col];
+        keys[KB_COLS * 2 - 1] = 0;
+        Page_Str(play, keys, KB_LEFT + 4, KB_TOP - PAGE_ROW * row, PAGE_WHITE);
     }
-
-    for (int x = 0; x < KB_ACTIONS; ++x)
+    if (sState.kbY < KB_ROWS)
     {
-        Pranks_Color(play, sState.kbY == KB_ROWS && x == sState.kbX);
-        Pranks_PrintAt(play, kActionNames[x], kActionCols[x], 18 - 12 * KB_ROWS);
+        buf[0] = kKeys[sState.kbY][sState.kbX];
+        buf[1] = 0;
+        Page_StrBand(play, buf, KB_LEFT + 4 + KB_STEP * sState.kbX, KB_TOP - PAGE_ROW * sState.kbY, PAGE_GOLD);
     }
+    for (int i = 0; i < KB_ACTIONS; ++i)
+    {
+        selected = (sState.kbY == KB_ROWS && i == sState.kbX);
+        Page_Str(play, kActionNames[i], KB_LEFT + 4 + 8 * kActionCols[i], y, selected ? PAGE_GOLD : (i == ACTION_SEND) ? PAGE_GREEN : PAGE_WHITE);
+    }
+    Page_End(play);
 }
 
 static void Pranks_MenuDraw(PlayState* play)
 {
+    static const u32 kStatusColor[] = { PAGE_WHITE, PAGE_GREEN, PAGE_RED, PAGE_GOLD, PAGE_GOLD };
+    static const u8 kIcons[ENTRY_MAX] = { PAGE_ICON_VOICE, PAGE_ICON_SKY, PAGE_ICON_LETTER };
+    void (*print)(PlayState* play, const char* str, int x, int y, u32 rgba);
     u8 list[ENTRY_MAX];
     char sky[8];
     int count;
     int y;
+    int selected;
+    int status;
 
     if (sState.page == PAGE_KEYBOARD)
     {
@@ -1296,29 +1304,31 @@ static void Pranks_MenuDraw(PlayState* play)
         return;
     }
 
-    Pranks_Color(play, 1);
-    Pranks_PrintAt(play, "Host Pranks", 0, 54);
+    Page_Begin(play, "Host Pranks", PAGE_ICON_VOICE, PRANKS_ACCENT);
 
     count = Pranks_Entries(list);
-    y = 42;
+    y = 38;
     for (int i = 0; i < count; ++i)
     {
-        Pranks_Color(play, i == sState.sel);
-        if (i == sState.sel)
-            Pranks_PrintAt(play, ">", -1, y);
-        Pranks_PrintAt(play, kEntryNames[list[i]], 0, y);
+        selected = i == sState.sel;
+        Page_Row(play, PAGE_LEFT + 4, y, PAGE_W - 8, selected, PRANKS_ACCENT);
+        Page_Icon(play, kIcons[list[i]], PAGE_LEFT + 9, y, PAGE_WHITE);
+        print = selected ? Page_StrBand : Page_Str;
+        print(play, kEntryNames[list[i]], PAGE_LEFT + 25, y, selected ? PAGE_GOLD : PAGE_WHITE);
         if (list[i] == ENTRY_SKY)
         {
             /* Which image, picked with left and right */
             memcpy(sky, "< 1/1 >", 8);
             sky[2] += sState.sky;
             sky[4] = '0' + gPranksInfo.skyCount;
-            Pranks_PrintAt(play, sky, 18, y);
+            print(play, sky, PAGE_RIGHT - 66, y, selected ? PAGE_GOLD : PAGE_WHITE);
         }
-        y -= 12;
+        y -= PAGE_ROW + 4;
     }
 
-    Pranks_DrawStatus(play, 42 - 12 * 8);
+    status = Pranks_StatusNow();
+    Page_Status(play, kStatusText[status], 42 - PAGE_ROW * 8 - 1, kStatusColor[status]);
+    Page_End(play);
 }
 
 /*

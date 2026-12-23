@@ -1,16 +1,21 @@
 /*
- * Fork: Chaos Mode's effect pack "Plus" (see plus_local.h): places and
+ * Fork: Chaos Mode's "Plus" packs (see plus_local.h): places and
  * weather. A rain cloud of Link's own, heat, quicksand, lights in the sky,
  * hail, shooting stars, the storm circle of battle royale games, and hunger.
  *
  * The light effects (Northern Lights, Eclipse, Haunted Room) change the
  * game's environment adjustments as the Chaos module's own light effects do
  * (Custom_Chaos/screen.c): the scene's own values plus theirs, put back when
- * they end. Only one light effect runs at a time (G_LIGHT).
+ * they end. Only one light effect runs at a time (G_LIGHT). What they add to
+ * the world is their own shaded meshes: the sky's (aurora curtains, the dark
+ * sun) are drawn around the camera at the depth buffer's far end, so that
+ * all of the world hides them, however far it goes.
  *
  * Notes: docs/custom/chaos-mode.md.
  */
 #include "../Custom_Chaos_Plus/plus_local.h"
+#define MESH_WORLD 1
+#include "../Custom_Chaos/chaos_mesh.inc"
 #if defined(GAME_OOT)
 # include <combo/oot/form.h>
 # include <combo/oot/environment.h>
@@ -63,11 +68,27 @@ SkyPot;
 
 #define MAX_POTS        12
 
+/* The sky's meshes: far enough to turn with the camera only, within every scene's far plane */
+#define DOME_DIST       2200.f
+#define DOME_SIDES      8
+#define AURORA_DIST     2000.f
+#define AURORA_STEP     0x280           /* 3.5 degrees a column */
+#define AURORA_COLS     8               /* Columns in one load of vertices */
+#define AURORA_LOADS    5
+#define DISC_SIDES      15
+#define GHOSTS          5
+#define GHOST_SIDES     7
+
 static struct
 {
     /* The light effects' copy of the scene's own adjustments */
     u8          envSaved;
     s16         envBase[11];
+    f32         eclipse;        /* How much of the sun is gone, 0 to 1 */
+    /* The sun under a drawn sky (Sky_HideSun): where it is, and where the game is told it is */
+    u8          sunHidden;
+    Vec3f       sun;
+    Vec3f       sunAway;
     /* Haunted Room */
     u8          flickerWait;
     u8          flickerLeft;
@@ -198,6 +219,7 @@ static void Sky_EnvRestore(PlayState* play)
 
 static void Sky_EnvApply(PlayState* play)
 {
+    static const s16 kHaunt[3] = { 34, 58, 84 };     /* Haunted Room: a dark, cold fog */
     SkyEnv env;
     ChaosSlot* slot;
     s16 col[3];
@@ -229,7 +251,7 @@ static void Sky_EnvApply(PlayState* play)
 
     if (Pack_Running(CHAOS_NORTHERN_LIGHTS))
     {
-        /* Green, teal, violet and back, slowly */
+        /* The curtains' light on the world: green, teal, violet and back, slowly */
         f = Sky_Fade(CHAOS_NORTHERN_LIGHTS);
         t = (s16)(gChaosState.ticks * 0x90);
         col[0] = (s16)(60.f + Math_SinS(t) * 70.f);
@@ -237,11 +259,10 @@ static void Sky_EnvApply(PlayState* play)
         col[2] = (s16)(150.f + Math_SinS((s16)(t + 0xaaaa)) * 90.f);
         for (int i = 0; i < 3; ++i)
         {
-            env.ambient[i] += (s16)((col[i] - 100) * 0.5f * f);
-            env.light1[i] += (s16)((col[i] - 120) * 0.4f * f);
-            env.fog[i] += (s16)((col[i] - 60) * f);
+            env.ambient[i] += (s16)((col[i] - 120) * 0.35f * f);
+            env.light1[i] += (s16)((col[i] - 140) * 0.35f * f);
+            env.fog[i] += (s16)((col[i] - 120) * 0.3f * f);
         }
-        *env.fogNear -= (s16)(150.f * f);
     }
     else if (Pack_Running(CHAOS_ECLIPSE))
     {
@@ -255,16 +276,17 @@ static void Sky_EnvApply(PlayState* play)
             else if (slot->left < slot->total / 4)
                 d = (f32)slot->left / (slot->total / 4 + 1);
         }
-        env.ambient[0] -= (s16)(40.f * d);
-        env.ambient[1] -= (s16)(100.f * d);
-        env.ambient[2] -= (s16)(140.f * d);
-        env.light1[0] -= (s16)(60.f * d);
-        env.light1[1] -= (s16)(130.f * d);
-        env.light1[2] -= (s16)(180.f * d);
-        env.fog[0] -= (s16)(30.f * d);
-        env.fog[1] -= (s16)(110.f * d);
-        env.fog[2] -= (s16)(160.f * d);
-        *env.fogNear -= (s16)(100.f * d);
+        sSky.eclipse = d;
+        env.ambient[0] -= (s16)(50.f * d);
+        env.ambient[1] -= (s16)(62.f * d);
+        env.ambient[2] -= (s16)(65.f * d);
+        env.light1[0] -= (s16)(90.f * d);
+        env.light1[1] -= (s16)(105.f * d);
+        env.light1[2] -= (s16)(115.f * d);
+        env.fog[0] -= (s16)(60.f * d);
+        env.fog[1] -= (s16)(95.f * d);
+        env.fog[2] -= (s16)(110.f * d);
+        *env.fogNear -= (s16)(30.f * d);
     }
     else if (Pack_Running(CHAOS_HAUNTED_ROOM))
     {
@@ -273,10 +295,10 @@ static void Sky_EnvApply(PlayState* play)
         env.ambient[0] -= (s16)(50.f * f);
         env.ambient[1] -= (s16)(30.f * f);
         env.ambient[2] += (s16)(10.f * f);
-        env.fog[0] += (s16)(10.f * f);
-        env.fog[1] += (s16)(40.f * f);
-        env.fog[2] += (s16)(70.f * f);
-        *env.fogNear -= (s16)(350.f * f);
+        for (int i = 0; i < 3; ++i)
+            env.fog[i] += (s16)((kHaunt[i] - play->envCtx.lightSettings.fogColor[i]) * 0.8f * f);
+        if (play->envCtx.lightSettings.fogNear > 955)
+            *env.fogNear += (s16)((955 - play->envCtx.lightSettings.fogNear) * f);
         if (sSky.flickerLeft && (sSky.flickerLeft & 2))
         {
             for (int i = 0; i < 3; ++i)
@@ -286,6 +308,32 @@ static void Sky_EnvApply(PlayState* play)
             }
         }
     }
+}
+
+/*
+ * The game draws the sun's glare over the whole screen, whatever covers the
+ * sun in the sky: it is told that the sun is behind the camera, until the
+ * next frame's update.
+ */
+static void Sky_HideSun(PlayState* play)
+{
+    Vec3f* sun;
+
+    sun = &play->envCtx.sunPos;
+    if (!sSky.sunHidden || sun->x != sSky.sunAway.x || sun->y != sSky.sunAway.y || sun->z != sSky.sunAway.z)
+        sSky.sun = *sun;
+    sSky.sunAway.x = (play->view.eye.x - play->view.at.x) * 20.f;
+    sSky.sunAway.y = (play->view.eye.y - play->view.at.y) * 20.f;
+    sSky.sunAway.z = (play->view.eye.z - play->view.at.z) * 20.f;
+    *sun = sSky.sunAway;
+    sSky.sunHidden = 1;
+}
+
+static void Sky_ShowSun(PlayState* play)
+{
+    if (sSky.sunHidden)
+        play->envCtx.sunPos = sSky.sun;
+    sSky.sunHidden = 0;
 }
 
 static void Sky_Haunt(PlayState* play)
@@ -631,6 +679,8 @@ static void Sky_Update(PlayState* play, Player* link)
 {
     Input* input;
 
+    Sky_ShowSun(play);
+
     /* The lights, whatever happens */
     if (Pack_Running(CHAOS_NORTHERN_LIGHTS) || Pack_Running(CHAOS_ECLIPSE) || Pack_Running(CHAOS_HAUNTED_ROOM))
         Sky_EnvApply(play);
@@ -698,153 +748,501 @@ static void Sky_PostDraw(PlayState* play)
     sSky.potCount = 0;
 }
 
-static void Sky_DrawCloud(PlayState* play, Gfx** dl)
+/* The cloud, in the world: puffs of grey, darker below, breathing; its bolt jagged down to him */
+static void Sky_WorldCloud(PlayState* play)
 {
-    Vec3f p;
-    Vec3f bolt;
-    f32 x;
-    f32 y;
-    f32 w;
-    f32 lx;
-    f32 ly;
-    f32 lw;
-    int r;
-    int steps;
+    static const s8 kPuffs[][4] = {
+        { -26, -2, 0, 30 }, { 25, -3, 2, 28 }, { -12, 5, 8, 36 }, { 12, 6, -6, 38 }, { 0, 12, 0, 34 },
+        { -36, -5, -2, 18 }, { 36, -6, 0, 17 }, { 4, -3, 13, 28 }, { -6, -4, -13, 28 },
+    };
     Player* link;
+    Vec3f from;
+    Vec3f to;
+    Vec3f end;
+    MtxF f;
+    f32 size;
+    u32 shade;
 
-    if (!sSky.cloudSet || !Pack_Project(play, &sSky.cloud, &x, &y, &w))
+    if (!sSky.cloudSet)
         return;
-    r = Plus_Pixels(22.f, w);
-    if (r < 3 || r > 90)
-        return;
-    Pack_Circle(dl, (int)x - r, (int)y + r / 4, r * 3 / 4, 0x606070e0);
-    Pack_Circle(dl, (int)x + r, (int)y + r / 4, r * 3 / 4, 0x606070e0);
-    Pack_Circle(dl, (int)x, (int)y, r, 0x707080f0);
-    Pack_Circle(dl, (int)x - r / 2, (int)y - r / 3, r * 2 / 3, 0x808090f0);
-
-    /* The bolt, a jagged line down to him */
+    K3_Begin(play, 0);
+    K3_Frame(&f, &sSky.cloud, 0, 0, 0, 1.f);
+    for (int i = 0; i < ARRAY_COUNT(kPuffs); ++i)
+    {
+        size = kPuffs[i][3] * (1.f + 0.05f * Math_SinS((s16)(gChaosState.ticks * 0x500 + i * 0x2f00)));
+        shade = (sSky.zapLeft & 1) ? 0xe0e4ffff : (kPuffs[i][1] < 0) ? 0x5c6070ff : 0x9498a8ff;
+        K3_Part(K3_BALL, &f, kPuffs[i][0], kPuffs[i][1], kPuffs[i][2], size, size * 0.8f, size, shade);
+    }
     link = GET_PLAYER(play);
     if (!sSky.zapLeft || !link)
         return;
-    bolt = link->actor.world.pos;
-    bolt.y += 30.f;
-    if (!Pack_Project(play, &bolt, &lx, &ly, &lw))
-        return;
-    steps = 8;
-    for (int i = 0; i < steps; ++i)
+    end = link->actor.world.pos;
+    end.y += 30.f;
+    K3_Begin(play, 1);
+    K3_Glow(1);
+    from = sSky.cloud;
+    from.y -= 8.f;
+    for (int i = 1; i <= 7; ++i)
     {
-        p.x = x + (lx - x) * i / steps + ((i & 1) ? 6 : -6);
-        p.y = y + (ly - y) * i / steps;
-        Pack_Rect(dl, (int)p.x - 2, (int)p.y, (int)p.x + 2, (int)(p.y + (ly - y) / steps) + 1, (sSky.zapLeft & 1) ? 0xffff80ff : 0xffffffff);
+        to.x = sSky.cloud.x + (end.x - sSky.cloud.x) * i / 7.f;
+        to.y = sSky.cloud.y + (end.y - sSky.cloud.y) * i / 7.f;
+        to.z = sSky.cloud.z + (end.z - sSky.cloud.z) * i / 7.f;
+        if (i < 7)
+        {
+            to.x += Pack_RandF(-7.f, 7.f);
+            to.z += Pack_RandF(-7.f, 7.f);
+        }
+        K3_Beam(&from, &to, 5.f, 0x80a0ff60);
+        K3_Beam(&from, &to, 1.8f, (sSky.zapLeft & 1) ? 0xffffa0ff : 0xffffffff);
+        /* A fork now and then */
+        if (i == 3 || i == 5)
+        {
+            Vec3f fork = to;
+
+            fork.x += Pack_RandF(-18.f, 18.f);
+            fork.y -= 10.f;
+            fork.z += Pack_RandF(-18.f, 18.f);
+            K3_Beam(&to, &fork, 1.2f, 0xe0e8ffc0);
+        }
+        from = to;
     }
+}
+
+/* The storm's wall: panels all around, brighter at the foot, sparks rising in it */
+static void Sky_WorldCircle(PlayState* play)
+{
+    Vec3f mid;
+    MtxF f;
+    f32 radius;
+    f32 wide;
+    f32 x;
+    f32 z;
+    s16 angle;
+
+    if (!sSky.circleSet)
+        return;
+    radius = Sky_CircleRadius();
+    wide = radius * 2.f * 3.1416f / CIRCLE_POSTS * 1.02f;
+    mid = sSky.circle;
+    K3_Begin(play, 1);
+    K3_Glow(1);
+    K3_Frame(&f, &mid, 0, 0, 0, 1.f);
+    for (int i = 0; i < CIRCLE_POSTS; ++i)
+    {
+        angle = (s16)(i * (0x10000 / CIRCLE_POSTS));
+        x = Math_SinS(angle) * radius;
+        z = Math_CosS(angle) * radius;
+        K3_PartR(K3_CUBE, &f, x, 60.f, z, 0, angle, 0, wide, 180.f, 1.f, 0x9030ff30);
+        K3_PartR(K3_CUBE, &f, x, 0.f, z, 0, angle, 0, wide, 44.f, 2.f, 0xc060ff48);
+        angle += (s16)(gChaosState.ticks * 0x60);
+        x = Math_SinS(angle) * radius;
+        z = Math_CosS(angle) * radius;
+        K3_PartR(K3_CUBE, &f, x, -20.f + (gChaosState.ticks * 3 + i * 53) % 170, z, 0, angle, 0, 2.f, 26.f, 3.f, 0xf0c8ffb0);
+    }
+}
+
+/*
+ * The sky's meshes (chaos_mesh.inc): around the camera, at the far end of
+ * the depth buffer, behind all that is drawn in the world
+ */
+static Gfx* Sky_MeshBegin(PlayState* play)
+{
+    Gfx* dl;
+
+    dl = Mesh_Begin(play);
+    gDPSetDepthSource(dl++, G_ZS_PRIM);
+    gDPSetPrimDepth(dl++, 0x7fff, 0);
+    Matrix_Translate(play->view.eye.x, play->view.eye.y, play->view.eye.z, MTXMODE_NEW);
+    gSPMatrix(dl++, Matrix_Finalize(play->state.gfxCtx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+    return dl;
+}
+
+/* The sky itself darker: one color along the horizon, another overhead */
+static Gfx* Sky_Dome(PlayState* play, Gfx* dl, u32 low, f32 lowAlpha, u32 high, f32 highAlpha)
+{
+    Vtx* v;
+    Vtx* p;
+    f32 x;
+    f32 z;
+    s16 angle;
+
+    v = (Vtx*)GRAPH_ALLOC(play->state.gfxCtx, sizeof(Vtx) * (DOME_SIDES + 1) * 3);
+    p = v;
+    for (int i = 0; i <= DOME_SIDES; ++i)
+    {
+        angle = (s16)(i * (0x10000 / DOME_SIDES));
+        x = Math_SinS(angle) * DOME_DIST;
+        z = Math_CosS(angle) * DOME_DIST;
+        Mesh_Vtx(p++, x, -500.f, z, low, lowAlpha);
+        Mesh_Vtx(p++, x, 700.f, z, high, highAlpha);
+        Mesh_Vtx(p++, 0.f, 1800.f, 0.f, high, highAlpha);
+    }
+    return Mesh_Quads(dl, v, DOME_SIDES + 1, 3);
+}
+
+/*
+ * Northern Lights: two curtains across the sky, wherever the camera looks:
+ * their columns stand at fixed angles of the world, each a ray of its own
+ * brightness, and the curtains fold and drift.
+ */
+static void Sky_WorldAurora(PlayState* play)
+{
+    static const u32 kColors[2][3] = {
+        { 0xb0ffc0, 0x30f090, 0x2080c0 },
+        { 0xa0f0ff, 0x4090ff, 0xa030d0 },
+    };
+    static const s16 kHeights[2][4] = {
+        { 130, 220, 640, 1300 },
+        { 420, 520, 1000, 1750 },
+    };
+    Gfx* dl;
+    Vtx* v;
+    Vtx* p;
+    f32 fade;
+    f32 ray;
+    f32 dist;
+    f32 lift;
+    f32 x;
+    f32 z;
+    s16 angle;
+    s16 t;
+    int first;
+    int col;
+
+    Sky_HideSun(play);
+    fade = Sky_Fade(CHAOS_NORTHERN_LIGHTS);
+    dl = Sky_MeshBegin(play);
+    dl = Sky_Dome(play, dl, 0x182c50, 150.f * fade, 0x040818, 225.f * fade);
+    first = Math_Vec3f_Yaw(&play->view.eye, &play->view.at) / AURORA_STEP - (AURORA_COLS - 1) * AURORA_LOADS / 2;
+    t = (s16)(gChaosState.ticks * 0x60);
+    for (int band = 1; band >= 0; --band)
+    {
+        for (int i = 0; i < AURORA_LOADS; ++i)
+        {
+            v = (Vtx*)GRAPH_ALLOC(play->state.gfxCtx, sizeof(Vtx) * AURORA_COLS * 4);
+            p = v;
+            for (int j = 0; j < AURORA_COLS; ++j)
+            {
+                col = first + i * (AURORA_COLS - 1) + j;
+                angle = (s16)(col * AURORA_STEP);
+                /* Whole waves around the circle, so that it closes on itself */
+                dist = AURORA_DIST + 160.f * Math_SinS((s16)(angle * 9 + t)) + 80.f * Math_SinS((s16)(angle * 23 - t * 2));
+                lift = 90.f * Math_SinS((s16)(angle * 3 + t + band * 0x5000)) + 40.f * Math_SinS((s16)(angle * 11 - t));
+                ray = 0.62f + 0.22f * Math_SinS((s16)(angle * 37 + t * 3)) + 0.16f * Math_SinS((s16)(angle * 29 - t * 5 + band * 0x3000));
+                ray *= 0.75f + 0.25f * Math_SinS((s16)(angle * 2 - t + band * 0x7000));
+                ray *= 255.f * fade;
+                x = Math_SinS(angle) * dist;
+                z = Math_CosS(angle) * dist;
+                Mesh_Vtx(p++, x, kHeights[band][0] + lift, z, kColors[band][0], 0.f);
+                Mesh_Vtx(p++, x, kHeights[band][1] + lift, z, kColors[band][0], ray);
+                Mesh_Vtx(p++, x, kHeights[band][2] + lift, z, kColors[band][1], ray * 0.5f);
+                Mesh_Vtx(p++, x, kHeights[band][3] + lift, z, kColors[band][2], 0.f);
+            }
+            dl = Mesh_Quads(dl, v, AURORA_COLS, 4);
+        }
+    }
+    Mesh_End(play, dl);
+}
+
+/*
+ * Eclipse: the sky dark but for a band of dusk along the horizon, and the
+ * sun (by night the moon) a black disc in its ragged crown.
+ */
+static void Sky_WorldEclipse(PlayState* play)
+{
+    static const s16 kRadius[] = { 0, 205, 222, 300, 760 };
+    static const u32 kColor[] = { 0x000000, 0x080304, 0xfff0d0, 0xffa040, 0xc03010 };
+    static const u8 kAlpha[] = { 255, 255, 255, 120, 0 };
+    Gfx* dl;
+    Vtx* v;
+    Vtx* p;
+    Vec3f dir;
+    Vec3f side;
+    Vec3f up;
+    f32 len;
+    f32 r;
+    f32 c;
+    f32 s;
+    f32 d;
+    s16 angle;
+    s16 t;
+
+    d = sSky.eclipse;
+    Sky_HideSun(play);
+    dir = sSky.sun;
+    if (dir.y < 0.f)
+    {
+        dir.x = -dir.x;
+        dir.y = -dir.y;
+        dir.z = -dir.z;
+    }
+    len = sqrtf(dir.x * dir.x + dir.z * dir.z);
+    if (len < 1.f)
+    {
+        dir.z = 1.f;
+        len = 1.f;
+    }
+    /* Never so low that a hill has it, nor straight overhead */
+    if (dir.y < len * 0.3f)
+        dir.y = len * 0.3f;
+    if (dir.y > len * 1.5f)
+        dir.y = len * 1.5f;
+    side.x = dir.z / len;
+    side.y = 0.f;
+    side.z = -dir.x / len;
+    len = 1.f / sqrtf(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
+    dir.x *= len;
+    dir.y *= len;
+    dir.z *= len;
+    up.x = dir.y * side.z;
+    up.y = dir.z * side.x - dir.x * side.z;
+    up.z = -dir.y * side.x;
+
+    dl = Sky_MeshBegin(play);
+    dl = Sky_Dome(play, dl, 0xc05018, 150.f * d, 0x08040c, 215.f * d);
+    v = (Vtx*)GRAPH_ALLOC(play->state.gfxCtx, sizeof(Vtx) * (DISC_SIDES + 1) * 2 * 4);
+    p = v;
+    t = (s16)(gChaosState.ticks * 0x100);
+    for (int ring = 3; ring >= 0; --ring)
+    {
+        for (int i = 0; i <= DISC_SIDES; ++i)
+        {
+            angle = (s16)(i * 0x10000 / DISC_SIDES);
+            c = Math_CosS(angle);
+            s = Math_SinS(angle);
+            for (int k = ring; k <= ring + 1; ++k)
+            {
+                r = kRadius[k];
+                /* Its crown flares, unevenly */
+                if (k == 4)
+                    r *= 1.f + 0.28f * Math_SinS((s16)(angle * 5 + t)) + 0.14f * Math_SinS((s16)(angle * 3 - t * 2));
+                Mesh_Vtx(p++, dir.x * AURORA_DIST + (side.x * c + up.x * s) * r, dir.y * AURORA_DIST + (side.y * c + up.y * s) * r, dir.z * AURORA_DIST + (side.z * c + up.z * s) * r, kColor[k], kAlpha[k] * d);
+            }
+        }
+        dl = Mesh_Quads(dl, v + (3 - ring) * (DISC_SIDES + 1) * 2, DISC_SIDES + 1, 2);
+    }
+    Mesh_End(play, dl);
+}
+
+/*
+ * Haunted Room: ghosts that drift around Link, coming and going: a sheet
+ * that fades out toward its fluttering hem, and a hollow face.
+ */
+static void Sky_WorldGhosts(PlayState* play)
+{
+    static const s8 kRows[4][2] = { { 19, 2 }, { 13, 9 }, { 0, 11 }, { -20, 14 } };
+    static const u32 kColor[4] = { 0xf0f8ff, 0xd0e4ff, 0x90b0f0, 0x5070d0 };
+    static const f32 kAlpha[4] = { 1.f, 1.f, 0.7f, 0.f };
+    Player* link;
+    Gfx* dl;
+    Vtx* v;
+    Vtx* p;
+    Vec3f pos[GHOSTS];
+    f32 alpha[GHOSTS];
+    s16 yaw[GHOSTS];
+    MtxF f;
+    f32 fade;
+    f32 r;
+    f32 flap;
+    s16 angle;
+    s16 t;
+
+    link = GET_PLAYER(play);
+    if (!link)
+        return;
+    fade = Sky_Fade(CHAOS_HAUNTED_ROOM);
+    for (int i = 0; i < GHOSTS; ++i)
+    {
+        /* Each its own way around, its own height, and its own time to show */
+        t = (s16)(gChaosState.ticks * (0x70 + i * 0x18) * ((i & 1) ? -1 : 1) + i * 0x3333);
+        r = 105.f + i * 22.f + 20.f * Math_SinS((s16)(t * 3));
+        pos[i].x = link->actor.world.pos.x + Math_SinS(t) * r;
+        pos[i].y = link->actor.world.pos.y + 48.f + (i % 3) * 14.f + 9.f * Math_SinS((s16)(gChaosState.ticks * 0x400 + i * 0x2800));
+        pos[i].z = link->actor.world.pos.z + Math_CosS(t) * r;
+        yaw[i] = Math_Vec3f_Yaw(&pos[i], &link->actor.world.pos);
+        alpha[i] = fade * (0.55f + 0.75f * Math_SinS((s16)(gChaosState.ticks * 0x140 + i * 0x4600)));
+        /* In the dark they all show */
+        if (sSky.flickerLeft & 2)
+            alpha[i] = fade;
+        if (alpha[i] > 1.f)
+            alpha[i] = 1.f;
+        /* Gone before it is in the camera's way */
+        r = Math_Vec3f_DistXYZ(&pos[i], &play->view.eye);
+        if (r < 160.f)
+            alpha[i] *= (r < 90.f) ? 0.f : (r - 90.f) / 70.f;
+    }
+
+    dl = Mesh_Begin(play);
+    gSPSetGeometryMode(dl++, G_CULL_BACK);
+    for (int i = 0; i < GHOSTS; ++i)
+    {
+        if (alpha[i] <= 0.05f)
+            continue;
+        v = (Vtx*)GRAPH_ALLOC(play->state.gfxCtx, sizeof(Vtx) * (GHOST_SIDES + 1) * 4);
+        p = v;
+        for (int j = 0; j <= GHOST_SIDES; ++j)
+        {
+            angle = (s16)(j * 0x10000 / GHOST_SIDES);
+            for (int k = 3; k >= 0; --k)
+            {
+                flap = (k == 3) ? 3.f * Math_SinS((s16)(angle * 3 + gChaosState.ticks * 0x900)) : 0.f;
+                r = kRows[k][1] + flap;
+                /* Times 16: whole numbers are too coarse for it; its hem trails behind */
+                Mesh_Vtx(p++, Math_SinS(angle) * r * 16.f, (kRows[k][0] + flap) * 16.f, (Math_CosS(angle) * r - k * k * 0.9f) * 16.f, kColor[k], 200.f * alpha[i] * kAlpha[k]);
+            }
+        }
+        K3_Frame(&f, &pos[i], 0, yaw[i], 0, 1.f / 16.f);
+        Matrix_Put(&f);
+        gSPMatrix(dl++, Matrix_Finalize(play->state.gfxCtx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+        dl = Mesh_Quads(dl, v, GHOST_SIDES + 1, 4);
+    }
+    Mesh_End(play, dl);
+
+    K3_Begin(play, 1);
+    K3_Glow(1);
+    for (int i = 0; i < GHOSTS; ++i)
+    {
+        u32 ink;
+
+        if (alpha[i] <= 0.05f)
+            continue;
+        ink = 0x08081800 | (u32)(230.f * alpha[i]);
+        K3_Frame(&f, &pos[i], 0, yaw[i], 0, 1.f);
+        K3_PartR(K3_BALL, &f, -3.6f, 9.5f, 8.8f, 0, 0, 0x0c00, 3.2f, 5.6f, 2.f, ink);
+        K3_PartR(K3_BALL, &f, 3.6f, 9.5f, 8.8f, 0, 0, -0x0c00, 3.2f, 5.6f, 2.f, ink);
+        K3_Part(K3_BALL, &f, 0.f, 2.5f, 10.2f, 4.f, 6.f + 2.f * Math_SinS((s16)(gChaosState.ticks * 0x700 + i * 0x3000)), 2.f, ink);
+    }
+}
+
+static void Sky_DrawWorld(PlayState* play)
+{
+    if (Pack_Running(CHAOS_NORTHERN_LIGHTS) && Sky_Outdoors(play))
+        Sky_WorldAurora(play);
+    if (Pack_Running(CHAOS_ECLIPSE) && Sky_Outdoors(play))
+        Sky_WorldEclipse(play);
+    if (Pack_Running(CHAOS_HAUNTED_ROOM))
+        Sky_WorldGhosts(play);
+    if (Pack_Running(CHAOS_STORM_CLOUD))
+        Sky_WorldCloud(play);
+    if (Pack_Running(CHAOS_STORM_CIRCLE))
+        Sky_WorldCircle(play);
 }
 
 static void Sky_DrawHeat(Gfx** dl)
 {
+    /* A thermometer's glass; its red is drawn over it, as high as it's hot */
+    static const ArtPiece kGlass[] = {
+        { ART_PANEL, -5, -30, 5, 16, { 0xf4f8ffff, 0xc8d0dcff, 0x404858ff } },
+        { ART_OVAL, 0, 18, 10, 10, { 0x404858ff } },
+        { ART_OVAL, 0, 18, 9, 9, { 0xe8ecf4ff } },
+        { ART_OVAL, 0, 18, 7, 7, { 0xe02818ff } },
+        { ART_OVAL, -2, 15, 2, 2, { 0xffb0a0ff } },
+        { ART_FILL, 1, -22, 5, -21, { 0x404858ff } },
+        { ART_FILL, 1, -14, 5, -13, { 0x404858ff } },
+        { ART_FILL, 1, -6, 5, -5, { 0x404858ff } },
+        { ART_FILL, 1, 2, 5, 3, { 0x404858ff } },
+    };
     char buf[12];
+    f32 k;
+    f32 wave;
     int sec;
-    u32 color;
+    int late;
 
-    /* A haze, and the countdown */
-    Pack_Rect(dl, 0, 0, SCREEN_W, SCREEN_H, 0xff802018);
+    /* The hotter, the redder: a haze rising in bands, the edges burning */
+    k = 1.f - (f32)sSky.heat / HEAT_TIME;
+    k = k < 0.f ? 0.f : k;
+    Art_Gradient(dl, 0, 0, SCREEN_W, SCREEN_H, 0xffc06010, 0xff601000 | (int)(0x20 + 0x38 * k));
+    Art_Vignette(dl, 0.2f + 0.3f * k, 0xff500000 | (int)(60 + 130 * k));
+    for (int i = 0; i < 5; ++i)
+    {
+        wave = (gChaosState.ticks * 1.5f + i * 48);
+        wave = 240.f - (wave - (int)(wave / 240.f) * 240.f);
+        Art_Gradient(dl, 0, wave - 8, SCREEN_W, wave, 0xffe0a000, 0xffe0a01c);
+        Art_Gradient(dl, 0, wave, SCREEN_W, wave + 8, 0xffe0a01c, 0xffe0a000);
+    }
     sec = (sSky.heat + FPS - 1) / FPS;
+    late = sec <= 5;
     buf[0] = '0';
     buf[1] = ':';
     buf[2] = '0' + sec / 10;
     buf[3] = '0' + sec % 10;
     buf[4] = 0;
-    color = (sec <= 5 && (gChaosState.ticks & 8)) ? 0xff4020ff : 0xffffffff;
-    Pack_Box(dl, 130, 36, 190, 56, 0x40100080, 0xff8030ff);
-    Pack_TextBig(dl, 160 - 14 * 2, 38, buf, color, 2);
+    Art_Panel(dl, 116, 68, 204, 98, 0x702808e8, 0x300c00e8, 0xff9040ff);
+    Art_Text(dl, 144, 69, buf, (late && (gChaosState.ticks & 8)) ? 0xff4020ff : 0xffffffff, 24.f, ART_TITLE);
+    Art_Pieces(dl, kGlass, ARRAY_COUNT(kGlass), 130, 84, 0.95f);
+    Art_Fill(dl, 128.5f, 99 - 40.f * (0.15f + 0.85f * k), 131.5f, 99, 0xe02818ff);
 }
 
 static void Sky_DrawStreaks(Gfx** dl)
 {
     SkyStreak* s;
-    int x;
-    int y;
+    f32 t;
 
     for (int i = 0; i < MAX_STREAKS; ++i)
     {
         s = &sSky.streaks[i];
         if (!s->life)
             continue;
-        for (int t = 0; t < 6; ++t)
+        /* Its tail thinner and fainter, its burning head */
+        for (int j = 4; j >= 0; --j)
         {
-            x = (int)(s->x - s->vx * t * 0.6f);
-            y = (int)(s->y - s->vy * t * 0.6f);
-            Pack_Rect(dl, x, y, x + 2, y + 2, (0xfff8d000 | (u32)(255 - t * 40)));
+            t = j * 1.6f;
+            Art_Line(dl, s->x - s->vx * (t + 1.6f), s->y - s->vy * (t + 1.6f), s->x - s->vx * t, s->y - s->vy * t, 4.f - j * 0.7f, (j < 2 ? 0xffe09000 : 0xff903000) | (230 - j * 45));
         }
+        Art_Glow(dl, s->x, s->y, 13, 0xffa030ff);
+        Art_Glow(dl, s->x, s->y, 6, 0xffffffff);
     }
 }
 
+/* The wall itself is in the world (Sky_WorldCircle) */
 static void Sky_DrawCircle(PlayState* play, Gfx** dl)
 {
-    Vec3f bottom;
-    Vec3f top;
-    f32 radius;
-    f32 x0;
-    f32 y0;
-    f32 w0;
-    f32 x1;
-    f32 y1;
-    f32 w1;
-    int half;
-    s16 angle;
-
-    if (!sSky.circleSet)
+    if (!sSky.circleSet || !sSky.outside)
         return;
-    radius = Sky_CircleRadius();
-    for (int i = 0; i < CIRCLE_POSTS; ++i)
-    {
-        angle = (s16)(i * (0x10000 / CIRCLE_POSTS) + gChaosState.ticks * 0x40);
-        bottom = sSky.circle;
-        bottom.x += Math_SinS(angle) * radius;
-        bottom.z += Math_CosS(angle) * radius;
-        bottom.y -= 20.f;
-        top = bottom;
-        top.y += 140.f;
-        if (!Pack_Project(play, &bottom, &x0, &y0, &w0) || !Pack_Project(play, &top, &x1, &y1, &w1))
-            continue;
-        half = Plus_Pixels(5.f, w0);
-        if (half < 1)
-            half = 1;
-        if (half > 10)
-            half = 10;
-        Pack_Rect(dl, (int)x0 - half, (int)y1, (int)x0 + half, (int)y0, 0xa040ff60);
-    }
-    if (sSky.outside)
-    {
-        Pack_Rect(dl, 0, 0, SCREEN_W, SCREEN_H, 0x8020c040);
-        Plus_TextCentered(dl, 60, "Get back in the circle!", 0xe0a0ffff);
-    }
+    Art_Fill(dl, 0, 0, SCREEN_W, SCREEN_H, 0x7010c030);
+    Art_Vignette(dl, 0.6f, 0x8018e0e0);
+    Art_Center(dl, 78, "Get back in the circle!", (gChaosState.ticks & 8) ? 0xffffffff : 0xe0a0ffff, 20.f, ART_TITLE);
 }
 
 static void Sky_DrawHunger(Gfx** dl)
 {
+    /* A drumstick: its bone, the meat's rim, the meat, its shine. Eaten: only the dark shape */
+    static const ArtPiece kMeat[] = {
+        { ART_OVAL, -5, 4, 2, 2, { 0x281808ff } },
+        { ART_OVAL, -3, 5, 2, 2, { 0x281808ff } },
+        { ART_OVAL, 1, -1, 5, 5, { 0x281808ff } },
+        { ART_OVAL, -4, 4, 1, 1, { 0xf8f0d8ff } },
+        { ART_FILL, -4, 2, -2, 5, { 0xf0e4c8ff } },
+        { ART_OVAL, 1, -1, 4, 4, { 0xb86830ff } },
+        { ART_OVAL, 0, -2, 2, 2, { 0xf0a868ff } },
+    };
+    static const ArtPiece kEaten[] = {
+        { ART_OVAL, -5, 4, 2, 2, { 0x18100890 } },
+        { ART_OVAL, 1, -1, 5, 5, { 0x181008a0 } },
+        { ART_OVAL, 1, -1, 4, 4, { 0x504038a0 } },
+    };
+    f32 x;
+    f32 y;
     int full;
-    int x;
-    int y;
-    u32 meat;
+    int bite;
 
-    /* Ten drumsticks, Minecraft style */
+    /* Ten of them, Minecraft style; the row shivers when he starves */
     full = (sSky.food * 20 + FOOD_MAX - 1) / FOOD_MAX;    /* Half drumsticks */
-    y = 216;
     for (int i = 0; i < 10; ++i)
     {
-        x = 100 + i * 12;
-        meat = (full >= (i + 1) * 2) ? 0xb06030ff : (full == i * 2 + 1) ? 0x905030ff : 0x404040c0;
-        if (!sSky.food && (gChaosState.ticks & 8))
-            y = 216 + ((i & 1) ? 1 : -1);
-        Pack_Circle(dl, x + 4, y, 4, meat);
-        Pack_Rect(dl, x - 2, y + 2, x + 1, y + 5, (meat & 0xff) == 0xff ? 0xf0f0e0ff : 0x808080c0);
+        x = 102 + i * 13;
+        y = 229;
+        if (sSky.food < FOOD_MAX / 5 && (gChaosState.ticks & 4))
+            y += (i & 1) ? 1.f : -1.f;
+        bite = full - i * 2;
+        Art_Pieces(dl, kEaten, ARRAY_COUNT(kEaten), x, y, 1.1f);
+        if (bite > 0)
+            Art_Pieces(dl, kMeat, ARRAY_COUNT(kMeat), x, y, (bite > 1) ? 1.1f : 0.75f);
     }
 }
 
 static void Sky_DrawHud(PlayState* play, Gfx** dl)
 {
-    if (Pack_Running(CHAOS_STORM_CLOUD))
-        Sky_DrawCloud(play, dl);
     if (Pack_Running(CHAOS_HEAT_WAVE))
         Sky_DrawHeat(dl);
     if (Pack_Running(CHAOS_METEOR_SHOWER))
@@ -857,7 +1255,7 @@ static void Sky_DrawHud(PlayState* play, Gfx** dl)
 
 static int Sky_WantsLink(void)
 {
-    return sSky.sink > 0.f;
+    return sSky.sink > 0.f || Pack_Running(CHAOS_STORM_CLOUD) || Pack_Running(CHAOS_STORM_CIRCLE) || Pack_Running(CHAOS_NORTHERN_LIGHTS) || Pack_Running(CHAOS_ECLIPSE) || Pack_Running(CHAOS_HAUNTED_ROOM);
 }
 
 /* Quicksand: drawn lower, into the floor */
@@ -942,6 +1340,7 @@ static void Sky_End(PlayState* play, int effect)
     case CHAOS_NORTHERN_LIGHTS:
     case CHAOS_ECLIPSE:
     case CHAOS_HAUNTED_ROOM:
+        Sky_ShowSun(play);
         Sky_EnvRestore(play);
         break;
     case CHAOS_STORM_CLOUD:
@@ -982,6 +1381,7 @@ static void Sky_NewScene(void)
 {
     /* A new scene has its own lights: the scene's values are saved again */
     sSky.envSaved = 0;
+    sSky.sunHidden = 0;
     sSky.cloudSet = 0;
     sSky.sink = 0.f;
     sSky.meteorLeft = 0;
@@ -1003,4 +1403,5 @@ const PlusPart kPlusSky = {
     Sky_WantsLink,
     Sky_LinkMatrix,
     NULL,
+    Sky_DrawWorld,
 };

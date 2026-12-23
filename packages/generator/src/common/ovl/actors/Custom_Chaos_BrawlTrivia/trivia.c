@@ -1,5 +1,5 @@
 /*
- * Fork: Chaos Mode's effect pack "Brawl" (see brawl_local.h): Trivia Time.
+ * Fork: Chaos Mode's "Brawl" packs (see brawl_local.h): Trivia Time.
  * The world stops for a question about Ocarina of Time or Majora's Mask
  * with three answers, one on each of C-left, C-down and C-right (in a new
  * order each time). Right: 50 rupees. Wrong, or the time runs out: back to
@@ -8,7 +8,7 @@
  *
  * Notes: docs/custom/chaos-mode.md.
  */
-#include "brawl_local.h"
+#include "../Custom_Chaos_Brawl/brawl_local.h"
 #include <combo/entrance.h>
 #include <combo/save.h>
 
@@ -75,7 +75,7 @@ static struct
 sTrivia = { TRIVIA_IDLE, 0, 0xff };
 
 static const u16 kTriviaButtons[3] = { L_CBUTTONS, D_CBUTTONS, R_CBUTTONS };
-static const char* const kTriviaLabels[3] = { "C<", "Cv", "C>" };
+static const char* const kTriviaLabels[3] = { ART_CLEFT, ART_CDOWN, ART_CRIGHT };
 
 static void Trivia_Ask(void)
 {
@@ -183,32 +183,58 @@ static void Trivia_Update(PlayState* play, Player* link)
     }
 }
 
+static void Trivia_PreDraw(PlayState* play)
+{
+    if (sTrivia.state != TRIVIA_IDLE)
+        Pack_FullScreen(play);
+}
+
 static void Trivia_DrawHud(PlayState* play, Gfx** dl)
 {
+    static const u32 kAnswer[3] = { 0xe0a020ff, 0x3080e0ff, 0xc040b0ff };
     const TriviaQuestion* q;
     ChaosSlot* slot;
     char buf[40];
+    f32 x;
+    f32 y;
     int sec;
-    int y;
+    int right;
 
     if (sTrivia.state == TRIVIA_IDLE)
         return;
     q = &kTrivia[sTrivia.question];
-    Pack_Box(dl, 24, 30, 296, 200, 0x101848e0, 0xffd040ff);
-    Brawl_BigCentered(dl, 38, "TRIVIA TIME!", 0xffd040ff, 2);
-    Brawl_TextCentered(dl, 66, q->line1, 0xffffffff);
-    Brawl_TextCentered(dl, 78, q->line2, 0xffffffff);
-    y = 102;
+    /* The show's board: spotlights, a gold frame with bulbs running around it */
+    Art_Vignette(dl, 0.4f, 0x080020d0);
+    Art_Glow(dl, 40, 40, 70, 0xffffc060);
+    Art_Glow(dl, 280, 40, 70, 0xffffc060);
+    Art_Panel(dl, 18, 40, 302, 214, 0xffd860ff, 0xb07018ff, 0x503008ff);
+    Art_Panel(dl, 26, 48, 294, 206, 0x3830a0ff, 0x181050ff, 0x080420ff);
+    for (int i = 0; i < 44; ++i)
+    {
+        if (i < 28)
+        {
+            x = 30 + (i % 14) * 20;
+            y = (i < 14) ? 44 : 210;
+        }
+        else
+        {
+            x = (i < 36) ? 22 : 298;
+            y = 56 + ((i - 28) % 8) * 20;
+        }
+        Art_Circle(dl, x, y, 2.6f, ((i + (gChaosState.ticks >> 2)) % 3 == 0) ? 0xffffe0ff : 0xc87820ff);
+    }
+    Art_Center(dl, 48, "TRIVIA TIME!", 0xffe040ff, 28.f, ART_TITLE);
+    Art_Center(dl, 80, q->line1, 0xffffffff, 13.f, ART_SHADOW);
+    Art_Center(dl, 94, q->line2, 0xffffffff, 13.f, ART_SHADOW);
+    y = 113;
     for (int b = 0; b < 3; ++b)
     {
-        u32 color;
-
-        color = 0xffffffff;
-        if (sTrivia.state != TRIVIA_ASK && sTrivia.order[b] == 0)
-            color = 0x60ff60ff;
-        Pack_Text(dl, 64, y, kTriviaLabels[b], 0xffd040ff);
-        Pack_Text(dl, 96, y, q->answers[sTrivia.order[b]], color);
-        y += 16;
+        right = sTrivia.state != TRIVIA_ASK && sTrivia.order[b] == 0;
+        x = (sTrivia.state != TRIVIA_ASK && !right) ? -0.55f : 0.f;
+        Art_Panel(dl, 54, y, 266, y + 20, right ? 0x60e070ff : Art_Shade(kAnswer[b], x), right ? 0x209030ff : Art_Shade(kAnswer[b], x - 0.4f), right ? 0xffffffff : 0xffffff60);
+        Art_Text(dl, 60, y + 1, kTriviaLabels[b], 0xffffffff, 17.f, 0);
+        Art_Text(dl, 84, y + 2, q->answers[sTrivia.order[b]], x < 0.f ? 0xa0a0a0ff : 0xffffffff, 14.f, ART_OUTLINE);
+        y += 23;
     }
     switch (sTrivia.state)
     {
@@ -218,16 +244,18 @@ static void Trivia_DrawHud(PlayState* play, Gfx** dl)
             break;
         sec = (slot->left + FPS - 1) / FPS;
         Brawl_Number(buf, sec);
-        Brawl_BigCentered(dl, 160, buf, sec <= 5 ? 0xff3030ff : 0xffffffff, 2);
+        Art_Circle(dl, 160, 192, 13, sec <= 5 ? 0xd02020ff : 0x101030ff);
+        Art_Ring(dl, 160, 192, 13, 2, 0xffd860ff);
+        Art_Center(dl, 183, buf, 0xffffffff, 18.f + (sec <= 5 ? (slot->left % FPS) * 0.3f : 0.f), ART_OUTLINE);
         break;
     case TRIVIA_RIGHT:
         Brawl_Copy(buf, "Correct! +");
         Brawl_Number(buf + 10, TRIVIA_REWARD);
         Brawl_Cat(buf, " rupees");
-        Brawl_TextCentered(dl, 166, buf, 0x60ff60ff);
+        Art_Center(dl, 182, buf, 0x80ff80ff, 20.f, ART_TITLE);
         break;
     case TRIVIA_WRONG:
-        Brawl_BigCentered(dl, 160, "WRONG!", 0xff3030ff, 2);
+        Art_Center(dl, 180, "WRONG!", 0xff4030ff, 24.f, ART_TITLE);
         break;
     }
 }
@@ -271,6 +299,6 @@ const BrawlPart kBrawlTrivia = {
     Trivia_End,
     Trivia_Update,
     Trivia_NewScene,
-    NULL,
+    Trivia_PreDraw,
     Trivia_DrawHud,
 };

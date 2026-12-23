@@ -22,11 +22,20 @@ part), then NPCs that beg while aimed at and NPC kill checks, then Song of Heali
 
 ## Model and pictures
 
-- `packages/generator/lib/combo/custom/gun-model.ts`: the parts list of the Hylian Flintlock (boxes, cylinders and
-  extruded profiles, 312 triangles), turned into an F3DEX2 display list with vertex normals and a prim color per
-  material (no textures). Finish: walnut and brass.
-- Custom objects (`custom-objects-builder.ts`, `buildFork()`): `EQ_GUN` (segment 0x0a, two copies: 0 = child/MM
-  human hand, 1 = adult hand) and `GI_GUN` (segment 0x06, the item get model, drawn with `Opa0` in `drawgi.yml`).
+- `packages/generator/lib/combo/custom/gun-model.ts`: the parts list of the Hylian Flintlock (724 triangles), turned
+  into an F3DEX2 display list with vertex normals and a prim color per material (no textures). Round parts (barrel,
+  bands, screws, balls, the carved stock) have a normal per corner, so the light rolls over them; flat ones are flat
+  shaded. Finish: walnut with a darker inlay, blued and bright steel, brass, a dark bore, the Triforce on the left side.
+- Custom objects (`custom-objects-builder.ts`, `buildFork()`): `EQ_GUN` (segment 0x0a, child/MM human hand),
+  `EQ_GUN_ADULT` (the same in the adult hand; one object each so only the one drawn takes memory) and `GI_GUN` (segment
+  0x06, the item get model, drawn with `Opa0` in `drawgi.yml`).
+- Aiming (first person): the child's hand is the one he holds the slingshot with in Ocarina of Time, arm and all
+  (`EQ_SLINGSHOT_RIGHT_ARM_STRETCHED`, since 2026-12-22 without the slingshot that is part of that model), then the Gun:
+  `Player_GunFirstPersonChild` in OoT, `Player_CustomSlingshotFirstPerson` in MM. Until then MM drew the slingshot over the
+  Gun, and OoT his closed hand, which is a plain box up close. The adult
+  aims with his own forearm and fist in OoT, his bow arm in MM.
+- A shot flashes at the muzzle, then leaves smoke that drifts up (`Gun_Smoke` in `src/common/gun.c`, the games' own dust
+  effect).
 - `data/assets/gun_icon.png` (32x32, rendered from the same parts list) and `gun_text.png` (128x16 item name) become
   `CUSTOM_GUN_ICON_ADDR` / `CUSTOM_GUN_TEXT_ADDR`.
 

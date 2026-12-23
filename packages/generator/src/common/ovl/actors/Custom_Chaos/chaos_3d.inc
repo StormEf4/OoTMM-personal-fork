@@ -1,444 +1,193 @@
 /*
- * Fork: Chaos Mode, simple 3D things in the world (see chaos_3d.h). Not
- * built on its own: k3.c includes it, in the Chaos module, once for every
- * pack.
+ * Fork: Chaos Mode, 3D things in the world (see chaos_3d.h). Not built on
+ * its own: k3.c includes it, in the Chaos module, once for every pack.
  *
- * The shapes' shading is baked into their vertices (light from above and a
- * little from the front); they are drawn unlit, in the scene's fog.
- *
- * K3_SOME: only the shapes asked for (K3_WITH_POT...), and none of the
- * helpers built from the others (K3_Beam, K3_Cucco, K3_LimbFrame; K3_At
- * alone with K3_WITH_AT). Not used now that the kit is in one place.
+ * The shapes (chaos_3d_shapes.inc, made by scripts/chaos-shapes.py) carry
+ * normals and are lit by the scene's own lights, as the game's actors are:
+ * K3_Begin binds the scene's ambient and directional lights and the point
+ * lights near Link (torches, fire...), the way Lights_BindAll does for an
+ * actor. Each shape comes twice: a detailed one (rounded edges, more sides)
+ * for what is big on the screen, while the frame's budget lasts, and a
+ * light one for the rest.
  */
 #include "chaos_3d.h"
+#include "chaos_3d_shapes.inc"
 
-#if !defined(K3_SOME)
-# define K3_WITH_CUBE
-# define K3_WITH_BALL
-# define K3_WITH_STAR
-# define K3_WITH_CONE
-# define K3_WITH_CYL
-# define K3_WITH_POT
-# define K3_WITH_HELPERS
-#endif
-
-#if defined(K3_WITH_CUBE)
-
-/* A box 100 units wide around its middle, each face its own shade */
-static const Vtx k3CubeVtx[24] = {
-    { { { -50, 50, -50 }, 0, { 0, 0 }, { 240, 240, 240, 255 } } },
-    { { { 50, 50, -50 }, 0, { 0, 0 }, { 240, 240, 240, 255 } } },
-    { { { 50, 50, 50 }, 0, { 0, 0 }, { 240, 240, 240, 255 } } },
-    { { { -50, 50, 50 }, 0, { 0, 0 }, { 240, 240, 240, 255 } } },
-    { { { -50, -50, -50 }, 0, { 0, 0 }, { 90, 90, 90, 255 } } },
-    { { { -50, -50, 50 }, 0, { 0, 0 }, { 90, 90, 90, 255 } } },
-    { { { 50, -50, 50 }, 0, { 0, 0 }, { 90, 90, 90, 255 } } },
-    { { { 50, -50, -50 }, 0, { 0, 0 }, { 90, 90, 90, 255 } } },
-    { { { -50, -50, 50 }, 0, { 0, 0 }, { 195, 195, 195, 255 } } },
-    { { { -50, 50, 50 }, 0, { 0, 0 }, { 195, 195, 195, 255 } } },
-    { { { 50, 50, 50 }, 0, { 0, 0 }, { 195, 195, 195, 255 } } },
-    { { { 50, -50, 50 }, 0, { 0, 0 }, { 195, 195, 195, 255 } } },
-    { { { -50, -50, -50 }, 0, { 0, 0 }, { 135, 135, 135, 255 } } },
-    { { { 50, -50, -50 }, 0, { 0, 0 }, { 135, 135, 135, 255 } } },
-    { { { 50, 50, -50 }, 0, { 0, 0 }, { 135, 135, 135, 255 } } },
-    { { { -50, 50, -50 }, 0, { 0, 0 }, { 135, 135, 135, 255 } } },
-    { { { 50, -50, -50 }, 0, { 0, 0 }, { 177, 177, 177, 255 } } },
-    { { { 50, -50, 50 }, 0, { 0, 0 }, { 177, 177, 177, 255 } } },
-    { { { 50, 50, 50 }, 0, { 0, 0 }, { 177, 177, 177, 255 } } },
-    { { { 50, 50, -50 }, 0, { 0, 0 }, { 177, 177, 177, 255 } } },
-    { { { -50, -50, -50 }, 0, { 0, 0 }, { 153, 153, 153, 255 } } },
-    { { { -50, 50, -50 }, 0, { 0, 0 }, { 153, 153, 153, 255 } } },
-    { { { -50, 50, 50 }, 0, { 0, 0 }, { 153, 153, 153, 255 } } },
-    { { { -50, -50, 50 }, 0, { 0, 0 }, { 153, 153, 153, 255 } } },
-};
-static const u8 k3CubeTris[12][3] = {
-    { 0, 1, 2 },
-    { 0, 2, 3 },
-    { 4, 5, 6 },
-    { 4, 6, 7 },
-    { 8, 9, 10 },
-    { 8, 10, 11 },
-    { 12, 13, 14 },
-    { 12, 14, 15 },
-    { 16, 17, 18 },
-    { 16, 18, 19 },
-    { 20, 21, 22 },
-    { 20, 22, 23 },
-};
-
-#endif
-
-#if defined(K3_WITH_BALL)
-/* A ball 100 units across */
-static const Vtx k3BallVtx[26] = {
-    { { { 0, 50, 0 }, 0, { 0, 0 }, { 240, 240, 240, 255 } } },
-    { { { 0, 35, 35 }, 0, { 0, 0 }, { 239, 239, 239, 255 } } },
-    { { { 25, 35, 25 }, 0, { 0, 0 }, { 239, 239, 239, 255 } } },
-    { { { 35, 35, 0 }, 0, { 0, 0 }, { 227, 227, 227, 255 } } },
-    { { { 25, 35, -25 }, 0, { 0, 0 }, { 209, 209, 209, 255 } } },
-    { { { 0, 35, -35 }, 0, { 0, 0 }, { 197, 197, 197, 255 } } },
-    { { { -25, 35, -25 }, 0, { 0, 0 }, { 197, 197, 197, 255 } } },
-    { { { -35, 35, 0 }, 0, { 0, 0 }, { 210, 210, 210, 255 } } },
-    { { { -25, 35, 25 }, 0, { 0, 0 }, { 227, 227, 227, 255 } } },
-    { { { 0, 0, 50 }, 0, { 0, 0 }, { 195, 195, 195, 255 } } },
-    { { { 35, 0, 35 }, 0, { 0, 0 }, { 195, 195, 195, 255 } } },
-    { { { 50, 0, 0 }, 0, { 0, 0 }, { 177, 177, 177, 255 } } },
-    { { { 35, 0, -35 }, 0, { 0, 0 }, { 152, 152, 152, 255 } } },
-    { { { 0, 0, -50 }, 0, { 0, 0 }, { 135, 135, 135, 255 } } },
-    { { { -35, 0, -35 }, 0, { 0, 0 }, { 135, 135, 135, 255 } } },
-    { { { -50, 0, 0 }, 0, { 0, 0 }, { 153, 153, 153, 255 } } },
-    { { { -35, 0, 35 }, 0, { 0, 0 }, { 178, 178, 178, 255 } } },
-    { { { 0, -35, 35 }, 0, { 0, 0 }, { 133, 133, 133, 255 } } },
-    { { { 25, -35, 25 }, 0, { 0, 0 }, { 133, 133, 133, 255 } } },
-    { { { 35, -35, 0 }, 0, { 0, 0 }, { 120, 120, 120, 255 } } },
-    { { { 25, -35, -25 }, 0, { 0, 0 }, { 103, 103, 103, 255 } } },
-    { { { 0, -35, -35 }, 0, { 0, 0 }, { 91, 91, 91, 255 } } },
-    { { { -25, -35, -25 }, 0, { 0, 0 }, { 91, 91, 91, 255 } } },
-    { { { -35, -35, 0 }, 0, { 0, 0 }, { 103, 103, 103, 255 } } },
-    { { { -25, -35, 25 }, 0, { 0, 0 }, { 121, 121, 121, 255 } } },
-    { { { 0, -50, 0 }, 0, { 0, 0 }, { 90, 90, 90, 255 } } },
-};
-static const u8 k3BallTris[48][3] = {
-    { 0, 1, 2 },
-    { 0, 2, 3 },
-    { 0, 3, 4 },
-    { 0, 4, 5 },
-    { 0, 5, 6 },
-    { 0, 6, 7 },
-    { 0, 7, 8 },
-    { 0, 8, 1 },
-    { 1, 9, 10 },
-    { 1, 10, 2 },
-    { 2, 10, 11 },
-    { 2, 11, 3 },
-    { 3, 11, 12 },
-    { 3, 12, 4 },
-    { 4, 12, 13 },
-    { 4, 13, 5 },
-    { 5, 13, 14 },
-    { 5, 14, 6 },
-    { 6, 14, 15 },
-    { 6, 15, 7 },
-    { 7, 15, 16 },
-    { 7, 16, 8 },
-    { 8, 16, 9 },
-    { 8, 9, 1 },
-    { 9, 17, 18 },
-    { 9, 18, 10 },
-    { 10, 18, 19 },
-    { 10, 19, 11 },
-    { 11, 19, 20 },
-    { 11, 20, 12 },
-    { 12, 20, 21 },
-    { 12, 21, 13 },
-    { 13, 21, 22 },
-    { 13, 22, 14 },
-    { 14, 22, 23 },
-    { 14, 23, 15 },
-    { 15, 23, 24 },
-    { 15, 24, 16 },
-    { 16, 24, 17 },
-    { 16, 17, 9 },
-    { 25, 18, 17 },
-    { 25, 19, 18 },
-    { 25, 20, 19 },
-    { 25, 21, 20 },
-    { 25, 22, 21 },
-    { 25, 23, 22 },
-    { 25, 24, 23 },
-    { 25, 17, 24 },
-};
-
-#endif
-
-#if defined(K3_WITH_STAR)
-/* A five-pointed star 100 units across, facing +z, puffed out front and back */
-static const Vtx k3StarVtx[12] = {
-    { { { 0, 0, 15 }, 0, { 0, 0 }, { 218, 218, 218, 255 } } },
-    { { { 0, 0, -15 }, 0, { 0, 0 }, { 158, 158, 158, 255 } } },
-    { { { 0, 50, 0 }, 0, { 0, 0 }, { 224, 224, 224, 255 } } },
-    { { { -12, 17, 0 }, 0, { 0, 0 }, { 209, 209, 209, 255 } } },
-    { { { -48, 15, 0 }, 0, { 0, 0 }, { 179, 179, 179, 255 } } },
-    { { { -20, -6, 0 }, 0, { 0, 0 }, { 147, 147, 147, 255 } } },
-    { { { -29, -40, 0 }, 0, { 0, 0 }, { 124, 124, 124, 255 } } },
-    { { { 0, -21, 0 }, 0, { 0, 0 }, { 118, 118, 118, 255 } } },
-    { { { 29, -40, 0 }, 0, { 0, 0 }, { 133, 133, 133, 255 } } },
-    { { { 20, -6, 0 }, 0, { 0, 0 }, { 163, 163, 163, 255 } } },
-    { { { 48, 15, 0 }, 0, { 0, 0 }, { 195, 195, 195, 255 } } },
-    { { { 12, 17, 0 }, 0, { 0, 0 }, { 218, 218, 218, 255 } } },
-};
-static const u8 k3StarTris[20][3] = {
-    { 0, 2, 3 },
-    { 1, 3, 2 },
-    { 0, 3, 4 },
-    { 1, 4, 3 },
-    { 0, 4, 5 },
-    { 1, 5, 4 },
-    { 0, 5, 6 },
-    { 1, 6, 5 },
-    { 0, 6, 7 },
-    { 1, 7, 6 },
-    { 0, 7, 8 },
-    { 1, 8, 7 },
-    { 0, 8, 9 },
-    { 1, 9, 8 },
-    { 0, 9, 10 },
-    { 1, 10, 9 },
-    { 0, 10, 11 },
-    { 1, 11, 10 },
-    { 0, 11, 2 },
-    { 1, 2, 11 },
-};
-
-#endif
-
-#if defined(K3_WITH_CONE)
-/* A cone 100 units tall and wide, its point up (+y) */
-static const Vtx k3ConeVtx[8] = {
-    { { { 0, 50, 0 }, 0, { 0, 0 }, { 240, 240, 240, 255 } } },
-    { { { 0, -50, 50 }, 0, { 0, 0 }, { 223, 223, 223, 255 } } },
-    { { { 43, -50, 25 }, 0, { 0, 0 }, { 219, 219, 219, 255 } } },
-    { { { 43, -50, -25 }, 0, { 0, 0 }, { 195, 195, 195, 255 } } },
-    { { { 0, -50, -50 }, 0, { 0, 0 }, { 175, 175, 175, 255 } } },
-    { { { -43, -50, -25 }, 0, { 0, 0 }, { 178, 178, 178, 255 } } },
-    { { { -43, -50, 25 }, 0, { 0, 0 }, { 202, 202, 202, 255 } } },
-    { { { 0, -50, 0 }, 0, { 0, 0 }, { 90, 90, 90, 255 } } },
-};
-static const u8 k3ConeTris[12][3] = {
-    { 0, 1, 2 },
-    { 7, 2, 1 },
-    { 0, 2, 3 },
-    { 7, 3, 2 },
-    { 0, 3, 4 },
-    { 7, 4, 3 },
-    { 0, 4, 5 },
-    { 7, 5, 4 },
-    { 0, 5, 6 },
-    { 7, 6, 5 },
-    { 0, 6, 1 },
-    { 7, 1, 6 },
-};
-
-#endif
-
-#if defined(K3_WITH_CYL)
-/* A cylinder 100 units tall and wide, standing on its end (+y up) */
-static const Vtx k3CylVtx[18] = {
-    { { { 0, 50, 50 }, 0, { 0, 0 }, { 214, 214, 214, 255 } } },
-    { { { 35, 50, 35 }, 0, { 0, 0 }, { 213, 213, 213, 255 } } },
-    { { { 50, 50, 0 }, 0, { 0, 0 }, { 196, 196, 196, 255 } } },
-    { { { 35, 50, -35 }, 0, { 0, 0 }, { 171, 171, 171, 255 } } },
-    { { { 0, 50, -50 }, 0, { 0, 0 }, { 154, 154, 154, 255 } } },
-    { { { -35, 50, -35 }, 0, { 0, 0 }, { 154, 154, 154, 255 } } },
-    { { { -50, 50, 0 }, 0, { 0, 0 }, { 172, 172, 172, 255 } } },
-    { { { -35, 50, 35 }, 0, { 0, 0 }, { 196, 196, 196, 255 } } },
-    { { { 0, -50, 50 }, 0, { 0, 0 }, { 176, 176, 176, 255 } } },
-    { { { 35, -50, 35 }, 0, { 0, 0 }, { 176, 176, 176, 255 } } },
-    { { { 50, -50, 0 }, 0, { 0, 0 }, { 158, 158, 158, 255 } } },
-    { { { 35, -50, -35 }, 0, { 0, 0 }, { 134, 134, 134, 255 } } },
-    { { { 0, -50, -50 }, 0, { 0, 0 }, { 116, 116, 116, 255 } } },
-    { { { -35, -50, -35 }, 0, { 0, 0 }, { 117, 117, 117, 255 } } },
-    { { { -50, -50, 0 }, 0, { 0, 0 }, { 134, 134, 134, 255 } } },
-    { { { -35, -50, 35 }, 0, { 0, 0 }, { 159, 159, 159, 255 } } },
-    { { { 0, 50, 0 }, 0, { 0, 0 }, { 240, 240, 240, 255 } } },
-    { { { 0, -50, 0 }, 0, { 0, 0 }, { 90, 90, 90, 255 } } },
-};
-static const u8 k3CylTris[32][3] = {
-    { 0, 8, 9 },
-    { 0, 9, 1 },
-    { 16, 0, 1 },
-    { 17, 9, 8 },
-    { 1, 9, 10 },
-    { 1, 10, 2 },
-    { 16, 1, 2 },
-    { 17, 10, 9 },
-    { 2, 10, 11 },
-    { 2, 11, 3 },
-    { 16, 2, 3 },
-    { 17, 11, 10 },
-    { 3, 11, 12 },
-    { 3, 12, 4 },
-    { 16, 3, 4 },
-    { 17, 12, 11 },
-    { 4, 12, 13 },
-    { 4, 13, 5 },
-    { 16, 4, 5 },
-    { 17, 13, 12 },
-    { 5, 13, 14 },
-    { 5, 14, 6 },
-    { 16, 5, 6 },
-    { 17, 14, 13 },
-    { 6, 14, 15 },
-    { 6, 15, 7 },
-    { 16, 6, 7 },
-    { 17, 15, 14 },
-    { 7, 15, 8 },
-    { 7, 8, 0 },
-    { 16, 7, 0 },
-    { 17, 8, 15 },
-};
-
-#endif
-
-#if defined(K3_WITH_POT)
-/* A pot 100 units tall, its bottom at -50 and its open neck at +50 */
-static const Vtx k3PotVtx[32] = {
-    { { { 0, -50, 30 }, 0, { 0, 0 }, { 159, 159, 159, 255 } } },
-    { { { 21, -50, 21 }, 0, { 0, 0 }, { 159, 159, 159, 255 } } },
-    { { { 30, -50, 0 }, 0, { 0, 0 }, { 145, 145, 145, 255 } } },
-    { { { 21, -50, -21 }, 0, { 0, 0 }, { 125, 125, 125, 255 } } },
-    { { { 0, -50, -30 }, 0, { 0, 0 }, { 111, 111, 111, 255 } } },
-    { { { -21, -50, -21 }, 0, { 0, 0 }, { 111, 111, 111, 255 } } },
-    { { { -30, -50, 0 }, 0, { 0, 0 }, { 125, 125, 125, 255 } } },
-    { { { -21, -50, 21 }, 0, { 0, 0 }, { 145, 145, 145, 255 } } },
-    { { { 0, -5, 50 }, 0, { 0, 0 }, { 196, 196, 196, 255 } } },
-    { { { 35, -5, 35 }, 0, { 0, 0 }, { 196, 196, 196, 255 } } },
-    { { { 50, -5, 0 }, 0, { 0, 0 }, { 182, 182, 182, 255 } } },
-    { { { 35, -5, -35 }, 0, { 0, 0 }, { 162, 162, 162, 255 } } },
-    { { { 0, -5, -50 }, 0, { 0, 0 }, { 148, 148, 148, 255 } } },
-    { { { -35, -5, -35 }, 0, { 0, 0 }, { 149, 149, 149, 255 } } },
-    { { { -50, -5, 0 }, 0, { 0, 0 }, { 163, 163, 163, 255 } } },
-    { { { -35, -5, 35 }, 0, { 0, 0 }, { 183, 183, 183, 255 } } },
-    { { { 0, 32, 22 }, 0, { 0, 0 }, { 226, 226, 226, 255 } } },
-    { { { 16, 32, 16 }, 0, { 0, 0 }, { 226, 226, 226, 255 } } },
-    { { { 22, 32, 0 }, 0, { 0, 0 }, { 212, 212, 212, 255 } } },
-    { { { 16, 32, -16 }, 0, { 0, 0 }, { 192, 192, 192, 255 } } },
-    { { { 0, 32, -22 }, 0, { 0, 0 }, { 178, 178, 178, 255 } } },
-    { { { -16, 32, -16 }, 0, { 0, 0 }, { 179, 179, 179, 255 } } },
-    { { { -22, 32, 0 }, 0, { 0, 0 }, { 193, 193, 193, 255 } } },
-    { { { -16, 32, 16 }, 0, { 0, 0 }, { 213, 213, 213, 255 } } },
-    { { { 0, 50, 29 }, 0, { 0, 0 }, { 226, 226, 226, 255 } } },
-    { { { 21, 50, 21 }, 0, { 0, 0 }, { 226, 226, 226, 255 } } },
-    { { { 29, 50, 0 }, 0, { 0, 0 }, { 212, 212, 212, 255 } } },
-    { { { 21, 50, -21 }, 0, { 0, 0 }, { 192, 192, 192, 255 } } },
-    { { { 0, 50, -29 }, 0, { 0, 0 }, { 178, 178, 178, 255 } } },
-    { { { -21, 50, -21 }, 0, { 0, 0 }, { 179, 179, 179, 255 } } },
-    { { { -29, 50, 0 }, 0, { 0, 0 }, { 193, 193, 193, 255 } } },
-    { { { -21, 50, 21 }, 0, { 0, 0 }, { 213, 213, 213, 255 } } },
-};
-static const u8 k3PotTris[54][3] = {
-    { 0, 8, 9 },
-    { 0, 9, 1 },
-    { 1, 9, 10 },
-    { 1, 10, 2 },
-    { 2, 10, 11 },
-    { 2, 11, 3 },
-    { 3, 11, 12 },
-    { 3, 12, 4 },
-    { 4, 12, 13 },
-    { 4, 13, 5 },
-    { 5, 13, 14 },
-    { 5, 14, 6 },
-    { 6, 14, 15 },
-    { 6, 15, 7 },
-    { 7, 15, 8 },
-    { 7, 8, 0 },
-    { 8, 16, 17 },
-    { 8, 17, 9 },
-    { 9, 17, 18 },
-    { 9, 18, 10 },
-    { 10, 18, 19 },
-    { 10, 19, 11 },
-    { 11, 19, 20 },
-    { 11, 20, 12 },
-    { 12, 20, 21 },
-    { 12, 21, 13 },
-    { 13, 21, 22 },
-    { 13, 22, 14 },
-    { 14, 22, 23 },
-    { 14, 23, 15 },
-    { 15, 23, 16 },
-    { 15, 16, 8 },
-    { 16, 24, 25 },
-    { 16, 25, 17 },
-    { 17, 25, 26 },
-    { 17, 26, 18 },
-    { 18, 26, 27 },
-    { 18, 27, 19 },
-    { 19, 27, 28 },
-    { 19, 28, 20 },
-    { 20, 28, 29 },
-    { 20, 29, 21 },
-    { 21, 29, 30 },
-    { 21, 30, 22 },
-    { 22, 30, 31 },
-    { 22, 31, 23 },
-    { 23, 31, 24 },
-    { 23, 24, 16 },
-    { 0, 2, 1 },
-    { 0, 3, 2 },
-    { 0, 4, 3 },
-    { 0, 5, 4 },
-    { 0, 6, 5 },
-    { 0, 7, 6 },
-};
-#endif
+#define K3_LIGHTS       7       /* Directional lights the RSP takes, with the ambient */
+#define K3_HI_BUDGET    2400    /* Detailed triangles in a frame */
 
 typedef struct
 {
-    const Vtx*  vtx;
-    const u8*   tris;
-    u8          vtxCount;
-    u8          triCount;
+    Ambient a;
+    Light   l[K3_LIGHTS];
 }
-K3ShapeDef;
+K3Lights;
 
-#define K3_DEF(n)   { k3##n##Vtx, &k3##n##Tris[0][0], ARRAY_COUNT(k3##n##Vtx), ARRAY_COUNT(k3##n##Tris) }
+static struct
+{
+    GraphicsContext*    gfx;
+    Gfx**               dl;
+    const K3Lights*     lights;     /* What K3_Begin bound */
+    Vec3f               eye;
+    u32                 frame;
+    s16                 budget;     /* Detailed triangles left this frame */
+    u8                  count;      /* Directional lights */
+    u8                  skewed;     /* The last shape's lights were turned: bind them back */
+    u8                  ready;
+}
+sK3;
 
-static const K3ShapeDef kK3Shapes[K3_SHAPES] = {
-#if defined(K3_WITH_CUBE)
-    [K3_CUBE] = K3_DEF(Cube),
-#endif
-#if defined(K3_WITH_BALL)
-    [K3_BALL] = K3_DEF(Ball),
-#endif
-#if defined(K3_WITH_STAR)
-    [K3_STAR] = K3_DEF(Star),
-#endif
-#if defined(K3_WITH_CONE)
-    [K3_CONE] = K3_DEF(Cone),
-#endif
-#if defined(K3_WITH_CYL)
-    [K3_CYL] = K3_DEF(Cyl),
-#endif
-#if defined(K3_WITH_POT)
-    [K3_POT] = K3_DEF(Pot),
-#endif
-};
+/* The shapes' vertices: their addresses, once */
+static void K3_Init(void)
+{
+    u32 i;
 
-static GraphicsContext* sK3Gfx;
-static Gfx**            sK3Dl;
+    if (sK3.ready)
+        return;
+    for (i = 0; i < ARRAY_COUNT(kK3Gfx); ++i)
+    {
+        if ((kK3Gfx[i].words.w0 >> 24) == G_VTX)
+            kK3Gfx[i].words.w1 += (u32)kK3Vtx;
+    }
+    osWritebackDCache(kK3Gfx, sizeof(kK3Gfx));
+    sK3.ready = 1;
+}
+
+/* A point light, as seen from pos: a light from its way, fading out at its radius */
+static void K3_BindPoint(Light* l, const LightPoint* p, const Vec3f* pos)
+{
+    f32 dx;
+    f32 dy;
+    f32 dz;
+    f32 dist;
+    f32 k;
+
+    dx = p->x - pos->x;
+    dy = p->y - pos->y;
+    dz = p->z - pos->z;
+    dist = sqrtf(dx * dx + dy * dy + dz * dz);
+    k = dist / p->radius;
+    k = 1.f - k * k;
+    l->l.col[0] = l->l.colc[0] = p->color[0] * k;
+    l->l.col[1] = l->l.colc[1] = p->color[1] * k;
+    l->l.col[2] = l->l.colc[2] = p->color[2] * k;
+    k = (dist < 1.f) ? 120.f : 120.f / dist;
+    l->l.dir[0] = dx * k;
+    l->l.dir[1] = dy * k;
+    l->l.dir[2] = dz * k;
+}
+
+/* The scene's lights, around Link */
+static void K3_BindLights(PlayState* play, Gfx** pdl)
+{
+    LightContext* ctx;
+    LightNode* node;
+    LightInfo* info;
+    K3Lights* k;
+    Player* link;
+    Vec3f pos;
+    Gfx* dl;
+    int n;
+
+    ctx = &play->lightCtx;
+    link = GET_PLAYER(play);
+    pos = link->actor.world.pos;
+    pos.y += 30.f;
+    k = (K3Lights*)GRAPH_ALLOC(sK3.gfx, sizeof(K3Lights));
+    n = 0;
+    for (node = ctx->listHead; node && n < K3_LIGHTS; node = node->next)
+    {
+        info = node->info;
+        if (info->type == LIGHT_DIRECTIONAL)
+        {
+            k->l[n].l.col[0] = k->l[n].l.colc[0] = info->params.dir.color[0];
+            k->l[n].l.col[1] = k->l[n].l.colc[1] = info->params.dir.color[1];
+            k->l[n].l.col[2] = k->l[n].l.colc[2] = info->params.dir.color[2];
+            k->l[n].l.dir[0] = info->params.dir.x;
+            k->l[n].l.dir[1] = info->params.dir.y;
+            k->l[n].l.dir[2] = info->params.dir.z;
+            n++;
+        }
+        else
+        {
+            f32 dx;
+            f32 dy;
+            f32 dz;
+            f32 r;
+
+            dx = info->params.point.x - pos.x;
+            dy = info->params.point.y - pos.y;
+            dz = info->params.point.z - pos.z;
+            r = info->params.point.radius;
+            if (dx * dx + dy * dy + dz * dz < r * r)
+                K3_BindPoint(&k->l[n++], &info->params.point, &pos);
+        }
+    }
+    if (n == 0)
+    {
+        /* None: one that gives nothing, as gSPSetLights0 does */
+        memset(&k->l[0], 0, sizeof(Light));
+        k->l[0].l.dir[1] = 120;
+        n = 1;
+    }
+    k->a.l.col[0] = k->a.l.colc[0] = ctx->ambientColor[0];
+    k->a.l.col[1] = k->a.l.colc[1] = ctx->ambientColor[1];
+    k->a.l.col[2] = k->a.l.colc[2] = ctx->ambientColor[2];
+    sK3.lights = k;
+    sK3.count = n;
+    sK3.skewed = 0;
+
+    dl = *pdl;
+    gSPNumLights(dl++, n);
+    for (int i = 0; i < n; ++i)
+        gSPLight(dl++, &k->l[i], i + 1);
+    gSPLight(dl++, &k->a, n + 1);
+    *pdl = dl;
+}
 
 void K3_Begin(PlayState* play, int xlu)
 {
     Gfx* dl;
 
-    sK3Gfx = play->state.gfxCtx;
+    K3_Init();
+    sK3.gfx = play->state.gfxCtx;
+    sK3.eye = play->view.eye;
+    if (sK3.frame != play->gameplayFrames)
+    {
+        sK3.frame = play->gameplayFrames;
+        sK3.budget = K3_HI_BUDGET;
+    }
     if (xlu)
     {
-        Gfx_SetupDL25_Xlu(sK3Gfx);
-        sK3Dl = &sK3Gfx->polyXlu.append;
+        Gfx_SetupDL25_Xlu(sK3.gfx);
+        sK3.dl = &sK3.gfx->polyXlu.append;
+        /* The game's setup is opaque: see-through, here */
+        dl = *sK3.dl;
+        gDPPipeSync(dl++);
+        gDPSetRenderMode(dl++, G_RM_FOG_SHADE_A, G_RM_AA_ZB_XLU_SURF2);
+        *sK3.dl = dl;
     }
     else
     {
-        Gfx_SetupDL25_Opa(sK3Gfx);
-        sK3Dl = &sK3Gfx->polyOpa.append;
+        Gfx_SetupDL25_Opa(sK3.gfx);
+        sK3.dl = &sK3.gfx->polyOpa.append;
     }
-    dl = *sK3Dl;
+    dl = *sK3.dl;
     gDPPipeSync(dl++);
-    gSPClearGeometryMode(dl++, G_LIGHTING | G_TEXTURE_GEN | G_TEXTURE_GEN_LINEAR | G_CULL_BOTH);
-    gSPSetGeometryMode(dl++, G_SHADE | G_SHADING_SMOOTH | G_ZBUFFER | G_FOG);
+    gSPClearGeometryMode(dl++, G_TEXTURE_GEN | G_TEXTURE_GEN_LINEAR | G_CULL_BOTH);
+    gSPSetGeometryMode(dl++, G_LIGHTING | G_SHADE | G_SHADING_SMOOTH | G_ZBUFFER | G_FOG);
     gSPTexture(dl++, 0, 0, 0, G_TX_RENDERTILE, G_OFF);
-    /* The color times the shading; its alpha alone (the shade's alpha is the fog) */
+    /* The color times the light; its alpha alone (the shade's alpha is the fog) */
     gDPSetCombineLERP(dl++, PRIMITIVE, 0, SHADE, 0, 0, 0, 0, PRIMITIVE, 0, 0, 0, COMBINED, 0, 0, 0, COMBINED);
-    *sK3Dl = dl;
+    K3_BindLights(play, &dl);
+    *sK3.dl = dl;
 }
 
 void K3_Glow(int on)
 {
     Gfx* dl;
 
-    dl = *sK3Dl;
+    dl = *sK3.dl;
     gDPPipeSync(dl++);
     if (on)
     {
@@ -448,32 +197,98 @@ void K3_Glow(int on)
     {
         gDPSetCombineLERP(dl++, PRIMITIVE, 0, SHADE, 0, 0, 0, 0, PRIMITIVE, 0, 0, 0, COMBINED, 0, 0, 0, COMBINED);
     }
-    *sK3Dl = dl;
+    *sK3.dl = dl;
+}
+
+/*
+ * A shape stretched more one way than another: the RSP turns the lights
+ * into its own space with the stretch, which would light a flat box's top
+ * as if the light came from the side. Its lights are turned the other way
+ * first (M S^-3 M^T: the shape's own frame, without the stretch), so that
+ * each face is lit as it faces.
+ */
+static Gfx* K3_SkewLights(Gfx* dl, const MtxF* m, const f32* q)
+{
+    const Light* src;
+    Light* l;
+    f32 inv[3];
+    f32 u[3];
+    f32 v[3];
+    f32 len;
+
+    l = (Light*)GRAPH_ALLOC(sK3.gfx, sizeof(Light) * sK3.count);
+    for (int j = 0; j < 3; ++j)
+        inv[j] = 1.f / (q[j] * sqrtf(q[j]));
+    for (int i = 0; i < sK3.count; ++i)
+    {
+        src = &sK3.lights->l[i];
+        for (int j = 0; j < 3; ++j)
+            u[j] = (m->mf[j][0] * src->l.dir[0] + m->mf[j][1] * src->l.dir[1] + m->mf[j][2] * src->l.dir[2]) * inv[j];
+        for (int j = 0; j < 3; ++j)
+            v[j] = m->mf[0][j] * u[0] + m->mf[1][j] * u[1] + m->mf[2][j] * u[2];
+        len = sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+        len = (len > 0.0001f) ? 120.f / len : 0.f;
+        l[i] = *src;
+        l[i].l.dir[0] = v[0] * len;
+        l[i].l.dir[1] = v[1] * len;
+        l[i].l.dir[2] = v[2] * len;
+        gSPLight(dl++, &l[i], i + 1);
+    }
+    return dl;
 }
 
 void K3_Shape(int shape, u32 rgba)
 {
-    const K3ShapeDef* s;
-    const u8* t;
+    const MtxF* m;
     Gfx* dl;
-    int i;
+    f32 q[3];
+    f32 lo;
+    f32 hi;
+    f32 dx;
+    f32 dy;
+    f32 dz;
+    int level;
 
-    s = &kK3Shapes[shape];
-    t = s->tris;
-    dl = *sK3Dl;
-    gSPMatrix(dl++, Matrix_Finalize(sK3Gfx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+    m = Matrix_GetCurrent();
+    dl = *sK3.dl;
+
+    /* How stretched it is, and how big: its axes' lengths (squared) */
+    for (int j = 0; j < 3; ++j)
+        q[j] = m->mf[j][0] * m->mf[j][0] + m->mf[j][1] * m->mf[j][1] + m->mf[j][2] * m->mf[j][2];
+    lo = q[0];
+    hi = q[0];
+    for (int j = 1; j < 3; ++j)
+    {
+        if (q[j] < lo) lo = q[j];
+        if (q[j] > hi) hi = q[j];
+    }
+    if (lo > 0.f && hi > lo * 1.6f)
+    {
+        dl = K3_SkewLights(dl, m, q);
+        sK3.skewed = 1;
+    }
+    else if (sK3.skewed)
+    {
+        for (int i = 0; i < sK3.count; ++i)
+            gSPLight(dl++, &sK3.lights->l[i], i + 1);
+        sK3.skewed = 0;
+    }
+
+    /* The detailed one when it is over about 40 pixels tall on the screen */
+    dx = m->xw - sK3.eye.x;
+    dy = m->yw - sK3.eye.y;
+    dz = m->zw - sK3.eye.z;
+    level = K3_LIGHT;
+    if (sK3.budget >= kK3Tris[K3_DETAILED][shape] && hi * 10000.f * 27.f > dx * dx + dy * dy + dz * dz)
+    {
+        level = K3_DETAILED;
+        sK3.budget -= kK3Tris[K3_DETAILED][shape];
+    }
+
+    gSPMatrix(dl++, Matrix_Finalize(sK3.gfx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
     gDPSetPrimColor(dl++, 0, 0, rgba >> 24, (rgba >> 16) & 0xff, (rgba >> 8) & 0xff, rgba & 0xff);
-    gSPVertex(dl++, s->vtx, s->vtxCount, 0);
-    for (i = 0; i + 1 < s->triCount; i += 2)
-    {
-        gSP2Triangles(dl++, t[0], t[1], t[2], 0, t[3], t[4], t[5], 0);
-        t += 6;
-    }
-    if (i < s->triCount)
-    {
-        gSP1Triangle(dl++, t[0], t[1], t[2], 0);
-    }
-    *sK3Dl = dl;
+    gSPDisplayList(dl++, &kK3Gfx[kK3Start[level][shape]]);
+    *sK3.dl = dl;
 }
 
 void K3_Frame(MtxF* out, const Vec3f* pos, s16 pitch, s16 yaw, s16 roll, f32 scale)
@@ -490,7 +305,6 @@ void K3_Frame(MtxF* out, const Vec3f* pos, s16 pitch, s16 yaw, s16 roll, f32 sca
     Matrix_Pop();
 }
 
-#if defined(K3_WITH_HELPERS)
 void K3_LimbFrame(MtxF* out, Vec3f* pos, Vec3s* rot)
 {
     Matrix_Push();
@@ -499,7 +313,6 @@ void K3_LimbFrame(MtxF* out, Vec3f* pos, Vec3s* rot)
     Matrix_Pop();
 }
 
-#endif
 
 void K3_PartR(int shape, const MtxF* f, f32 x, f32 y, f32 z, s16 rx, s16 ry, s16 rz, f32 w, f32 h, f32 d, u32 rgba)
 {
@@ -518,7 +331,6 @@ void K3_Part(int shape, const MtxF* f, f32 x, f32 y, f32 z, f32 w, f32 h, f32 d,
     K3_PartR(shape, f, x, y, z, 0, 0, 0, w, h, d, rgba);
 }
 
-#if defined(K3_WITH_HELPERS)
 void K3_Beam(const Vec3f* a, const Vec3f* b, f32 thick, u32 rgba)
 {
     Vec3s rot;
@@ -543,9 +355,7 @@ void K3_Beam(const Vec3f* a, const Vec3f* b, f32 thick, u32 rgba)
     Matrix_Pop();
 }
 
-#endif
 
-#if defined(K3_WITH_HELPERS) || defined(K3_WITH_AT)
 void K3_At(int shape, const Vec3f* pos, f32 size, u32 rgba)
 {
     Matrix_Push();
@@ -554,9 +364,23 @@ void K3_At(int shape, const Vec3f* pos, f32 size, u32 rgba)
     K3_Shape(shape, rgba);
     Matrix_Pop();
 }
-#endif
 
-#if defined(K3_WITH_HELPERS)
+void K3_Bomb(const MtxF* f, int hot)
+{
+    f32 flicker;
+
+    flicker = 1.f + 0.35f * Math_SinS((s16)(sK3.frame * 0x5300));
+    K3_Part(K3_BALL, f, 0.f, 0.f, 0.f, 20.f, 20.f, 20.f, hot ? 0xe03828ff : 0x2c3670ff);
+    K3_Part(K3_CYL, f, 0.f, 9.5f, 0.f, 8.f, 4.f, 8.f, 0x9aa0b4ff);
+    K3_PartR(K3_CYL, f, 0.8f, 13.5f, 0.f, 0, 0, -0x0a00, 1.6f, 5.f, 1.6f, 0xd8c090ff);
+    K3_PartR(K3_CYL, f, 2.8f, 16.8f, 0.f, 0, 0, -0x1c00, 1.6f, 4.f, 1.6f, 0xd8c090ff);
+    /* The spark */
+    K3_Glow(1);
+    K3_PartR(K3_STAR, f, 4.8f, 18.5f, 0.f, 0, (s16)(sK3.frame * 0x900), (s16)(sK3.frame * 0x2100), 9.f * flicker, 9.f * flicker, 9.f, 0xff8820ff);
+    K3_Part(K3_BALL, f, 4.8f, 18.5f, 0.f, 3.5f * flicker, 3.5f * flicker, 3.5f * flicker, 0xffffb0ff);
+    K3_Glow(0);
+}
+
 void K3_Cucco(const MtxF* f, s16 flap, u32 body)
 {
     /* Legs, then the body, head, comb, wattle, beak, eyes, tail and wings */
@@ -576,7 +400,6 @@ void K3_Cucco(const MtxF* f, s16 flap, u32 body)
     K3_PartR(K3_BALL, f, 8.f, 14.f, -1.f, 0, 0, -flap, 4.f, 10.f, 14.f, body);
 }
 
-#endif
 
 void K3_Tint(PlayState* play, u8 r, u8 g, u8 b, s16 far, const Lights1* lights)
 {

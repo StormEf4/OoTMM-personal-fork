@@ -29,6 +29,7 @@
 #include <combo/sabotage.h>
 #include <combo/text.h>
 #include <combo/traps.h>
+#include "page.h"
 
 #define ROWS            8       /* Effect rows on the page, a status line follows */
 #define REVERSE_FRAMES  (20 * 20)
@@ -162,57 +163,82 @@ void Sabotage_MenuUpdate(PlayState* play)
         Sabotage_Buy(list[sel]);
 }
 
-static void __attribute__((noinline)) Sabotage_Color(PlayState* play, u32 rgb)
-{
-    OPEN_DISPS(play->state.gfxCtx);
-    gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, rgb >> 16, (rgb >> 8) & 0xff, rgb & 0xff, 255);
-    CLOSE_DISPS();
-}
+#define SHOP_ACCENT     0xa03050ff
 
 void Sabotage_MenuDraw(PlayState* play)
 {
+    static const u32 kStatusColor[] = { PAGE_WHITE, PAGE_GREEN, PAGE_RED, PAGE_RED, PAGE_GOLD };
     u8 list[SABOTAGE_MAX];
     int count;
     int top;
+    int more;
     int index;
     int price;
+    int selected;
+    int poor;
     int y;
     int status;
 
     count = Sabotage_List(list);
     top = (sState.sel >= ROWS) ? sState.sel - (ROWS - 1) : 0;
+    more = top + ROWS < count;
 
-    Sabotage_Color(play, 0xffff00);
-    Menu_PrintStr(play, "Sabotage Shop", -110, 54);
+    /* The rupees to spend, in the title's band */
+    Page_Begin(play, "Sabotage Shop", PAGE_ICON_SKULL, SHOP_ACCENT);
+    Page_Icon(play, PAGE_ICON_RUPEE, PAGE_RIGHT - 42, 57, PAGE_WHITE);
+    Page_Num(play, gSave.info.playerData.rupees, PAGE_RIGHT - 5, 57, PAGE_WHITE);
 
-    y = 42;
-    for (int i = 0; i < ROWS; ++i)
+    /* The rows, their icons, their prices' Rupees, then the text */
+    if (count > ROWS)
+        count = ROWS;
+    for (int layer = 0; layer < 4; ++layer)
     {
-        index = top + i;
-        if (index >= count)
-            break;
-        price = Sabotage_Price(list[index]);
-        Sabotage_Color(play, index == sState.sel ? 0xffff00 : 0xffffff);
-        if (index == sState.sel)
-            Menu_PrintStr(play, ">", -118, y);
-        Menu_PrintStr(play, kSabotageEffects[list[index]].name, -110, y);
-        Menu_PrintNum(play, price, 70, y);
-        y -= 12;
+        y = 42;
+        for (int i = 0; i < count; ++i, y -= PAGE_ROW)
+        {
+            index = list[top + i];
+            price = Sabotage_Price(index);
+            selected = top + i == sState.sel;
+            poor = gSave.info.playerData.rupees < price;
+            switch (layer)
+            {
+            case 0:
+                Page_Row(play, PAGE_LEFT + 4, y, PAGE_W - 8, selected, SHOP_ACCENT);
+                break;
+            case 1:
+                Page_Icon(play, PAGE_ICON_ICE + index, PAGE_LEFT + 9, y, poor ? 0x909090ff : PAGE_WHITE);
+                break;
+            case 2:
+                Page_Icon(play, PAGE_ICON_RUPEE, PAGE_RIGHT - 46, y, poor ? 0x909090ff : PAGE_WHITE);
+                break;
+            case 3:
+                if (selected)
+                    Page_StrBand(play, kSabotageEffects[index].name, PAGE_LEFT + 25, y, poor ? PAGE_DIM : PAGE_GOLD);
+                else
+                    Page_Str(play, kSabotageEffects[index].name, PAGE_LEFT + 25, y, poor ? PAGE_DIM : PAGE_WHITE);
+                Page_Num(play, price, PAGE_RIGHT - 9, y, poor ? PAGE_RED : PAGE_WHITE);
+                break;
+            }
+        }
     }
+    /* More of them above or below */
+    if (top > 0)
+        Page_Str(play, "^", PAGE_RIGHT - 60, 42, PAGE_GOLD);
+    if (more)
+        Page_Str(play, "v", PAGE_RIGHT - 60, 42 - PAGE_ROW * (ROWS - 1), PAGE_GOLD);
 
     /* Status line */
-    y = 42 - 12 * ROWS;
+    y = 42 - PAGE_ROW * ROWS;
     if (sState.statusTimer && sState.status != STATUS_WAIT)
         status = sState.status;
     else if (sState.cooldown)
-    {
         status = STATUS_WAIT;
-        Menu_PrintNum(play, (sState.cooldown + 19) / 20, -30, y);
-    }
     else
         status = gComboCtx.isMultiConnected ? STATUS_READY : STATUS_OFFLINE;
-    Sabotage_Color(play, 0xffffff);
-    Menu_PrintStr(play, kStatusText[status], -110, y);
+    Page_Status(play, kStatusText[status], y - 1, kStatusColor[status]);
+    if (status == STATUS_WAIT)
+        Page_Num(play, (sState.cooldown + 19) / 20, PAGE_LEFT + 6 + 12 * 8, y - 2, PAGE_WHITE);
+    Page_End(play);
 }
 
 int Sabotage_Receive(PlayState* play, u16 effect, u32 key, u8 from, const u8* name)

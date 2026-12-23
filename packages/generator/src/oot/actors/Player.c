@@ -1390,7 +1390,7 @@ static void Player_OverrideAdult(PlayState* play, Player* this, int limb, Gfx** 
         if (this->rightHandType == PLAYER_MODELTYPE_RH_BOW_SLINGSHOT || this->rightHandType == PLAYER_MODELTYPE_RH_BOW_SLINGSHOT_2)
         {
             if (Gun_InHand(this))
-                *dlist = Player_CustomHandEq(DLIST_ADULT_RHAND_CLOSED, comboGetObject(CUSTOM_OBJECT_ID_EQ_GUN), CUSTOM_OBJECT_EQ_GUN_1);
+                *dlist = Player_CustomHandEq(DLIST_ADULT_RHAND_CLOSED, comboGetObject(CUSTOM_OBJECT_ID_EQ_GUN_ADULT), CUSTOM_OBJECT_EQ_GUN_ADULT_0);
             else if (this->heldItemAction == 15)
                 *dlist = Player_CustomHandEq(DLIST_ADULT_RHAND_CLOSED, comboGetObject(CUSTOM_OBJECT_ID_EQ_SLINGSHOT), CUSTOM_OBJECT_EQ_SLINGSHOT_2);
         }
@@ -1510,6 +1510,29 @@ int Player_OverrideLimbDrawPauseWrapper(PlayState* play, s32 limbIndex, Gfx** dL
     return 0;
 }
 
+/* Fork: the Gun in the child's hand, seen by him: with the arm he holds the slingshot with (his closed hand is a box up close) */
+static Gfx* Player_GunFirstPersonChild(void)
+{
+    void* arm;
+    void* gun;
+    Gfx* dlist;
+    Gfx* d;
+
+    if (CHILD_HAS_FPS_ARM)
+        return Player_CustomHandEq(CHILD_FPS_GRIP, comboGetObject(CUSTOM_OBJECT_ID_EQ_GUN), CUSTOM_OBJECT_EQ_GUN_0);
+    arm = comboGetObject(CUSTOM_OBJECT_ID_EQ_SLINGSHOT_RIGHT_ARM_STRETCHED);
+    gun = comboGetObject(CUSTOM_OBJECT_ID_EQ_GUN);
+    if (!arm || !gun)
+        return (Gfx*)kDListEmpty;
+    d = dlist = GRAPH_ALLOC(gPlay->state.gfxCtx, sizeof(Gfx) * 5);
+    gSPSegment(d++, 0x0a, arm);
+    gSPDisplayList(d++, CUSTOM_OBJECT_EQ_SLINGSHOT_RIGHT_ARM_STRETCHED_0);
+    gSPSegment(d++, 0x0a, gun);
+    gSPDisplayList(d++, CUSTOM_OBJECT_EQ_GUN_0);
+    gSPEndDisplayList(d++);
+    return dlist;
+}
+
 int Player_OverrideLimbDrawGameplayFirstPersonWrapper(PlayState* play, s32 limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot, Player* player)
 {
     if (!(gSave.age == AGE_CHILD && limbIndex == PLAYER_LIMB_R_FOREARM && !CHILD_HAS_FPS_ARM && player->heldItemAction != 15 && play->sceneId != SCE_OOT_SHOOTING_GALLERY))
@@ -1523,9 +1546,9 @@ int Player_OverrideLimbDrawGameplayFirstPersonWrapper(PlayState* play, s32 limbI
     if (limbIndex == PLAYER_LIMB_R_HAND && Gun_InHand(player) && (player->rightHandType == PLAYER_MODELTYPE_RH_BOW_SLINGSHOT || player->rightHandType == PLAYER_MODELTYPE_RH_BOW_SLINGSHOT_2))
     {
         if (gSave.age == AGE_ADULT)
-            *dList = Player_CustomHandEq(DLIST_ADULT_RHAND_CLOSED, comboGetObject(CUSTOM_OBJECT_ID_EQ_GUN), CUSTOM_OBJECT_EQ_GUN_1);
+            *dList = Player_CustomHandEq(DLIST_ADULT_RHAND_CLOSED, comboGetObject(CUSTOM_OBJECT_ID_EQ_GUN_ADULT), CUSTOM_OBJECT_EQ_GUN_ADULT_0);
         else
-            *dList = Player_CustomHandEq(DLIST_CHILD_RHAND_CLOSED, comboGetObject(CUSTOM_OBJECT_ID_EQ_GUN), CUSTOM_OBJECT_EQ_GUN_0);
+            *dList = Player_GunFirstPersonChild();
         return 0;
     }
 

@@ -1736,14 +1736,3 @@ void comboMenuNext(void)
     if (g.menuScreen >= MENU_MAX)
         g.menuScreen = MENU_NONE;
 }
-
-/* Fork: text helpers for the Versus pages (src/common/ovl/actors/Custom_Pranks) */
-void Menu_PrintStr(PlayState* play, const char* str, int x, int y)
-{
-    printStr(play, str, x, y);
-}
-
-void Menu_PrintNum(PlayState* play, int num, int x, int y)
-{
-    printNum(play, num, 0, 3, x, y, 0);
-}

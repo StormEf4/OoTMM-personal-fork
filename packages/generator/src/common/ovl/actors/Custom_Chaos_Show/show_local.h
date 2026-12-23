@@ -17,17 +17,18 @@
  *           Doom, Kirby, Pokemon, Sonic, Smash, Animal Crossing, QWOP...
  * scenes.c  the fake cutscenes: Flashback, Plot Twist, Dream Sequence,
  *           Cliffhanger, Opening Credits...
- * screen.c  the picture and the camera: Photo Filters, Streamer Mode, the
- *           paperclip, Helmet Cam, Film Noir and the Jumpscare
+ * screen.c  the picture and the camera: Photo Filters, the paperclip,
+ *           Helmet Cam, Film Noir and the Jumpscare
  *
  * Each file gives its hooks in a ShowPart (any of them may be NULL), which
  * show.c calls in turn.
  *
- * The files are split in packs small enough to load in MM's heap, each with
- * its own copy of show.c (which says at its top which files it calls):
+ * The files are split in packs small enough for MM to run a few at once, each
+ * with its own copy of show.c (which says at its top which files it calls):
  *   Custom_Chaos_Show: games.c
- *   Custom_Chaos_ShowMemes: memes.c, screen.c
+ *   Custom_Chaos_ShowMemes: memes.c
  *   Custom_Chaos_ShowScenes: scenes.c
+ *   Custom_Chaos_ShowScreen: screen.c
  *
  * Notes: docs/custom/chaos-mode.md.
  */
@@ -80,15 +81,6 @@ extern const ShowPart kShowScreen;
 /* Player state bits (the same in both games) */
 #define P1_SHIELDING    (1 << 22)
 #define P1_CARRYING     (1 << 11)
-#define P1_FIRST_PERSON (1 << 20)
-
-/* Link's body parts (bodyPartsPos), the same in both games */
-#define BP_WAIST        0
-#define BP_R_FOOT       3
-#define BP_L_FOOT       6
-#define BP_HEAD         7
-#define BP_L_HAND       12
-#define BP_R_HAND       15
 
 /*
  * show.c: what the files share
@@ -116,9 +108,9 @@ void    Show_Cat(char* dst, const char* src);
 void    Show_Copy(char* dst, const char* src);
 void    Show_Ellipse(Gfx** dl, int cx, int cy, int rx, int ry, u32 rgba);
 void    Show_Line(Gfx** dl, int x0, int y0, int x1, int y1, int thick, u32 rgba);
+void    Show_Arrow(Gfx** dl, int x0, int y0, int x1, int y1, int thick, u32 rgba);  /* Pointing at (x1, y1) */
 void    Show_TextCentered(Gfx** dl, int y, const char* str, u32 rgba);
 void    Show_BigCentered(Gfx** dl, int y, const char* str, u32 rgba, int scale);
-void    Show_Bubble(Gfx** dl, int cx, int bottom, const char* text, u32 fill, u32 ink);
 void    Show_TextBox(Gfx** dl, const char* text, int chars);   /* A text box at the bottom, the first `chars` letters of text ('\n': a new line) */
 void    Show_Face(Gfx** dl, int cx, int cy, int size, int mood);    /* Link's face, drawn */
 void    Show_Banner(const char* text, u32 rgba, u8 frames);

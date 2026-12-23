@@ -25,10 +25,12 @@
  * Each file gives its hooks in a BrawlPart (any of them may be NULL), which
  * brawl.c calls in turn.
  *
- * The files are split in packs small enough to load in MM's heap, each with
- * its own copy of brawl.c (which says at its top which files it calls):
- *   Custom_Chaos_Brawl: foes.c, trivia.c
- *   Custom_Chaos_BrawlGear: gear.c, body.c, dares.c
+ * The files are split in packs small enough for MM to run a few at once, each
+ * with its own copy of brawl.c (which says at its top which files it calls):
+ *   Custom_Chaos_Brawl: foes.c
+ *   Custom_Chaos_BrawlBody: body.c, dares.c
+ *   Custom_Chaos_BrawlGear: gear.c
+ *   Custom_Chaos_BrawlTrivia: trivia.c
  *
  * Notes: docs/custom/chaos-mode.md.
  */
@@ -79,15 +81,6 @@ int     BrawlTrivia_Busy(void);                 /* A question or its answer is o
 /* Player state bits (the same in both games) */
 #define P1_SHIELDING    (1 << 22)
 #define P1_CARRYING     (1 << 11)
-#define P1_FIRST_PERSON (1 << 20)
-
-/* Link's body parts (bodyPartsPos), the same in both games */
-#define BP_WAIST        0
-#define BP_R_FOOT       3
-#define BP_L_FOOT       6
-#define BP_HEAD         7
-#define BP_L_HAND       12
-#define BP_R_HAND       15
 
 /* The arrow kinds (EnArrow's params) of both games */
 #define ARROW_FIRE      3
@@ -121,11 +114,6 @@ void    Brawl_Quake(PlayState* play, s16 y, s16 frames);
 void    Brawl_Number(char* buf, int n);
 void    Brawl_Cat(char* dst, const char* src);
 void    Brawl_Copy(char* dst, const char* src);
-void    Brawl_Ellipse(Gfx** dl, int cx, int cy, int rx, int ry, u32 rgba);
-void    Brawl_Line(Gfx** dl, int x0, int y0, int x1, int y1, int thick, u32 rgba);
-void    Brawl_TextCentered(Gfx** dl, int y, const char* str, u32 rgba);
-void    Brawl_BigCentered(Gfx** dl, int y, const char* str, u32 rgba, int scale);
-void    Brawl_Bubble(Gfx** dl, int cx, int bottom, const char* text, u32 fill, u32 ink);
 void    Brawl_Banner(const char* text, u32 rgba, u8 frames);
 int     Brawl_HurtTaken(void);                  /* Health lost this frame (vs. the last frame) */
 int     Brawl_HitPending(Player* link);         /* A hit on Link the game is about to count */
@@ -145,6 +133,5 @@ int     Brawl_IsMine(Actor* a);
 void    Brawl_Push(Player* link, s16 yaw, f32 speed);   /* Moved that way this frame, as by a current */
 void    Brawl_HitMark(PlayState* play, int type, const Vec3f* pos);
 u8      Brawl_CItem(int c);                     /* The item on C-left (1), C-down (2) or C-right (3) */
-void    Brawl_Cucco(Gfx** dl, int x, int y, int r, int facing, u32 eye);  /* A cucco, drawn; facing -1 left, 1 right */
 
 #endif

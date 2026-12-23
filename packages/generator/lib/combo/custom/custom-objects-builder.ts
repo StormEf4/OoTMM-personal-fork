@@ -433,8 +433,11 @@ export class CustomObjectsBuilder {
     const obj = await this.getFile('oot', 'objects/object_link_child');
     editor.loadSegment(0x06, obj);
 
+    /* Fork: only the arm and its hand: the slingshot (its texture and triangles) comes from EQ_SLINGSHOT, or the Gun */
     const dataFPAddr = 0x06018048;
-    const dataFP = editor.listData(dataFPAddr)!;
+    let dataFP = editor.listData(dataFPAddr)!;
+    dataFP = editor.stripList(dataFP, 0x060180c0 - dataFPAddr, 0x06018120 - dataFPAddr);
+    dataFP = editor.stripList(dataFP, 0x06018060 - dataFPAddr, 0x06018098 - dataFPAddr);
 
     editor.submitList(dataFP);
 
@@ -632,10 +635,10 @@ export class CustomObjectsBuilder {
     return { name: 'REDEAD_DANCES', ...bank };
   }
 
-  /* Fork: the Gun (Hylian Flintlock) in Link's right fist. 0: child and MM human hand, 1: adult hand */
-  private makeEqGun(): CustomObject {
-    const t = gunHandTransforms();
-    return { name: 'EQ_GUN', ...buildPartsObject(0x0a, flintlockParts(), [t.child, t.adult]) };
+  /* Fork: the Gun (Hylian Flintlock) in Link's right fist: the child's and MM human's hand, and the adult's. One object
+   * each, so that only the one drawn takes memory */
+  private makeEqGun(name: string, hand: 'child' | 'adult'): CustomObject {
+    return { name, ...buildPartsObject(0x0a, flintlockParts(), [gunHandTransforms()[hand]]) };
   }
 
   /* Fork: the Gun as a get-item model */
@@ -646,8 +649,9 @@ export class CustomObjectsBuilder {
   /* Fork: objects added after all of upstream's, so upstream's object ids don't move */
   async buildFork(): Promise<CustomObject[]> {
     return [
-      this.makeEqGun(),
+      this.makeEqGun('EQ_GUN', 'child'),
       this.makeGiGun(),
+      this.makeEqGun('EQ_GUN_ADULT', 'adult'),
     ];
   }
 

@@ -1,5 +1,5 @@
 /*
- * Fork: Chaos Mode's effect pack "Dare" (see dare_local.h): the lucky
+ * Fork: Chaos Mode's "Dare" packs (see dare_local.h): the lucky
  * breaks. Rupee Armor, Bomb Proof, Big Hearts, Three-Hit Shield, Slow Enemies
  * and Unshakable.
  *
@@ -131,8 +131,9 @@ static void Luck_DrawShield(PlayState* play, Gfx** dl)
     f32 x;
     f32 y;
     f32 w;
-    int r;
+    f32 r;
     u32 a;
+    s16 t;
 
     link = GET_PLAYER(play);
     if (!link || !sLuck.shield)
@@ -141,15 +142,26 @@ static void Luck_DrawShield(PlayState* play, Gfx** dl)
     pos.y += 30.f;
     if (!Pack_Project(play, &pos, &x, &y, &w))
         return;
-    r = Dare_Pixels(42.f, w);
-    if (r < 6)
-        r = 6;
-    if (r > 90)
-        r = 90;
-    a = sLuck.shieldFlash ? 0xff : (u32)(0x70 + 0x30 * Math_SinS((s16)(gChaosState.ticks * 0x800)));
-    Pack_Ring(dl, (int)x, (int)y, r, 2, 0x60d0ff00 | a);
+    r = 42.f * 208.f / (w < 1.f ? 1.f : w);
+    r = r < 6.f ? 6.f : r > 90.f ? 90.f : r;
+    t = (s16)(gChaosState.ticks * 0x500);
+    a = sLuck.shieldFlash ? 0xff : (u32)(0x80 + 0x30 * Math_SinS((s16)(t * 2)));
+    /* A glass sphere: its shade toward the rim, the rim, a shine at the top left */
+    Art_Circle(dl, x, y, r, 0x60c8ff00 | (a / 6));
+    Art_Ring(dl, x, y, r, r * 0.3f, 0x50b8ff00 | (a / 3));
+    Art_Ring(dl, x, y, r, 1.5f, 0xb0ecff00 | a);
+    Art_Glow(dl, x - r * 0.42f, y - r * 0.48f, r * 0.34f, 0xffffff00 | a);
+    Art_Icon(dl, ART_SPARK, x + r * Math_SinS(t), y + r * Math_CosS(t), 6, 0xffffff00 | a);
+    /* What is left of it: orbs going around */
     for (int i = 0; i < sLuck.shield; ++i)
-        Pack_Circle(dl, (int)x - 8 + i * 8, (int)y - r - 6, 3, 0x80e0ffff);
+    {
+        s16 o = (s16)(t + i * 0x5555);
+        f32 ox = x + Math_SinS(o) * (r + 5.f);
+        f32 oy = y + Math_CosS(o) * (r + 5.f) * 0.35f;
+
+        Art_Glow(dl, ox, oy, 9, 0x60d0ffc0);
+        Art_Circle(dl, ox, oy, 3.5f, 0xe0f8ffff);
+    }
 }
 
 /*
@@ -243,8 +255,19 @@ static void Luck_End(PlayState* play, int effect)
         sLuck.shield = 0;
 }
 
+/* What shows the effects that only change how he plays (Custom_Chaos/signs.c) */
+static const SignRow kSigns[] = {
+    { CHAOS_RUPEE_ARMOR, SIGN_AIR + ART_TEXTURES + ART_RUPEE, 9, { 0, 2, 0 }, 0, 0x50f070ff },
+    { CHAOS_BOMB_PROOF, SIGN_GLOW, 50, { 0 }, 0x281000ff, 0xffa850a0 },
+    { CHAOS_BIG_HEARTS, SIGN_AIR + ART_TEXTURES + ART_HEART, 7, { 0, 4, 0 }, 0, 0xff6078ff },
+    { CHAOS_SLOW_ENEMIES, SIGN_ENEMIES | SIGN_WAVE, 0, { 0 }, 0, 0x90b0ffd0 },
+    { CHAOS_UNSHAKABLE, SIGN_POOL, 30, { 0 }, 0x40382cff, 0xb8a888c8 },
+    { CHAOS_UNSHAKABLE, SIGN_GLOW, 46, { 0 }, 0x181008ff, 0xc8b08c80 },
+};
+
 static void Luck_Update(PlayState* play, Player* link)
 {
+    Pack_SignTable(play, kSigns, ARRAY_COUNT(kSigns));
     if (!link)
         return;
     if (Pack_Running(CHAOS_RUPEE_ARMOR))

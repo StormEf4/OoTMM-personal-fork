@@ -1,5 +1,5 @@
 /*
- * Fork: Chaos Mode's effect pack "Plus" (see plus_local.h): how Link moves.
+ * Fork: Chaos Mode's "Plus" packs (see plus_local.h): how Link moves.
  * Most of these hold or turn the stick for him, or push him (the Chaos
  * module's fling) the way the game pushes him when he is hit.
  *
@@ -317,10 +317,21 @@ static void Motion_Glued(PlayState* play, Player* link, Input* input)
     Plus_SetStick(input, 0, 0);
 }
 
+/* What shows the effects that only change how he plays (Custom_Chaos/signs.c) */
+static const SignRow kSigns[] = {
+    { CHAOS_LUNGE, SIGN_STREAKS, 1, { 0 }, 0xff8020ff, 0xffe0a0b0 },
+    { CHAOS_ROLLING_STONE, SIGN_STREAKS, 1, { 0 }, 0x806040ff, 0xe0c8a0a0 },
+    { CHAOS_SLIPPERY_GRIP, SIGN_AIR + ART_BUBBLE, 8, { 0, 5, 0 }, 0, 0xd0f0ffd0 },
+    { CHAOS_STICKY_WALLS, SIGN_AIR + ART_BUBBLE, 6, { 0, -3, 0 }, 0, 0x90e060e0 },
+    { CHAOS_GLUED_FEET, SIGN_LIQUID, 34, { 0 }, 0xc8902cff, 0xfff4c8f0 },
+    { CHAOS_GLUED_FEET, SIGN_STRIP, 7, { 0 }, 0xc8901cff, 0xfff0a0c0 },
+};
+
 static void Motion_Update(PlayState* play, Player* link)
 {
     Input* input;
 
+    Pack_SignTable(play, kSigns, ARRAY_COUNT(kSigns));
     if (!gChaosState.ctrl)
         return;
     input = &play->state.input[0];

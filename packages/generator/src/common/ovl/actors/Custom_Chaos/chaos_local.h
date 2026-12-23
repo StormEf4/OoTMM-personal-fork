@@ -230,11 +230,35 @@ typedef struct
 }
 ChaosPackApi;
 
-/* Vanilla: loads an overlay file and relocates it for where it was loaded */
-u32 Overlay_Load(u32 vromStart, u32 vromEnd, u32 vramStart, u32 vramEnd, void* dst);
-
 /* chaos.c */
 const ChaosPackApi* ChaosFx_Pack(int pack); /* A loaded pack, or NULL */
+
+/* room.c: memory to draw in, and whether there is enough left for one more (a
+ * full list stops the picture). In bytes of the opaque list; what is drawn
+ * first leaves some to what comes after it: the packs' screens, the list
+ * and the Basic pack's screen effects; in Majora's Mask, where all share the
+ * game's own list, the game's drawing too */
+#if defined(GAME_OOT)
+# define ROOM_WORLD     0xb000          /* Before a pack draws in the world */
+# define ROOM_HUD       0x9000          /* Before a pack draws on the screen */
+#else
+# define ROOM_WORLD     0x7000
+# define ROOM_HUD       0x5800
+#endif
+#define ROOM_PICKER     0x6400          /* The picker: 24 KB */
+#define ROOM_XLU_MIN    0x800
+void Room_NewFrame(PlayState* play);
+void Room_Keep(int keep);               /* Bytes that Room_Has leaves alone from here on */
+int  Room_Has(PlayState* play, Gfx* dl, int size);   /* dl: where drawing is now, if not (yet) in the list; or NULL */
+#if defined(GAME_OOT)
+void Room_EndFrame(void);
+void Room_Begin(PlayState* play);
+void Room_End(PlayState* play);
+#else
+# define Room_EndFrame()        ((void)0)
+# define Room_Begin(play)       ((void)0)
+# define Room_End(play)         ((void)0)
+#endif
 
 /* base.c */
 void ChaosBase_Fling(s16 yaw, f32 speed, u8 frames);

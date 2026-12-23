@@ -1,20 +1,25 @@
 /* Fork: the Gun's model (Hylian Flintlock), built from simple parts instead of a model file.
  *
  * The parts list is the one shown to Elijah on the model options page (/mnt/project-files/gun/gun-model-options.html).
- * Units are centimeters: X runs along the barrel (forward), Y is up and Z is the thickness. Every face is flat shaded and
- * the colors come from the finish (no textures), so the model is a few KB. See docs/custom/gun.md.
+ * Units are centimeters: X runs along the barrel (forward), Y is up and Z is the thickness. Round parts are smooth shaded
+ * (each corner has its own normal), flat ones flat, and the colors come from the finish (no textures), so the model is a
+ * few KB. See docs/custom/gun.md.
  */
-import { mat4, vec3 } from 'gl-matrix';
+import { mat3, mat4, vec3 } from 'gl-matrix';
 
-export type GunRole = 'wood' | 'metal' | 'brass' | 'paper' | 'lead';
+export type GunRole = 'wood' | 'grain' | 'metal' | 'steel' | 'brass' | 'bore' | 'paper' | 'lead';
 type V3 = [number, number, number];
-type Tri = { v: [V3, V3, V3]; r: GunRole };
+/* n: the corners' own normals (round parts); without it, the face's */
+type Tri = { v: [V3, V3, V3]; n?: [V3, V3, V3]; r: GunRole };
 
 /* Walnut and brass, the default finish */
 export const GUN_FINISH: Record<GunRole, [number, number, number]> = {
-  wood: [0x7b, 0x45, 0x26],
-  metal: [0x54, 0x5a, 0x62],
-  brass: [0xcc, 0x9d, 0x3c],
+  wood: [0x8a, 0x4a, 0x26],
+  grain: [0x5e, 0x30, 0x18],
+  metal: [0x5c, 0x64, 0x70],
+  steel: [0xa8, 0xb0, 0xbc],
+  brass: [0xe0, 0xac, 0x3e],
+  bore: [0x14, 0x12, 0x14],
   paper: [0xe8, 0xdc, 0xbe],
   lead: [0x6e, 0x72, 0x78],
 };
@@ -22,6 +27,10 @@ export const GUN_FINISH: Record<GunRole, [number, number, number]> = {
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const unit = (a: V3): V3 => {
+  const l = Math.hypot(...a) || 1;
+  return [a[0] / l, a[1] / l, a[2] / l];
+};
 
 /* Ear clipping for the small, simple polygons of the profiles (counter-clockwise input) */
 function triangulate(P: [number, number][]): [number, number, number][] {
@@ -57,10 +66,13 @@ function triangulate(P: [number, number][]): [number, number, number][] {
 class PartsBuilder {
   readonly tris: Tri[] = [];
 
-  private orient(t: [V3, V3, V3], c: V3): [V3, V3, V3] {
-    const n = cross(sub(t[1], t[0]), sub(t[2], t[0]));
-    const g: V3 = [(t[0][0] + t[1][0] + t[2][0]) / 3, (t[0][1] + t[1][1] + t[2][1]) / 3, (t[0][2] + t[1][2] + t[2][2]) / 3];
-    return dot(n, sub(g, c)) < 0 ? [t[0], t[2], t[1]] : t;
+  /* A triangle with a normal for each corner, wound to face the way they point */
+  private smooth(v: [V3, V3, V3], n: [V3, V3, V3], r: GunRole) {
+    const face = cross(sub(v[1], v[0]), sub(v[2], v[0]));
+    if (Math.hypot(...face) < 1e-6) return;
+    const out: V3 = [n[0][0] + n[1][0] + n[2][0], n[0][1] + n[1][1] + n[2][1], n[0][2] + n[1][2] + n[2][2]];
+    if (dot(face, out) < 0) this.tris.push({ v: [v[0], v[2], v[1]], n: [n[0], n[2], n[1]], r });
+    else this.tris.push({ v, n, r });
   }
 
   /* Extrude an XY profile between z0 and z1 */
@@ -91,52 +103,121 @@ class PartsBuilder {
     this.ext(h.map(([x, y]) => [cx + x * co - y * si, cy + x * si + y * co]), cz - sz / 2, cz + sz / 2, r);
   }
 
-  /* Cylinder (or cone) along an axis, from t0 to t1, centered at (u, v) in the other two axes */
-  cyl(ax: 'x' | 'y' | 'z', t0: number, t1: number, u: number, v: number, r0: number, r1: number, n: number, r: GunRole) {
-    const map = (t: number, a: number, rad: number): V3 => {
+  /* Cylinder (or cone) along an axis, from t0 to t1, centered at (u, v) in the other two axes; its side is round,
+   * its ends flat (none where the radius is 0, or without caps) */
+  cyl(ax: 'x' | 'y' | 'z', t0: number, t1: number, u: number, v: number, r0: number, r1: number, n: number, r: GunRole, caps = true) {
+    const at = (t: number, a: number, rad: number): V3 => {
       const cu = rad * Math.cos(a), cv = rad * Math.sin(a);
       return ax === 'x' ? [t, u + cu, v + cv] : ax === 'y' ? [u + cu, t, v + cv] : [u + cu, v + cv, t];
     };
-    const R0: V3[] = [], R1: V3[] = [];
+    const dir = (t: number, a: number): V3 => unit(ax === 'x' ? [t, Math.cos(a), Math.sin(a)] : ax === 'y' ? [Math.cos(a), t, Math.sin(a)] : [Math.cos(a), Math.sin(a), t]);
+    const slope = (r0 - r1) / (t1 - t0);
+    const ang = (i: number) => Math.PI / n + i * 2 * Math.PI / n;
     for (let i = 0; i < n; i++) {
-      const a = Math.PI / n + i * 2 * Math.PI / n;
-      R0.push(map(t0, a, r0));
-      R1.push(map(t1, a, r1));
+      const a = ang(i), c = ang(i + 1);
+      const na = dir(slope, a), nc = dir(slope, c);
+      if (r0 > 0) this.smooth([at(t0, a, r0), at(t0, c, r0), at(t1, c, r1)], [na, nc, nc], r);
+      if (r1 > 0) this.smooth([at(t0, a, r0), at(t1, c, r1), at(t1, a, r1)], [na, nc, na], r);
     }
-    const c = map((t0 + t1) / 2, 0, 0);
-    const L: [V3, V3, V3][] = [];
-    for (let i = 0; i < n; i++) {
-      const j = (i + 1) % n;
-      if (r0 > 0) L.push([R0[i], R0[j], R1[j]]);
-      if (r1 > 0) L.push([R0[i], R1[j], R1[i]]);
-    }
+    if (!caps) return;
+    const up: V3 = ax === 'x' ? [1, 0, 0] : ax === 'y' ? [0, 1, 0] : [0, 0, 1];
+    const down: V3 = [-up[0], -up[1], -up[2]];
     for (let i = 1; i < n - 1; i++) {
-      if (r0 > 0) L.push([R0[0], R0[i], R0[i + 1]]);
-      if (r1 > 0) L.push([R1[0], R1[i + 1], R1[i]]);
+      if (r0 > 0) this.smooth([at(t0, ang(0), r0), at(t0, ang(i), r0), at(t0, ang(i + 1), r0)], [down, down, down], r);
+      if (r1 > 0) this.smooth([at(t1, ang(0), r1), at(t1, ang(i), r1), at(t1, ang(i + 1), r1)], [up, up, up], r);
     }
-    for (const t of L) this.tris.push({ v: this.orient(t, c), r });
+  }
+
+  /* A ball stretched to half sizes (rx, ry, rz) */
+  ball(cx: number, cy: number, cz: number, rx: number, ry: number, rz: number, rings: number, n: number, r: GunRole) {
+    const at = (i: number, j: number) => {
+      const p = Math.PI * i / rings, a = 2 * Math.PI * j / n;
+      const d: V3 = [Math.sin(p) * Math.cos(a), Math.cos(p), Math.sin(p) * Math.sin(a)];
+      return { v: [cx + d[0] * rx, cy + d[1] * ry, cz + d[2] * rz] as V3, n: unit([d[0] / rx, d[1] / ry, d[2] / rz]) };
+    };
+    for (let i = 0; i < rings; i++) {
+      for (let j = 0; j < n; j++) {
+        const q = [at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j)];
+        this.smooth([q[0].v, q[1].v, q[2].v], [q[0].n, q[1].n, q[2].n], r);
+        this.smooth([q[0].v, q[2].v, q[3].v], [q[0].n, q[2].n, q[3].n], r);
+      }
+    }
+  }
+
+  /* An XY profile carved round: full size in its middle, drawn in by `inset` at both faces (z = -half and half) */
+  carve(pts: [number, number][], half: number, flat: number, inset: number, r: GunRole) {
+    let P = pts.map(p => [p[0], p[1]] as [number, number]);
+    const area = P.reduce((A, p, i) => A + p[0] * P[(i + 1) % P.length][1] - P[(i + 1) % P.length][0] * p[1], 0);
+    if (area < 0) P = P.reverse();
+    /* Each corner's way out: between its two edges' */
+    const out = P.map((p, i) => {
+      const a = P[(i + P.length - 1) % P.length], c = P[(i + 1) % P.length];
+      const e0 = unit([p[1] - a[1], a[0] - p[0], 0]), e1 = unit([c[1] - p[1], p[0] - c[0], 0]);
+      return unit([e0[0] + e1[0], e0[1] + e1[1], 0]);
+    });
+    const inner = P.map((p, i) => [p[0] - out[i][0] * inset, p[1] - out[i][1] * inset] as [number, number]);
+    for (const side of [-1, 1]) {
+      const up: V3 = [0, 0, side];
+      for (const f of triangulate(inner)) {
+        const t = f.map(i => [inner[i][0], inner[i][1], side * half] as V3) as [V3, V3, V3];
+        const n = f.map(i => unit([out[i][0] * 0.35, out[i][1] * 0.35, side])) as [V3, V3, V3];
+        this.smooth(t, n, r);
+      }
+      for (let i = 0; i < P.length; i++) {
+        const j = (i + 1) % P.length;
+        const a0: V3 = [P[i][0], P[i][1], side * flat], b0: V3 = [P[j][0], P[j][1], side * flat];
+        const a1: V3 = [inner[i][0], inner[i][1], side * half], b1: V3 = [inner[j][0], inner[j][1], side * half];
+        const nb = (k: number): V3 => unit([out[k][0] * 0.35, out[k][1] * 0.35, up[2]]);
+        const na = (k: number): V3 => unit([out[k][0], out[k][1], up[2] * 0.25]);
+        this.smooth([a0, b0, b1], [na(i), na(j), nb(j)], r);
+        this.smooth([a0, b1, a1], [na(i), nb(j), nb(i)], r);
+      }
+    }
+    for (let i = 0; i < P.length; i++) {
+      const j = (i + 1) % P.length;
+      const a: V3 = [P[i][0], P[i][1], -flat], b: V3 = [P[j][0], P[j][1], -flat], c: V3 = [P[j][0], P[j][1], flat], d: V3 = [P[i][0], P[i][1], flat];
+      this.smooth([a, b, c], [out[i], out[j], out[j]], r);
+      this.smooth([a, c, d], [out[i], out[j], out[i]], r);
+    }
   }
 }
 
 /* The Hylian Flintlock, as picked on the model options page */
 export function flintlockParts(): Tri[] {
   const b = new PartsBuilder();
-  b.cyl('x', -3, 20, 3.2, 0, 1.0, 1.0, 8, 'metal'); /* Barrel */
-  b.cyl('x', 19.2, 20.1, 3.2, 0, 1.22, 1.22, 8, 'brass'); /* Muzzle band */
-  b.cyl('x', 11.6, 12.3, 3.2, 0, 1.18, 1.18, 8, 'brass');
-  b.cyl('x', 5.6, 6.3, 3.2, 0, 1.18, 1.18, 8, 'brass');
-  b.ext([[16, 3.0], [0, 3.0], [-3, 3.4], [-6, 2.2], [-10, -1.2], [-13.5, -4.6], [-15, -6.4], [-14.2, -8.4], [-11.2, -8.2], [-9.2, -5.8], [-6.6, -2.6], [-4.2, -0.4], [-1, 0.6], [4, 1.6], [16, 2.0]], -1.2, 1.2, 'wood'); /* Stock */
-  b.cyl('x', 3.5, 19.5, 1.65, 0, 0.26, 0.26, 5, 'metal'); /* Ramrod */
-  b.box(19.5, 4.35, 0, 0.5, 0.4, 0.22, 'brass'); /* Front sight */
-  b.box(-12.7, -8.45, 0, 3.6, 0.7, 2.6, 'brass', 0.066); /* Butt cap */
-  b.box(-1.4, 2.0, 1.25, 5.2, 1.4, 0.16, 'metal'); /* Lock plate */
-  b.ext([[-3.6, 2.5], [-2.8, 2.5], [-3.0, 3.9], [-4.0, 4.9], [-4.6, 4.6], [-3.9, 3.8]], 1.0, 1.55, 'metal'); /* Hammer */
-  b.box(-0.2, 3.7, 1.1, 0.5, 1.6, 0.5, 'metal', 0.15); /* Frizzen */
-  b.box(-0.6, 2.95, 1.2, 1.2, 0.3, 0.6, 'metal'); /* Pan */
-  b.box(-1.4, -1.25, 0, 5.0, 0.35, 0.55, 'brass', 0.03); /* Trigger guard */
-  b.box(1.25, -0.15, 0, 0.35, 2.1, 0.55, 'brass', -0.25);
-  b.box(-3.9, -0.85, 0, 0.35, 1.0, 0.55, 'brass', 0.3);
-  b.box(-1.2, -0.35, 0, 0.32, 1.5, 0.3, 'metal', 0.3); /* Trigger */
+  /* Barrel: a flared muzzle with its dark bore, brass bands, a heavier breech */
+  b.cyl('x', 1.5, 19.4, 3.2, 0, 1.08, 0.94, 10, 'metal', false);
+  b.cyl('x', -3, 1.5, 3.2, 0, 1.22, 1.22, 10, 'metal');
+  b.cyl('x', 18.9, 20.6, 3.2, 0, 0.98, 1.42, 10, 'brass');
+  b.cyl('x', 20.55, 20.64, 3.2, 0, 0.8, 0.8, 8, 'bore');
+  b.cyl('x', 11.6, 12.4, 3.2, 0, 1.24, 1.24, 10, 'brass');
+  b.cyl('x', 5.6, 6.4, 3.2, 0, 1.28, 1.28, 10, 'brass');
+  /* Stock, carved round, a darker wood inlay along the grip */
+  b.carve([[16, 3.0], [0, 3.0], [-3, 3.4], [-6, 2.2], [-10, -1.2], [-13.5, -4.6], [-15, -6.4], [-14.2, -8.4], [-11.2, -8.2], [-9.2, -5.8], [-6.6, -2.6], [-4.2, -0.4], [-1, 0.6], [4, 1.6], [16, 2.0]], 1.45, 0.75, 0.5, 'wood');
+  for (const side of [-1, 1]) {
+    const z = side * 1.45;
+    b.box(8.5, 2.4, z, 9.0, 0.22, 0.12, 'grain', 0.02);
+    b.ext([[-5.6, 0.3], [-8.9, -1.8], [-11.6, -5.5], [-8.1, -3.3]], z - 0.07, z + 0.07, 'grain');
+    b.cyl('z', z - 0.1, z + side * 0.2, -8.55, -2.55, 0.5, 0.36, 6, 'brass');
+  }
+  b.carve([[-15.4, -6.3], [-14.6, -9.0], [-13.0, -9.5], [-11.0, -8.8], [-10.7, -7.7], [-13.0, -7.1]], 1.75, 1.0, 0.5, 'brass'); /* Butt cap */
+  b.cyl('x', 3.5, 19.7, 1.6, 0, 0.3, 0.3, 6, 'steel'); /* Ramrod */
+  b.ball(19.8, 1.6, 0, 0.5, 0.5, 0.5, 4, 6, 'brass');
+  b.box(19.5, 4.55, 0, 0.5, 0.5, 0.24, 'brass'); /* Front sight */
+  /* Lock: its plate, screws, the hammer with its flint, the frizzen and the pan */
+  b.ext([[-4.4, 2.2], [-3.4, 1.2], [0.6, 1.2], [1.8, 2.0], [0.6, 2.8], [-3.4, 2.8]], 1.3, 1.62, 'steel');
+  b.cyl('z', 1.6, 1.8, -3.1, 2.0, 0.34, 0.34, 6, 'brass');
+  b.cyl('z', 1.6, 1.8, 0.6, 2.0, 0.34, 0.34, 6, 'brass');
+  b.ext([[-3.6, 2.4], [-2.7, 2.4], [-2.8, 3.7], [-2.0, 4.6], [-2.3, 5.1], [-3.4, 4.8], [-4.3, 5.4], [-4.9, 5.0], [-4.0, 3.9]], 1.55, 2.1, 'metal');
+  b.box(-1.8, 4.9, 1.82, 0.9, 0.5, 0.5, 'bore', 0.35);
+  b.box(-0.1, 3.9, 1.7, 0.4, 1.9, 0.7, 'steel', 0.2);
+  b.box(-0.7, 3.0, 1.75, 1.6, 0.4, 0.8, 'brass');
+  /* On the other side, the Triforce in brass */
+  for (const [x, y] of [[-1.9, 1.35], [-0.5, 1.35], [-1.2, 2.45]])
+    b.ext([[x - 0.68, y - 0.52], [x + 0.68, y - 0.52], [x, y + 0.52]], -1.6, -1.4, 'brass');
+  /* Trigger guard and trigger */
+  b.ext([[1.7, 1.0], [1.3, 1.0], [0.9, -0.7], [0.1, -1.25], [-2.6, -1.35], [-3.8, -0.9], [-4.0, -0.3], [-4.35, -0.5], [-4.2, -1.3], [-2.8, -1.75], [0.3, -1.65], [1.35, -0.9]], -0.38, 0.38, 'brass');
+  b.ext([[-0.9, 0.7], [-1.4, 0.7], [-1.7, -0.3], [-1.3, -1.0], [-1.05, -0.95], [-1.3, -0.3]], -0.18, 0.18, 'steel');
   return b.tris;
 }
 
@@ -146,8 +227,7 @@ export function bulletsParts(): Tri[] {
   const at: [number, number][] = [[-1.1, 0], [1.1, 0], [0, 1.9]];
   for (const [u, v] of at) {
     b.cyl('y', -3.5, 1.5, u, v, 0.95, 0.95, 8, 'paper');
-    b.cyl('y', 1.5, 2.6, u, v, 0.95, 0.8, 8, 'lead');
-    b.cyl('y', 2.6, 3.2, u, v, 0.8, 0.0, 8, 'lead');
+    b.ball(u, 1.8, v, 0.86, 1.2, 0.86, 5, 8, 'lead');
   }
   return b.tris;
 }
@@ -213,7 +293,7 @@ export function buildPartsObject(segment: number, tris: Tri[], transforms: mat4[
       cmd(G_RDPPIPESYNC << 24, 0);
       cmd(G_SETPRIMCOLOR << 24, ((c[0] << 24) | (c[1] << 16) | (c[2] << 8) | 0xff) >>> 0);
 
-      /* Flat shading: every triangle gets its own three vertices with the face normal */
+      /* A round part's corners have their own normals; a flat one's take the face's */
       const faces = tris.filter(t => t.r === role).map(t => {
         const p = t.v.map(v => {
           const o = vec3.create();
@@ -223,7 +303,12 @@ export function buildPartsObject(segment: number, tris: Tri[], transforms: mat4[
         const n = vec3.create();
         vec3.cross(n, vec3.sub(vec3.create(), p[1], p[0]), vec3.sub(vec3.create(), p[2], p[0]));
         vec3.normalize(n, n);
-        return { p, n };
+        const own = t.n?.map(v => {
+          const o = vec3.fromValues(...v);
+          vec3.transformMat3(o, o, mat3.fromMat4(mat3.create(), normalMat));
+          return vec3.normalize(o, o);
+        });
+        return { p, n: own ?? [n, n, n] };
       });
 
       /* Batches of up to 30 vertices; faces sharing a corner and a normal share the vertex */
@@ -235,15 +320,15 @@ export function buildPartsObject(segment: number, tris: Tri[], transforms: mat4[
         const triIdx: number[][] = [];
         while (fi < faces.length) {
           const f = faces[fi];
-          const need = f.p.filter(p => !keys.has(key(p, f.n))).length;
+          const need = f.p.filter((p, i) => !keys.has(key(p, f.n[i]))).length;
           if (verts.length + need > 30) break;
-          triIdx.push(f.p.map(p => {
-            const k = key(p, f.n);
+          triIdx.push(f.p.map((p, i) => {
+            const k = key(p, f.n[i]);
             let id = keys.get(k);
             if (id === undefined) {
               id = verts.length;
               keys.set(k, id);
-              verts.push({ p, n: f.n });
+              verts.push({ p, n: f.n[i] });
             }
             return id;
           }));

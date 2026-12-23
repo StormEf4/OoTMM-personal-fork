@@ -141,6 +141,7 @@ static void Base_Rewind(PlayState* play, Player* link)
     if (!Base_RewindReady(play))
         return;
     i = sBase.rewindIndex;
+    Pack_Burst(&link->actor.focus.pos, PART_STAR, 12, 6.f, 0x80c0ffff);
     link->actor.world.pos = sBase.rewindPos[i];
     link->actor.prevPos = sBase.rewindPos[i];
     link->actor.velocity.x = link->actor.velocity.y = link->actor.velocity.z = 0.f;
@@ -150,6 +151,8 @@ static void Base_Rewind(PlayState* play, Player* link)
     /* From there, the 5 seconds start over */
     sBase.rewindCount = 0;
     PlaySound(SFX_CHIME);
+    Pack_Burst(&sBase.rewindPos[i], PART_STAR, 12, 6.f, 0xc0e0ffff);
+    Pack_FloatText(&sBase.rewindPos[i], "<< Rewind", 0xa0d0ffff, 0);
 }
 
 /*
@@ -228,7 +231,11 @@ static int Base_HealEnemies(PlayState* play, int heal)
             continue;
         any = 1;
         if (heal)
+        {
             e->actor->colChkInfo.health = e->max;
+            Pack_Burst(&e->actor->focus.pos, PART_HEART, 6, 3.f, 0x70ff80ff);
+            Pack_FloatText(&e->actor->focus.pos, "Healed!", 0x80ff90ff, 0);
+        }
     }
     return any;
 }
@@ -240,7 +247,7 @@ static int Base_DrawEffects(void)
 {
     const ChaosPackApi* pack;
 
-    if (Pack_Running(CHAOS_INVISIBLE_LINK))
+    if (Pack_Running(CHAOS_INVISIBLE_LINK) || PackLib_WorldBusy())
         return 1;
     for (int i = 0; i < CHAOS_PACKS; ++i)
     {
@@ -301,12 +308,17 @@ static void Base_LinkDraw(Actor* actor, PlayState* play)
     CLOSE_DISPS();
 
     /* What the packs put in the world (chaos_3d.h), with the scene's camera */
+    Room_Begin(play);
     for (int i = 0; i < CHAOS_PACKS; ++i)
     {
         pack = ChaosFx_Pack(i);
-        if (pack && pack->drawWorld && pack->wantsLink())
+        if (pack && pack->drawWorld && pack->wantsLink() && Room_Has(play, NULL, ROOM_WORLD))
             pack->drawWorld(play);
     }
+    /* The sparks, smoke, confetti... (packlib.c) */
+    if (Room_Has(play, NULL, ROOM_WORLD))
+        PackLib_DrawWorld(play);
+    Room_End(play);
 }
 
 /* While a drawing effect runs, Link is drawn through Base_LinkDraw */

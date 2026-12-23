@@ -3,6 +3,7 @@
 #include <combo/audio.h>
 #include <combo/boss_kit.h>
 #include <combo/checks.h>
+#include <combo/chaos.h> /* Fork */
 #include <combo/config.h>
 #include <combo/context.h>
 #include <combo/debug.h>
@@ -682,7 +683,8 @@ void Play_MainWrapper(PlayState* play)
         comboEnemyEncounterPostFrame(play);
     }
     Message_UpdateBlocking(play);
-    Dpad_Draw(play);
+    if (!gChaosInfo.hudHidden) /* Fork: Chaos Mode, screens that hide the HUD */
+        Dpad_Draw(play);
     Audio_DisplayMusicName(play);
 
     if (play->pauseCtx.state == 0)

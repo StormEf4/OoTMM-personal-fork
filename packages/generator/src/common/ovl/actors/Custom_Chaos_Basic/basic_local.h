@@ -2,11 +2,10 @@
 #define CUSTOM_CHAOS_BASIC_LOCAL_H
 
 /*
- * Fork: Chaos Mode's effect packs "Basic" and "BasicWorld" (CHAOS_PACK_BASIC,
- * CHAOS_PACK_BASIC_WORLD): the effects of the first two lists. They were in
- * the Chaos module (src/common/ovl/actors/Custom_Chaos/), always loaded;
- * now the module loads them only while one of their effects is on, like the
- * later lists' packs. The module still does the few that watch the game all
+ * Fork: Chaos Mode's effect packs of the Basic family (CHAOS_PACK_BASIC,
+ * CHAOS_PACK_BASIC_...): the effects of the first two lists. The module
+ * (src/common/ovl/actors/Custom_Chaos/) loads a pack only while one of its
+ * effects is on. It still does by itself the few that watch the game all
  * the time (Rewind, Enemy Heal) and Invisible Link (Custom_Chaos/base.c).
  *
  * basic.c     the packs' entry points (kBasicApi)
@@ -14,17 +13,17 @@
  * link.c      Link: his body, how he moves, how he is drawn
  * screen.c    the picture: lights, camera, tints, shakes, what goes over it
  * world.c     items, health, rupees, enemies, things that appear, the clock,
- *             the fairy's texts (Custom_Chaos_BasicWorld)
+ *             the fairy's texts
  * combat.c    weapons: arrows, explosions, what happens when enemies are hit
- *             (Custom_Chaos_BasicWorld)
  * crowd.c     how enemies, people, animals and pots behave and look
- *             (Custom_Chaos_BasicWorld)
  *
- * The files are split in two packs small enough to load in MM's heap, each
- * effect's code in one of them, each pack with its own copy of basic.c
+ * The files are split in packs small enough for MM to run a few at once,
+ * each effect's code in one of them, each pack with its own copy of basic.c
  * (which says at its top which files it calls):
- *   Custom_Chaos_Basic: controls.c, link.c, screen.c
- *   Custom_Chaos_BasicWorld: world.c, combat.c, crowd.c
+ *   Custom_Chaos_Basic: controls.c, link.c
+ *   Custom_Chaos_BasicScreen: screen.c
+ *   Custom_Chaos_BasicWorld: world.c, combat.c
+ *   Custom_Chaos_BasicCrowd: crowd.c
  *
  * Each file has the same hooks: CanPick (whether an effect can be picked
  * now), Start and End (a timed effect begins and ends), Fire (an effect that
@@ -55,6 +54,7 @@ void BasicLink_PostDraw(PlayState* play);
 int  BasicLink_WantsLink(void);
 void BasicLink_LinkMatrix(Actor* actor, PlayState* play);
 void BasicLink_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot);
+void BasicLink_DrawWorld(PlayState* play);
 int  BasicLink_Busy(void);
 
 /* screen.c */
@@ -81,6 +81,7 @@ void BasicWorld_NewScene(void);
 void BasicWorld_PreDraw(PlayState* play);
 void BasicWorld_PostDraw(PlayState* play);
 int  BasicWorld_Busy(void);
+void BasicWorld_DrawHud(PlayState* play, Gfx** dl);    /* The clock of the clock effects */
 
 /* combat.c */
 int  BasicCombat_CanPick(PlayState* play, int effect);
@@ -90,7 +91,10 @@ int  BasicCombat_Fire(PlayState* play, Player* link, int effect);
 void BasicCombat_Update(PlayState* play, Player* link);
 void BasicCombat_Paused(PlayState* play);
 void BasicCombat_NewScene(void);
+void BasicCombat_PreDraw(PlayState* play);
+void BasicCombat_PostDraw(PlayState* play);
 int  BasicCombat_Busy(void);
+void BasicCombat_DrawHud(PlayState* play, Gfx** dl);   /* Auto-Aim's mark */
 
 /* crowd.c */
 int  BasicCrowd_CanPick(PlayState* play, int effect);
@@ -102,7 +106,6 @@ void BasicCrowd_NewScene(void);
 void BasicCrowd_PreDraw(PlayState* play);
 void BasicCrowd_PostDraw(PlayState* play);
 void BasicCrowd_DrawHud(PlayState* play, Gfx** dl);
-int  BasicCrowd_WantedStars(void);         /* Wanted: stars lit (0 to 5) */
-void BasicCrowd_Gild(Actor* a);             /* Midas Touch: drawn gold while it lasts */
+void BasicCrowd_DrawWorld(PlayState* play);
 
 #endif

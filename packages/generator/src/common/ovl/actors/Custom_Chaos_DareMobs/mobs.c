@@ -1,12 +1,12 @@
 /*
- * Fork: Chaos Mode's effect pack "Dare" (see dare_local.h): enemies and
+ * Fork: Chaos Mode's "Dare" packs (see dare_local.h): enemies and
  * people. Hydra, Bullet Hell, Pickpockets, Price Surge, Panic Mode, Trash
  * Talk, Tiny Army, Floating Enemies, Magnetic Enemies, Lovestruck, Giant
  * NPCs and Wrong Lines.
  *
  * Notes: docs/custom/chaos-mode.md.
  */
-#include "dare_local.h"
+#include "../Custom_Chaos_Dare/dare_local.h"
 #include <combo/common/actors/En_GirlA.h>
 
 #define MAX_COPIES      16              /* Copies that don't split again */
@@ -303,24 +303,25 @@ static void Mobs_BulletHell(PlayState* play, Player* link)
         PlaySound(NA_SE_EN_NUTS_THROW);
 }
 
-static void Mobs_DrawOrbs(PlayState* play, Gfx** dl)
+/* The bullets, in the world: a hot core in a glowing shell */
+static void Mobs_DrawWorld(PlayState* play)
 {
-    f32 x;
-    f32 y;
-    f32 w;
-    int r;
+    MobOrb* o;
+    f32 k;
 
+    K3_Begin(play, 1);
+    K3_Glow(1);
     for (int i = 0; i < MAX_ORBS; ++i)
     {
-        if (!sMobs.orbs[i].life || !Pack_Project(play, &sMobs.orbs[i].pos, &x, &y, &w))
+        o = &sMobs.orbs[i];
+        if (!o->life)
             continue;
-        r = Dare_Pixels(8.f, w);
-        if (r < 2)
-            r = 2;
-        if (r > 12)
-            r = 12;
-        Pack_Circle(dl, (int)x, (int)y, r, 0xff30c0e0);
-        Pack_Circle(dl, (int)x, (int)y, r / 2, 0xffe0ffff);
+        k = 1.f + 0.15f * Math_SinS((s16)(gChaosState.ticks * 0x2000 + i * 0x1000));
+        if (o->life < 8)
+            k *= o->life / 8.f;
+        K3_At(K3_BALL, &o->pos, 22.f * k, 0xff108848);
+        K3_At(K3_BALL, &o->pos, 14.f * k, 0xff40c8b0);
+        K3_At(K3_BALL, &o->pos, 7.f * k, 0xfff0ffff);
     }
 }
 
@@ -418,6 +419,7 @@ static void Mobs_DrawThieves(PlayState* play, Gfx** dl)
     f32 x;
     f32 y;
     f32 w;
+    f32 half;
 
     for (int i = 0; i < MAX_THIEVES; ++i)
     {
@@ -428,9 +430,13 @@ static void Mobs_DrawThieves(PlayState* play, Gfx** dl)
         pos.y += 25.f;
         if (!Pack_Project(play, &pos, &x, &y, &w))
             continue;
-        Dare_Copy(buf, "$");
-        Dare_Number(buf + 1, t->amount);
-        Pack_TextCentered(dl, (int)x, (int)y - 12, buf, 0xffd040ff);
+        /* What it has of his: a rupee and how many */
+        Dare_Number(buf, t->amount);
+        half = Art_TextWidth(buf, 15.f) * 0.5f + 8.f;
+        y += 2.f * Math_SinS((s16)(gChaosState.ticks * 0x1000));
+        Art_Panel(dl, x - half - 4, y - 18, x + half + 4, y, 0x203828e0, 0x0c1810e0, 0x60ff90c0);
+        Art_Badge(dl, ART_RUPEE, x - half + 5, y - 9, 8, 0x40e070ff);
+        Art_Text(dl, x - half + 14, y - 17, buf, 0xffffffff, 15.f, ART_SHADOW);
     }
 }
 
@@ -510,26 +516,38 @@ static void Mobs_DrawSurge(PlayState* play, Gfx** dl)
     f32 x;
     f32 y;
     f32 w;
+    f32 k;
+    f32 half;
+    int sale;
 
     for (int i = 0; i < sMobs.shopCount; ++i)
     {
         s = &sMobs.shops[i];
-        if (!Dare_ActorOk(play, s->actor, s->actor->category))
+        sale = s->factor == 1;
+        if ((!sale && s->factor <= 2) || !Dare_ActorOk(play, s->actor, s->actor->category))
             continue;
         pos = s->actor->world.pos;
-        pos.y += 30.f;
+        pos.y += 20.f;
         if (!Pack_Project(play, &pos, &x, &y, &w))
             continue;
-        if (s->factor == 1)
-            Pack_TextCentered(dl, (int)x, (int)y, "SALE", 0x60ff60ff);
-        else if (s->factor > 2)
+        if (sale)
+            Dare_Copy(buf, "SALE");
+        else
         {
             Dare_Copy(buf, "x");
             Dare_Number(buf + 1, s->factor / 2);
             if (s->factor & 1)
                 Dare_Cat(buf, ".5");
-            Pack_TextCentered(dl, (int)x, (int)y, buf, 0xff4040ff);
         }
+        /* A price tag, as big as the shelf is near: its string, its hole, the words */
+        k = 170.f / w;
+        k = (k > 1.f) ? 1.f : (k < 0.5f) ? 0.5f : k;
+        y -= 20.f * k;
+        half = Art_TextWidth(buf, 14.f * k) * 0.5f + 5.f * k;
+        Art_Line(dl, x - half, y + 9.f * k, x - half - 7.f * k, y - 3.f * k, k, 0xf0e8d0ff);
+        Art_Panel(dl, x - half - 6.f * k, y, x + half, y + 18.f * k, sale ? 0x58d068ff : 0xff6850ff, sale ? 0x1c8030ff : 0xb01c18ff, 0xffffffff);
+        Art_Circle(dl, x - half, y + 9.f * k, 2.5f * k, 0x181818ff);
+        Art_Text(dl, x - half + 5.f * k, y + k, buf, 0xffffffff, 14.f * k, ART_OUTLINE);
     }
 }
 
@@ -594,6 +612,7 @@ static void Mobs_DrawPanic(PlayState* play, Gfx** dl)
     f32 x;
     f32 y;
     f32 w;
+    f32 size;
     int n;
 
     link = GET_PLAYER(play);
@@ -608,7 +627,10 @@ static void Mobs_DrawPanic(PlayState* play, Gfx** dl)
         pos.y += 30.f;
         if (!Pack_Project(play, &pos, &x, &y, &w))
             continue;
-        Pack_TextCentered(dl, (int)x + Pack_Rand(5) - 2, (int)y - 12 + Pack_Rand(5) - 2, "AAAH!", 0xffffffff);
+        /* Louder the closer they are, shaking */
+        size = 208.f * 18.f / (w < 1.f ? 1.f : w);
+        size = size < 12.f ? 12.f : size > 26.f ? 26.f : size;
+        Art_Text(dl, x - Art_TextWidth("AAAH!", size) * 0.5f + Pack_Rand(5) - 2, y - size + Pack_Rand(5) - 2, "AAAH!", ((gChaosState.ticks + n) & 4) ? 0xffffffff : 0xffe050ff, size, ART_TITLE);
         n++;
     }
 }
@@ -639,7 +661,8 @@ static void Mobs_DrawTaunts(PlayState* play, Gfx** dl)
         if (!Pack_Project(play, &pos, &x, &y, &w))
             continue;
         line = ((u32)a >> 4) + gChaosState.ticks / (4 * FPS) + n * 5;
-        Dare_Bubble(dl, (int)x, (int)y, kTaunts[line % ARRAY_COUNT(kTaunts)], 0xffffffe8, 0x000000ff);
+        /* One above the other: they often stand side by side */
+        Art_Bubble(dl, x, y - n * 18, kTaunts[line % ARRAY_COUNT(kTaunts)], 0xffffffe8, 0x000000ff);
         n++;
     }
 }
@@ -808,7 +831,8 @@ static void Mobs_DrawLove(PlayState* play, Gfx** dl)
     f32 x;
     f32 y;
     f32 w;
-    int bob;
+    f32 beat;
+    s16 t;
 
     link = GET_PLAYER(play);
     if (!link)
@@ -821,11 +845,24 @@ static void Mobs_DrawLove(PlayState* play, Gfx** dl)
         pos.y += 25.f;
         if (!Pack_Project(play, &pos, &x, &y, &w))
             continue;
-        bob = (int)(Math_SinS((s16)(gChaosState.ticks * 0x800 + ((u32)a >> 3))) * 3.f);
+        t = (s16)(gChaosState.ticks * 0x800 + ((u32)a >> 3));
         if (sMobs.angry)
-            Pack_TextBig(dl, (int)x - 7, (int)y - 26 + bob, "!", 0xff2020ff, 2);
-        else
-            Dare_Heart(dl, (int)x, (int)y - 14 + bob, 2, 0xff60a0ff);
+        {
+            Art_Glow(dl, x, y - 14, 20, 0xff200080);
+            Art_Text(dl, x - Art_TextWidth("!", 28.f) * 0.5f + (gChaosState.ticks & 1) * 2 - 1, y - 28, "!", 0xff3020ff, 28.f, ART_TITLE);
+            continue;
+        }
+        /* A beating heart, little ones floating off it */
+        beat = Math_SinS((s16)(t * 2));
+        beat = beat > 0.f ? beat * beat : 0.f;
+        Art_Glow(dl, x, y - 10, 18.f + beat * 5.f, 0xff60a080);
+        Art_Badge(dl, ART_HEART, x, y - 10, 9.f + beat * 2.5f, 0xff4880ff);
+        for (int i = 0; i < 3; ++i)
+        {
+            int step = (gChaosState.ticks + i * 10 + ((u32)a >> 5)) % 30;
+
+            Art_Badge(dl, ART_HEART, x + (i - 1) * 9 + 3.f * Math_SinS((s16)(step * 0x900)), y - 14 - step, 4, 0xff88b000 | (255 - step * 8));
+        }
     }
 }
 
@@ -1035,7 +1072,6 @@ static void Mobs_PostDraw(PlayState* play)
 
 static void Mobs_DrawHud(PlayState* play, Gfx** dl)
 {
-    Mobs_DrawOrbs(play, dl);
     Mobs_DrawThieves(play, dl);
     if (Pack_Running(CHAOS_PRICE_SURGE))
         Mobs_DrawSurge(play, dl);
@@ -1067,7 +1103,9 @@ const DarePart kDareMobs = {
     Mobs_PreDraw,
     Mobs_PostDraw,
     Mobs_DrawHud,
-    NULL,
+    Mobs_Busy,
     NULL,
     Mobs_Busy,
+    NULL,
+    Mobs_DrawWorld,
 };
