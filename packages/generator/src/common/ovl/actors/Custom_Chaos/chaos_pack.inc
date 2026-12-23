@@ -91,6 +91,11 @@ PACK_CALL void Art_Center(Gfx** dl, f32 y, const char* str, u32 rgba, f32 size, 
 PACK_CALL void Art_Bubble(Gfx** dl, f32 cx, f32 bottom, const char* text, u32 fill, u32 ink) { PACK_LIB->artBubble(dl, cx, bottom, text, fill, ink); }
 PACK_CALL void Art_Banner(Gfx** dl, const char* text, u32 rgba, int left) { PACK_LIB->artBanner(dl, text, rgba, left); }
 PACK_CALL void K3_Bomb(const MtxF* f, int hot) { PACK_LIB->k3Bomb(f, hot); }
+PACK_CALL void Art_Glyph(Gfx** dl, int glyph, f32 cx, f32 cy, f32 r, u32 rgba) { PACK_LIB->artGlyph(dl, glyph, cx, cy, r, rgba); }
+PACK_CALL void Art_Flow(Gfx** dl, int kind, f32 x0, f32 y0, f32 x1, f32 y1, f32 s, f32 t, f32 zoom, u32 rgba) { PACK_LIB->artFlow(dl, kind, x0, y0, x1, y1, s, t, zoom, rgba); }
+PACK_CALL void K3_Halo(const Vec3f* pos, f32 size, u32 rgba) { PACK_LIB->k3Halo(pos, size, rgba); }
+PACK_CALL void K3_Model(int model, const MtxF* f, u32 rgba) { PACK_LIB->k3Model(model, f, rgba); }
+PACK_CALL void K3_ModelR(int model, const MtxF* f, f32 x, f32 y, f32 z, s16 rx, s16 ry, s16 rz, f32 sx, f32 sy, f32 sz, u32 rgba) { PACK_LIB->k3ModelR(model, f, x, y, z, rx, ry, rz, sx, sy, sz, rgba); }
 PACK_CALL void Pack_Sign(const Actor* on, int kind, f32 size, s16 yaw, u32 dark, u32 light) { PACK_LIB->sign(on, kind, size, yaw, dark, light); }
 PACK_CALL void Pack_SignAir(int picture, int count, f32 vx, f32 vy, f32 vz, u32 rgba) { PACK_LIB->signAir(picture, count, vx, vy, vz, rgba); }
 PACK_CALL void Pack_SignButtons(u16 buttons) { PACK_LIB->signButtons(buttons); }

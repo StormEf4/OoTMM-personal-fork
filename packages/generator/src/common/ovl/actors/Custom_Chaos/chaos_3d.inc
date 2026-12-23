@@ -12,9 +12,43 @@
  */
 #include "chaos_3d.h"
 #include "chaos_3d_shapes.inc"
+#include <combo/custom.h>
 
 #define K3_LIGHTS       7       /* Directional lights the RSP takes, with the ambient */
 #define K3_HI_BUDGET    2400    /* Detailed triangles in a frame */
+
+/* The models (chaos_models.bin, at CUSTOM_CHAOS_MODELS_ADDR) */
+#define MODEL_SCALE     (1.f / 16.f)    /* Their vertices are 16 to a unit */
+#define MODEL_GIVEN     0
+#define MODEL_POLISHED  1
+#define MODEL_SLOTS     12              /* In memory at once */
+#define MODEL_TRY       40              /* Frames before trying again to find memory for one */
+#if defined(GAME_OOT)
+# define MODEL_RESERVE  0x8000
+#else
+# define MODEL_RESERVE  0x4000          /* As much as a pack leaves the game */
+#endif
+
+typedef struct
+{
+    u32 offset;     /* In the file */
+    u16 size;
+    u16 list;       /* Where its display list starts, to its end */
+    s16 mid[3];
+    u16 dim[3];
+    u32 rgba;       /* What it mostly is: with no memory for it, a plain shape is drawn. MODEL_GIVEN, MODEL_POLISHED: the color given */
+}
+K3ModelInfo;
+
+typedef struct
+{
+    K3ModelInfo info;
+    u8*         mem;    /* NULL: none was free */
+    u32         used;   /* When it was last drawn (gChaosState.ticks) */
+    u32         tried;
+    u8          model;  /* + 1; 0: a free slot */
+}
+K3ModelSlot;
 
 typedef struct
 {
@@ -29,11 +63,13 @@ static struct
     Gfx**               dl;
     const K3Lights*     lights;     /* What K3_Begin bound */
     Vec3f               eye;
+    const MtxF*         facing;     /* What turns a flat thing to the camera */
     u32                 frame;
     s16                 budget;     /* Detailed triangles left this frame */
     u8                  count;      /* Directional lights */
     u8                  skewed;     /* The last shape's lights were turned: bind them back */
     u8                  ready;
+    K3ModelSlot         models[MODEL_SLOTS];
 }
 sK3;
 
@@ -145,6 +181,22 @@ static void K3_BindLights(PlayState* play, Gfx** pdl)
     *pdl = dl;
 }
 
+static void K3_Cross(Vec3f* out, const Vec3f* a, const Vec3f* b)
+{
+    out->x = a->y * b->z - a->z * b->y;
+    out->y = a->z * b->x - a->x * b->z;
+    out->z = a->x * b->y - a->y * b->x;
+}
+
+/* k over its length */
+static f32 K3_Over(const Vec3f* v, f32 k)
+{
+    f32 len;
+
+    len = sqrtf(v->x * v->x + v->y * v->y + v->z * v->z);
+    return len > 0.0001f ? k / len : 0.f;
+}
+
 void K3_Begin(PlayState* play, int xlu)
 {
     Gfx* dl;
@@ -152,6 +204,7 @@ void K3_Begin(PlayState* play, int xlu)
     K3_Init();
     sK3.gfx = play->state.gfxCtx;
     sK3.eye = play->view.eye;
+    sK3.facing = &play->billboardMtxF;
     if (sK3.frame != play->gameplayFrames)
     {
         sK3.frame = play->gameplayFrames;
@@ -180,6 +233,33 @@ void K3_Begin(PlayState* play, int xlu)
     /* The color times the light; its alpha alone (the shade's alpha is the fog) */
     gDPSetCombineLERP(dl++, PRIMITIVE, 0, SHADE, 0, 0, 0, 0, PRIMITIVE, 0, 0, 0, COMBINED, 0, 0, 0, COMBINED);
     K3_BindLights(play, &dl);
+    /* What polished metal reflects slides by as the camera sees it: which way
+     * is right, and down */
+    {
+        LookAt* l;
+        Vec3f a;
+        Vec3f r;
+        Vec3f u;
+        f32 k;
+
+        l = (LookAt*)GRAPH_ALLOC(sK3.gfx, sizeof(LookAt));
+        memset(l, 0, sizeof(LookAt));
+        a.x = play->view.at.x - sK3.eye.x;
+        a.y = play->view.at.y - sK3.eye.y;
+        a.z = play->view.at.z - sK3.eye.z;
+        K3_Cross(&r, &a, &play->view.up);
+        K3_Cross(&u, &a, &r);
+        k = K3_Over(&r, 127.f);
+        l->l[0].l.dir[0] = r.x * k;
+        l->l[0].l.dir[1] = r.y * k;
+        l->l[0].l.dir[2] = r.z * k;
+        k = K3_Over(&u, 127.f);
+        l->l[1].l.dir[0] = u.x * k;
+        l->l[1].l.dir[1] = u.y * k;
+        l->l[1].l.dir[2] = u.z * k;
+        l->l[1].l.col[1] = l->l[1].l.colc[1] = 0x80;
+        gSPLookAt(dl++, l);
+    }
     *sK3.dl = dl;
 }
 
@@ -237,22 +317,16 @@ static Gfx* K3_SkewLights(Gfx* dl, const MtxF* m, const f32* q)
     return dl;
 }
 
-void K3_Shape(int shape, u32 rgba)
+/* Before what is drawn at the current matrix: its lights turned when it is
+ * stretched, bound back when it is not. Its longest axis (squared) */
+static f32 K3_Place(const MtxF* m)
 {
-    const MtxF* m;
     Gfx* dl;
     f32 q[3];
     f32 lo;
     f32 hi;
-    f32 dx;
-    f32 dy;
-    f32 dz;
-    int level;
 
-    m = Matrix_GetCurrent();
     dl = *sK3.dl;
-
-    /* How stretched it is, and how big: its axes' lengths (squared) */
     for (int j = 0; j < 3; ++j)
         q[j] = m->mf[j][0] * m->mf[j][0] + m->mf[j][1] * m->mf[j][1] + m->mf[j][2] * m->mf[j][2];
     lo = q[0];
@@ -273,6 +347,23 @@ void K3_Shape(int shape, u32 rgba)
             gSPLight(dl++, &sK3.lights->l[i], i + 1);
         sK3.skewed = 0;
     }
+    *sK3.dl = dl;
+    return hi;
+}
+
+void K3_Shape(int shape, u32 rgba)
+{
+    const MtxF* m;
+    Gfx* dl;
+    f32 hi;
+    f32 dx;
+    f32 dy;
+    f32 dz;
+    int level;
+
+    m = Matrix_GetCurrent();
+    hi = K3_Place(m);
+    dl = *sK3.dl;
 
     /* The detailed one when it is over about 40 pixels tall on the screen */
     dx = m->xw - sK3.eye.x;
@@ -289,6 +380,127 @@ void K3_Shape(int shape, u32 rgba)
     gDPSetPrimColor(dl++, 0, 0, rgba >> 24, (rgba >> 16) & 0xff, (rgba >> 8) & 0xff, rgba & 0xff);
     gSPDisplayList(dl++, &kK3Gfx[kK3Start[level][shape]]);
     *sK3.dl = dl;
+}
+
+/*
+ * Models: read from the ROM when one is first drawn, into the fork's heap,
+ * and kept while it is. The addresses in its display list (vertices,
+ * textures) are offsets into it: its own is added once.
+ */
+static void K3_ModelLoad(K3ModelSlot* s)
+{
+    Gfx* g;
+    u32 op;
+
+    s->tried = gChaosState.ticks;
+    s->mem = mallocWithReserve(s->info.size, MODEL_RESERVE);
+    if (!s->mem)
+        return;
+    comboDmaLoadFilePartial(s->mem, CUSTOM_CHAOS_MODELS_ADDR, s->info.offset, s->info.size);
+    for (g = (Gfx*)(s->mem + s->info.list); (g->words.w0 >> 24) != G_ENDDL; ++g)
+    {
+        op = g->words.w0 >> 24;
+        if (op == G_VTX || op == G_SETTIMG)
+            g->words.w1 += (u32)s->mem;
+    }
+    osWritebackDCache(s->mem, s->info.size);
+}
+
+static K3ModelSlot* K3_ModelGet(int model)
+{
+    union { K3ModelInfo info; u8 lines[32]; } read ALIGNED(16); /* The ROM is read into whole cache lines */
+    K3ModelSlot* s;
+    K3ModelSlot* spare;
+
+    spare = NULL;
+    for (int i = 0; i < MODEL_SLOTS; ++i)
+    {
+        s = &sK3.models[i];
+        if (s->model == model + 1)
+        {
+            if (!s->mem && gChaosState.ticks - s->tried > MODEL_TRY)
+                K3_ModelLoad(s);
+            s->used = gChaosState.ticks;
+            return s;
+        }
+        if (!s->model)
+            spare = s;
+    }
+    if (!spare)
+        return NULL;
+    comboDmaLoadFilePartial(&read, CUSTOM_CHAOS_MODELS_ADDR, model * sizeof(K3ModelInfo), sizeof(K3ModelInfo));
+    spare->info = read.info;
+    spare->model = model + 1;
+    spare->used = gChaosState.ticks;
+    K3_ModelLoad(spare);
+    return spare;
+}
+
+void K3_ModelsFree(u32 unused)
+{
+    K3ModelSlot* s;
+
+    for (int i = 0; i < MODEL_SLOTS; ++i)
+    {
+        s = &sK3.models[i];
+        if (s->model && gChaosState.ticks - s->used > unused)
+        {
+            if (s->mem)
+                free(s->mem);
+            s->mem = NULL;
+            s->model = 0;
+        }
+    }
+}
+
+void K3_ModelR(int model, const MtxF* f, f32 x, f32 y, f32 z, s16 rx, s16 ry, s16 rz, f32 sx, f32 sy, f32 sz, u32 rgba)
+{
+    K3ModelSlot* s;
+    Gfx* dl;
+    u32 dark;
+
+    s = K3_ModelGet(model);
+    if (!s)
+        return;
+    Matrix_Push();
+    Matrix_Put((MtxF*)f);
+    Matrix_Translate(x, y, z, MTXMODE_APPLY);
+    if (rx || ry || rz)
+        Matrix_RotateZYX(rx, ry, rz, MTXMODE_APPLY);
+    Matrix_Scale(sx * MODEL_SCALE, sy * MODEL_SCALE, sz * MODEL_SCALE, MTXMODE_APPLY);
+    if (!s->mem)
+    {
+        /* No memory for it now: something of its size and color */
+        Matrix_Translate(s->info.mid[0], s->info.mid[1], s->info.mid[2], MTXMODE_APPLY);
+        Matrix_Scale(s->info.dim[0] * 0.01f, s->info.dim[1] * 0.01f, s->info.dim[2] * 0.01f, MTXMODE_APPLY);
+        K3_Shape(K3_BALL, s->info.rgba > MODEL_POLISHED ? s->info.rgba : rgba);
+    }
+    else
+    {
+        K3_Place(Matrix_GetCurrent());
+        dl = *sK3.dl;
+        /* A texture goes from the darker one to the color given; what polished
+         * things reflect, from the color to a brighter one */
+        dark = Art_Shade(rgba, -0.42f);
+        if (s->info.rgba == MODEL_POLISHED)
+        {
+            dark = rgba;
+            rgba = Art_Shade(rgba, 0.8f);
+        }
+        gSPMatrix(dl++, Matrix_Finalize(sK3.gfx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+        gSPSetGeometryMode(dl++, (sx * sy * sz < 0.f) ? G_CULL_FRONT : G_CULL_BACK);
+        gDPPipeSync(dl++);
+        gDPSetPrimColor(dl++, 0, 0, rgba >> 24, (rgba >> 16) & 0xff, (rgba >> 8) & 0xff, rgba & 0xff);
+        gDPSetEnvColor(dl++, dark >> 24, (dark >> 16) & 0xff, (dark >> 8) & 0xff, 255);
+        gSPDisplayList(dl++, (Gfx*)(s->mem + s->info.list));
+        *sK3.dl = dl;
+    }
+    Matrix_Pop();
+}
+
+void K3_Model(int model, const MtxF* f, u32 rgba)
+{
+    K3_ModelR(model, f, 0.f, 0.f, 0.f, 0, 0, 0, 1.f, 1.f, 1.f, rgba);
 }
 
 void K3_Frame(MtxF* out, const Vec3f* pos, s16 pitch, s16 yaw, s16 roll, f32 scale)
@@ -365,15 +577,50 @@ void K3_At(int shape, const Vec3f* pos, f32 size, u32 rgba)
     Matrix_Pop();
 }
 
+void K3_Halo(const Vec3f* pos, f32 size, u32 rgba)
+{
+    static const Vtx kQuad[4] = {
+        { { { -50, -50, 0 }, 0, { 0, 31 << 5 }, { 0, 0, 0, 255 } } },
+        { { { 50, -50, 0 }, 0, { 31 << 5, 31 << 5 }, { 0, 0, 0, 255 } } },
+        { { { 50, 50, 0 }, 0, { 31 << 5, 0 }, { 0, 0, 0, 255 } } },
+        { { { -50, 50, 0 }, 0, { 0, 0 }, { 0, 0, 0, 255 } } },
+    };
+    const u8* tex;
+    Gfx* dl;
+
+    tex = Art_Texture(ART_GLOW);
+    if (!tex)
+        return;
+    Matrix_Push();
+    Matrix_Translate(pos->x, pos->y, pos->z, MTXMODE_NEW);
+    Matrix_ReplaceRotation((MtxF*)sK3.facing);
+    Matrix_Scale(size * 0.01f, size * 0.01f, size * 0.01f, MTXMODE_APPLY);
+    dl = *sK3.dl;
+    gSPMatrix(dl++, Matrix_Finalize(sK3.gfx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+    gDPPipeSync(dl++);
+    gSPClearGeometryMode(dl++, G_CULL_BOTH);
+    gSPTexture(dl++, 0xffff, 0xffff, 0, G_TX_RENDERTILE, G_ON);
+    gDPLoadTextureBlock_4b(dl++, tex, G_IM_FMT_I, 32, 32, 0,
+        G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
+    gDPSetCombineLERP(dl++, 0, 0, 0, PRIMITIVE, TEXEL0, 0, PRIMITIVE, 0, 0, 0, 0, COMBINED, 0, 0, 0, COMBINED);
+    gDPSetRenderMode(dl++, G_RM_PASS, RM_ADD2);
+    gDPSetPrimColor(dl++, 0, 0, rgba >> 24, (rgba >> 16) & 0xff, (rgba >> 8) & 0xff, rgba & 0xff);
+    gSPVertex(dl++, kQuad, 4, 0);
+    gSP2Triangles(dl++, 0, 1, 2, 0, 0, 2, 3, 0);
+    gDPPipeSync(dl++);
+    gSPTexture(dl++, 0, 0, 0, G_TX_RENDERTILE, G_OFF);
+    gDPSetRenderMode(dl++, G_RM_FOG_SHADE_A, G_RM_AA_ZB_XLU_SURF2);
+    *sK3.dl = dl;
+    Matrix_Pop();
+    K3_Glow(1);
+}
+
 void K3_Bomb(const MtxF* f, int hot)
 {
     f32 flicker;
 
     flicker = 1.f + 0.35f * Math_SinS((s16)(sK3.frame * 0x5300));
-    K3_Part(K3_BALL, f, 0.f, 0.f, 0.f, 20.f, 20.f, 20.f, hot ? 0xe03828ff : 0x2c3670ff);
-    K3_Part(K3_CYL, f, 0.f, 9.5f, 0.f, 8.f, 4.f, 8.f, 0x9aa0b4ff);
-    K3_PartR(K3_CYL, f, 0.8f, 13.5f, 0.f, 0, 0, -0x0a00, 1.6f, 5.f, 1.6f, 0xd8c090ff);
-    K3_PartR(K3_CYL, f, 2.8f, 16.8f, 0.f, 0, 0, -0x1c00, 1.6f, 4.f, 1.6f, 0xd8c090ff);
+    K3_Model(K3M_BOMB, f, hot ? 0xe03828ff : 0x2c3670ff);
     /* The spark */
     K3_Glow(1);
     K3_PartR(K3_STAR, f, 4.8f, 18.5f, 0.f, 0, (s16)(sK3.frame * 0x900), (s16)(sK3.frame * 0x2100), 9.f * flicker, 9.f * flicker, 9.f, 0xff8820ff);
@@ -383,21 +630,9 @@ void K3_Bomb(const MtxF* f, int hot)
 
 void K3_Cucco(const MtxF* f, s16 flap, u32 body)
 {
-    /* Legs, then the body, head, comb, wattle, beak, eyes, tail and wings */
-    K3_Part(K3_CUBE, f, -3.5f, 3.f, 0.f, 1.5f, 6.f, 1.5f, 0xf0a020ff);
-    K3_Part(K3_CUBE, f, 3.5f, 3.f, 0.f, 1.5f, 6.f, 1.5f, 0xf0a020ff);
-    K3_Part(K3_CUBE, f, -3.5f, 0.5f, 1.5f, 3.f, 1.f, 5.f, 0xf0a020ff);
-    K3_Part(K3_CUBE, f, 3.5f, 0.5f, 1.5f, 3.f, 1.f, 5.f, 0xf0a020ff);
-    K3_Part(K3_BALL, f, 0.f, 13.f, -1.f, 16.f, 14.f, 20.f, body);
-    K3_Part(K3_BALL, f, 0.f, 22.f, 7.f, 10.f, 11.f, 10.f, body);
-    K3_Part(K3_CUBE, f, 0.f, 28.5f, 7.f, 2.5f, 4.f, 7.f, 0xe02020ff);
-    K3_Part(K3_BALL, f, 0.f, 17.5f, 11.5f, 3.f, 4.f, 3.f, 0xe02020ff);
-    K3_PartR(K3_CONE, f, 0.f, 21.f, 13.f, 0x4000, 0, 0, 3.5f, 5.f, 3.f, 0xf8c030ff);
-    K3_Part(K3_CUBE, f, -4.2f, 23.5f, 10.f, 1.5f, 2.f, 1.5f, 0x101010ff);
-    K3_Part(K3_CUBE, f, 4.2f, 23.5f, 10.f, 1.5f, 2.f, 1.5f, 0x101010ff);
-    K3_PartR(K3_CONE, f, 0.f, 18.f, -11.f, -0x1800, 0, 0, 7.f, 10.f, 4.f, body);
-    K3_PartR(K3_BALL, f, -8.f, 14.f, -1.f, 0, 0, flap, 4.f, 10.f, 14.f, body);
-    K3_PartR(K3_BALL, f, 8.f, 14.f, -1.f, 0, 0, -flap, 4.f, 10.f, 14.f, body);
+    K3_Model(K3M_HEN, f, body);
+    K3_ModelR(K3M_HEN_WING, f, 7.f, 16.5f, 1.5f, 0, 0, -flap, 1.f, 1.f, 1.f, body);
+    K3_ModelR(K3M_HEN_WING, f, -7.f, 16.5f, 1.5f, 0, 0, flap, -1.f, 1.f, 1.f, body);
 }
 
 

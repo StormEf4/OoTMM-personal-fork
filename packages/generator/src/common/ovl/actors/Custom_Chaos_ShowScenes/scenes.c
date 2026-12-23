@@ -1252,14 +1252,7 @@ static void Scenes_DrawWorld(PlayState* play)
     sScenes.headSet = 0;
     h = &sScenes.head;
     K3_Begin(play, 0);
-    for (int side = -1; side <= 1; side += 2)
-    {
-        K3_Part(K3_CUBE, h, 775.f, -290.f, side * 165.f, 40.f, 180.f, 270.f, 0x101014ff);
-        K3_Part(K3_CUBE, h, 768.f, -190.f, side * 160.f, 30.f, 60.f, 190.f, 0x101014ff);
-        K3_Part(K3_CUBE, h, 797.f, -330.f, side * 120.f, 6.f, 40.f, 90.f, 0xc8d8f0ff);
-        K3_PartR(K3_CUBE, h, 590.f, -350.f, side * 350.f, 0, (s16)(side * 0x500), 0, 400.f, 40.f, 26.f, 0x202026ff);
-    }
-    K3_Part(K3_CUBE, h, 778.f, -375.f, 0.f, 50.f, 36.f, 640.f, 0x202026ff);
+    K3_Model(K3M_SHADES, h, 0);
 }
 
 const ShowPart kShowScenes = {

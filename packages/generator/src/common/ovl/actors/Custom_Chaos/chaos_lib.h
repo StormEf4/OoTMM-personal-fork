@@ -184,7 +184,32 @@ enum
     ART_STREAM,     /* ...streaks from top to bottom... */
     ART_LIQUID,     /* ...and swirls with a line of light along each */
     ART_LEAF,       /* A leaf, narrow a feather */
+    ART_GLYPHS,     /* The glyphs, four to a picture (Art_Glyph) */
+    ART_GLYPHS_END = ART_GLYPHS + 3,
     ART_TEXTURES,
+};
+
+/* Glyphs: little signs of one color (Art_Glyph). The first are what kind of
+ * effect it is (CHAOS_GLYPHS in custom-chaos.ts) */
+enum
+{
+    GLYPH_SWIRL,
+    GLYPH_BOOT,
+    GLYPH_MASK,
+    GLYPH_EYE,
+    GLYPH_SWORD,
+    GLYPH_BOMB,
+    GLYPH_SUN,
+    GLYPH_GLASS,
+    GLYPH_TALK,
+    GLYPH_DIE,
+    GLYPH_PAD,
+    GLYPH_CORNER,   /* A box's top left corner, ornate */
+    GLYPH_HEART,
+    GLYPH_SKULL,
+    GLYPH_STAR,
+    GLYPH_CHECK,
+    GLYPH_MAX,
 };
 
 /* Badges: little shaded pictures (Art_Badge), times a color */
@@ -265,6 +290,9 @@ void        Art_Triangle(Gfx** dl, f32 x, f32 y, f32 w, f32 h, u32 rgba);       
 void        Art_Pieces(Gfx** dl, const ArtPiece* p, int count, f32 cx, f32 cy, f32 k);    /* A drawing at (cx, cy), k times its size */
 void        Art_Spot(Gfx** dl, f32 cx, f32 cy, f32 hw, f32 hh, u32 rgba);       /* Dark but a clear oval (smooth edge) */
 void        Art_Badge(Gfx** dl, int kind, f32 cx, f32 cy, f32 r, u32 rgba);       /* A badge (ART_HEART...), r its half size */
+int         Art_UnderBox(f32 x1, f32 y0, f32 y1);              /* What is at the left of the screen, up to x1, would cover a big box already drawn in this frame (the module) */
+void        Art_Glyph(Gfx** dl, int glyph, f32 cx, f32 cy, f32 r, u32 rgba);      /* A glyph (GLYPH_SWIRL...), r its half size */
+void        Art_Flow(Gfx** dl, int kind, f32 x0, f32 y0, f32 x1, f32 y1, f32 s, f32 t, f32 zoom, u32 rgba);  /* One of the textures that repeat, over a rectangle, from (s, t), zoom texels a pixel */
 void        Art_Panel(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, u32 top, u32 bottom, u32 border);
 void        Art_Bar(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, f32 fill, u32 rgba);
 void        Art_Picture(Gfx** dl, const void* tex, int fmt, int siz, int tw, int th, f32 x, f32 y, f32 w, f32 h, u32 rgba); /* 8, 16 or 32 bits a texel */
@@ -461,6 +489,11 @@ struct ChaosPackLib
     void        (*artBubble)(Gfx** dl, f32 cx, f32 bottom, const char* text, u32 fill, u32 ink);
     void        (*artBanner)(Gfx** dl, const char* text, u32 rgba, int left);
     void        (*k3Bomb)(const MtxF* f, int hot);
+    void        (*artGlyph)(Gfx** dl, int glyph, f32 cx, f32 cy, f32 r, u32 rgba);
+    void        (*artFlow)(Gfx** dl, int kind, f32 x0, f32 y0, f32 x1, f32 y1, f32 s, f32 t, f32 zoom, u32 rgba);
+    void        (*k3Halo)(const Vec3f* pos, f32 size, u32 rgba);
+    void        (*k3Model)(int model, const MtxF* f, u32 rgba);
+    void        (*k3ModelR)(int model, const MtxF* f, f32 x, f32 y, f32 z, s16 rx, s16 ry, s16 rz, f32 sx, f32 sy, f32 sz, u32 rgba);
     void        (*fullScreen)(PlayState* play);
     /* Signs (signs.c) */
     void        (*sign)(const Actor* on, int kind, f32 size, s16 yaw, u32 dark, u32 light);

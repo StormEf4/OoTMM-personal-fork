@@ -719,8 +719,9 @@ static void Crowd_WorldHole(PlayState* play)
         return;
 
     K3_Begin(play, 0);
-    K3_Glow(1);
-    K3_At(K3_BALL, &sCrowd.hole, 64.f * size, 0x000000ff);
+    K3_Frame(&f, &sCrowd.hole, Math_Vec3f_Pitch(&sCrowd.hole, &play->view.eye), Math_Vec3f_Yaw(&sCrowd.hole, &play->view.eye), 0, 3.2f * size);
+    /* (A little toward the camera: the ring's own flat glow is around its middle) */
+    K3_ModelR(K3M_DISC, &f, 0.f, 0.f, 1.5f, 0, 0, 0, 1.f, 1.f, 1.f, 0x000000ff);
     /* From it to the camera: how far across the ground, and to the side */
     n.x = play->view.eye.x - sCrowd.hole.x;
     n.y = play->view.eye.y - sCrowd.hole.y;
@@ -753,7 +754,8 @@ static void Crowd_WorldHole(PlayState* play)
         pos.z = sCrowd.hole.z + (u.z * Math_CosS(angle) + v.z * Math_SinS(angle)) * r;
         K3_Frame(&f, &pos, (s16)(gChaosState.ticks * 0x700 + i * 0x1000), (s16)(gChaosState.ticks * 0x500), 0, 1.f);
         len = (4.5f + (i & 1) * 2.f) * (1.f - 0.7f * t) * size;
-        K3_Part((i % 3) ? K3_CUBE : K3_CONE, &f, 0.f, 0.f, 0.f, len, len, len, (i & 1) ? 0x705848ff : 0x606880ff);
+        len *= 0.055f;
+        K3_ModelR(K3M_BOULDER, &f, 0.f, 0.f, 0.f, 0, 0, 0, len, len * (1.f + (i % 3) * 0.4f), len, 0);
     }
 
     dl = Mesh_Begin(play);
@@ -790,7 +792,7 @@ static void Crowd_PotDraw(Actor* actor, PlayState* play)
     {
         K3_Frame(&f, &actor->world.pos, 0, actor->shape.rot.y, 0, 1.f);
         K3_Begin(play, 0);
-        K3_Part(K3_POT, &f, 0.f, 16.f, 0.f, 28.f, 32.f, 28.f, 0xc8784cff);
+        K3_Model(K3M_CLAY_POT, &f, 0);
         return;
     }
     OPEN_DISPS(play->state.gfxCtx);

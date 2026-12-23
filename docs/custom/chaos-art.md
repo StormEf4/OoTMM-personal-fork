@@ -7,23 +7,32 @@ the packs call it through `ChaosPackLib` (see `chaos-mode.md`, How it is built).
 
 ## On the screen: `Custom_Chaos/art.c`
 
-- **Letters**: the game's own message font, read from the ROM a letter at a time and kept in 48 slots. `Art_Text(dl, x, y,
+- **Letters**: the game's own message font, read from the ROM a letter at a time and kept in 64 slots (the test
+  menu alone takes about 50). `Art_Text(dl, x, y,
   str, rgba, size, style)` takes any size and `ART_SHADOW`, `ART_OUTLINE`, `ART_SHINE` (a light to deep ramp down the
   letters) or `ART_TITLE` (outline and shine: big titles); `ART_DARK_INK` for dark letters on light. `ART_A`, `ART_CUP`...
   in a string are the game's button icons. `Art_Center`, `Art_Bubble` (a speech bubble) and `Art_Banner` (a ribbon across
   the screen) are ready-made. `Pack_Text` and the like draw with it too.
-- **Shapes**: `Art_Panel` (rounded, a ramp, a border and always a soft drop shadow), `Art_Bar`, `Art_Gradient`, `Art_Circle`,
+- **Boxes**: `Art_Panel` (rounded, a ramp, a border): a soft shadow, a rim lit from above, a light along its top and a sheen
+  on its upper half. From 84 by 40 it is set in its rim, a dark groove between; dark ones 60 high also get ornate corners.
+  Every box of every effect is one of these, so a change here changes them all. A box at the left of the screen (36 high or
+  more) folds the names of the effect list beside it down to their icons for as long as it is there (`Art_UnderBox`).
+- **Shapes**: `Art_Bar`, `Art_Gradient`, `Art_Circle`,
   `Art_Oval`, `Art_Ring`, `Art_Line` (solid colors: its dots overlap), `Art_Triangle`. All have smooth edges: discs and rings
   are the top left quarter of the shape, mirrored: 32x32, and from 28 pixels of radius 64x64.
 - **Soft things**: `Art_Glow`, `Art_Icon` (sparkle, smoke, note, bubble, flame), `Art_Vignette` (the edges darkened or
   colored), `Art_Spot` (all dark but an oval).
 - **Badges**: `Art_Badge`, four little shaded pictures times a color: heart, rupee, star, skull.
+- **Glyphs**: `Art_Glyph(dl, GLYPH_*, cx, cy, r, color)`, sixteen little signs of one color, four to a picture: what kind of
+  effect it is (the coin before a name in the list and the test menu), a check, a box's corner.
+- **What flows**: `Art_Flow` draws one of the textures that repeat (`ART_LIQUID`, `ART_STREAM`, `ART_CELLS`) over a rectangle,
+  from any spot in it: move it each frame, as the timer bar does.
 - **Drawings as data**: a table of `ArtPiece` (ovals, panels, triangles..., `ART_MIRROR` for both sides) drawn with
   `Art_Pieces(dl, table, ARRAY_COUNT(table), cx, cy, k)`. A dozen bytes a shape, where code took fifty: use it for anything
   of more than three or four shapes.
-- **Textures**: nothing is made in memory ahead of time. The pictures (soft shapes, badges, the discs) are one 10 KB file,
+- **Textures**: nothing is made in memory ahead of time. The pictures (soft shapes, badges, the discs) are one 12 KB file,
   `packages/generator/data/static/chaos_art.bin`, drawn by `python3 scripts/chaos-art.py` and put in the ROM with the custom
-  files (`CUSTOM_CHAOS_ART_ADDR`). `Art_Pic` reads one the first time it is drawn, into one of 8 small slots (512 bytes) or
+  files (`CUSTOM_CHAOS_ART_ADDR`). `Art_Pic` reads one the first time it is drawn, into one of 12 small slots (512 bytes) or
   2 big ones (2 KB), in the place of the one not drawn for the longest time. A ring depends on its thickness, so its quarter
   is computed instead, into the same slots. When every slot was drawn in the last two frames the new picture is left out for
   that frame: `Art_Texture` can return NULL. To add a picture: a drawing in `chaos-art.py`, and its `ART_*` in `chaos_lib.h`.
@@ -32,7 +41,8 @@ the packs call it through `ChaosPackLib` (see `chaos-mode.md`, How it is built).
 
 Where the game's HUD is (320x240), to keep clear of: hearts and magic x 24-78, y 18-48; B, A and C x 160-312, y 17-70;
 the D-pad items x 272-290, y 70-95; rupees and keys x 28-70, y 205-222; OoT's minimap x 205-300, y 155-220; MM's clock
-x 115-205, y 175-225. The effect list is at x 8 from y 56, the timer bar at the top.
+x 115-205, y 175-225. The effect list is at x 6 from y 56 (22 a line), the timer bar at the top
+(y 2-10, its medal down to 17), the test mode's "Started" note at the bottom left (y 222-238).
 
 **Scenes that cover the screen** (a commercial, a fake crash, To Be Continued...) call `Pack_FullScreen(play)` from `preDraw`:
 the game's HUD, OoT's D-pad items (`gChaosInfo.hudHidden`, read in `src/oot/play/play.c`), the timer bar and the effect list
@@ -42,14 +52,33 @@ ends early.
 
 ## In the world: the 3D kit, `Custom_Chaos/k3.c` (`chaos_3d.inc`)
 
-- Shapes (box, ball, cylinder, cone, and the ones made by the script below) are lit by the scene's own light, with rounded
+- Shapes (box, ball, star) are lit by the scene's own light, with rounded
   shading. `K3_Begin(play, xlu)`, then `K3_Part(shape, &frame, x, y, z, w, h, d, rgba)` (sizes are whole widths) or
   `K3_PartR` with a turn; `K3_Glow(1)` for things that give light (lasers, eyes, flames). Far away, round shapes use a
   version with fewer sides.
 - `scripts/chaos-shapes.py` writes `chaos_3d_shapes.inc` (vertices, normals and triangle lists). Change shapes there and run
   it again: `python3 scripts/chaos-shapes.py`.
+- `K3_Halo(&pos, size, rgba)`: a soft light around something, facing the camera (after `K3_Begin(play, 1)`). Use it for what
+  glows, never a see-through ball: its edge shows.
 - A part's `drawWorld` hook only runs while its `wantsLink` says it has something to draw. Drawing with it costs nothing
   the rest of the time.
+
+**Models** (`K3_Model(K3M_..., &frame, rgba)`, `K3_ModelR` to place, turn, size or mirror it): anything that is more than two
+or three shapes. Forty of them, sculpted by `scripts/chaos-models.py` with the tools of `scripts/chaos_mesh.py`: turned
+(`lathe`), drawn along a line (`loft`, `tube`), cut from an outline (`plate`), lumps (`blob`), then joined, mirrored and bent.
+
+- Each is one smooth mesh with little textures (feathers, wood, cardboard, brushed metal...: 32x32, one shade each, between
+  two colors of the material) and polished metal: `shine`, a picture of what is around it, which slides over it as the camera
+  moves (`gSPLookAt`).
+- `python3 scripts/chaos-models.py` writes `packages/generator/data/static/chaos_models.bin` (340 KB, in the ROM as
+  `CUSTOM_CHAOS_MODELS_ADDR`) and the list `Custom_Chaos/chaos_models.h`. `python3 scripts/chaos-models.py out.png bomb hen`
+  draws those models from four sides without building anything.
+- To add one: a function that returns its `Mesh`, its docstring its comment in the header, at the end of `MODELS`. World
+  units, facing +z, up +y; on Link's head, `to_head`. `Mat(None, ...)` leaves the color to the call. Keep it to 2-12 KB and
+  under about 700 triangles.
+- In the game a model is read from the ROM the first time it is drawn and given back 2 seconds after the last (sooner when
+  a pack needs the room), at most 12 at once. Without memory for it, a plain ball of its size and color is drawn.
+- New things are designs of our own, also when the effect is borrowed from another game.
 
 **On Link's head**: `Pack_HeadFrame` (`chaos_pack.h`) gives a frame on his head: +x out of his face, -y up, z across.
 Measured on his head's model in both games (the same face): chin's tip 830 forward and 96 below, mouth 680 forward at 0,

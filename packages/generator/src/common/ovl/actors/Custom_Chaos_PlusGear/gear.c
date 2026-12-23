@@ -862,12 +862,11 @@ static void Gear_WorldChain(PlayState* play, Player* link)
         pos.y = hand.y + (sGear.yankPos.y - hand.y) * i / links;
         pos.z = hand.z + (sGear.yankPos.z - hand.z) * i / links;
         K3_Frame(&f, &pos, pitch, yaw, (s16)((i & 1) ? 0x4000 : 0), 1.f);
-        K3_Part(K3_BALL, &f, 0.f, 0.f, 0.f, 4.5f, 1.8f, 11.f, 0xb4bccaff);
+        K3_ModelR(K3M_CHAIN_LINK, &f, 0.f, 0.f, 0.f, 0, 0, 0, 1.5f, 1.5f, 1.6f, 0);
     }
     /* The hook in the wall */
     K3_Frame(&f, &sGear.yankPos, pitch, yaw, 0, 1.f);
-    K3_PartR(K3_CONE, &f, 0.f, 0.f, 0.f, 0x4000, 0, 0, 9.f, 16.f, 9.f, 0xe0b040ff);
-    K3_Part(K3_BALL, &f, 0.f, 0.f, -7.f, 7.f, 7.f, 7.f, 0x8890a0ff);
+    K3_Model(K3M_GRAPNEL, &f, 0);
 }
 
 /* Bodyguard Fairy: her light, her four wings beating, and her zaps */
@@ -889,10 +888,11 @@ static void Gear_WorldFairy(PlayState* play, Player* link)
     K3_Frame(&f, &fairy, 0, (s16)(sGear.fairyAngle + 0x4000), 0, 1.f);
     for (int side = -1; side <= 1; side += 2)
     {
-        K3_PartR(K3_BALL, &f, side * 7.f, 5.f, -2.f, 0, side * 0x0800, (s16)(side * (0x1400 + flap)), 15.f, 7.f, 0.8f, 0xffe0ffb0);
-        K3_PartR(K3_BALL, &f, side * 5.5f, -3.f, -2.f, 0, side * 0x0800, (s16)(side * (-0x1400 - flap / 2)), 11.f, 5.f, 0.8f, 0xffd0f8a0);
+        K3_ModelR(K3M_FAIRY_WING, &f, side * 1.2f, 0.f, -1.f, 0, (s16)(side * (0x1200 + flap)), (s16)(side * 0x0300), side * 0.85f, 0.85f, 0.85f, 0xffb8f4d0);
     }
-    K3_At(K3_BALL, &fairy, 5.f, 0xffffffff);
+    K3_Halo(&fairy, 46.f, 0xff90f0a0);
+    K3_Halo(&fairy, 20.f, 0xffffffff);
+    K3_At(K3_BALL, &fairy, 4.f, 0xffffffff);
     if (!sGear.zapLeft)
         return;
     from = sGear.zapFrom;

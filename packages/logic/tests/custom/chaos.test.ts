@@ -61,6 +61,29 @@ test('Every hint fits next to its effect, with icons the game has', () => {
   expect((DEFAULT_SETTINGS as any).chaosHints).toBe(true);
 });
 
+test('Every group of effects has its icon, one the game has', () => {
+  const table = read('lib/combo/randomizer/custom-chaos.ts').match(/CHAOS_GLYPHS[^{]*\{([^}]*)\}/)![1];
+  const glyphs = new Map([...table.matchAll(/(\w+): (\d+)/g)].map(m => [m[1], Number(m[2])]));
+  const names = [...read('src/common/ovl/actors/Custom_Chaos/chaos_lib.h').match(/GLYPH_SWIRL,[^}]*GLYPH_MAX/)![0].matchAll(/GLYPH_[A-Z]+/g)];
+  for (const effect of CHAOS_EFFECTS)
+    expect(glyphs.get(effect.section.split('.')[2]), `${effect.section}: no icon in CHAOS_GLYPHS`).toBeLessThan(names.length - 1);
+});
+
+test('The models in the ROM file are the ones the game asks for', () => {
+  const header = read('src/common/ovl/actors/Custom_Chaos/chaos_models.h');
+  const names = [...header.matchAll(/^ +K3M_([A-Z_]+),/gm)].map(m => m[1]).filter(n => n !== 'MAX');
+  const file = readFileSync(generator + 'data/static/chaos_models.bin');
+  let end = names.length * 24;
+  names.forEach((name, i) => {
+    const offset = file.readUInt32BE(i * 24);
+    const size = file.readUInt16BE(i * 24 + 4);
+    expect(offset, `${name}: run scripts/chaos-models.py again`).toBe((end + 15) & ~15);
+    expect(file.readUInt16BE(i * 24 + 6), `${name}: its display list starts inside it`).toBeLessThan(size);
+    end = offset + size;
+  });
+  expect(file.length).toBe(end);
+});
+
 test('Every chaos effect has its switch, and its length when it lasts, in a group of the Chaos page', () => {
   const groups = new Set(CUSTOM_SECTIONS.filter(s => s.parent === 'custom.chaos').map(s => s.key));
   for (const effect of CHAOS_EFFECTS) {

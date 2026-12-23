@@ -406,7 +406,7 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Free Fairy | once | A healing fairy appears. |
 | Bombchu Panic | once | Three lit Bombchus scurry off around Link. |
 | Cucco Storm | once | Six angry cuccos swoop in. Only where the scene has a cucco. |
-| Arwing Attack | once | In Ocarina of Time, its hidden Arwing flies in and shoots at Link. Majora's Mask has none: there a red and cream fighter ship of our own design makes strafing runs and fires twin lasers (half a heart a hit), outdoors only. Two hits from an arrow, the hookshot or the sword bring it down; after 20 seconds it flies off. |
+| Arwing Attack | once | In Ocarina of Time, its hidden Arwing flies in and shoots at Link. Majora's Mask has none: there a brass fighter ship of our own design makes strafing runs and fires twin lasers (half a heart a hit), outdoors only. Two hits from an arrow, the hookshot or the sword bring it down; after 20 seconds it flies off. |
 | Like Like Hug | once | A Like Like appears in front of Link. Only where the scene has Like Likes. |
 | ReDead Stare | once | A ReDead appears behind Link. Only where the scene has ReDeads or Gibdos. |
 | Stalchild Rise | once | Three Stalchildren rise around Link. Only where they already appear (Hyrule Field at night in Ocarina of Time, Ikana Graveyard in Majora's Mask). |
@@ -678,9 +678,9 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Lightning Bolt | 10 s | A flash of lightning shrinks every enemy for a while and stuns them for the first few seconds (Mario Kart). |
 | Storm Circle | 45 s | A glowing ring closes in around the spot Link stood on; outside it, he loses a quarter heart every second (battle royale games). |
 | Hunger | 60 s | A hunger bar empties over time; any health Link gets refills it, and an empty bar costs a quarter heart every few seconds (Minecraft). |
-| Blue Shell | once | A spiked blue shell flies in, chases Link down and explodes on him. |
+| Comet Conch | once | A glowing sea shell spins in, chases Link down and explodes on him. |
 | Banana Peels | 45 s | Banana peels litter the ground around Link; stepping on one sends him spinning and sliding. |
-| Bullet Bill | 30 s | Every few seconds a giant bullet flies across the area; it knocks Link flat if it hits him. |
+| Big Brass | 30 s | Every few seconds a giant brass cannon round flies across the area; it knocks Link flat if it hits him. |
 | Katamari | 30 s | Pots, rocks, bushes, bombs and small enemies that Link touches stick to him and roll around him until it ends. |
 | FINISH HIM! | 60 s | When an enemy is nearly beaten, "FINISH HIM!" flashes and time slows; Link's next hit on it tears it in two halves, with blood. |
 | Smash Percent | 45 s | Hits cost no hearts; they raise a damage percent instead, and the higher it is, the further hits launch Link. |
@@ -689,7 +689,7 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Wild Encounter | 60 s | Walking on grass now and then flashes the screen and drops a wild enemy next to Link (a copy of one around, else a bomb). |
 | Invasion | 60 s | "Dark Link has invaded!": a dark copy of Link (of his form in Majora's Mask) hunts him until one of them wins or time runs out. Three sword hits beat him. |
 | Honk | 300 s | A cucco steals one of Link's C-button items and runs off; catch it to get the item back, or it comes back when the effect ends. |
-| Creeper | 40 s | A blocky green creature walks toward Link, then flashes, swells and explodes when it gets close. A sword hit gets rid of it. |
+| Hiss Bulb | 40 s | A walking plant with a purple bulb creeps up on Link, then hisses, swells and explodes when it gets close. A sword hit gets rid of it. |
 | Tetris Blocks | 40 s | Tetris pieces fall from the top of the screen and stack at the bottom, hiding more and more of the picture. A full row clears. |
 | Weapon Durability | 60 s | "Your sword is badly damaged" after 15 sword hits; at 20 it breaks, and Link can't swing it until the effect ends. |
 | Doom Face | 45 s | A status bar with Link's face sits at the bottom of the screen: the face gets bloodier as he loses hearts and grins when he defeats an enemy. |
@@ -698,7 +698,7 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Kirby Inhale | 40 s | Holding B sucks in small enemies and pots in front of Link; pressing B again spits them out as a star that hits what it touches. |
 | Battle Screen | 60 s | Touching an enemy flashes into a turn-based battle: Fight hits it, Run ends the battle, and the enemy hits back on its turn. |
 | Ring Loss | 45 s | A hit costs no hearts; instead Link's rupees burst out around him to grab again. A hit with no rupees takes all his hearts. |
-| Smash Ball | 45 s | A glowing ball floats around Link. Hitting it three times with the sword unleashes a Final Smash on every enemy in sight. |
+| Rift Orb | 45 s | A crystal in two brass rings floats around Link. Breaking it with three sword hits strikes every enemy in sight. |
 | Nook Loan | 120 s | Link owes 500 rupees on his house loan: every rupee he picks up goes to paying it off, with the debt on screen. |
 | Getting Over It | 30 s | The stick only turns Link. He can only move by swinging his sword, each swing dragging him a step the way he faces. |
 | QWOP Legs | 30 s | The stick only turns Link: L steps with his left leg, R with his right. Alternate them to walk; the same leg twice, or mashing, and he falls over. |
@@ -760,7 +760,7 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Mine Field | 45 s | Hidden mines are buried around Link; a "!" flashes when he steps near one, just before it blows. |
 | Forbidden Button | 45 s | One random button costs Link a heart and a half every time it's pressed, and nothing says which one. |
 | Medusa | 45 s | Facing an enemy for more than a second turns Link to stone for 2 seconds. |
-| Stalker | 45 s | A slow ghost follows Link everywhere, through walls; it can't be hurt, and touching it costs two hearts. |
+| Stalker | 45 s | An empty hooded cloak follows Link everywhere, slowly, through walls; it can't be hurt, and touching it costs two hearts. |
 | Jumpscare | 60 s | At random moments a ReDead's face fills the whole screen for half a second, with its scream. |
 | Mirror Damage | 30 s | Link takes the same damage he deals (never his last quarter heart). |
 | Exploding Doors | 60 s | Opening a door makes it blow up in Link's face. |
@@ -883,7 +883,8 @@ choices below). From the sixth list, all 79 were built too (see Sixth-list choic
     chaos itself, the bar and list on screen, and Chaos Test Mode's picker. The effects' names are not in memory: the
     generator writes them (from `CHAOS_EFFECTS` in `custom.ts`, the only place they are) to a file in the ROM,
     `CHAOS_NAMES_VROM`, 24 bytes each, and `Chaos_Name` reads one only when it is shown (the list, the picker), as
-    the game reads a text box, keeping the last 24 read (Majora's Mask puts "Tatl" for "Navi").
+    the game reads a text box, keeping the last 24 read (Majora's Mask puts "Tatl" for "Navi"). An entry's last byte
+    is the effect's icon, by its group on the Chaos page (`CHAOS_GLYPHS` in `custom-chaos.ts`: a new group needs one).
   - `base.c`: what the module does itself, because it watches the game all the time or every pack needs it: Rewind
     (where Link was, every quarter second), Enemy Heal (each enemy's most health), Invisible Link, Link's draw hook
     (through which the packs change how he is drawn: `wantsLink`, `linkMatrix`, `limb`, `drawWorld`), the push of
@@ -961,12 +962,13 @@ choices below). From the sixth list, all 79 were built too (see Sixth-list choic
     global names would clash). Check after a build: `nm --defined-only -g` of each `<game>_ovl_Custom_Chaos*.o` is
     empty.
   - Memory: the fork's heap is 1 MB in OoT, where everything fits. In MM it is 256 KB, shared with the enemy
-    randomizer's arena; with the module loaded the biggest free block is 80 KB (Southern Swamp, no enemy randomizer),
-    and 16 KB are always kept free. Measured on an emulator, the two biggest packs together left 25 KB; picking timed
+    randomizer's arena; with the module loaded the biggest free block is 77 KB (Southern Swamp, no enemy randomizer),
+    and 16 KB are always kept free. Measured on an emulator, the two biggest packs together left 23 KB (what is left over the 16 KB is for the models of `K3_Model`, which a pack
+    that needs the room takes back); picking timed
     effects at random, the packs of any two always fit and those of three 85% of the time. The module's biggest parts
-    are the art kit (letters and pictures it keeps: 14 KB, see `chaos-art.md`), the signs (15 KB), the 3D kit's shapes
-    (11 KB) and other code. What it grows by, every pack loses in MM: check the size of
-    `mm_ovl_Custom_Chaos.o` after a change to it (93 KB on 2026-12-23). Each
+    are the art kit (letters and pictures it keeps: 18 KB, see `chaos-art.md`), the signs (15 KB), the 3D kit's shapes
+    (5 KB) and other code. What it grows by, every pack loses in MM: check the size of
+    `mm_ovl_Custom_Chaos.o` after a change to it (100 KB on 2026-12-23). Each
     pack is only there while one of its effects runs (and 2 s after, unless another pack needs the room: then a pack
     none of whose effects is on goes at once), and an effect whose pack doesn't fit is simply skipped (the bar picks
     another). So in MM, with effects of many packs at once or the enemy randomizer on, pack effects come up less often.
@@ -1065,7 +1067,7 @@ choices below). From the sixth list, all 79 were built too (see Sixth-list choic
   - `Custom_Chaos_Dare`: `dare.c` (entry points; what its files share: the stick and buttons, enemies held still or
     copied, Link's colors, a banner, drawing), `moves.c` (how Link moves), `mobs.c` (enemies and people), `items.c`
     (gear), `dares.c` (dares and punishments), `luck.c` (lucky breaks), `crossover.c` (Bees in Ocarina of Time, a
-    swarm of five drawn with the 3D kit; Arwing Attack in Majora's Mask, a fighter ship of our own with the 3D kit,
+    swarm of five; Arwing Attack in Majora's Mask, the Wasp Skiff, a ship of our own,
     its lasers `K3_Beam`s that hurt when one reaches Link's chest).
   - `Custom_Chaos_Show`: `show.c` (entry points; what its files share: the view and the black and white filter
     changed for one frame, the stick and buttons, enemies held still, a banner, text boxes of its own, drawing),
@@ -1077,10 +1079,9 @@ choices below). From the sixth list, all 79 were built too (see Sixth-list choic
     limbs below it and where his sword and shield hit stay as they were), `trivia.c` (Trivia Time: the questions, the
     box and the reset to the file select screen).
   - **3D objects** (polish round, 2026-12-20): `Custom_Chaos/chaos_3d.h` + `chaos_3d.inc`, a small kit of shapes 100
-    units across (cube, ball, star, cone, cylinder, pot) with their shading baked into the vertex colors, drawn unlit
-    in the scene's fog with the scene's camera, so they sit in the world like any model. `K3_Frame` makes a frame
-    (place, turn, size) and `K3_Part` draws a shape in it, colored, at a spot and size of its own; models (the creeper,
-    the cucco, the Blue Shell, the jaw, the sunglasses...) are a few dozen parts. The kit is in the module once
+    units across (cube, ball, star), lit by the scene's own lights, so they sit in the world like any model. `K3_Frame` makes a frame
+    (place, turn, size) and `K3_Part` draws a shape in it, colored, at a spot and size of its own; `K3_Model` draws one of the 40
+    sculpted models of `scripts/chaos-models.py` (since 2026-12-23: before, models were a few dozen parts; see `chaos-art.md`). The kit is in the module once
     (`k3.c`, which includes the `.inc`); the packs call it through the pack library. Parts on Link's head or hands use the frame of that limb, saved
     from his limb hook as he is drawn (the head's frame: +X forward, -Y up).
   - **Tints** (Midas Touch, Elite Enemy, Heat Vision): the enemy's draw function is swapped for one that sets the fog
@@ -1217,7 +1218,7 @@ the MM decomp. Fixed in the fork (with `Quake_GetTimeLeft` 0x8012a940 added). Up
     drop, red inside, with blood splats on the ground (3D shapes) and red particles.
   - Invasion, in both games: the invader is a dark copy of Link (of his current form in Majora's Mask) without a
     sword; it walks at him and hurts on touch, and a few sword hits beat it.
-  - Honk's cucco, the Blue Shell, the Bullet Bill, the banana peels and the Cardboard Box are 3D models in the world.
+  - Honk's cucco, the Comet Conch, the Big Brass round, the banana peels and the Cardboard Box are 3D models in the world.
   - Katamari: small enemies (4 health or less), bombs, pots, grass and rocks stick to Link and circle him, held still
     (a stuck bomb doesn't go off) until the effect ends.
   - Motion Blur uses Majora's Mask's own blur; Ocarina of Time has none, so there the module draws it (see "How it is
@@ -1240,8 +1241,10 @@ the MM decomp. Fixed in the fork (with `Quake_GetTimeLeft` 0x8012a940 added). Up
 - Sixth-list choices made while building (Elijah can change any of them):
   - Press F asks for a random button (A, B, Z, R or a C button), shown on screen.
   - Sus: the marked one stabs for half a heart when Link looks away, then backs off.
-  - Creeper, Cucco Head's cucco head, Puppet Strings' strings and cross, the Sore Losers' cuccos, the Hecklers' rocks,
-    Enemy Shields, Front Armor, Mega Arrows' bolts, the Smash Ball, Kirby's star, the Cool Guys' sunglasses and
+  - Four borrowed things have designs and names of our own since 2026-12-23: Comet Conch (pitched as Blue Shell), Big
+    Brass (Bullet Bill), Hiss Bulb (Creeper) and Rift Orb (Smash Ball). What they do is as pitched.
+  - Hiss Bulb, Cucco Head's cucco head, Puppet Strings' strings and cross, the Sore Losers' cuccos, the Hecklers' rocks,
+    Enemy Shields, Front Armor, Mega Arrows' bolts, the Rift Orb, Kirby's star, the Cool Guys' sunglasses and
     Gigachad's jaw are 3D models in the world. Tetris Blocks, Doom Face, Clickbait's arrows, the UNO card and
     the paperclip stay on the screen (they are gags about the screen).
   - Hotline Mode and Ring Loss with no rupees: a hit on Link is lethal, as pitched (the game's own game over).

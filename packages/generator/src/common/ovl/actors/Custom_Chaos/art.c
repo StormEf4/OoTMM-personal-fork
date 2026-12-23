@@ -30,7 +30,7 @@
 #define FONT_ICONS      12
 #define FONT_GLYPHS     (FONT_ASCII + FONT_ICONS)
 #define GLYPH_BYTES     128
-#define GLYPH_SLOTS     48              /* Letters kept in memory, loaded as they are needed */
+#define GLYPH_SLOTS     64              /* Letters kept in memory, loaded as they are needed */
 
 /*
  * The pictures (chaos_art.bin, at CUSTOM_CHAOS_ART_ADDR): 32x32 texels, 4 bits each.
@@ -41,7 +41,7 @@
 #define BIG_TEX         64
 #define SMALL_BYTES     (SMALL_TEX * SMALL_TEX / 2)
 #define BIG_BYTES       (BIG_TEX * BIG_TEX / 2)
-#define SMALL_SLOTS     8               /* Kept in memory... */
+#define SMALL_SLOTS     12              /* Kept in memory... */
 #define BIG_SLOTS       2               /* ...the big disc and a ring */
 #define DISC_BIG        28.f
 #define SAFE_AGE        2               /* A slot not drawn for as many frames can change: no picture still being drawn uses it */
@@ -93,6 +93,9 @@ static struct
     u8  primSet;
     u32 prim;                           /* The color set, once primSet */
     const u8* loaded;                   /* The texture in the texture memory (NULL: not known) */
+    f32 boxLeft;                        /* This frame's big boxes: how far left they reach, from where, to where */
+    f32 boxTop;
+    f32 boxBottom;
     Gfx* last;                          /* Where the last drawing ended: the three above hold only there */
 }
 sArt;
@@ -493,6 +496,50 @@ void Art_Badge(Gfx** dl, int kind, f32 cx, f32 cy, f32 r, u32 rgba)
     Art_TexRect(dl, cx - r, cy - r, cx + r, cy + r, 0.f, 0.f, SMALL_TEX, SMALL_TEX);
 }
 
+/* A glyph: its quarter of the picture, turned over left to right (flip & 1)
+ * or top to bottom (flip & 2) */
+static void Art_GlyphFlip(Gfx** dl, int glyph, f32 cx, f32 cy, f32 r, int flip, u32 rgba)
+{
+    f32 s0;
+    f32 t0;
+    f32 s1;
+    f32 t1;
+
+    if (!Art_Ok(dl, rgba, 16) || !Art_Load(dl, PIC_SOFT(ART_GLYPHS + (glyph >> 2))))
+        return;
+    /* (Half a texel in: its neighbor doesn't show) */
+    s0 = (glyph & 1) * 16.f + 0.5f;
+    t0 = ((glyph >> 1) & 1) * 16.f + 0.5f;
+    s1 = s0 + 15.f;
+    t1 = t0 + 15.f;
+    Art_Combine(dl, ART_CC_TINT);
+    Art_Prim(dl, rgba);
+    Art_TexRect(dl, cx - r, cy - r, cx + r, cy + r, (flip & 1) ? s1 : s0, (flip & 2) ? t1 : t0, (flip & 1) ? s0 : s1, (flip & 2) ? t0 : t1);
+}
+
+void Art_Glyph(Gfx** dl, int glyph, f32 cx, f32 cy, f32 r, u32 rgba)
+{
+    Art_GlyphFlip(dl, glyph, cx, cy, r, 0, rgba);
+}
+
+void Art_Flow(Gfx** dl, int kind, f32 x0, f32 y0, f32 x1, f32 y1, f32 s, f32 t, f32 zoom, u32 rgba)
+{
+    const u8* tex;
+
+    if (x1 <= x0 || !Art_Ok(dl, rgba, 24))
+        return;
+    tex = Art_Pic(PIC_SOFT(kind), 0);
+    if (!tex)
+        return;
+    gDPLoadTextureBlock_4b((*dl)++, tex, G_IM_FMT_I, SMALL_TEX, SMALL_TEX, 0,
+        G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, 5, 5, G_TX_NOLOD, G_TX_NOLOD);
+    /* (Repeating, unlike Art_Load's: the next one loads it again) */
+    sArt.loaded = NULL;
+    Art_Combine(dl, ART_CC_TINT);
+    Art_Prim(dl, rgba);
+    Art_TexRect(dl, x0, y0, x1, y1, s, t, s + (x1 - x0) * zoom, t + (y1 - y0) * zoom);
+}
+
 void Art_Fill(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, u32 rgba)
 {
     if (!Art_Ok(dl, rgba, 8))
@@ -580,23 +627,53 @@ static u32 Art_Alpha(u32 rgba, f32 times)
     return (rgba & 0xffffff00) | (a > 255 ? 255 : a);
 }
 
-/* A panel: a soft shadow, a rim, and inside it a top-to-bottom shading */
+/* How light a color looks, 0 to 255 */
+static int Art_Luma(u32 rgba)
+{
+    return ((rgba >> 24) * 2 + ((rgba >> 16) & 0xff) * 5 + ((rgba >> 8) & 0xff)) >> 3;
+}
+
+/*
+ * A panel: a soft shadow under it, a rim lit from above, and inside a
+ * top-to-bottom shading with a sheen on its upper half. A big one is set in
+ * its rim (a dark groove between), and a dark one has ornate corners.
+ */
+#define PANEL_BIG_W     84.f
+#define PANEL_BIG_H     40.f
+
 void Art_Panel(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, u32 top, u32 bottom, u32 border)
 {
     f32 r;
+    f32 h;
     u32 a;
+    int big;
 
     Art_Sync(dl);
-    if (!sArt.ready || !Pack_Room(dl, 120))
+    if (!sArt.ready || !Pack_Room(dl, 200))
         return;
     a = top & 0xff;
     if ((bottom & 0xff) > a)
         a = bottom & 0xff;
     if (border & 0xff && (border & 0xff) > a)
         a = border & 0xff;
-    r = (y1 - y0) < 16.f ? (y1 - y0) * 0.25f : 4.f;
+    h = y1 - y0;
+    big = h >= PANEL_BIG_H && x1 - x0 >= PANEL_BIG_W;
+    if (h >= 36.f && x1 - x0 >= 28.f)
+    {
+        if (x0 < sArt.boxLeft)
+            sArt.boxLeft = x0;
+        if (y0 < sArt.boxTop)
+            sArt.boxTop = y0;
+        if (y1 > sArt.boxBottom)
+            sArt.boxBottom = y1;
+    }
+    r = h < 16.f ? h * 0.3f : big ? 6.f : 5.f;
     if (a)
-        Art_Rounded(dl, x0 + 2.f, y0 + 2.f, x1 + 2.f, y1 + 2.f, r + 1.f, (u32)(a * 0.35f), (u32)(a * 0.45f));
+    {
+        if (big)
+            Art_Rounded(dl, x0 - 1.f, y0 + 1.f, x1 + 3.f, y1 + 4.f, r + 3.f, (u32)(a * 0.12f), (u32)(a * 0.22f));
+        Art_Rounded(dl, x0 + 1.f, y0 + 1.5f, x1 + 1.5f, y1 + 2.f, r + 1.f, (u32)(a * 0.3f), (u32)(a * 0.45f));
+    }
     if (border & 0xff)
     {
         if (!((top | bottom) & 0xff))
@@ -608,17 +685,43 @@ void Art_Panel(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, u32 top, u32 bottom, u3
             Art_Fill(dl, x1 - 1.f, y0 + 1.f, x1, y1 - 1.f, Art_Shade(border, -0.3f));
             return;
         }
-        Art_Rounded(dl, x0, y0, x1, y1, r, border, Art_Shade(border, -0.35f));
+        Art_Rounded(dl, x0, y0, x1, y1, r, Art_Shade(border, 0.25f), Art_Shade(border, -0.5f));
         x0 += 1.f;
         y0 += 1.f;
         x1 -= 1.f;
         y1 -= 1.f;
         r -= 1.f;
+        if (big)
+        {
+            Art_Rounded(dl, x0, y0, x1, y1, r, Art_Shade(bottom, -0.75f), Art_Shade(bottom, -0.6f));
+            x0 += 1.f;
+            y0 += 1.f;
+            x1 -= 1.f;
+            y1 -= 1.f;
+            r -= 1.f;
+        }
     }
-    Art_Rounded(dl, x0, y0, x1, y1, r < 0.f ? 0.f : r, top, bottom);
-    /* A thin light along the top: a glassy edge */
-    if ((top & 0xff) >= 0x40 && x1 - x0 > 2.f * r + 2.f)
-        Art_Fill(dl, x0 + r, y0, x1 - r, y0 + 1.f, Art_Alpha(Art_Shade(top, 0.5f), 0.6f));
+    r = r < 0.f ? 0.f : r;
+    Art_Rounded(dl, x0, y0, x1, y1, r, top, bottom);
+    if ((top & 0xff) < 0x40 || x1 - x0 <= 2.f * r + 2.f)
+        return;
+    /* The light on it: a line along the top, a sheen fading out by its middle */
+    Art_Fill(dl, x0 + r, y0, x1 - r, y0 + 1.f, Art_Alpha(Art_Shade(top, 0.55f), 0.65f));
+    if (h >= 14.f)
+        Art_Gradient(dl, x0 + 1.f, y0 + 1.f, x1 - 1.f, y0 + h * 0.45f, 0xffffff00 | (a / 9), 0xffffff00 | (a / 40));
+    if (big && h >= 60.f && (border & 0xff) && Art_Luma(top) < 0x80)
+    {
+        for (int i = 0; i < 4; ++i)
+        {
+            Art_GlyphFlip(dl, GLYPH_CORNER, (i & 1) ? x1 - 6.f : x0 + 6.f, (i & 2) ? y1 - 6.f : y0 + 6.f, 4.5f, i,
+                Art_Alpha(Art_Shade(border, 0.2f), 0.55f));
+        }
+    }
+}
+
+int Art_UnderBox(f32 x1, f32 y0, f32 y1)
+{
+    return x1 > sArt.boxLeft - 2.f && y1 > sArt.boxTop && y0 < sArt.boxBottom;
 }
 
 /* A bar of time or health: rounded, its fill shaded and shining */
@@ -635,7 +738,10 @@ void Art_Bar(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, f32 fill, u32 rgba)
     if (fill > 1.f)
         fill = 1.f;
     r = (y1 - y0) * 0.5f;
-    Art_Rounded(dl, x0, y0, x1, y1, r, 0x000000a0, 0x000000c8);
+    /* Sunk in: a pale line under it, dark at its top */
+    if (y1 - y0 >= 5.f)
+        Art_Rounded(dl, x0, y0 + 1.f, x1, y1 + 1.f, r, 0xffffff00, 0xffffff38);
+    Art_Rounded(dl, x0, y0, x1, y1, r, 0x000000d0, 0x101018b0);
     fx = x0 + 1.f + (x1 - x0 - 2.f) * fill;
     if (fx - (x0 + 1.f) >= 1.f)
     {
@@ -772,7 +878,7 @@ void Art_Picture(Gfx** dl, const void* tex, int fmt, int siz, int tw, int th, f3
  * the list's, about as big as the game's own text boxes). '\n' starts a new
  * line; '\x01' to '\x0c' are the button icons (ART_A...)
  */
-static int Art_Glyph(char c)
+static int Art_CharOf(char c)
 {
     u8 u;
 
@@ -790,6 +896,9 @@ static int Art_Glyph(char c)
 void Art_NewFrame(void)
 {
     sArt.frame++;
+    sArt.boxLeft = SCREEN_W;
+    sArt.boxTop = SCREEN_H;
+    sArt.boxBottom = 0.f;
     Art_Begin();
 }
 
@@ -859,7 +968,7 @@ f32 Art_TextWidth(const char* str, f32 size)
             w = 0.f;
             continue;
         }
-        g = Art_Glyph(*str);
+        g = Art_CharOf(*str);
         if (g >= 0)
             w += Art_Advance(g);
     }
@@ -890,7 +999,7 @@ static void Art_TextSweep(Gfx** dl, f32 x, f32 y, const char* str, f32 size, con
             y += size;
             continue;
         }
-        g = Art_Glyph(*str);
+        g = Art_CharOf(*str);
         if (g < 0)
             continue;
         if (g > 0 && (tex = Art_GlyphTex(g)) != NULL)

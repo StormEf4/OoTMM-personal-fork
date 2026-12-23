@@ -960,13 +960,7 @@ static void Props_WorldHat(PlayState* play, Actor* a, int i)
     k = a->colChkInfo.cylRadius > 30 ? 1.7f : 1.15f;
     color = kPackColors[i % 7];
     K3_Frame(&f, &pos, 0, a->shape.rot.y, (s16)(0x500 + Math_SinS((s16)(gChaosState.ticks * 0x400 + i * 0x3000)) * 0x200), k);
-    K3_Part(K3_CONE, &f, 0.f, 11.f, 0.f, 15.f, 24.f, 15.f, color);
-    K3_Part(K3_CYL, &f, 0.f, 3.f, 0.f, 13.6f, 2.2f, 13.6f, 0xffffffff);
-    K3_Part(K3_CYL, &f, 0.f, 9.f, 0.f, 9.8f, 2.2f, 9.8f, 0xffffffff);
-    K3_Part(K3_CYL, &f, 0.f, 15.f, 0.f, 6.f, 2.2f, 6.f, 0xffffffff);
-    K3_Part(K3_BALL, &f, 0.f, 23.5f, 0.f, 6.f, 6.f, 6.f, 0xffe040ff);
-    for (int e = 0; e < 6; ++e)
-        K3_Part(K3_BALL, &f, Math_SinS(e * 0x2aaa) * 7.f, -0.5f, Math_CosS(e * 0x2aaa) * 7.f, 3.5f, 3.f, 3.5f, 0xffe040ff);
+    K3_Model(K3M_PARTY_HAT, &f, color);
 }
 
 static void Props_WorldHats(PlayState* play)
@@ -1010,10 +1004,7 @@ static void Props_WorldBalloons(PlayState* play, Player* link)
         to.y += 52.f;
         K3_Beam(&from, &to, 0.7f, 0xe8e8e8ff);
         K3_Frame(&f, &to, 0, 0, (s16)(Math_SinS((s16)(gChaosState.ticks * 0x500 + i * 0x4000)) * 0x500), 1.f);
-        K3_Part(K3_CONE, &f, 0.f, 1.f, 0.f, 4.f, 4.f, 4.f, color);
-        K3_Part(K3_BALL, &f, 0.f, 19.f, 0.f, 28.f, 34.f, 28.f, color);
-        K3_Part(K3_CONE, &f, 0.f, 4.f, 0.f, 17.f, -9.f, 17.f, color);
-        K3_Part(K3_BALL, &f, -6.f, 27.f, 9.f, 6.f, 8.f, 5.f, 0xffffffff);
+        K3_Model(K3M_BALLOON, &f, color);
         i++;
     }
 }
@@ -1027,13 +1018,7 @@ static void Props_WorldMustache(PlayState* play)
         return;
     sProps.headSet = 0;
     K3_Begin(play, 0);
-    for (int e = -1; e <= 1; e += 2)
-    {
-        K3_Part(K3_BALL, &sProps.head, 770.f, -58.f, e * 95.f, 150.f, 110.f, 230.f, 0x3a2414ff);
-        K3_Part(K3_BALL, &sProps.head, 730.f, -72.f, e * 220.f, 130.f, 95.f, 170.f, 0x3a2414ff);
-        K3_Part(K3_BALL, &sProps.head, 690.f, -125.f, e * 305.f, 95.f, 110.f, 90.f, 0x3a2414ff);
-        K3_Part(K3_BALL, &sProps.head, 680.f, -190.f, e * 295.f, 65.f, 80.f, 65.f, 0x3a2414ff);
-    }
+    K3_Model(K3M_MUSTACHE, &sProps.head, 0);
 }
 
 void FunProps_DrawWorld(PlayState* play)

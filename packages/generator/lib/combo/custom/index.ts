@@ -1444,6 +1444,8 @@ class CustomAssetsBuilder {
 
     /* Fork: Chaos Mode's little textures (scripts/chaos-art.py), read one at a time by its module (Custom_Chaos/art.c) */
     await this.addFile('CHAOS_ART', 'chaos_art.bin', false, 'custom/chaos-art');
+    /* ...and its models (scripts/chaos-models.py), each read when it is drawn (Custom_Chaos/chaos_3d.inc) */
+    await this.addFile('CHAOS_MODELS', 'chaos_models.bin', false, 'custom/chaos-models');
 
     /* Load custom objects */
     await this.addObjectFile('TRIFORCE', 'triforce.zobj', [0x06000a30]);

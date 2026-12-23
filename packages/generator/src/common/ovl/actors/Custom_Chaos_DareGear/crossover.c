@@ -369,37 +369,17 @@ static void Ship_Update(PlayState* play, Player* link)
     Ship_Hits(play, link);
 }
 
-/* The ship: a red and cream fighter, its nose +z. A cream body with a red
- * nose cone and a gold canopy; red forward-swept wings with cream stripes;
- * twin red tail fins; two engines that glow orange */
+/* The Wasp Skiff, its nose +z, blue fire behind its two engines */
 static void Ship_DrawShip(PlayState* play)
 {
     MtxF f;
-    u32 flame;
+    f32 burn;
 
-    K3_Frame(&f, &sShip.pos, sShip.pitch, sShip.yaw, sShip.roll, 1.f);
-    /* Body */
-    K3_PartR(K3_CYL, &f, 0.f, 0.f, -4.f, 0x4000, 0, 0, 16.f, 44.f, 14.f, 0xf0e6ccff);
-    K3_PartR(K3_CONE, &f, 0.f, 0.f, 26.f, 0x4000, 0, 0, 15.f, 20.f, 13.f, 0xc8281eff);
-    K3_Part(K3_BALL, &f, 0.f, 7.f, 6.f, 9.f, 8.f, 18.f, 0xe0b030ff);
-    K3_Part(K3_CUBE, &f, 0.f, -6.f, -10.f, 12.f, 4.f, 24.f, 0x8c1a14ff);
+    K3_Frame(&f, &sShip.pos, sShip.pitch, sShip.yaw, sShip.roll, 1.15f);
+    K3_Model(K3M_SKIFF, &f, 0);
+    burn = (sShip.spin & 0x2000) ? 1.f : 1.35f;
     for (int side = -1; side <= 1; side += 2)
-    {
-        /* Wings, their tips swept forward */
-        K3_PartR(K3_CUBE, &f, side * 22.f, -2.f, -6.f, 0, (s16)(side * 0x1000), (s16)(side * 0x0300), 34.f, 2.5f, 16.f, 0xc8281eff);
-        K3_PartR(K3_CUBE, &f, side * 22.f, -0.6f, -6.f, 0, (s16)(side * 0x1000), (s16)(side * 0x0300), 34.f, 1.f, 4.f, 0xf0e6ccff);
-        /* Guns at the wing roots */
-        K3_PartR(K3_CYL, &f, side * 12.f, -4.f, 14.f, 0x4000, 0, 0, 2.5f, 14.f, 2.5f, 0x404048ff);
-        /* Tail fins, leaning out */
-        K3_PartR(K3_CUBE, &f, side * 6.f, 8.f, -22.f, 0, 0, (s16)(side * -0x0800), 2.f, 14.f, 12.f, 0xc8281eff);
-        /* Engines */
-        K3_PartR(K3_CYL, &f, side * 7.f, -1.f, -27.f, 0x4000, 0, 0, 8.f, 8.f, 8.f, 0x58585eff);
-    }
-    flame = (sShip.spin & 0x2000) ? 0xffa030ff : 0xffd060ff;
-    K3_Glow(1);
-    for (int side = -1; side <= 1; side += 2)
-        K3_Part(K3_BALL, &f, side * 7.f, -1.f, -32.f, 6.f, 6.f, 6.f, flame);
-    K3_Glow(0);
+        K3_ModelR(K3M_FLAME, &f, side * 28.f, -1.5f, -19.5f, 0, 0, (s16)(gChaosState.ticks * 0x1700), 0.62f, 0.62f, 0.7f * burn, 0x30a0ffff);
 }
 
 static void Ship_DrawWorld(PlayState* play)
@@ -637,13 +617,12 @@ static void Bee_DrawWorld(PlayState* play)
         if (!b->alive)
             continue;
         K3_Frame(&f, &b->pos, 0, b->yaw, 0, 1.f);
-        K3_Part(K3_BALL, &f, 0.f, 0.f, -3.f, 7.f, 7.f, 10.f, 0xf0c020ff);
-        K3_PartR(K3_CYL, &f, 0.f, 0.f, -1.5f, 0x4000, 0, 0, 7.4f, 1.6f, 7.4f, 0x181008ff);
-        K3_PartR(K3_CYL, &f, 0.f, 0.f, -5.f, 0x4000, 0, 0, 6.4f, 1.6f, 6.4f, 0x181008ff);
-        K3_Part(K3_BALL, &f, 0.f, 0.5f, 4.f, 5.f, 5.f, 5.f, 0x281a0cff);
-        K3_PartR(K3_CONE, &f, 0.f, 0.f, -9.f, -0x4000, 0, 0, 2.f, 4.f, 2.f, 0x181008ff);
+        K3_Model(K3M_BEE, &f, 0);
         for (int side = -1; side <= 1; side += 2)
-            K3_PartR(K3_BALL, &f, side * 4.f, 4.f, 0.5f, 0, 0, (s16)(side * (Math_SinS(sBees.flap + i * 0x1800) * 0x1800)), 8.f, 1.f, 4.f, 0xdce8f8ff);
+        {
+            K3_ModelR(K3M_BEE_WING, &f, side * 1.f, 3.6f, 0.8f, 0, 0, (s16)(side * (0x0c00 + Math_SinS(sBees.flap + i * 0x1800) * 0x1c00)),
+                side, 1.f, 1.f, 0);
+        }
     }
 }
 

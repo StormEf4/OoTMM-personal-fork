@@ -156,12 +156,12 @@ static const char* const kMemes[][2] = {
 };
 
 static const char* const kTips[] = {
-    "TIP: Swords are sharp.",
-    "TIP: Falling is fast travel.",
-    "TIP: Bombs explode.",
-    "TIP: Hearts are good.",
-    "TIP: Try not dying.",
-    "TIP: Doors open things.",
+    "Swords are sharp.",
+    "Falling is fast travel.",
+    "Bombs explode.",
+    "Hearts are good.",
+    "Try not dying.",
+    "Doors open things.",
 };
 
 static const u16 kButtonMasks[] = { A_BUTTON, B_BUTTON, U_CBUTTONS, D_CBUTTONS, L_CBUTTONS, R_CBUTTONS };

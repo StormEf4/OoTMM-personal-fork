@@ -837,9 +837,7 @@ static void Foes_DrawRocks(PlayState* play)
             continue;
         spin = (s16)(r->life * 0x1400 + i * 0x2b00);
         K3_Frame(&frame, &r->pos, spin, (s16)(i * 0x3100), (s16)(spin / 2), 1.f);
-        K3_Part(K3_BALL, &frame, 0.f, 0.f, 0.f, 10.f, 8.f, 9.f, 0x7a6a58ff);
-        K3_PartR(K3_CUBE, &frame, 2.5f, 2.f, 1.f, 0x1000, 0x2000, 0, 5.f, 5.f, 6.f, 0x8a7a66ff);
-        K3_PartR(K3_CUBE, &frame, -2.f, -1.5f, -2.f, 0x2400, 0, 0x1200, 4.f, 4.f, 5.f, 0x62564aff);
+        K3_ModelR(K3M_BOULDER, &frame, 0.f, 0.f, 0.f, 0, 0, 0, 0.62f, 0.55f, 0.6f, 0);
     }
 }
 
@@ -1464,7 +1462,6 @@ static void Foes_DrawArmor(PlayState* play)
     f32 w;
     f32 h;
     f32 z;
-    f32 rim;
 
     K3_Begin(play, 0);
     for (Actor* a = Pack_Enemies(play); a; a = a->next)
@@ -1481,20 +1478,7 @@ static void Foes_DrawArmor(PlayState* play)
         if (w < h * 0.6f)
             w = h * 0.6f;
         z = radius * 0.8f + 6.f;
-        rim = 2.f + h * 0.02f;
-        K3_Part(K3_CUBE, &frame, 0.f, 0.f, z, w, h, 3.f, 0xc4ccdcff);
-        K3_PartR(K3_CUBE, &frame, w * 0.66f, 0.f, z - w * 0.13f, 0, 0x1a00, 0, w * 0.42f, h * 0.92f, 3.f, 0xa8b0c4ff);
-        K3_PartR(K3_CUBE, &frame, -w * 0.66f, 0.f, z - w * 0.13f, 0, -0x1a00, 0, w * 0.42f, h * 0.92f, 3.f, 0xa8b0c4ff);
-        for (int k = -1; k <= 1; k += 2)
-        {
-            K3_Part(K3_CUBE, &frame, 0.f, k * h * 0.5f, z + 0.6f, w * 1.04f, rim, 4.5f, 0xe0b040ff);
-            K3_PartR(K3_CUBE, &frame, w * 0.66f, k * h * 0.46f, z - w * 0.13f, 0, 0x1a00, 0, w * 0.44f, rim, 4.5f, 0xc89830ff);
-            K3_PartR(K3_CUBE, &frame, -w * 0.66f, k * h * 0.46f, z - w * 0.13f, 0, -0x1a00, 0, w * 0.44f, rim, 4.5f, 0xc89830ff);
-            K3_Part(K3_BALL, &frame, k * w * 0.4f, h * 0.38f, z + 1.8f, 3.6f, 3.6f, 3.f, 0xf0f4ffff);
-            K3_Part(K3_BALL, &frame, k * w * 0.4f, -h * 0.38f, z + 1.8f, 3.6f, 3.6f, 3.f, 0xf0f4ffff);
-        }
-        K3_Part(K3_BALL, &frame, 0.f, h * 0.04f, z, w * 0.7f, h * 0.5f, 9.f, 0xd4dcecff);
-        K3_Part(K3_STAR, &frame, 0.f, h * 0.04f, z + 5.5f, w * 0.42f, w * 0.42f, 3.f, 0xffd050ff);
+        K3_ModelR(K3M_BULWARK, &frame, 0.f, 0.f, z, 0, 0, 0, w * 0.1f, h * 0.05f, 0.7f + h * 0.008f, 0);
     }
 }
 

@@ -751,28 +751,20 @@ static void Sky_PostDraw(PlayState* play)
 /* The cloud, in the world: puffs of grey, darker below, breathing; its bolt jagged down to him */
 static void Sky_WorldCloud(PlayState* play)
 {
-    static const s8 kPuffs[][4] = {
-        { -26, -2, 0, 30 }, { 25, -3, 2, 28 }, { -12, 5, 8, 36 }, { 12, 6, -6, 38 }, { 0, 12, 0, 34 },
-        { -36, -5, -2, 18 }, { 36, -6, 0, 17 }, { 4, -3, 13, 28 }, { -6, -4, -13, 28 },
-    };
     Player* link;
     Vec3f from;
     Vec3f to;
     Vec3f end;
     MtxF f;
     f32 size;
-    u32 shade;
 
     if (!sSky.cloudSet)
         return;
     K3_Begin(play, 0);
-    K3_Frame(&f, &sSky.cloud, 0, 0, 0, 1.f);
-    for (int i = 0; i < ARRAY_COUNT(kPuffs); ++i)
-    {
-        size = kPuffs[i][3] * (1.f + 0.05f * Math_SinS((s16)(gChaosState.ticks * 0x500 + i * 0x2f00)));
-        shade = (sSky.zapLeft & 1) ? 0xe0e4ffff : (kPuffs[i][1] < 0) ? 0x5c6070ff : 0x9498a8ff;
-        K3_Part(K3_BALL, &f, kPuffs[i][0], kPuffs[i][1], kPuffs[i][2], size, size * 0.8f, size, shade);
-    }
+    /* It churns: slowly turning, breathing; white all through when it strikes */
+    K3_Frame(&f, &sSky.cloud, 0, (s16)(gChaosState.ticks * 0x40), 0, 1.f);
+    size = 0.05f * Math_SinS((s16)(gChaosState.ticks * 0x500));
+    K3_ModelR(K3M_THUNDERCLOUD, &f, 0.f, 0.f, 0.f, 0, 0, 0, 1.f + size, 1.f - size, 1.f + size, (sSky.zapLeft & 1) ? 0xf0f4ffff : 0x9ca0b4ff);
     link = GET_PLAYER(play);
     if (!sSky.zapLeft || !link)
         return;

@@ -4,5 +4,5 @@
  *
  * Notes: docs/custom/chaos-mode.md.
  */
-#include "chaos_local.h"
+#include "chaos_lib.h"
 #include "chaos_3d.inc"

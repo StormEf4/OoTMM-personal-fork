@@ -47,7 +47,7 @@
 #define EXTEND_FRAMES   (30 * FPS)      /* "Extend" */
 
 #define SCREEN_W        320
-#define LIST_X          8               /* Left edge of the list of effects... */
+#define LIST_X          6               /* Left edge of the list of effects... */
 #define LIST_Y          56              /* ...under the hearts and the magic meter, clear of the buttons */
 #define LIST_LINES      7
 #define TEST_HINT_FRAMES    (10 * FPS)  /* "hold L" shown this long in each new place */
@@ -707,6 +707,11 @@ static int Chaos_PackLoad(int effect)
     /* (More than an eighth of a pack is its relocations, gone once it's loaded) */
     reserve = PACK_RESERVE - size / 8;
     sPacks[i].ram = mallocWithReserve(size, reserve);
+    if (!sPacks[i].ram)
+    {
+        K3_ModelsFree(PACK_SAFE_FRAMES);
+        sPacks[i].ram = mallocWithReserve(size, reserve);
+    }
     for (int j = 0; !sPacks[i].ram && j < CHAOS_PACKS; ++j)
     {
         if (sPacks[j].api && sPacks[j].idle >= PACK_SAFE_FRAMES && Chaos_PackUnused(j))
@@ -734,7 +739,7 @@ static int Chaos_PacksLoaded(void)
     return 0;
 }
 
-/* Packs none of whose effects is on go away after a while */
+/* Packs none of whose effects is on go away after a while, and models no longer drawn */
 static void Chaos_PackIdle(void)
 {
     for (int i = 0; i < CHAOS_PACKS; ++i)
@@ -749,6 +754,7 @@ static void Chaos_PackIdle(void)
         if (++sPacks[i].idle >= PACK_IDLE_FRAMES)
             Chaos_PackUnload(i);
     }
+    K3_ModelsFree(PACK_IDLE_FRAMES);
 }
 
 static void Chaos_Refresh(void)
@@ -1002,6 +1008,7 @@ static void Chaos_Pick(PlayState* play, int nested, u16 frames)
 
 static char sNameText[NAME_CACHE][NAME_ENTRY] ALIGNED(8);
 static u16  sNameOf[NAME_CACHE];        /* The effect + 1 (0: none) */
+static u8   sNameGlyph[NAME_CACHE];     /* What kind of effect it is (GLYPH_*): the entry's last byte */
 static u8   sNameNext;
 
 static const char* Chaos_Name(int effect)
@@ -1019,6 +1026,7 @@ static const char* Chaos_Name(int effect)
     text = sNameText[i];
     comboDmaLoadFilePartial(text, CHAOS_NAMES_VROM, effect * NAME_ENTRY, NAME_ENTRY);
     text[CHAOS_NAME_SIZE - 1] = 0;
+    sNameGlyph[i] = (u8)text[NAME_ENTRY - 1] % GLYPH_MAX;
     text[NAME_ENTRY - 1] = 0;
 #if defined(GAME_MM)
     /* The fairy is Tatl here (FAIRY_NAME) */
@@ -1035,6 +1043,28 @@ static const char* Chaos_Name(int effect)
     return text;
 }
 
+/* The kinds' own colors, by glyph */
+static const u32 kGlyphColor[GLYPH_MAX] = {
+    0xb060ffff, 0x58d070ff, 0xff80c0ff, 0x50d0f0ff, 0xff6050ff, 0xff9838ff, 0xffe050ff, 0x70a0ffff,
+    0xf0e8d0ff, 0xb0e040ff, 0x98a8c8ff, 0xffffffff, 0xff5070ff, 0xe06070ff, 0xffc840ff, 0x60ff80ff,
+};
+
+/* An effect's coin: what kind it is, in its color. The name is Chaos_Name's */
+static void Chaos_Coin(Gfx** dl, const char* name, f32 x, f32 y, f32 r, u32 rim)
+{
+    int glyph;
+    u32 color;
+
+    glyph = sNameGlyph[(name - sNameText[0]) / NAME_ENTRY];
+    color = kGlyphColor[glyph];
+    Art_Circle(dl, x + 0.7f, y + 1.f, r + 0.6f, 0x00000070);
+    Art_Circle(dl, x, y, r, Art_Shade(rim, -0.35f));
+    Art_Circle(dl, x, y - 0.4f, r - 0.9f, Art_Shade(rim, 0.35f));
+    Art_Circle(dl, x, y, r - 1.7f, Art_Shade(color, -0.72f));
+    Art_Circle(dl, x, y + r * 0.22f, r * 0.62f, Art_Shade(color, -0.55f));
+    Art_Glyph(dl, glyph, x, y, r * 0.62f, Art_Shade(color, 0.35f));
+}
+
 /*
  * Test Mode ("Chaos Test Mode" next to Chaos Mode in the app): the timer never
  * picks an effect on its own, and holding L opens a list of every effect, to
@@ -1046,8 +1076,14 @@ static const char* Chaos_Name(int effect)
 #define TEST_AGAIN      2               /* ...and between the next ones */
 #define TEST_LINES      7               /* Effects shown, the chosen one in the middle */
 #define TEST_X          16
-#define TEST_Y          44
-#define TEST_LINE       12
+#define TEST_Y          42
+#define TEST_LINE       14
+#define TEST_W          236
+#if defined(GAME_OOT)
+# define TEST_NOTE_Y    222             /* The note: at the bottom, clear of the rupees and the minimap */
+#else
+# define TEST_NOTE_Y    224             /* ...and of the clock */
+#endif
 
 
 static struct
@@ -1198,51 +1234,99 @@ static void Chaos_TestNumber(char* buf, int n)
     *buf = 0;
 }
 
+static f32 Chaos_Hint(Gfx** dl, f32 x, f32 y, const char* hint, u32 rgba);
+
+/* A scroll bar standing at x, its handle `at` (0 to 1) of the way down */
+static void Chaos_Rail(Gfx** dl, f32 x, f32 y0, f32 y1, f32 at, u32 rgba)
+{
+    Art_Panel(dl, x - 1.5f, y0, x + 1.5f, y1, 0x000000b0, 0x18142490, 0);
+    y0 += (y1 - y0 - 16.f) * at;
+    Art_Panel(dl, x - 2.f, y0, x + 2.f, y0 + 16.f, Art_Shade(rgba, 0.4f), Art_Shade(rgba, -0.3f), 0);
+}
+
 /* The list (numbers as on the Chaos page's order, from 1), and the note */
 static void Chaos_TestDraw(Gfx** dlp)
 {
     Gfx* dl;
-    char line[8];
+    char line[16];
     const char* name;
+    const char* note;
     int effect;
-    int y;
+    f32 x;
+    f32 y;
+    f32 slide;
+    f32 w;
     u32 color;
 
     dl = *dlp;
     if (sTest.open)
     {
         Draw_Init2D(&dl);
-        Art_Panel(&dl, TEST_X - 6, TEST_Y - 6, TEST_X + 240, TEST_Y + (TEST_LINES + 2) * TEST_LINE + 6, 0x201838e0, 0x08060ff0, 0x9060ffc0);
-        y = TEST_Y + 1 + (TEST_LINES / 2 + 1) * TEST_LINE;
-        Art_Panel(&dl, TEST_X - 3, y - 1, TEST_X + 237, y + TEST_LINE + 1, 0x9050f0e0, 0x5020a0e0, 0);
-        Art_Text(&dl, TEST_X, TEST_Y - 3, "CHAOS TEST", 0xff80ffff, 15.f, ART_TITLE);
+        Art_Panel(&dl, TEST_X - 6.f, TEST_Y - 6.f, TEST_X + TEST_W + 6.f, TEST_Y + (TEST_LINES + 2) * TEST_LINE + 24.f, 0x2c2048f0, 0x0c0816f8, 0xa070ffff);
+        /* Its title, and how far down the list this is */
+        Art_Glyph(&dl, GLYPH_SWIRL, TEST_X + 10.f, TEST_Y + 6.f, 6.5f, 0xd0a0ffff);
+        Art_Text(&dl, TEST_X + 21.f, TEST_Y - 2.f, "CHAOS TEST", 0xff90ffff, 15.f, ART_TITLE);
+        Chaos_TestNumber(line, sTest.cursor + 1);
+        Art_Text(&dl, TEST_X + TEST_W - 42.f - Art_TextWidth(line, 11.f), TEST_Y + 1.f, line, 0xffff80ff, 11.f, ART_SHADOW);
+        Chaos_TestNumber(line, CHAOS_MAX);
+        Art_Text(&dl, TEST_X + TEST_W - 38.f, TEST_Y + 1.f, "/", 0xa090c0ff, 11.f, ART_SHADOW);
+        Art_Text(&dl, TEST_X + TEST_W - 31.f, TEST_Y + 1.f, line, 0xa090c0ff, 11.f, ART_SHADOW);
+        Art_Gradient(&dl, TEST_X, TEST_Y + 14.f, TEST_X + TEST_W, TEST_Y + 15.f, 0xa070ff90, 0xa070ff90);
+        /* The chosen one's row */
+        y = TEST_Y + 3.f + (TEST_LINES / 2 + 1) * TEST_LINE;
+        Art_Panel(&dl, TEST_X - 1.f, y - 1.f, TEST_X + TEST_W - 8.f, y + TEST_LINE, 0x9458ffe8, 0x4a2098f0, 0xe0c0ffd0);
         for (int i = 0; i < TEST_LINES; ++i)
         {
             effect = (sTest.cursor + i - TEST_LINES / 2 + CHAOS_MAX) % CHAOS_MAX;
             Chaos_TestNumber(line, effect + 1);
             name = Chaos_Name(effect);
             if (effect == sTest.cursor)
-                color = 0xffff70ff;
+                color = 0xffff80ff;
             else if (Chaos_Allowed(effect))
-                color = 0xffffffff;
+                color = 0xf0ecffff;
             else
-                color = 0x909090ff;     /* Switched off on the Chaos page (A still runs it) */
-            y = TEST_Y + 1 + (i + 1) * TEST_LINE;
-            Art_Text(&dl, TEST_X + 24 - Art_TextWidth(line, 11.f), y, line, (color & 0xffffff00) | 0xa0, 11.f, ART_SHADOW);
-            Art_Text(&dl, TEST_X + 30, y, name, color, 11.f, ART_SHADOW);
+                color = 0x908ca0ff;     /* Switched off on the Chaos page (A still runs it) */
+            y = TEST_Y + 3.f + (i + 1) * TEST_LINE;
+            Art_Text(&dl, TEST_X + 22.f - Art_TextWidth(line, 10.f), y + 1.f, line, (color & 0xffffff00) | 0x98, 10.f, ART_SHADOW);
+            Chaos_Coin(&dl, name, TEST_X + 32.f, y + 6.5f, 6.4f, effect == sTest.cursor ? 0xffe080ff : 0x7060a0ff);
+            Art_Text(&dl, TEST_X + 43.f, y + 0.5f, name, color, 11.5f, ART_SHADOW);
         }
-        y = TEST_Y + 1 + (TEST_LINES + 1) * TEST_LINE + 1;
-        Art_Text(&dl, TEST_X, y, "D-pad pick   " ART_A " run   " ART_B " stop all", 0xa0e0ffff, 11.f, ART_SHADOW);
+        /* Where in the list, at its side */
+        y = TEST_Y + 3.f + TEST_LINE;
+        Chaos_Rail(&dl, TEST_X + TEST_W - 4.f, y, y + TEST_LINES * TEST_LINE - 1.f, (f32)sTest.cursor / (CHAOS_MAX - 1), 0xb080ffff);
+        /* What the chosen one asks for */
+        y += TEST_LINES * TEST_LINE + 2.f;
+        name = Chaos_Name(sTest.cursor);
+        x = TEST_X + 4.f;
+        if (!Chaos_Allowed(sTest.cursor))
+            Art_Text(&dl, x, y, "Off on the Chaos page", 0xff9080ff, 11.f, ART_SHADOW);
+        else if (name[CHAOS_NAME_SIZE])
+        {
+            Art_Text(&dl, x, y, "Hint: ", 0xa090c0ff, 11.f, ART_SHADOW);
+            Chaos_Hint(&dl, x + Art_TextWidth("Hint: ", 11.f), y + 5.5f, name + CHAOS_NAME_SIZE, 0xe8e0ffff);
+        }
+        y += TEST_LINE;
+        Art_Gradient(&dl, TEST_X, y - 1.f, TEST_X + TEST_W, y, 0xa070ff60, 0xa070ff60);
+        Art_Text(&dl, x, y + 1.f, "D-pad: choose    " ART_A " run    " ART_B " stop all", 0xb0e4ffff, 11.f, ART_SHADOW);
     }
     if (sTest.noteLeft)
     {
-        /* What A did: started, or not here and now (see its rule on the Chaos page) */
-        y = TEST_Y + (TEST_LINES + 2) * TEST_LINE + 12;
+        /* What A did: started, or not here and now (see its rule on the Chaos
+         * page). A small one that slides up from the bottom and back */
         name = Chaos_Name(sTest.noteEffect);
+        note = sTest.noteBad ? "Can't run here now: " : "Started: ";
+        slide = (sTest.noteLeft > TEST_NOTE - 5) ? sTest.noteLeft - (TEST_NOTE - 5) : (sTest.noteLeft < 5) ? 5 - sTest.noteLeft : 0;
+        y = TEST_NOTE_Y + slide * slide * 0.8f;
+        w = Art_TextWidth(note, 11.f);
+        color = sTest.noteBad ? 0xff6060ff : 0x60f080ff;
+        x = 14.f;
         Draw_Init2D(&dl);
-        Art_Panel(&dl, TEST_X - 6, y - 4, TEST_X + 240, y + 2 * TEST_LINE + 3, 0x201838e0, 0x08060ff0, sTest.noteBad ? 0xff5050c0 : 0x60ff60c0);
-        Art_Text(&dl, TEST_X, y, sTest.noteBad ? "Can't run here now:" : "Started:", sTest.noteBad ? 0xff6060ff : 0x70ff70ff, TEXT_SIZE, ART_SHADOW);
-        Art_Text(&dl, TEST_X, y + TEST_LINE, name, 0xffffffff, TEXT_SIZE, ART_SHADOW);
+        Art_Panel(&dl, x, y, x + 20.f + w + Art_TextWidth(name, 11.f), y + 14.f, 0x201c30e8, 0x08060ff0, (color & 0xffffff00) | 0xa0);
+        Art_Circle(&dl, x, y + 7.f, 8.f, Art_Shade(color, -0.6f));
+        Art_Ring(&dl, x, y + 7.f, 8.f, 1.3f, color);
+        Art_Glyph(&dl, sTest.noteBad ? GLYPH_SKULL : GLYPH_CHECK, x, y + 7.f, 5.f, Art_Shade(color, 0.3f));
+        Art_Text(&dl, x + 12.f, y + 1.f, note, Art_Shade(color, 0.15f), 11.f, ART_SHADOW);
+        Art_Text(&dl, x + 12.f + w, y + 1.f, name, 0xffffffff, 11.f, ART_SHADOW);
     }
     *dlp = dl;
 }
@@ -1560,30 +1644,27 @@ static f32 Chaos_Hint(Gfx** dl, f32 x, f32 y, const char* hint, u32 rgba)
     return x - x0;
 }
 
-static void Chaos_DrawList(PlayState* play, Gfx** dlp)
+/*
+ * Time to the next effect: a bar across the top between a medal with the
+ * sign of chaos and a stud, something bright running in it. It throbs when
+ * the next one is about to come.
+ */
+#define BAR_X0          19.f            /* What fills */
+#define BAR_X1          309.f
+#define BAR_Y0          3.5f
+#define BAR_Y1          8.5f
+
+static void Chaos_DrawTimer(Gfx** dl)
 {
-    Gfx* dl;
-    ChaosSlot* slot;
-    const char* name;
     u32 interval;
-    u32 color;
     u32 accent;
     f32 fill;
-    f32 width;
     f32 x;
-    f32 slide;
-    f32 hint;
-    int lines;
-    int listX;
-    int y;
+    f32 beat;
 
-    dl = *dlp;
-    Draw_Init2D(&dl);
-
-    /* Time to the next effect: a bar across the top, glowing where it fills */
     interval = (u32)gChaosState.config.interval * FPS * 2;
     fill = interval ? (f32)(gChaosState.timer > interval ? interval : gChaosState.timer) / interval : 0.f;
-    x = 5.f + (SCREEN_W - 10.f) * fill;
+    x = BAR_X0 + (BAR_X1 - BAR_X0) * fill;
     if (Pack_Running(CHAOS_SUDDEN_DEATH))
         accent = (gChaosState.ticks & 8) ? 0xff2828ff : 0xc01010ff;
     else if (Pack_Running(CHAOS_OVERDRIVE))
@@ -1594,26 +1675,148 @@ static void Chaos_DrawList(PlayState* play, Gfx** dlp)
         accent = 0x70747cff;
     else
         accent = 0xa850ffff;
-    Art_Bar(&dl, 4.f, 2.f, SCREEN_W - 4.f, 9.f, fill, accent);
+    beat = 0.f;
+    if (interval && !Pack_Running(CHAOS_NO_CHAOS) && gChaosState.timer + 3 * FPS * 2 > interval)
+    {
+        beat = 0.5f + 0.5f * Math_SinS((s16)(gChaosState.ticks * 0x1800));
+        Art_Glow(dl, 10.f, 7.f, 17.f + 5.f * beat, (accent & 0xffffff00) | 0xa0);
+        accent = Art_Shade(accent, 0.45f * beat);
+    }
+    Art_Panel(dl, 8.f, BAR_Y0 - 1.5f, 313.f, BAR_Y1 + 1.5f, 0x08060ef0, 0x1c1630f0, 0x9890b0e0);
+    if (x > BAR_X0 + 0.5f)
+    {
+        Art_Gradient(dl, BAR_X0, BAR_Y0, x, BAR_Y1, Art_Shade(accent, 0.2f), Art_Shade(accent, -0.5f));
+        Art_Flow(dl, ART_LIQUID, BAR_X0, BAR_Y0, x, BAR_Y1, (f32)((-(int)gChaosState.ticks) & 31), 4.f, 1.f, (Art_Shade(accent, 0.6f) & 0xffffff00) | 0x70);
+        Art_Fill(dl, BAR_X0, BAR_Y0, x, BAR_Y0 + 1.f, 0xffffff48);
+    }
+    /* Its quarters */
+    for (int i = 1; i < 4; ++i)
+        Art_Fill(dl, BAR_X0 + (BAR_X1 - BAR_X0) * i * 0.25f, BAR_Y0, BAR_X0 + (BAR_X1 - BAR_X0) * i * 0.25f + 1.f, BAR_Y1, 0x00000090);
+    /* The stud at its end, the medal at its start */
+    Art_Circle(dl, 312.f, 6.f, 4.6f, 0x9890b0ff);
+    Art_Circle(dl, 312.f, 6.f, 3.5f, 0x181228ff);
+    Art_Circle(dl, 312.f, 5.6f, 2.2f, fill >= 0.99f ? 0xffffffff : Art_Shade(accent, -0.2f));
+    Art_Circle(dl, 11.f, 8.5f, 9.6f, 0x00000080);
+    Art_Circle(dl, 10.f, 7.5f, 9.2f, 0x6c6488ff);
+    Art_Circle(dl, 10.f, 7.1f, 8.4f, 0xd0c8e8ff);
+    Art_Circle(dl, 10.f, 7.5f, 7.4f, 0x140e22ff);
+    Art_Circle(dl, 10.f, 9.5f, 4.8f, Art_Shade(accent, -0.65f));
+    Art_Glyph(dl, GLYPH_SWIRL, 10.f, 7.5f, 5.8f + beat * 0.8f, Art_Shade(accent, 0.4f));
+
     if (Pack_Running(CHAOS_NO_CHAOS))
     {
         /* Stopped: a pause sign where it stands */
-        x = (x < 16.f) ? 16.f : (x > SCREEN_W - 16.f) ? SCREEN_W - 16.f : x;
-        Art_Circle(&dl, x, 6.f, 7.f, 0x181c28ff);
-        Art_Ring(&dl, x, 6.f, 7.f, 1.4f, 0xb0f0c0ff);
-        Art_Fill(&dl, x - 3.f, 2.5f, x - 1.f, 9.5f, 0xb0f0c0ff);
-        Art_Fill(&dl, x + 1.f, 2.5f, x + 3.f, 9.5f, 0xb0f0c0ff);
+        x = (x < 28.f) ? 28.f : (x > SCREEN_W - 22.f) ? SCREEN_W - 22.f : x;
+        Art_Circle(dl, x, 6.f, 7.f, 0x181c28ff);
+        Art_Ring(dl, x, 6.f, 7.f, 1.4f, 0xb0f0c0ff);
+        Art_Fill(dl, x - 3.f, 2.5f, x - 1.f, 9.5f, 0xb0f0c0ff);
+        Art_Fill(dl, x + 1.f, 2.5f, x + 3.f, 9.5f, 0xb0f0c0ff);
     }
     else if (Pack_Running(CHAOS_OVERDRIVE))
     {
         /* Racing: it burns at the front */
-        Art_Glow(&dl, x, 5.5f, 13.f, 0xff8030b0);
+        Art_Glow(dl, x, 6.f, 13.f, 0xff8030b0);
         for (int i = 0; i < 4; ++i)
-            Art_Icon(&dl, ART_FLAME, x - i * 6.f, 4.f + ((gChaosState.ticks + i) & 1), 7.f - i, (i & 1) ? 0xffc040ff : 0xff7020ff);
+            Art_Icon(dl, ART_FLAME, x - i * 6.f, 4.f + ((gChaosState.ticks + i) & 1), 7.f - i, (i & 1) ? 0xffc040ff : 0xff7020ff);
     }
     else if (fill > 0.02f)
-        Art_Glow(&dl, x, 5.5f, 9.f, (Art_Shade(accent, 0.5f) & 0xffffff00) | 0x90);
-    if (Chaos_TestMode() && !sTest.open && play->gameplayFrames < TEST_HINT_FRAMES)
+    {
+        /* A spark where it is */
+        Art_Glow(dl, x, 6.f, 9.f, (Art_Shade(accent, 0.5f) & 0xffffff00) | 0x90);
+        Art_Icon(dl, ART_SPARK, x, 6.f, (gChaosState.ticks & 2) ? 7.f : 5.5f, 0xffffffd0);
+    }
+}
+
+/* An effect in the list: its coin, its name on a plate, how long it lasts
+ * along the plate's foot, and what to do on a tab beside it */
+static void Chaos_DrawEntry(Gfx** dl, const ChaosSlot* slot, f32 x, f32 y)
+{
+    const char* name;
+    u32 color;
+    u32 accent;
+    f32 end;
+    f32 text;
+    f32 hint;
+    f32 slide;
+    int fold;
+
+    name = Chaos_Name(slot->effect);
+    /* A new one slides in from the left */
+    x += slot->age < 8 ? (8 - slot->age) * (8 - slot->age) * -2.6f : 0.f;
+    text = x + 20.f;
+    end = text + Art_TextWidth(name, TEXT_SIZE) + 6.f;
+    /* Yellow when new, white while it lasts, blue once it happened */
+    if (slot->age < NEW_FRAMES)
+    {
+        color = 0xffff70ff;
+        accent = 0xffd040ff;
+    }
+    else if (slot->state == SLOT_TIMED)
+    {
+        /* Half Duration's and Double Duration's own colors on the time of the others */
+        color = 0xffffffff;
+        accent = Pack_Running(CHAOS_HALF_DURATION) ? 0x40e080ff : Pack_Running(CHAOS_DOUBLE_DURATION) ? 0xff7040ff : 0xa860ffff;
+    }
+    else
+    {
+        color = 0xa0e4ffff;
+        accent = 0x50b0ffff;
+    }
+    /* Over a mini-game or another big box: the coin alone, its time under it */
+    fold = x < 24.f && Art_UnderBox(end, y, y + 19.f);
+    if (fold)
+        end = x + 19.f;
+    else if (slot->age < NEW_FRAMES)
+        Art_Glow(dl, (x + end) * 0.5f, y + 9.f, (end - x) * 0.5f + 14.f, (accent & 0xffffff00) | (0x70 * (NEW_FRAMES - slot->age) / NEW_FRAMES));
+    if (!fold)
+    {
+        Art_Panel(dl, x + 8.f, y + 1.f, end, y + 18.f, 0x2c2446d0, 0x0a0714e0, (accent & 0xffffff00) | 0x98);
+        Art_Text(dl, text, y + (slot->state == SLOT_TIMED ? 1.5f : 3.f), name, color, TEXT_SIZE, ART_SHADOW);
+    }
+    if (slot->state == SLOT_TIMED)
+    {
+        if (fold)
+        {
+            text = x + 1.f;
+            end = x + 21.f;
+            y += 4.f;
+        }
+        slide = (f32)slot->left / (slot->total ? slot->total : 1);
+        hint = text + (end - 5.f - text) * slide;
+        /* Its last seconds blink */
+        if (slot->left < 5 * FPS && (slot->left & 8))
+            accent = 0xff6060ff;
+        Art_Fill(dl, text - 1.f, y + 14.f, end - 4.f, y + 16.5f, 0x000000b0);
+        Art_Gradient(dl, text - 1.f, y + 14.f, hint, y + 16.5f, Art_Shade(accent, 0.5f), Art_Shade(accent, -0.2f));
+        Art_Glow(dl, hint, y + 15.f, 3.5f, (Art_Shade(accent, 0.7f) & 0xffffff00) | 0xc0);
+        if (fold)
+            y -= 4.f;
+    }
+    Chaos_Coin(dl, name, x + 9.f, y + 9.5f, 9.f, accent);
+    /* Its hint, on a tab of its own that comes out from behind the name */
+    if (name[CHAOS_NAME_SIZE] && slot->age > 4 && !fold)
+    {
+        hint = Chaos_Hint(NULL, 0.f, 0.f, name + CHAOS_NAME_SIZE, 0);
+        slide = slot->age < 12 ? (12 - slot->age) * (12 - slot->age) * -0.6f : 0.f;
+        Art_Panel(dl, end + 1.f, y + 3.f, end + 9.f + hint + slide, y + 16.f, 0x453868c0, 0x181034d0, (accent & 0xffffff00) | 0x58);
+        if (slide > -4.f)
+            Chaos_Hint(dl, end + 5.f, y + 9.5f, name + CHAOS_NAME_SIZE, 0xece4ffff);
+    }
+}
+
+static void Chaos_DrawList(PlayState* play, Gfx** dlp)
+{
+    Gfx* dl;
+    ChaosSlot* slot;
+    int lines;
+    int listX;
+    int y;
+
+    dl = *dlp;
+    Draw_Init2D(&dl);
+
+    Chaos_DrawTimer(&dl);
+    if (Chaos_TestMode() && !sTest.open && !sTest.noteLeft && play->gameplayFrames < TEST_HINT_FRAMES)
     {
         /* For a while in each new place, at the bottom (above MM's clock),
          * then it fades away */
@@ -1641,44 +1844,7 @@ static void Chaos_DrawList(PlayState* play, Gfx** dlp)
         if (slot->state == SLOT_FREE)
             continue;
         lines++;
-
-        name = Chaos_Name(slot->effect);
-        width = Art_TextWidth(name, TEXT_SIZE);
-        /* A new one slides in from the left */
-        slide = slot->age < 8 ? (8 - slot->age) * (8 - slot->age) * -2.4f : 0.f;
-        x = listX + 5.f + slide;
-        /* Yellow when new, white while it lasts, blue once it happened */
-        if (slot->age < NEW_FRAMES)
-        {
-            color = 0xffff60ff;
-            accent = 0xffd040ff;
-        }
-        else if (slot->state == SLOT_TIMED)
-        {
-            /* Half Duration's and Double Duration's own colors on the time of the others */
-            color = 0xffffffff;
-            accent = Pack_Running(CHAOS_HALF_DURATION) ? 0x40e080ff : Pack_Running(CHAOS_DOUBLE_DURATION) ? 0xff7040ff : 0xa850ffff;
-        }
-        else
-        {
-            color = 0x90e0ffff;
-            accent = 0x50b0ffff;
-        }
-        Art_Panel(&dl, x - 5.f, y, x + width + 6.f, y + (slot->state == SLOT_TIMED ? 20 : 16), 0x181430b8, 0x020208d0, (accent & 0xffffff00) | 0x70);
-        if (slot->age < NEW_FRAMES)
-            Art_Glow(&dl, x + width * 0.5f, y + 8.f, width * 0.5f + 14.f, (accent & 0xffffff00) | (0x60 * (NEW_FRAMES - slot->age) / NEW_FRAMES));
-        Art_Text(&dl, x, y + 1.f, name, color, TEXT_SIZE, ART_SHADOW);
-        /* Its hint, on a tab of its own that comes out from behind the name */
-        if (name[CHAOS_NAME_SIZE] && slot->age > 4)
-        {
-            hint = Chaos_Hint(NULL, 0.f, 0.f, name + CHAOS_NAME_SIZE, 0);
-            slide = slot->age < 12 ? (12 - slot->age) * (12 - slot->age) * -0.6f : 0.f;
-            Art_Panel(&dl, x + width + 7.f, y + 1.f, x + width + 15.f + hint + slide, y + 16.f, 0x382c58b0, 0x14102cc8, (accent & 0xffffff00) | 0x50);
-            if (slide > -4.f)
-                Chaos_Hint(&dl, x + width + 11.f, y + 8.5f, name + CHAOS_NAME_SIZE, 0xe8e0ffff);
-        }
-        if (slot->state == SLOT_TIMED)
-            Art_Bar(&dl, x - 2.f, y + 14.f, x + width + 3.f, y + 18.f, (f32)slot->left / (slot->total ? slot->total : 1), accent);
+        Chaos_DrawEntry(&dl, slot, listX, y);
         y += 22;
     }
     *dlp = dl;

@@ -95,6 +95,25 @@ export function chaosConfig(settings: Settings): Uint8Array {
   return config;
 }
 
+/* What kind of effect it is, shown as a small icon before its name: the GLYPH_* of
+ * Custom_Chaos/chaos_lib.h for each group of the Chaos page */
+const CHAOS_GLYPHS: Record<string, number> = {
+  meta: 0,
+  link: 1, movement: 1, antics: 1,
+  look: 2, dressup: 2, people: 2,
+  screen: 3, camera: 3, cutscenes: 3,
+  combat: 4, gear: 4,
+  traps: 5, spawns: 5, world: 5, props: 5, objects: 5,
+  weather: 6,
+  time: 7,
+  fakes: 8, gags: 8, text: 8, memes: 8,
+  games: 9,
+  controls: 10,
+  health: 12,
+  enemies: 13, dares: 13, challenges: 13,
+  borrowed: 14, lucky: 14,
+};
+
 /* An effect's hint, as the game reads it */
 export function chaosHint(hint: string): number[] {
   if (!/^(\{\w+\}|[ -z])*$/.test(hint))
@@ -106,7 +125,7 @@ export function chaosHint(hint: string): number[] {
 }
 
 /* The effects' names, CHAOS_NAME_SIZE bytes each in CHAOS_EFFECTS' order, each with its hint after
- * it (CHAOS_HINT_SIZE): the module reads one only when it shows it (its list, Chaos Test Mode) */
+ * it (CHAOS_HINT_SIZE), whose last byte is its icon: the module reads one only when it shows it (its list, Chaos Test Mode) */
 export function chaosNames(settings: Settings): Uint8Array {
   const size = CHAOS_NAME_SIZE + CHAOS_HINT_SIZE;
   const names = new Uint8Array(size * CHAOS_EFFECTS.length);
@@ -117,6 +136,11 @@ export function chaosNames(settings: Settings): Uint8Array {
       names[i * size + k] = e.name.charCodeAt(k);
     if (settings.chaosHints && 'hint' in e)
       names.set(chaosHint(e.hint), i * size + CHAOS_NAME_SIZE);
+    /* The last byte, past any hint */
+    const glyph = CHAOS_GLYPHS[e.section.split('.')[2]];
+    if (glyph === undefined)
+      throw new Error(`Chaos effect group "${e.section}": no icon for it`);
+    names[(i + 1) * size - 1] = glyph;
   });
   return names;
 }

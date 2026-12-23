@@ -226,6 +226,7 @@ static void Dares_Laser(PlayState* play, Player* link)
  * emitter box at each end */
 static void Dares_DrawLaser(PlayState* play)
 {
+    MtxF f;
     Vec3f a;
     Vec3f b;
     u32 glow;
@@ -235,8 +236,10 @@ static void Dares_DrawLaser(PlayState* play)
     for (int beam = 0; beam < 2; ++beam)
     {
         Dares_LaserEnds(play, beam, &a, &b);
-        K3_At(K3_CUBE, &a, 9.f, 0x303438ff);
-        K3_At(K3_CUBE, &b, 9.f, 0x303438ff);
+        K3_Frame(&f, &a, 0, Math_Vec3f_Yaw(&a, &b), 0, 1.f);
+        K3_Model(K3M_EMITTER, &f, 0);
+        K3_Frame(&f, &b, 0, Math_Vec3f_Yaw(&b, &a), 0, 1.f);
+        K3_Model(K3M_EMITTER, &f, 0);
     }
     K3_Glow(1);
     for (int beam = 0; beam < 2; ++beam)
@@ -638,9 +641,9 @@ static void Dares_Chains(PlayState* play)
             floor = foot.y - CHAIN;
         ball->y += (floor - ball->y) * 0.6f;
         yaw = Math_Vec3f_Yaw(&foot, ball);
-        K3_Frame(&f, ball, -sDares.ballRoll, yaw, 0, 1.f);
-        K3_Part(K3_BALL, &f, 0.f, 0.f, 0.f, 15.f, 15.f, 15.f, 0x3c4048ff);
-        K3_Part(K3_BALL, &f, 0.f, 4.f, 4.f, 7.f, 7.f, 7.f, 0x686e7cff);
+        /* Its ring toward his foot; it rocks as it is dragged */
+        K3_Frame(&f, ball, 0, yaw, 0, 1.f);
+        K3_ModelR(K3M_IRON_BALL, &f, 0.f, 0.f, 0.f, -0x4000, 0, (s16)(Math_SinS(sDares.ballRoll) * 0x700), 1.f, 1.f, 1.f, 0);
         for (int k = 1; k <= 5; ++k)
         {
             /* Links, turned one way then the other */
@@ -648,10 +651,10 @@ static void Dares_Chains(PlayState* play)
             pos.y = foot.y + (ball->y - foot.y) * k / 6.5f - 2.f + ((k - 3) * (k - 3)) * 0.4f;
             pos.z = foot.z + (ball->z - foot.z) * k / 6.5f;
             K3_Frame(&f, &pos, 0, yaw, (s16)((k & 1) ? 0x4000 : 0), 1.f);
-            K3_Part(K3_BALL, &f, 0.f, 0.f, 0.f, 2.8f, 1.2f, 5.f, 0xa0a8b8ff);
+            K3_Model(K3M_CHAIN_LINK, &f, 0);
         }
         K3_Frame(&f, &foot, 0, link->actor.shape.rot.y, 0, 1.f);
-        K3_Part(K3_CYL, &f, 0.f, 3.f, 0.f, 8.f, 3.f, 8.f, 0x585e6cff);
+        K3_ModelR(K3M_SHACKLE, &f, 0.f, 3.f, 0.f, 0, 0, 0, 0.9f, 0.9f, 0.9f, 0);
     }
     sDares.ballsSet = 1;
 }

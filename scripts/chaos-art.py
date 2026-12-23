@@ -5,7 +5,8 @@ in the ROM at CUSTOM_CHAOS_ART_ADDR): the soft shapes, the badges and the discs 
 Custom_Chaos/art.c draws with, each loaded from the ROM only when it is drawn.
 
 First ART_FILES pictures of 32x32 texels, 512 bytes each: the soft shapes in
-the order of chaos_lib.h's ART_GLOW... (I4: how much of the color), the badges
+the order of chaos_lib.h's ART_GLOW... (I4: how much of the color), the glyphs,
+four to a picture (GLYPH_SWIRL...), the badges
 in the order of ART_HEART... (IA4: 3 bits of light, 1 of cover), then the top
 left quarter of a disc 64 texels wide (I4). Then the quarter of one 128 wide,
 64x64 texels, 2048 bytes.
@@ -176,6 +177,153 @@ def liquid(u, v, x, y):
     return clamp(0.34 + 0.2 * math.sin(p + 0.9 * math.sin(q)) + 0.12 * math.sin(2 * q) + 0.75 * line ** 7 * glint)
 
 
+# The glyphs: what kind of effect it is, at a glance (Art_Glyph). One color,
+# 16x16 each, four to a picture; (u, v) from -1 to 1 in its own quarter
+
+def seg(u, v, ax, ay, bx, by):
+    """How far from a line"""
+    dx, dy = bx - ax, by - ay
+    t = clamp(((u - ax) * dx + (v - ay) * dy) / (dx * dx + dy * dy))
+    return math.hypot(u - ax - dx * t, v - ay - dy * t)
+
+
+def oval(u, v, x, y, rx, ry):
+    return math.hypot((u - x) / rx, (v - y) / ry) < 1
+
+
+def g_swirl(u, v):
+    """Chaos itself: three arms turning"""
+    r, a = math.hypot(u, v), math.atan2(v, u)
+    if r < 0.2:
+        return 1
+    return 1 if r < 0.95 and (a * 3 / math.tau + r * 1.15) % 1 < 0.52 - 0.18 * r else 0
+
+
+def g_boot(u, v):
+    if -0.45 < u < 0.15 and -0.85 < v < 0.35:
+        return 0 if -0.62 < v < -0.48 else 1
+    if -0.45 < u < 0.85 and 0.1 + max(0, u - 0.15) * 0.45 < v < 0.55:
+        return 1
+    return 1 if -0.5 < u < 0.9 and 0.66 < v < 0.86 else 0
+
+
+def g_mask(u, v):
+    if oval(u, v, -0.34, -0.12, 0.22, 0.2) or oval(u, v, 0.34, -0.12, 0.22, 0.2):
+        return 0
+    if abs(math.hypot(u, v - 0.12) - 0.42) < 0.07 and v > 0.3:
+        return 0
+    return 1 if (v < 0 and abs(u) < 0.82 and v > -0.72 - 0.12 * math.cos(u * 4)) or (v >= 0 and math.hypot(u / 0.82, v / 0.92) < 1) else 0
+
+
+def g_eye(u, v):
+    if abs(v) > 0.62 * math.cos(clamp(abs(u) / 0.96) * math.pi / 2) or abs(u) > 0.96:
+        return 0
+    r = math.hypot(u, v)
+    return 0 if 0.2 < r < 0.36 else 1
+
+
+def g_sword(u, v):
+    a, b = (u + v) * 0.7071, (u - v) * 0.7071       # Along it (to the top right: b), across
+    if -0.3 < b < 1.12 and abs(a) < 0.15 * min(1, (1.12 - b) * 3.2):
+        return 1
+    if -0.52 < b < -0.34 and abs(a) < 0.46:
+        return 1
+    return 1 if -1.05 < b < -0.52 and abs(a) < 0.1 or math.hypot(a, b + 1.02) < 0.17 else 0
+
+
+def g_bomb(u, v):
+    if oval(u, v, -0.36, 0.02, 0.13, 0.2):
+        return 0
+    if math.hypot(u + 0.1, v - 0.26) < 0.62:
+        return 1
+    if abs(u - 0.26) + abs(v + 0.36) < 0.3:
+        return 1
+    if seg(u, v, 0.3, -0.42, 0.5, -0.7) < 0.08:
+        return 1
+    return 1 if abs(u - 0.66) * 1.2 + abs(v + 0.76) * 1.2 < 0.26 else 0
+
+
+def g_sun(u, v):
+    r, a = math.hypot(u, v), math.atan2(v, u)
+    if r < 0.42:
+        return 1
+    return 1 if 0.54 < r < 0.96 and abs((a * 8 / math.tau + 0.5) % 1 - 0.5) < 0.24 - 0.12 * (r - 0.54) / 0.42 else 0
+
+
+def g_glass(u, v):
+    if 0.76 < abs(v) < 0.95:
+        return 1 if abs(u) < 0.66 else 0
+    if abs(v) > 0.72:
+        return 0
+    w = 0.09 + 0.44 * (abs(v) / 0.72) ** 0.8
+    if abs(u) > w:
+        return 0
+    return 0 if abs(u) < w - 0.12 and -0.7 < v < -0.3 else 1
+
+
+def g_talk(u, v):
+    if oval(u, v, 0, -0.14, 0.92, 0.66):
+        return 0 if any(math.hypot(u - x, v + 0.14) < 0.13 for x in (-0.44, 0, 0.44)) else 1
+    return 1 if v > 0.3 and u > -0.62 and v < 0.92 and u < -0.62 + (0.92 - v) * 1.0 else 0
+
+
+def g_die(u, v):
+    if max(abs(u), abs(v)) > 0.8 or math.hypot(max(0, abs(u) - 0.6), max(0, abs(v) - 0.6)) > 0.2:
+        return 0
+    return 0 if min(math.hypot(u - x, v - y) for x, y in ((0, 0), (0.43, 0.43), (-0.43, 0.43), (0.43, -0.43), (-0.43, -0.43))) < 0.155 else 1
+
+
+def g_pad(u, v):
+    if min(abs(u), abs(v)) < 0.29 and max(abs(u), abs(v)) < 0.9:
+        return 0 if math.hypot(u, v) < 0.15 else 1
+    return 0
+
+
+def g_corner(u, v):
+    """A box's top left corner: two lines that meet in a curl"""
+    a, b = u + 1, v + 1
+    if a > 0.18 and b > 0.18 and ((b < 0.42 and a < 1.9 - b) or (a < 0.42 and b < 1.9 - a)):
+        return 1
+    return 1 if 0.12 < math.hypot(a - 0.86, b - 0.86) < 0.34 else 0
+
+
+def g_heart(u, v):
+    x, y = u * 1.22, -v * 1.22 + 0.2
+    return 0 if (x * x + y * y - 1) ** 3 - x * x * y ** 3 > 0 else 1
+
+
+def g_skull(u, v):
+    if math.hypot(abs(u) - 0.33, v - 0.02) < 0.21 or (0.2 < v < 0.44 and abs(u) < (v - 0.2) * 0.45):
+        return 0
+    if v > 0.6 and min(abs(u), abs(abs(u) - 0.24)) < 0.05:
+        return 0
+    return 1 if math.hypot(u, v + 0.14) < 0.8 or (abs(u) < 0.46 and 0.2 < v < 0.92) else 0
+
+
+def g_star(u, v):
+    b = max(u * x + v * y for x, y in ARMS)
+    x, y = max(ARMS, key=lambda p: u * p[0] + v * p[1])
+    return 1 if 0.2645 * (1 - b) - 0.636 * abs(x * v - y * u) > 0 else 0
+
+
+def g_check(u, v):
+    return 1 if min(seg(u, v, -0.72, 0.05, -0.22, 0.58), seg(u, v, -0.22, 0.58, 0.74, -0.56)) < 0.17 else 0
+
+
+GLYPHS = [g_swirl, g_boot, g_mask, g_eye, g_sword, g_bomb, g_sun, g_glass, g_talk, g_die, g_pad, g_corner, g_heart, g_skull, g_star, g_check]
+
+
+def glyph_tex(four):
+    """Four in a square, sixteen samples in each texel: at their size every one counts"""
+    out = []
+    for y in range(SIZE):
+        for x in range(SIZE):
+            f = four[(y >> 4) * 2 + (x >> 4)]
+            s = sum(f(((x & 15) + (i + 0.5) / 4) / 8 - 1, ((y & 15) + (j + 0.5) / 4) / 8 - 1) for i in range(4) for j in range(4)) / 16
+            out.append(min(15, int(s * 15 + 0.5)))
+    return out
+
+
 def samples(x, y):
     """Four in each texel: smooth edges"""
     for s in range(4):
@@ -207,7 +355,7 @@ def pack(nibbles):
 SOFT = [glow, spark, smoke, note, bubble, flame, lens, cells, stream, liquid, leaf]
 BADGES = [heart, rupee, star, skull]
 
-pictures = [soft_tex(f) for f in SOFT] + [badge_tex(f) for f in BADGES] + [disc_tex(32), disc_tex(64)]
+pictures = [soft_tex(f) for f in SOFT] + [glyph_tex(GLYPHS[i:i + 4]) for i in range(0, 16, 4)] + [badge_tex(f) for f in BADGES] + [disc_tex(32), disc_tex(64)]
 with open(OUT, 'wb') as out:
     for p in pictures:
         out.write(pack(p))
