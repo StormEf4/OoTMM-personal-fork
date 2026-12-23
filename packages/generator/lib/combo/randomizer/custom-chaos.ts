@@ -28,9 +28,17 @@ const CHAOS_PACKS = 27;
 /* CHAOS_CONFIG_VROM in include/combo/chaos.h */
 const CHAOS_CONFIG_VROM = 0xf1600000;
 
-/* CHAOS_NAMES_VROM and CHAOS_NAME_SIZE in include/combo/chaos.h */
+/* CHAOS_NAMES_VROM, CHAOS_NAME_SIZE and CHAOS_HINT_SIZE in include/combo/chaos.h */
 const CHAOS_NAMES_VROM = 0xf1700000;
 const CHAOS_NAME_SIZE = 24;
+const CHAOS_HINT_SIZE = 16;
+
+/* What each {name} in an effect's hint is in the game: a button icon of its font
+ * (ART_A... in Custom_Chaos/chaos_lib.h), a badge (CHAOS_HINT_BADGE) or the stick */
+const CHAOS_HINT_ICONS: Record<string, number> = {
+  A: 0x01, B: 0x02, C: 0x03, L: 0x04, R: 0x05, Z: 0x06, CU: 0x07, CD: 0x08, CL: 0x09, CR: 0x0e,
+  heart: 0x10, rupee: 0x11, star: 0x12, skull: 0x13, pad: 0x14,
+};
 
 /* CHAOS_WORDS in include/combo/chaos.h: one bit per effect */
 const CHAOS_WORDS = Math.ceil(CHAOS_EFFECTS.length / 32);
@@ -87,15 +95,28 @@ export function chaosConfig(settings: Settings): Uint8Array {
   return config;
 }
 
-/* The effects' names, CHAOS_NAME_SIZE bytes each in CHAOS_EFFECTS' order: the
- * module reads one only when it shows it (its list, Chaos Test Mode) */
-export function chaosNames(): Uint8Array {
-  const names = new Uint8Array(CHAOS_NAME_SIZE * CHAOS_EFFECTS.length);
+/* An effect's hint, as the game reads it */
+export function chaosHint(hint: string): number[] {
+  if (!/^(\{\w+\}|[ -z])*$/.test(hint))
+    throw new Error(`Chaos hint "${hint}": plain characters and {icons} only`);
+  const bytes = (hint.match(/\{\w+\}|./g) ?? []).map(c => c.length > 1 ? CHAOS_HINT_ICONS[c.slice(1, -1)] : c.charCodeAt(0));
+  if (bytes.some(b => b === undefined) || bytes.length >= CHAOS_HINT_SIZE)
+    throw new Error(`Chaos hint "${hint}": an icon the game doesn't have, or over ${CHAOS_HINT_SIZE - 1} characters`);
+  return bytes;
+}
+
+/* The effects' names, CHAOS_NAME_SIZE bytes each in CHAOS_EFFECTS' order, each with its hint after
+ * it (CHAOS_HINT_SIZE): the module reads one only when it shows it (its list, Chaos Test Mode) */
+export function chaosNames(settings: Settings): Uint8Array {
+  const size = CHAOS_NAME_SIZE + CHAOS_HINT_SIZE;
+  const names = new Uint8Array(size * CHAOS_EFFECTS.length);
   CHAOS_EFFECTS.forEach((e, i) => {
     if (!/^[ -~]*$/.test(e.name) || e.name.length >= CHAOS_NAME_SIZE)
       throw new Error(`Chaos effect name "${e.name}": the game shows ${CHAOS_NAME_SIZE - 1} plain characters at most`);
     for (let k = 0; k < e.name.length; ++k)
-      names[i * CHAOS_NAME_SIZE + k] = e.name.charCodeAt(k);
+      names[i * size + k] = e.name.charCodeAt(k);
+    if (settings.chaosHints && 'hint' in e)
+      names.set(chaosHint(e.hint), i * size + CHAOS_NAME_SIZE);
   });
   return names;
 }
@@ -104,5 +125,5 @@ export function patchChaos(settings: Settings, patchfile: Patchfile) {
   if (!settings.chaosMode)
     return;
   patchfile.addNewFile({ name: 'custom/chaos', vrom: CHAOS_CONFIG_VROM, data: chaosConfig(settings), compressed: false });
-  patchfile.addNewFile({ name: 'custom/chaos-names', vrom: CHAOS_NAMES_VROM, data: chaosNames(), compressed: false });
+  patchfile.addNewFile({ name: 'custom/chaos-names', vrom: CHAOS_NAMES_VROM, data: chaosNames(settings), compressed: false });
 }

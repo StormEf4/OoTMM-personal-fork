@@ -115,6 +115,7 @@ static struct
     /* The clock */
     u16         lastClock;
     u8          clockSeen;
+    u8          clockShow;          /* OoT: frames left of the clock after it jumped */
 
     /* The fairy's texts */
     const char* texts[TEXT_QUEUE];
@@ -123,6 +124,18 @@ static struct
     u16         tipTimer;
 }
 sWorld;
+
+/* What shows them (Custom_Chaos/signs.c) */
+static const SignRow kSigns[] = {
+    { CHAOS_REGENERATION,   SIGN_GLOW,                                  50, { 0 },          0x003010ff, 0x70ff90b0 },
+    { CHAOS_REGENERATION,   SIGN_AIR + ART_TEXTURES + ART_HEART,        6,  { 0, 8, 0 },    0,          0xff7088ff },
+    { CHAOS_HEART_DRAIN,    SIGN_GLOW,                                  50, { 0 },          0x200008ff, 0xc0304890 },
+    { CHAOS_MAGIC_DRAIN,    SIGN_AIR + ART_SPARK,                       10, { 0, 10, 0 },   0,          0x50ff70ff },
+    { CHAOS_ONE_HEART,      SIGN_AIR + ART_TEXTURES + ART_HEART,        1,  { 0, 2, 0 },    0,          0xff5060c0 },
+    { CHAOS_DOUBLE_DAMAGE,  SIGN_GLOW,                                  50, { 0 },          0x300000ff, 0xff483090 },
+    { CHAOS_ONE_HIT_KO,     SIGN_AIR + ART_TEXTURES + ART_SKULL,        6,  { 0, 5, 0 },    0,          0xd0c0ffd0 },
+    { CHAOS_PACIFIST,       SIGN_ENEMIES | SIGN_GLOW,                   0,  { 0 },          0x401028ff, 0xffa0c8a0 },
+};
 
 /* Enemies hit while Iron Enemies runs: no damage, no effect */
 static DamageTable sIronTable;
@@ -393,7 +406,7 @@ static void World_UpdateC(PlayState* play)
 /*
  * Health, magic, rupees, ammo
  */
-static void World_DoubleDamage(void)
+static void World_DoubleDamage(PlayState* play)
 {
     s16 health;
     s16 floor;
@@ -407,6 +420,7 @@ static void World_DoubleDamage(void)
     if (ChaosFx_Running(CHAOS_ONE_HIT_KO))
     {
         ChaosFx_SetHealth(0);
+        Pack_Note(play, "K.O.!", 0xff4030ff);
         return;
     }
 
@@ -418,10 +432,13 @@ static void World_DoubleDamage(void)
     if (health < floor)
         health = floor;
     ChaosFx_SetHealth(health);
+    Pack_Note(play, "x2!", 0xff4030ff);
+    Pack_Burst(&GET_PLAYER(play)->actor.focus.pos, PART_STAR, 8, 5.f, 0xff5030ff);
 }
 
-static void World_UpdateHealth(void)
+static void World_UpdateHealth(PlayState* play)
 {
+    Vec3f pos;
     s16 health;
 
     health = gSave.info.playerData.health;
@@ -437,19 +454,26 @@ static void World_UpdateHealth(void)
 
     if (!gChaosState.ctrl)
         return;
+    pos = GET_PLAYER(play)->actor.focus.pos;
 
     if (ChaosFx_Running(CHAOS_HEART_DRAIN) && ++sWorld.drainTimer >= 5 * FPS)
     {
         sWorld.drainTimer = 0;
         if (health > ONE_HEART)
+        {
             ChaosFx_SetHealth((health - QUARTER_HEART < ONE_HEART) ? ONE_HEART : health - QUARTER_HEART);
+            Pack_Burst(&pos, PART_HEART, 3, 3.f, 0xb03048ff);
+        }
     }
 
     if (ChaosFx_Running(CHAOS_REGENERATION) && ++sWorld.regenTimer >= 2 * FPS)
     {
         sWorld.regenTimer = 0;
         if (health > 0 && health < gSave.info.playerData.healthCapacity)
+        {
             ChaosFx_SetHealth(health + QUARTER_HEART);
+            Pack_Burst(&pos, PART_STAR, 5, 3.f, 0x80ffa0ff);
+        }
     }
 
     if (ChaosFx_Running(CHAOS_MAGIC_DRAIN) && ++sWorld.magicTimer >= 6)
@@ -463,7 +487,10 @@ static void World_UpdateHealth(void)
     {
         sWorld.rupeeTimer = 0;
         if (gSave.info.playerData.rupees > 0)
+        {
             AddRupees(-1);
+            Pack_Burst(&pos, PART_RUPEE, 1, 4.f, 0x40e060ff);
+        }
     }
 }
 
@@ -650,6 +677,23 @@ static void World_UpdateText(PlayState* play, Player* link)
     World_WriteText(play);
 }
 
+/* "-52" over Link's head */
+static void World_NoteNumber(PlayState* play, const char* sign, int n, u32 rgba)
+{
+    char text[8];
+    char* p;
+
+    p = &text[sizeof(text) - 1];
+    *p = 0;
+    do
+    {
+        *--p = '0' + n % 10;
+        n /= 10;
+    } while (n && p > text + 1);
+    *--p = *sign;
+    Pack_Note(play, p, rgba);
+}
+
 static void World_NoMasks(Player* link);
 static void World_Block(Input* input);
 
@@ -681,6 +725,9 @@ int BasicWorld_CanPick(PlayState* play, int effect)
     case CHAOS_FULL_HEAL:
     case CHAOS_REGENERATION:
         return health < gSave.info.playerData.healthCapacity;
+    case CHAOS_HEART_RAIN:
+        /* With all his hearts, the game turns every heart into a Green Rupee */
+        return health < gSave.info.playerData.healthCapacity;
     case CHAOS_OUCH:
     case CHAOS_HEART_DRAIN:
     case CHAOS_ONE_HEART:
@@ -701,7 +748,7 @@ int BasicWorld_CanPick(PlayState* play, int effect)
     case CHAOS_FREEZE_TAG:
         return ChaosFx_EnemyCount(play) > 0;
     case CHAOS_CUCCO_STORM:
-        return World_FindActor(play, ACTOR_EN_NIW) != NULL && World_ObjectLoaded(play, OBJECT_NIW);
+        return World_ObjectLoaded(play, OBJECT_NIW);
     case CHAOS_LIKE_LIKE:
         return World_ObjectLoaded(play, OBJECT_RR);
     case CHAOS_REDEAD:
@@ -805,6 +852,7 @@ int BasicWorld_Fire(PlayState* play, Player* link, int effect)
         return 1;
     case CHAOS_ANTI_MAGIC:
         World_Trap(TRAP_ANTI_MAGIC);
+        Pack_Burst(&link->actor.focus.pos, PART_STAR, 14, 6.f, 0x50ff70ff);
         return 1;
     case CHAOS_AMBUSH:
         /* Three Keese or a Wallmaster, like the Sabotage Shop: they can't
@@ -829,19 +877,28 @@ int BasicWorld_Fire(PlayState* play, Player* link, int effect)
         rupees = gSave.info.playerData.rupees / 4;
         if (rupees > 0)
             AddRupees(-rupees);
+        Pack_Burst(&link->actor.focus.pos, PART_RUPEE, 12, 6.f, 0x40e060ff);
+        World_NoteNumber(play, "-", rupees, 0xff6060ff);
         return 1;
     case CHAOS_FULL_HEAL:
         ChaosFx_SetHealth(gSave.info.playerData.healthCapacity);
         PlaySound(SFX_HEAL);
+        Pack_Burst(&link->actor.focus.pos, PART_HEART, 10, 4.f, 0xff6078ff);
+        Pack_Burst(&link->actor.focus.pos, PART_STAR, 10, 6.f, 0xffc0d0ff);
         return 1;
     case CHAOS_OUCH:
         /* One and a half hearts, never below a quarter heart */
         health = gSave.info.playerData.health - 0x18;
         ChaosFx_SetHealth((health < QUARTER_HEART) ? QUARTER_HEART : health);
         World_Trap(TRAP_KNOCKBACK);
+        Pack_Burst(&link->actor.focus.pos, PART_HEART, 6, 5.f, 0xd03048ff);
+        Pack_Note(play, "OUCH!", 0xff4030ff);
         return 1;
     case CHAOS_JACKPOT:
         World_Drops(play, link, 1, DROP_HUGE, 30.f, 40.f, 60.f);
+        Pack_Burst(&link->actor.focus.pos, PART_STAR, 14, 7.f, 0xffe050ff);
+        Pack_Note(play, "JACKPOT!", 0xffe050ff);
+        PlaySound(SFX_FIVE);
         return 1;
     case CHAOS_HEART_RAIN:
         World_Drops(play, link, 6, DROP_HEART, 30.f, 100.f, 80.f);
@@ -852,6 +909,8 @@ int BasicWorld_Fire(PlayState* play, Player* link, int effect)
     case CHAOS_AMMO_SPILL:
         World_AmmoSpill(1);
         PlaySound(SFX_ERROR);
+        Pack_Burst(&link->actor.focus.pos, PART_CONFETTI, 12, 5.f, 0xc09050ff);
+        Pack_Note(play, "Ammo -50%", 0xffa040ff);
         return 1;
     case CHAOS_BOMBCHU_PANIC:
         for (int i = 0; i < 3; ++i)
@@ -870,9 +929,14 @@ int BasicWorld_Fire(PlayState* play, Player* link, int effect)
         PlaySound(SFX_DEKU_NUT);
         return 1;
     case CHAOS_CUCCO_STORM:
-        /* Angry cuccos belong to a cucco of the scene (their code reads it) */
+        /* Angry cuccos belong to a cucco of the scene (their code reads it):
+         * where there is none (MM's Cucco Shack has only chicks), one comes along */
+        if (!World_ObjectLoaded(play, OBJECT_NIW))
+            return 1;
         niw = World_FindActor(play, ACTOR_EN_NIW);
-        if (!niw || !World_ObjectLoaded(play, OBJECT_NIW))
+        if (!niw)
+            niw = World_SpawnNear(play, link, ACTOR_EN_NIW, 0, 90.f, 0x3000, 20.f);
+        if (!niw)
             return 1;
         for (int i = 0; i < 6; ++i)
         {
@@ -900,11 +964,14 @@ int BasicWorld_Fire(PlayState* play, Player* link, int effect)
         return 1;
 #if defined(GAME_OOT)
     case CHAOS_DAY_NIGHT_FLIP:
+        sWorld.clockShow = 3 * FPS;
         gSave.dayTime += 0x8000;
         gSaveContext.skyboxTime = gSave.dayTime;
         sWorld.lastClock = gSave.dayTime;
         return 1;
     case CHAOS_TIME_SKIP:
+        sWorld.clockShow = 3 * FPS;
+        Pack_Note(play, "+1 hour", 0xffe060ff);
         gSave.dayTime += HOUR;
         gSaveContext.skyboxTime = gSave.dayTime;
         sWorld.lastClock = gSave.dayTime;
@@ -928,6 +995,7 @@ int BasicWorld_Fire(PlayState* play, Player* link, int effect)
         sWorld.lastClock = gSave.time;
         return 1;
     case CHAOS_TIME_SKIP:
+        Pack_Note(play, "+1 hour", 0xffe060ff);
         gSave.time += HOUR;
         sWorld.lastClock = gSave.time;
         PlaySound(SFX_CHIME);
@@ -944,8 +1012,8 @@ void BasicWorld_Update(PlayState* play, Player* link)
 {
     World_UpdateText(play, link);
     World_UpdateClock();
-    World_DoubleDamage();
-    World_UpdateHealth();
+    World_DoubleDamage(play);
+    World_UpdateHealth(play);
     World_UpdateEnemies(play);
 
     if (!gChaosState.ctrl)
@@ -953,6 +1021,7 @@ void BasicWorld_Update(PlayState* play, Player* link)
         World_RestoreC(play);
         return;
     }
+    Pack_SignTable(play, kSigns, ARRAY_COUNT(kSigns));
     World_UpdateC(play);
     if (ChaosFx_Running(CHAOS_NO_MASKS))
         World_NoMasks(link);
@@ -1032,6 +1101,47 @@ static void World_Block(Input* input)
     input->cur.button &= ~mask;
     input->press.button &= ~mask;
     input->rel.button &= ~mask;
+    Pack_SignButtons(mask);
+}
+
+/*
+ * The clock effects in OoT, which shows no clock of its own: a small one
+ * under the D-pad, its hands on the time of day. Racing, frozen, or for a
+ * moment after a jump
+ */
+void BasicWorld_DrawHud(PlayState* play, Gfx** dl)
+{
+#if defined(GAME_OOT)
+    u32 rim;
+    f32 x;
+    f32 y;
+    s16 hand;
+
+    if (sWorld.clockShow)
+        sWorld.clockShow--;
+    if (ChaosFx_Running(CHAOS_FROZEN_CLOCK))
+        rim = 0x80d0ffff;
+    else if (ChaosFx_Running(CHAOS_FAST_CLOCK))
+        rim = 0xff9030ff;
+    else if (sWorld.clockShow)
+        rim = 0xffe060ff;
+    else
+        return;
+    if (!gChaosState.ctrl)
+        return;
+    x = 283.f;
+    y = 122.f;
+    Art_Circle(dl, x, y, 15.f, 0x101828d0);
+    Art_Circle(dl, x, y, 12.f, ChaosFx_Running(CHAOS_FROZEN_CLOCK) ? 0xd8f0ffff : 0xf8f0d8ff);
+    Art_Ring(dl, x, y, 13.f, 2.4f, rim);
+    for (int i = 0; i < 4; ++i)
+        Art_Circle(dl, x + 9.5f * Math_SinS(i << 14), y - 9.5f * Math_CosS(i << 14), 0.9f, 0x504030ff);
+    /* Twelve hours a turn, then an hour a turn */
+    hand = (s16)(CLOCK * 2);
+    Art_Line(dl, x, y, x + 5.5f * Math_SinS(hand), y - 5.5f * Math_CosS(hand), 2.2f, 0x302018ff);
+    hand = (s16)(CLOCK * 24);
+    Art_Line(dl, x, y, x + 8.5f * Math_SinS(hand), y - 8.5f * Math_CosS(hand), 1.4f, 0xc02020ff);
+#endif
 }
 
 /* Still putting something back: the C buttons, the enemies' damage tables,

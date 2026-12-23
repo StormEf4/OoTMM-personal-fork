@@ -44,7 +44,7 @@ PackParticle;
 typedef struct
 {
     Vec3f   pos;
-    char    text[12];
+    char    text[24];
     u32     color;
     u8      life;
     u8      big;
@@ -610,6 +610,109 @@ void Pack_FloatText(const Vec3f* pos, const char* text, u32 rgba, u8 big)
     f->big = big;
 }
 
+/* How far from `at` toward `to` nothing is in the way, his middle and both his
+ * sides: past a corner that would hide half of him, the camera comes closer */
+static f32 Pack_Clear(PlayState* play, const Vec3f* at, const Vec3f* to, f32 want)
+{
+    CollisionPoly* poly;
+    Vec3f from;
+    Vec3f hit;
+    s32 bgId;
+    s16 yaw;
+    f32 best;
+    f32 d;
+
+    best = want;
+    yaw = Math_Vec3f_Yaw((Vec3f*)at, (Vec3f*)to);
+    for (int side = -1; side <= 1; ++side)
+    {
+        from.x = at->x + side * 13.f * Math_CosS(yaw);
+        from.y = at->y;
+        from.z = at->z - side * 13.f * Math_SinS(yaw);
+        if (!BgCheck_EntityLineTest1(&play->colCtx, &from, (Vec3f*)to, &hit, &poly, 1, 1, 1, 1, &bgId))
+            continue;
+        d = Math_Vec3f_DistXYZ(&from, &hit);
+        if (d < best)
+            best = d;
+    }
+    return best;
+}
+
+/*
+ * A camera at `eye` looking at `at`, brought in front of the walls between
+ * them, never into one. With `swing`, when a wall leaves it too close, it
+ * goes around to a side with more room (for a cut: a camera that stays
+ * would jump from side to side)
+ */
+void Pack_Camera(PlayState* play, const Vec3f* at, Vec3f* eye, int swing)
+{
+    static const s16 kTurns[] = { 0, 0x1800, -0x1800, 0x3000, -0x3000, 0x5000, -0x5000, (s16)0x8000 };
+    Vec3f from;
+    Vec3f to;
+    Vec3f out;
+    f32 want;
+    f32 best;
+    f32 r;
+    f32 d;
+    f32 k;
+    s16 yaw;
+
+    from = *at;
+    out = *eye;
+    want = Math_Vec3f_DistXYZ(&from, eye);
+    if (want < 1.f)
+        return;
+    r = Math_Vec3f_DistXZ(&from, eye);
+    yaw = Math_Vec3f_Yaw(&from, eye);
+    best = -1.f;
+    for (int i = 0; i < (swing ? (int)ARRAY_COUNT(kTurns) : 1); ++i)
+    {
+        to.x = from.x + r * Math_SinS(yaw + kTurns[i]);
+        to.y = eye->y;
+        to.z = from.z + r * Math_CosS(yaw + kTurns[i]);
+        d = Pack_Clear(play, &from, &to, want);
+        k = (d >= want) ? 1.f : (d > 25.f) ? (d - 12.f) / want : d * 0.5f / want;
+        if (d > best)
+        {
+            best = d;
+            out.x = from.x + (to.x - from.x) * k;
+            out.y = from.y + (to.y - from.y) * k;
+            out.z = from.z + (to.z - from.z) * k;
+        }
+        if (d >= want * 0.7f)
+            break;
+    }
+    *eye = out;
+}
+
+/* `count` particles from one place, all around and more up than down */
+void Pack_Burst(const Vec3f* pos, int kind, int count, f32 speed, u32 rgba)
+{
+    Vec3f vel;
+    s16 yaw;
+    f32 up;
+
+    for (int i = 0; i < count; ++i)
+    {
+        yaw = (s16)(i * 0x10000 / count + Pack_Rand(0x1800));
+        up = Pack_RandF(-0.1f, 0.9f);
+        vel.x = Math_SinS(yaw) * speed * (1.f - up * 0.5f);
+        vel.z = Math_CosS(yaw) * speed * (1.f - up * 0.5f);
+        vel.y = speed * up;
+        Pack_Particle(pos, &vel, kind, 12 + Pack_Rand(8), rgba);
+    }
+}
+
+/* What an effect just did to Link, over his head */
+void Pack_Note(PlayState* play, const char* text, u32 rgba)
+{
+    Vec3f pos;
+
+    pos = GET_PLAYER(play)->actor.focus.pos;
+    pos.y += 12.f;
+    Pack_FloatText(&pos, text, rgba, 0);
+}
+
 static void Pack_UpdateParticles(void)
 {
     PackParticle* p;
@@ -645,6 +748,13 @@ static void Pack_UpdateParticles(void)
             break;
         case PART_STAR:
             p->vel.y -= 0.2f;
+            break;
+        case PART_RUPEE:
+            p->vel.y -= 0.6f;
+            break;
+        case PART_HEART:
+            p->vel.x *= 0.94f;
+            p->vel.z *= 0.94f;
             break;
         case PART_FLAME:
             p->pos.x += Math_SinS(p->phase << 8) * 0.4f;
@@ -686,13 +796,30 @@ static const Vtx kPartQuad[4] = {
 /* The texture of each kind (PART_*), 0xff: none (a card of its color) */
 static const u8 kPartTex[] = {
     0xff, ART_SPARK, ART_SMOKE, ART_NOTE, ART_BUBBLE, ART_FLAME, ART_GLOW,
+    ART_TEXTURES + ART_HEART, ART_TEXTURES + ART_RUPEE,
 };
-
-/* Sparks and flames add their light to what is behind them */
-#define RM_ADD2     (Z_CMP | IM_RD | CVG_DST_FULL | ZMODE_XLU | FORCE_BL | GBL_c2(G_BL_CLR_IN, G_BL_A_IN, G_BL_CLR_MEM, G_BL_1))
 
 int PackLib_WorldBusy(void)
 {
+    if (Signs_Busy())
+        return 1;
+    for (int i = 0; i < MAX_PARTICLES; ++i)
+    {
+        if (sPack.particles[i].life)
+            return 1;
+    }
+    return 0;
+}
+
+/* Something still in the air, or a word over Link: the kit runs on until it
+ * is gone, though no pack is loaded (the module's own effects have some) */
+int PackLib_Flying(void)
+{
+    for (int i = 0; i < MAX_FLOATS; ++i)
+    {
+        if (sPack.floats[i].life)
+            return 1;
+    }
     for (int i = 0; i < MAX_PARTICLES; ++i)
     {
         if (sPack.particles[i].life)
@@ -713,6 +840,7 @@ void PackLib_DrawWorld(PlayState* play)
     u32 kinds;
     u32 c;
 
+    Signs_DrawWorld(play);
     kinds = 0;
     for (int i = 0; i < MAX_PARTICLES; ++i)
     {
@@ -732,7 +860,7 @@ void PackLib_DrawWorld(PlayState* play)
     gDPSetCombineLERP(dl++, 0, 0, 0, PRIMITIVE, TEXEL0, 0, PRIMITIVE, 0, 0, 0, 0, COMBINED, 0, 0, 0, COMBINED);
 
     /* Kind by kind: one texture load each */
-    for (int kind = 0; kind <= PART_DROP; ++kind)
+    for (int kind = 0; kind < PART_KINDS; ++kind)
     {
         if (!(kinds & (1 << kind)))
             continue;
@@ -748,7 +876,15 @@ void PackLib_DrawWorld(PlayState* play)
         {
             gDPSetRenderMode(dl++, G_RM_FOG_SHADE_A, G_RM_AA_ZB_XLU_SURF2);
         }
-        if (tex)
+        if (tex && kind >= PART_HEART)
+        {
+            /* A badge: its picture times the color */
+            gDPLoadTextureBlock_4b(dl++, tex, G_IM_FMT_IA, 32, 32, 0,
+                G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
+            gDPPipeSync(dl++);
+            gDPSetCombineLERP(dl++, TEXEL0, 0, PRIMITIVE, 0, TEXEL0, 0, PRIMITIVE, 0, 0, 0, 0, COMBINED, 0, 0, 0, COMBINED);
+        }
+        else if (tex)
         {
             gDPLoadTextureBlock_4b(dl++, tex, G_IM_FMT_I, 32, 32, 0,
                 G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
@@ -809,6 +945,12 @@ void PackLib_DrawWorld(PlayState* play)
                 Matrix_ReplaceRotation(&play->billboardMtxF);
                 sx = 0.035f;
                 sy = 0.2f;
+                break;
+            case PART_HEART:
+            case PART_RUPEE:
+                Matrix_ReplaceRotation(&play->billboardMtxF);
+                Matrix_RotateZF(Math_SinS(p->phase << 8) * 0.25f, MTXMODE_APPLY);
+                sx = sy = 0.09f;
                 break;
             }
             Matrix_Scale(sx, sy, sx, MTXMODE_APPLY);
@@ -991,6 +1133,7 @@ int Pack_Rolling(Player* link)
 void PackLib_Update(PlayState* play, Player* link)
 {
     Pack_Events(play, link);
+    Signs_Begin(play, link);
     if (gChaosState.ctrl)
         Pack_UpdateParticles();
 }
@@ -1007,6 +1150,7 @@ void PackLib_Idle(void)
 
 void PackLib_NewScene(void)
 {
+    Signs_NewScene();
     sPack.trackedCount = 0;
     sPack.newScene = 1;
     sPack.air = 0;
@@ -1026,6 +1170,7 @@ void PackLib_HudSetup(PlayState* play, Gfx** dl)
 void PackLib_HudBegin(PlayState* play, Gfx** dl)
 {
     PackLib_HudSetup(play, dl);
+    Signs_DrawHud(play, dl);
     Pack_DrawFloats(play, dl);
 }
 
@@ -1118,4 +1263,13 @@ const ChaosPackLib kChaosPackLib = {
     Art_Banner,
     K3_Bomb,
     Pack_FullScreen,
+    Pack_Sign,
+    Pack_SignAir,
+    Pack_SignButtons,
+    Pack_SignTable,
+    Pack_SignAt,
+    Pack_SignEnemies,
+    Pack_Burst,
+    Pack_Camera,
+    Pack_Note,
 };

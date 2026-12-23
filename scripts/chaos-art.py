@@ -82,7 +82,40 @@ def lens(u, v, x, y):
     return 1 - a * a * (3 - 2 * a)
 
 
+# Three that repeat without a seam, for the signs in the world (Custom_Chaos/signs.c)
+
+SEEDS = [(0.12, 0.2), (0.47, 0.08), (0.8, 0.27), (0.3, 0.5), (0.66, 0.56), (0.05, 0.75), (0.45, 0.85), (0.86, 0.88)]
+
+
+def cells(u, v, x, y):
+    """Cells with bright veins between them: lava, cracked ice, light through water"""
+    s, t = (u + 1) / 2, (v + 1) / 2
+    near = sorted(math.hypot((s - a + 0.5) % 1 - 0.5, (t - b + 0.5) % 1 - 0.5) for a, b in SEEDS)
+    return clamp(clamp(1 - (near[1] - near[0]) * 9) ** 1.5 + clamp(0.3 - near[0]) * 0.5)
+
+
+def stream(u, v, x, y):
+    """Uneven streaks from top to bottom: rising light, falling water"""
+    a, b = (u + 1) * math.pi, (v + 1) * math.pi
+    w = math.sin(3 * a + 0.8 * math.sin(b)) + math.sin(5 * a + 1.7 + 0.6 * math.sin(b + 2)) + 0.7 * math.sin(8 * a + 1.2 * math.sin(2 * b))
+    return clamp(0.32 + w * 0.3 + 0.12 * math.sin(b + 2 * math.sin(a)))
+
+
 # The badges, lit from the top left: the light (0 to 1), or None outside
+
+def leaf(u, v, x, y):
+    """A leaf, or drawn narrow a feather: bent, its veins paler, the stem below"""
+    c = 0.16 * math.sin(v * 2.2)
+    d = u - c
+    if v > 0.7:
+        return clamp(1.3 - abs(d) * 12) * 0.8 if v < 0.97 else 0
+    t = clamp((v + 0.98) / 1.68)
+    w = 0.6 * max(0, math.sin(math.pi * t ** 1.15)) ** 0.85
+    body = clamp((w - abs(d)) * 9)
+    vein = 0.5 + 0.5 * math.sin((v + abs(d) * 0.9) * 17)
+    mid = clamp(1 - abs(d) * 11)
+    return clamp(body * (0.8 + 0.2 * vein) * (1 - 0.45 * mid) + body * mid * 0.1)
+
 
 def heart(u, v):
     x = u * 1.22
@@ -133,6 +166,16 @@ def skull(u, v):
     return clamp(0.95 - (u + v + 0.3) * 0.16)
 
 
+def liquid(u, v, x, y):
+    """Thick and wet: slow swirls, short glints of light along them"""
+    a, b = (u + 1) * math.pi, (v + 1) * math.pi
+    p = a + 0.9 * math.sin(b) + 0.4 * math.sin(2 * b + a + 1)
+    q = b + 0.8 * math.sin(a + 1) + 0.5 * math.sin(2 * a - b)
+    line = 0.5 + 0.5 * math.sin(q + 1.4 * math.sin(p))
+    glint = clamp(0.25 + math.sin(2 * p + 0.8 * math.sin(q)))
+    return clamp(0.34 + 0.2 * math.sin(p + 0.9 * math.sin(q)) + 0.12 * math.sin(2 * q) + 0.75 * line ** 7 * glint)
+
+
 def samples(x, y):
     """Four in each texel: smooth edges"""
     for s in range(4):
@@ -161,7 +204,7 @@ def pack(nibbles):
     return bytes((nibbles[i] << 4) | nibbles[i + 1] for i in range(0, len(nibbles), 2))
 
 
-SOFT = [glow, spark, smoke, note, bubble, flame, lens]
+SOFT = [glow, spark, smoke, note, bubble, flame, lens, cells, stream, liquid, leaf]
 BADGES = [heart, rupee, star, skull]
 
 pictures = [soft_tex(f) for f in SOFT] + [badge_tex(f) for f in BADGES] + [disc_tex(32), disc_tex(64)]

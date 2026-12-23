@@ -21,7 +21,7 @@ the packs call it through `ChaosPackLib` (see `chaos-mode.md`, How it is built).
 - **Drawings as data**: a table of `ArtPiece` (ovals, panels, triangles..., `ART_MIRROR` for both sides) drawn with
   `Art_Pieces(dl, table, ARRAY_COUNT(table), cx, cy, k)`. A dozen bytes a shape, where code took fifty: use it for anything
   of more than three or four shapes.
-- **Textures**: nothing is made in memory ahead of time. The pictures (soft shapes, badges, the discs) are one 8 KB file,
+- **Textures**: nothing is made in memory ahead of time. The pictures (soft shapes, badges, the discs) are one 10 KB file,
   `packages/generator/data/static/chaos_art.bin`, drawn by `python3 scripts/chaos-art.py` and put in the ROM with the custom
   files (`CUSTOM_CHAOS_ART_ADDR`). `Art_Pic` reads one the first time it is drawn, into one of 8 small slots (512 bytes) or
   2 big ones (2 KB), in the place of the one not drawn for the longest time. A ring depends on its thickness, so its quarter
@@ -57,6 +57,50 @@ under the nose 720 at 100 up, the nose's tip 830 at 165 up, eyes 700 forward at 
 hair up to 930 and hat to 1,200; the face is 240 to each side at the mouth and 370 at the eyes. (The numbers used until
 2026-12-22 were about 280 too high: the mustache was on his eyes.) The adult's head is about 1.15 times as big, which the
 frame already does. It returns 0 on transformation bodies.
+
+## Signs: what shows an effect that only changes how things play (`Custom_Chaos/signs.c`)
+
+An effect like Heavy Gravity, Ice Floors or No B Button used to show nothing but its name. Now each has a sign, asked for
+from the pack's **update**, every frame, and drawn by the module after Link. Nothing to end or put back: an effect that stops
+asking has no sign. At most 12 at once.
+
+- **As data**, for a sign that never changes: a table of `SignRow` (`{ effect, kind, size, velocity, dark, light }`) and one
+  `Pack_SignTable(play, kSigns, ARRAY_COUNT(kSigns))` at the top of the update. This is what most use. Several rows may name
+  the same effect.
+- **By hand**, when it depends on something: `Pack_Sign(actor or NULL for Link, kind, size, yaw, dark, light)`,
+  `Pack_SignAt(&pos, ...)`, `Pack_SignEnemies(play, kind, dark, light)` (on the enemies around, as big as each is),
+  `Pack_SignAir(picture, how many, vx, vy, vz, color)`, `Pack_SignButtons(B_BUTTON | L_CBUTTONS...)`.
+
+| Kind | What it is | Used by |
+| --- | --- | --- |
+| `SIGN_POOL` | Ground of another kind in cells, following its slope | lava, ice, cracks |
+| `SIGN_LIQUID` | The same, wet and slowly moving | soap, glue |
+| `SIGN_WHIRL` | Turning around him | Whirlpool |
+| `SIGN_WAVE` | A ring going out again and again (size < 0: coming in) | Repulsor, Enemy Magnet, Use the Force |
+| `SIGN_ARROWS` | Arrows over the ground toward yaw | Conveyor Belt, Autopilot |
+| `SIGN_HAND` | A hand's shadow that closes (`dark`'s last byte) | Shadow Hand |
+| `SIGN_GLOW` | Light rising around someone | Invincible, Double Damage, Riot |
+| `SIGN_STONES` | Stones floating up | Moon Gravity |
+| `SIGN_LIGHT` | A soft ball of light at a place | Bodyguard Fairy |
+| `SIGN_STRIP`, `SIGN_STREAKS` | Where he just was, on the ground or through the air | Super Speed, Bullet Time |
+| `SIGN_AIR + picture` | Many small things around him, all going one way: `AIR_STREAK`, tumbling `AIR_LEAF`, `AIR_FEATHER` and `AIR_FLAKE` (rust), `AIR_SNOW` (farther around, swaying), `ART_SPARK`..., `ART_TEXTURES + ART_HEART`... | Gale Force, Featherweight, Rusty Sword, Snow, Golden Hour |
+| `SIGN_BUTTONS` | A red cross over the game's own buttons | No B Button, No Items |
+
+Where each streak or stone is follows from the frame count and its number, so no memory is kept for them. The ground's
+colors follow the place's light (dark at night); light doesn't. What flies in front of the camera fades out.
+
+**Once**: `Pack_Burst(&pos, PART_*, how many, speed, color)` for a puff of sparks, hearts, rupees, smoke..., and
+`Pack_Note(play, "Nope!", color)` for a word over Link's head when an effect just did something to him (23 letters at most).
+The kit goes on drawing them after the last pack is gone.
+
+**Words**: an effect's `hint` (`custom.ts`) is shown next to its name, see `chaos-mode.md`.
+
+## Cameras: `Pack_Camera`
+
+An effect that puts the camera somewhere (`view->eye` in `preDraw`) ends with `Pack_Camera(play, &view->at, &view->eye,
+swing)`: it brings the eye in front of the walls between it and what it looks at, never into or behind one, and comes closer
+at a corner that would hide half of Link. With `swing` it may also go around to a side with more room: right for a cut, wrong
+for a camera that stays (it would jump).
 
 ## Meshes of an effect's own: `Custom_Chaos/chaos_mesh.inc`
 

@@ -181,6 +181,8 @@ static void Basic_DrawHud(PlayState* play, Gfx** dl)
     Pack_LibHudBegin(play, dl);
     CROWD(BasicCrowd_DrawHud(play, dl);)
     CTL(BasicCtl_DrawHud(play, dl);)
+    WORLD(BasicWorld_DrawHud(play, dl);)
+    COMBAT(BasicCombat_DrawHud(play, dl);)
     Pack_LibHudEnd(dl);
 }
 
@@ -203,6 +205,8 @@ static void Basic_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, 
 
 #if BASIC_CROWD
 # define BASIC_DRAW_WORLD   BasicCrowd_DrawWorld
+#elif BASIC_LINK
+# define BASIC_DRAW_WORLD   BasicLink_DrawWorld
 #else
 # define BASIC_DRAW_WORLD   NULL
 #endif

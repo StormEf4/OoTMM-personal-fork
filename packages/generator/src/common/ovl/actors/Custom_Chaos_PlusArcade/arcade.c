@@ -143,8 +143,19 @@ static void Arcade_Crate(PlayState* play, Player* link, Input* input)
  */
 static void Arcade_Shadow(PlayState* play, Player* link, Input* input)
 {
+    f32 k;
+    f32 closed;
+
     if (sArc.grabbed)
         return;
+    if (sArc.shadow > 10)
+    {
+        /* Under him, wider and darker, then closing on him */
+        k = (f32)sArc.shadow / SHADOW_GRAB;
+        closed = (k > 0.55f) ? (k - 0.55f) * (1.f / 0.45f) : 0.f;
+        Pack_Sign(NULL, SIGN_HAND, 26.f + 40.f * k - 12.f * closed, (s16)(link->actor.shape.rot.y + Math_SinS(gChaosState.ticks * 0x300) * 0x300),
+            (u32)(closed * 255.f), 0x06000c00 | (u32)(70.f + 170.f * k));
+    }
     if (Pack_Standing(link) && Plus_StickAmount(input) < 12.f)
     {
         sArc.shadow++;
@@ -233,6 +244,8 @@ static void Arcade_Damage(PlayState* play, Player* link)
     if (Pack_Running(CHAOS_THICK_SKIN))
     {
         Pack_SetHealth(health + hurt / 2);
+        Pack_Note(play, "-50%", 0xffd090ff);
+        PlaySound(SFX_THUD);
         return;
     }
     if (!Pack_Running(CHAOS_DODGE_MASTER))
@@ -398,11 +411,20 @@ static void Arcade_Bolt(PlayState* play)
     }
 }
 
+/* What shows the effects that only change how he plays (Custom_Chaos/signs.c) */
+static const SignRow kSigns[] = {
+    { CHAOS_THICK_SKIN, SIGN_GLOW, 48, { 0 }, 0x201408ff, 0xd8a868a0 },
+    { CHAOS_THICK_SKIN, SIGN_STONES, 34, { 0 }, 0x6c5038ff, 0xa88458ff },
+    { CHAOS_DODGE_MASTER, SIGN_STREAKS, 1, { 0 }, 0x20c060ff, 0xb0ffc8b0 },
+    { CHAOS_GLASS_ANKLES, SIGN_AIR + ART_SPARK, 7, { 0, 2, 0 }, 0, 0xc8f0ffe0 },
+};
+
 static void Arcade_Update(PlayState* play, Player* link)
 {
     Input* input;
     u8* wait;
 
+    Pack_SignTable(play, kSigns, ARRAY_COUNT(kSigns));
     if (!gChaosState.ctrl)
         return;
     input = &play->state.input[0];
@@ -521,6 +543,8 @@ static void Arcade_DrawHud(PlayState* play, Gfx** dl)
     f32 x;
     f32 y;
     f32 w;
+    f32 k;
+    u32 color;
     int half;
     int top;
     int a;
@@ -546,33 +570,6 @@ static void Arcade_DrawHud(PlayState* play, Gfx** dl)
             if (sArc.crateStep < CRATE_FALL)
                 top = -2 * half + (top + 2 * half) * sArc.crateStep / CRATE_FALL;
             Arcade_DrawCrate(dl, (int)x, top + half, half);
-        }
-    }
-
-    /* Shadow Hand: the shadow under him, darker and wider */
-    if (Pack_Running(CHAOS_SHADOW_HAND) && sArc.shadow > 10)
-    {
-        pos = link->actor.world.pos;
-        if (Pack_Project(play, &pos, &x, &y, &w))
-        {
-            half = Plus_Pixels(10.f + 40.f * sArc.shadow / SHADOW_GRAB, w);
-            if (half > 120)
-                half = 120;
-            a = 0x40 + 0x90 * sArc.shadow / SHADOW_GRAB;
-            Art_Icon(dl, ART_GLOW, x, y, half * 1.2f, 0x10001000 | (u32)(a / 2));
-            Plus_Ellipse(dl, (int)x, (int)y, half, half / 3 + 1, 0x10001000 | (u32)a);
-            if (sArc.shadow > SHADOW_GRAB / 2)
-            {
-                /* Its fingers: knuckle to claw, curling in as it closes */
-                for (int i = -2; i <= 2; ++i)
-                {
-                    f32 fx = x + i * half * 0.42f;
-                    f32 fy = y - half * (0.62f - 0.07f * i * i);
-
-                    Art_Line(dl, x + i * half * 0.3f, y, fx, fy, half * 0.13f + 1.f, 0x100010ff);
-                    Art_Line(dl, fx, fy, fx - i * half * 0.12f, fy - half * 0.28f, half * 0.08f + 1.f, 0x100010ff);
-                }
-            }
         }
     }
 
@@ -604,9 +601,21 @@ static void Arcade_DrawHud(PlayState* play, Gfx** dl)
     if (Pack_Running(CHAOS_STAMINA_BAR))
     {
         if (sArc.restLeft)
-            Art_Bar(dl, 160, 61, 246, 70, 1.f, (gChaosState.ticks & 4) ? 0xf04030ff : 0x801010ff);
+        {
+            k = 1.f;
+            color = (gChaosState.ticks & 4) ? 0xf04030ff : 0x801010ff;
+        }
         else
-            Art_Bar(dl, 160, 61, 246, 70, (f32)sArc.stamina / STAMINA_MAX, 0x40c040ff);
+        {
+            k = (f32)sArc.stamina / STAMINA_MAX;
+            color = (k > 0.3f) ? 0x50d050ff : 0xf0b030ff;
+        }
+        Art_Panel(dl, 112, 57, 208, 73, 0x283040d0, 0x101420d0, 0x90a0b8c0);
+        /* A little lightning bolt */
+        Art_Line(dl, 123, 59, 118, 65, 2.2f, color);
+        Art_Line(dl, 118, 65, 124, 65, 2.2f, color);
+        Art_Line(dl, 124, 65, 119, 71, 2.2f, color);
+        Art_Bar(dl, 130, 60, 204, 70, k, color);
     }
 
     /* YOU DIED */

@@ -77,10 +77,18 @@ typedef void (*ActorDrawFunc)(Actor* actor, PlayState* play);
 typedef struct
 {
     Actor*          actor;
-    ActorDrawFunc   draw;           /* Its own, while it is drawn with Combat_GoldDraw */
     s16             id;
 }
 CombatGold;
+
+/* An enemy drawn as metal this frame: gold, or Iron Enemies' iron */
+typedef struct
+{
+    Actor*          actor;
+    ActorDrawFunc   draw;           /* Its own, while it is drawn with Combat_MetalDraw */
+    u8              gold;
+}
+CombatMetal;
 
 static struct
 {
@@ -116,11 +124,29 @@ static struct
 
     CombatGold  gold[MAX_GOLD];
     u8          goldCount;
+    CombatMetal metal[MAX_GOLD];
+    u8          metalCount;
+
+    /* Auto-Aim: the enemy the next shot goes for */
+    Vec3f       aimPos;
+    u8          aimOn;
 }
 sCombat;
 
-/* Gold: a gold glare and gold light */
+/* Gold: a gold glare and gold light; iron: a cold one */
 static Lights1 sCombatGoldLights = gdSPDefLights1(0x70, 0x50, 0x08, 0xff, 0xd0, 0x40, 0x28, 0x50, 0x28);
+static Lights1 sCombatIronLights = gdSPDefLights1(0x30, 0x36, 0x44, 0xe8, 0xf0, 0xff, 0x28, 0x50, 0x28);
+
+/* What shows them (Custom_Chaos/signs.c) */
+static const SignRow kSigns[] = {
+    { CHAOS_EXPLOSIVE_COMBAT,   SIGN_AIR + ART_FLAME,       6,  { 0, 8, 0 },    0,          0xff8030e0 },
+    { CHAOS_EXPLOSIVE_KILLS,    SIGN_AIR + ART_FLAME,       6,  { 0, 8, 0 },    0,          0xff8030e0 },
+    { CHAOS_FLAMETHROWER,       SIGN_AIR + ART_FLAME,       9,  { 0, 12, 0 },   0,          0xffa040ff },
+    { CHAOS_MIDAS_TOUCH,        SIGN_AIR + ART_SPARK,       9,  { 0, 5, 0 },    0,          0xffe060ff },
+    { CHAOS_MIDAS_TOUCH,        SIGN_GLOW,                  46, { 0 },          0x402800ff, 0xffd04878 },
+    { CHAOS_USE_THE_FORCE,      SIGN_AIR + ART_SPARK,       7,  { 0, 3, 0 },    0,          0x80c0ffff },
+    { CHAOS_AIMBOT_ENEMIES,     SIGN_ENEMIES | SIGN_GLOW,   0,  { 0 },          0x400000ff, 0xff403090 },
+};
 
 static const u8 kAmmoSlots[AMMO_SLOTS] = {
     ITS_NATIVE_BOMBS,
@@ -440,7 +466,11 @@ static void Combat_NewShot(PlayState* play, Player* link, Actor* arrow)
         Combat_Shoot(play, &arrow->world.pos, arrow->world.rot.x, arrow->world.rot.y - 0x400, params);
     }
     if (ChaosFx_Running(CHAOS_HEAVY_RECOIL) && params != ARROW_NUT)
+    {
         ChaosLink_Fling(arrow->world.rot.y + 0x8000, 9.f, 8);
+        Pack_Burst(&arrow->world.pos, PART_SMOKE, 8, 4.f, 0xe0d8c8e0);
+        PlaySound(SFX_EXPLOSION);
+    }
 }
 
 static int Combat_ShotEffects(void)
@@ -482,6 +512,14 @@ static void Combat_UpdateShots(PlayState* play, Player* link)
             s->frames++;
         if (ChaosFx_Running(CHAOS_AUTO_AIM))
             Combat_Steer(play, a);
+        if (ChaosFx_Running(CHAOS_EXPLOSIVE_ARROWS) || ChaosFx_Running(CHAOS_AUTO_AIM))
+        {
+            /* A burning fuse behind it, or a guiding light */
+            Vec3f still = { 0.f, 0.f, 0.f };
+
+            Pack_Particle(&a->world.pos, &still, ChaosFx_Running(CHAOS_EXPLOSIVE_ARROWS) ? PART_FLAME : PART_STAR, 9,
+                ChaosFx_Running(CHAOS_EXPLOSIVE_ARROWS) ? 0xff9030ff : 0x70e0ffff);
+        }
         sCombat.shots[n++] = *s;
     }
     sCombat.shotCount = n;
@@ -536,36 +574,45 @@ static void Combat_Aimbot(PlayState* play, Player* link)
 /*
  * Hits on enemies
  */
-static void Combat_GoldDraw(Actor* actor, PlayState* play)
+static void Combat_MetalDraw(Actor* actor, PlayState* play)
 {
-    for (int i = 0; i < sCombat.goldCount; ++i)
+    CombatMetal* m;
+
+    for (int i = 0; i < sCombat.metalCount; ++i)
     {
-        if (sCombat.gold[i].actor == actor && sCombat.gold[i].draw)
-        {
+        m = &sCombat.metal[i];
+        if (m->actor != actor)
+            continue;
+        if (m->gold)
             K3_Tint(play, 255, 200, 40, 1500, &sCombatGoldLights);
-            sCombat.gold[i].draw(actor, play);
-            K3_TintEnd(play);
-            return;
-        }
+        else
+            K3_Tint(play, 150, 162, 184, 1700, &sCombatIronLights);
+        m->draw(actor, play);
+        K3_TintEnd(play);
+        return;
     }
 }
 
 /* Midas Touch: an enemy Link hits stays gold while the effect lasts */
+static int Combat_Gilded(Actor* a)
+{
+    for (int i = 0; i < sCombat.goldCount; ++i)
+    {
+        if (sCombat.gold[i].actor == a && sCombat.gold[i].id == a->id)
+            return 1;
+    }
+    return 0;
+}
+
 static void Combat_Gild(Actor* a)
 {
     CombatGold* g;
 
-    for (int i = 0; i < sCombat.goldCount; ++i)
-    {
-        if (sCombat.gold[i].actor == a && sCombat.gold[i].id == a->id)
-            return;
-    }
-    if (sCombat.goldCount >= MAX_GOLD)
+    if (Combat_Gilded(a) || sCombat.goldCount >= MAX_GOLD)
         return;
     g = &sCombat.gold[sCombat.goldCount++];
     g->actor = a;
     g->id = a->id;
-    g->draw = NULL;
 }
 
 static void Combat_Midas(PlayState* play, Actor* a)
@@ -677,6 +724,18 @@ static void Combat_Flame(PlayState* play, Player* link)
         pos.y += 35.f;
         for (int i = -1; i <= 1; ++i)
             Combat_Shoot(play, &pos, 0, link->actor.shape.rot.y + i * 0x600, ARROW_LIT);
+        /* A breath of fire ahead */
+        for (int i = 0; i < 12; ++i)
+        {
+            s16 yaw = link->actor.shape.rot.y + (s16)ChaosFx_RandF(-0x1000, 0x1000);
+            f32 speed = ChaosFx_RandF(3.f, 9.f);
+            Vec3f vel;
+
+            vel.x = speed * Math_SinS(yaw);
+            vel.y = ChaosFx_RandF(-0.5f, 1.5f);
+            vel.z = speed * Math_CosS(yaw);
+            Pack_Particle(&pos, &vel, PART_FLAME, 10 + ChaosFx_Rand(8), (i & 1) ? 0xffb040ff : 0xff6020ff);
+        }
     }
     sCombat.swinging = (state != 0);
 }
@@ -765,6 +824,9 @@ static void Combat_Force(PlayState* play, Player* link)
 
     if (!(play->state.input[0].cur.button & R_TRIG))
         return;
+    /* A wave of it, the way he faces */
+    Pack_Sign(NULL, SIGN_ARROWS, 95.f, link->actor.shape.rot.y, 0x3070ffff, 0xc0e8ffd0);
+    Pack_Sign(NULL, SIGN_WAVE, 60.f, 0, 0x082048ff, 0x80c0ffd0);
     for (Actor* a = ChaosFx_Enemies(play); a; a = a->next)
     {
         if (!ChaosFx_LiveEnemy(a))
@@ -775,6 +837,7 @@ static void Combat_Force(PlayState* play, Player* link)
         if (d > FORCE_RANGE || diff > 0x2000 || diff < -0x2000)
             continue;
         push = 9.f * (1.f - d / FORCE_RANGE) + 2.f;
+        Pack_Sign(a, SIGN_GLOW, 60.f, 0, 0x082048ff, 0x80c0ffc0);
         a->world.pos.x += push * Math_SinS(yaw);
         a->world.pos.z += push * Math_CosS(yaw);
     }
@@ -792,6 +855,19 @@ static void Combat_Airstrike(PlayState* play)
 
     if (!sCombat.strikeLeft)
         return;
+    /* Where the next ones hit, marked on the ground */
+    probe = sCombat.strikePos;
+    for (int i = 0; i < 4 && i < sCombat.strikeLeft; ++i)
+    {
+        Vec3f mark = probe;
+
+        mark.y += 150.f;
+        mark.y = Pack_Floor(play, &mark);
+        if (mark.y > -30000.f)
+            Pack_SignAt(&mark, SIGN_WAVE, -46.f, i * -0x2000, 0x500000ff, 0xff4028f0);
+        probe.x += 70.f * Math_SinS(sCombat.strikeYaw);
+        probe.z += 70.f * Math_CosS(sCombat.strikeYaw);
+    }
     if (sCombat.strikeWait)
     {
         sCombat.strikeWait--;
@@ -952,6 +1028,18 @@ void BasicCombat_Update(PlayState* play, Player* link)
         Combat_Force(play, link);
     if (ChaosFx_Running(CHAOS_AIMBOT_ENEMIES))
         Combat_Aimbot(play, link);
+    sCombat.aimOn = 0;
+    if (ChaosFx_Running(CHAOS_AUTO_AIM))
+    {
+        Actor* target = Combat_NearestEnemy(play, &link->actor.focus.pos, link->actor.shape.rot.y, 1500.f);
+
+        if (target)
+        {
+            sCombat.aimPos = target->focus.pos;
+            sCombat.aimOn = 1;
+        }
+    }
+    Pack_SignTable(play, kSigns, ARRAY_COUNT(kSigns));
 }
 
 /* Still putting something back (One Bullet's ammo, the sword's trails), or
@@ -986,35 +1074,57 @@ void BasicCombat_NewScene(void)
         sCombat.cuccos[i].left = 0;
 }
 
-/* Gold, for the picture only: put back by BasicCombat_PostDraw */
+/* Gold or iron, for the picture only: put back by BasicCombat_PostDraw */
 void BasicCombat_PreDraw(PlayState* play)
 {
-    CombatGold* g;
+    CombatMetal* m;
+    int iron;
+    int gold;
 
-    if (!sCombat.goldCount)
+    iron = ChaosFx_Running(CHAOS_IRON_ENEMIES);
+    if (!sCombat.goldCount && !iron)
         return;
-    for (Actor* a = ChaosFx_Enemies(play); a; a = a->next)
+    for (Actor* a = ChaosFx_Enemies(play); a && sCombat.metalCount < MAX_GOLD; a = a->next)
     {
         if (!a->update || !a->draw)
             continue;
-        for (int i = 0; i < sCombat.goldCount; ++i)
-        {
-            g = &sCombat.gold[i];
-            if (g->actor != a || g->id != a->id)
-                continue;
-            g->draw = (ActorDrawFunc)a->draw;
-            a->draw = (void*)Combat_GoldDraw;
-            break;
-        }
+        gold = Combat_Gilded(a);
+        if (!gold && !iron)
+            continue;
+        m = &sCombat.metal[sCombat.metalCount++];
+        m->actor = a;
+        m->gold = gold;
+        m->draw = (ActorDrawFunc)a->draw;
+        a->draw = (void*)Combat_MetalDraw;
     }
 }
 
 void BasicCombat_PostDraw(PlayState* play)
 {
-    for (int i = 0; i < sCombat.goldCount; ++i)
+    for (int i = 0; i < sCombat.metalCount; ++i)
+        sCombat.metal[i].actor->draw = (void*)sCombat.metal[i].draw;
+    sCombat.metalCount = 0;
+}
+
+/* Auto-Aim: corners closing on the enemy the next shot goes for */
+void BasicCombat_DrawHud(PlayState* play, Gfx** dl)
+{
+    f32 x;
+    f32 y;
+    f32 w;
+    f32 r;
+    f32 sx;
+    f32 sy;
+
+    if (!sCombat.aimOn || !ChaosFx_Running(CHAOS_AUTO_AIM) || !gChaosState.ctrl || !Pack_Project(play, &sCombat.aimPos, &x, &y, &w))
+        return;
+    r = 13.f + 2.f * Math_SinS((s16)(gChaosState.ticks * 0xa00));
+    for (int i = 0; i < 4; ++i)
     {
-        if (sCombat.gold[i].draw)
-            sCombat.gold[i].actor->draw = (void*)sCombat.gold[i].draw;
-        sCombat.gold[i].draw = NULL;
+        sx = (i & 1) ? 1.f : -1.f;
+        sy = (i & 2) ? 1.f : -1.f;
+        Art_Line(dl, x + sx * r, y + sy * r, x + sx * (r - 6.f), y + sy * r, 2.f, 0xff4030ff);
+        Art_Line(dl, x + sx * r, y + sy * r, x + sx * r, y + sy * (r - 6.f), 2.f, 0xff4030ff);
     }
+    Art_Circle(dl, x, y, 1.8f, 0xff4030ff);
 }

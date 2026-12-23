@@ -255,8 +255,19 @@ static void Luck_End(PlayState* play, int effect)
         sLuck.shield = 0;
 }
 
+/* What shows the effects that only change how he plays (Custom_Chaos/signs.c) */
+static const SignRow kSigns[] = {
+    { CHAOS_RUPEE_ARMOR, SIGN_AIR + ART_TEXTURES + ART_RUPEE, 9, { 0, 2, 0 }, 0, 0x50f070ff },
+    { CHAOS_BOMB_PROOF, SIGN_GLOW, 50, { 0 }, 0x281000ff, 0xffa850a0 },
+    { CHAOS_BIG_HEARTS, SIGN_AIR + ART_TEXTURES + ART_HEART, 7, { 0, 4, 0 }, 0, 0xff6078ff },
+    { CHAOS_SLOW_ENEMIES, SIGN_ENEMIES | SIGN_WAVE, 0, { 0 }, 0, 0x90b0ffd0 },
+    { CHAOS_UNSHAKABLE, SIGN_POOL, 30, { 0 }, 0x40382cff, 0xb8a888c8 },
+    { CHAOS_UNSHAKABLE, SIGN_GLOW, 46, { 0 }, 0x181008ff, 0xc8b08c80 },
+};
+
 static void Luck_Update(PlayState* play, Player* link)
 {
+    Pack_SignTable(play, kSigns, ARRAY_COUNT(kSigns));
     if (!link)
         return;
     if (Pack_Running(CHAOS_RUPEE_ARMOR))

@@ -516,6 +516,7 @@ static void Mobs_DrawSurge(PlayState* play, Gfx** dl)
     f32 x;
     f32 y;
     f32 w;
+    f32 k;
     f32 half;
     int sale;
 
@@ -526,7 +527,7 @@ static void Mobs_DrawSurge(PlayState* play, Gfx** dl)
         if ((!sale && s->factor <= 2) || !Dare_ActorOk(play, s->actor, s->actor->category))
             continue;
         pos = s->actor->world.pos;
-        pos.y += 30.f;
+        pos.y += 20.f;
         if (!Pack_Project(play, &pos, &x, &y, &w))
             continue;
         if (sale)
@@ -538,12 +539,15 @@ static void Mobs_DrawSurge(PlayState* play, Gfx** dl)
             if (s->factor & 1)
                 Dare_Cat(buf, ".5");
         }
-        /* A price tag: its string, its hole, the words */
-        half = Art_TextWidth(buf, 14.f) * 0.5f + 5.f;
-        Art_Line(dl, x - half, y + 9, x - half - 7, y - 3, 1.f, 0xf0e8d0ff);
-        Art_Panel(dl, x - half - 6, y, x + half, y + 18, sale ? 0x58d068ff : 0xff6850ff, sale ? 0x1c8030ff : 0xb01c18ff, 0xffffffff);
-        Art_Circle(dl, x - half, y + 9, 2.5f, 0x181818ff);
-        Art_Text(dl, x - half + 5, y + 1, buf, 0xffffffff, 14.f, ART_OUTLINE);
+        /* A price tag, as big as the shelf is near: its string, its hole, the words */
+        k = 170.f / w;
+        k = (k > 1.f) ? 1.f : (k < 0.5f) ? 0.5f : k;
+        y -= 20.f * k;
+        half = Art_TextWidth(buf, 14.f * k) * 0.5f + 5.f * k;
+        Art_Line(dl, x - half, y + 9.f * k, x - half - 7.f * k, y - 3.f * k, k, 0xf0e8d0ff);
+        Art_Panel(dl, x - half - 6.f * k, y, x + half, y + 18.f * k, sale ? 0x58d068ff : 0xff6850ff, sale ? 0x1c8030ff : 0xb01c18ff, 0xffffffff);
+        Art_Circle(dl, x - half, y + 9.f * k, 2.5f * k, 0x181818ff);
+        Art_Text(dl, x - half + 5.f * k, y + k, buf, 0xffffffff, 14.f * k, ART_OUTLINE);
     }
 }
 

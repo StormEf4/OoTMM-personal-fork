@@ -81,15 +81,6 @@ int     BrawlTrivia_Busy(void);                 /* A question or its answer is o
 /* Player state bits (the same in both games) */
 #define P1_SHIELDING    (1 << 22)
 #define P1_CARRYING     (1 << 11)
-#define P1_FIRST_PERSON (1 << 20)
-
-/* Link's body parts (bodyPartsPos), the same in both games */
-#define BP_WAIST        0
-#define BP_R_FOOT       3
-#define BP_L_FOOT       6
-#define BP_HEAD         7
-#define BP_L_HAND       12
-#define BP_R_HAND       15
 
 /* The arrow kinds (EnArrow's params) of both games */
 #define ARROW_FIRE      3

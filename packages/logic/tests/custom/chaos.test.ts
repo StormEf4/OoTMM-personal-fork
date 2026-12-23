@@ -16,10 +16,10 @@ function headerEffects() {
   const header = read('include/combo/chaos.h');
   const defines = [...header.matchAll(/^#define CHAOS_([A-Z_]+)\s+(\d+)\s*$/gm)].map(m => ({ name: m[1], value: Number(m[2]) }));
   const max = defines.find(d => d.name === 'MAX')!.value;
-  /* Not effects: CHAOS_MAX, CHAOS_NAME_SIZE, and the effect packs' count and numbers (each says which
+  /* Not effects: CHAOS_MAX, CHAOS_NAME_SIZE, CHAOS_HINT_SIZE, and the effect packs' count and numbers (each says which
    * Custom_Chaos_ module it is; an effect may still be named PACK_..., like Pack Tactics) */
   const packs = new Set([...header.matchAll(/^#define CHAOS_(PACK_[A-Z_]+)\s+\d+\s*\/\*\s*Custom_Chaos_/gm)].map(m => m[1]));
-  const effects = defines.filter(d => !/^(MAX|PACKS|NAME_SIZE)$/.test(d.name) && !packs.has(d.name)).sort((a, b) => a.value - b.value);
+  const effects = defines.filter(d => !/^(MAX|PACKS|NAME_SIZE|HINT_SIZE)$/.test(d.name) && !packs.has(d.name)).sort((a, b) => a.value - b.value);
   return { max, effects };
 }
 
@@ -47,6 +47,18 @@ test('Every chaos effect has the same kind in the app and the module, and a name
     expect(entry!.timed, `${effect.key}: an effect has a length on the Chaos page exactly when the game makes it last (F_TIMED)`).toBe('length' in effect);
     expect(effect.name, `${effect.key}: plain characters only, at most 23 (CHAOS_NAME_SIZE)`).toMatch(/^[ -~]{1,23}$/);
   }
+});
+
+test('Every hint fits next to its effect, with icons the game has', () => {
+  const icons = [...read('lib/combo/randomizer/custom-chaos.ts').match(/CHAOS_HINT_ICONS[^{]*\{([^}]*)\}/)![1].matchAll(/(\w+): 0x/g)].map(m => m[1]);
+  for (const effect of CHAOS_EFFECTS) {
+    if (!('hint' in effect))
+      continue;
+    const used = [...effect.hint.matchAll(/\{(\w+)\}/g)].map(m => m[1]);
+    expect(icons, `${effect.key}: ${effect.hint}`).toEqual(expect.arrayContaining(used));
+    expect(effect.hint.replace(/\{\w+\}/g, '*'), `${effect.key}: at most 15 characters (CHAOS_HINT_SIZE)`).toMatch(/^[ -z]{1,15}$/);
+  }
+  expect((DEFAULT_SETTINGS as any).chaosHints).toBe(true);
 });
 
 test('Every chaos effect has its switch, and its length when it lasts, in a group of the Chaos page', () => {
@@ -118,6 +130,8 @@ test('ChaosConfig in the game fits what the generator writes', () => {
   const nameSize = /#define CHAOS_NAME_SIZE\s+(\d+)/.exec(header)![1];
   expect(generator).toContain(`const CHAOS_NAMES_VROM = ${namesVrom};`);
   expect(generator).toContain(`const CHAOS_NAME_SIZE = ${nameSize};`);
+  const hintSize = /#define CHAOS_HINT_SIZE\s+(\d+)/.exec(header)![1];
+  expect(generator).toContain(`const CHAOS_HINT_SIZE = ${hintSize};`);
 
   /* The module's overlay type, which tells the generator where it is (CHAOS_INFO_OOT, CHAOS_INFO_MM) */
   const meta = /__meta = \{ \{ (0x[0-9a-f]+) \}/.exec(read('src/common/ovl/actors/Custom_Chaos/chaos.c'))![1];

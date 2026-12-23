@@ -20,7 +20,6 @@
 # define VIS_MONO_COLOR ((u8*)0x801f6d30)   /* gPlayVisMonoColor */
 #endif
 
-#define P1_FIRST_PERSON (1 << 20)
 #define MAX_SPLATS      6
 #define SPLAT_LIFE      (6 * FPS)
 #define MAX_DROPS       14
@@ -80,6 +79,7 @@ static struct
     /* Side-Scroller */
     s16         sideYaw;
     u8          sideSet;
+    u8          sideNear;           /* Frames a wall kept it too close */
     /* Silent Film */
     u8          monoSet;
     u8          mono[4];
@@ -102,6 +102,9 @@ static struct
     u16         dwiFrames;
     ViewMarker  markers[MAX_MARKERS];
     u8          dwiText;
+    u8          headSet;                                    /* His head's frame is known this frame... */
+    u8          no3d;                                       /* ...or his body has no face for them: flat */
+    MtxF        head;
 }
 sView;
 
@@ -135,24 +138,6 @@ static const char* const kMlg[] = {
 static int View_Same(const Vec3f* a, const Vec3f* b)
 {
     return a->x == b->x && a->y == b->y && a->z == b->z;
-}
-
-/* The camera pulled in front of the walls between it and what it looks at */
-static void View_Clip(PlayState* play, View* view)
-{
-    CollisionPoly* poly;
-    Vec3f hit;
-    s32 bgId;
-    f32 d;
-
-    if (!BgCheck_EntityLineTest1(&play->colCtx, &view->at, &view->eye, &hit, &poly, 1, 1, 1, 1, &bgId))
-        return;
-    d = Math_Vec3f_DistXYZ(&view->at, &hit);
-    if (d < 20.f)
-        return;
-    view->eye.x = view->at.x + (hit.x - view->at.x) * (d - 10.f) / d;
-    view->eye.y = view->at.y + (hit.y - view->at.y) * (d - 10.f) / d;
-    view->eye.z = view->at.z + (hit.z - view->at.z) * (d - 10.f) / d;
 }
 
 static int View_Clear(PlayState* play, Vec3f* from, Vec3f* to)
@@ -205,7 +190,7 @@ static void View_EnemyCam(PlayState* play, Player* link, View* view)
     view->eye.x = view->at.x + off.x;
     view->eye.y = view->at.y + off.y;
     view->eye.z = view->at.z + off.z;
-    View_Clip(play, view);
+    Pack_Camera(play, &view->at, &view->eye, 0);
 }
 
 static void View_Horror(PlayState* play, Player* link, View* view)
@@ -244,7 +229,18 @@ static void View_Horror(PlayState* play, Player* link, View* view)
             }
         }
         if (!sView.spotSet)
-            return;
+        {
+            /* Nowhere clear up there (a small room): where there is the most room */
+            yaw = link->actor.shape.rot.y + 0x2800;
+            spot = target;
+            spot.x += Math_SinS(yaw) * 220.f;
+            spot.z += Math_CosS(yaw) * 220.f;
+            spot.y += 90.f;
+            Pack_Camera(play, &target, &spot, 1);
+            sView.spot = spot;
+            sView.spotSet = 1;
+            sView.spotBlocked = 0;
+        }
     }
     view->eye = sView.spot;
     view->at = target;
@@ -260,7 +256,7 @@ static void View_Selfie(PlayState* play, Player* link, View* view)
     view->eye.x += Math_SinS(yaw) * 85.f + Math_SinS(yaw + 0x4000) * 18.f;
     view->eye.z += Math_CosS(yaw) * 85.f + Math_CosS(yaw + 0x4000) * 18.f;
     view->eye.y += 12.f;
-    View_Clip(play, view);
+    Pack_Camera(play, &view->at, &view->eye, 0);
 }
 
 static void View_Ankle(PlayState* play, Player* link, View* view)
@@ -280,15 +276,25 @@ static void View_Ankle(PlayState* play, Player* link, View* view)
     view->eye.x += dx / d * 100.f;
     view->eye.z += dz / d * 100.f;
     view->eye.y += 6.f;
-    View_Clip(play, view);
+    Pack_Camera(play, &view->at, &view->eye, 0);
 }
 
 static void View_Side(PlayState* play, Player* link, View* view)
 {
+    Vec3f eye;
+    f32 d;
+
     if (!sView.sideSet)
     {
-        /* Locked to his left side as he faced when it began */
+        /* Locked to one side of him as he faced when it began, the one with
+         * more room: his left if both have it */
         sView.sideYaw = link->actor.shape.rot.y + 0x4000;
+        eye = link->actor.world.pos;
+        eye.y += 65.f;
+        eye.x += Math_SinS(sView.sideYaw) * 480.f;
+        eye.z += Math_CosS(sView.sideYaw) * 480.f;
+        Pack_Camera(play, &link->actor.focus.pos, &eye, 1);
+        sView.sideYaw = Math_Vec3f_Yaw(&link->actor.focus.pos, &eye);
         sView.sideSet = 1;
     }
     view->at = link->actor.world.pos;
@@ -297,8 +303,15 @@ static void View_Side(PlayState* play, Player* link, View* view)
     view->eye.x += Math_SinS(sView.sideYaw) * 480.f;
     view->eye.z += Math_CosS(sView.sideYaw) * 480.f;
     view->eye.y += 30.f;
-    view->fovy *= 0.6f;
-    View_Clip(play, view);
+    Pack_Camera(play, &view->at, &view->eye, 0);
+    /* Seen from far: narrow, and less so the closer a wall keeps it */
+    d = Math_Vec3f_DistXZ(&view->at, &view->eye) / 480.f;
+    view->fovy *= 1.f - 0.4f * d;
+    /* Too close to tell where he goes: to another side */
+    if (d > 0.25f)
+        sView.sideNear = 0;
+    else if (++sView.sideNear > FPS)
+        sView.sideSet = sView.sideNear = 0;
 }
 
 static void View_Dolly(View* view)
@@ -323,7 +336,7 @@ static void View_Dolly(View* view)
     view->fovy = fov;
 }
 
-static void View_DealZoom(Player* link, View* view)
+static void View_DealZoom(PlayState* play, Player* link, View* view)
 {
     f32 k;
     s16 yaw;
@@ -340,6 +353,7 @@ static void View_DealZoom(Player* link, View* view)
     view->eye.z = view->at.z + Math_CosS(yaw) * k;
     if (t % 3 == 2)
         view->fovy *= 0.7f;
+    Pack_Camera(play, &view->at, &view->eye, 1);
 }
 
 static void View_Camera(PlayState* play)
@@ -393,7 +407,7 @@ static void View_Camera(PlayState* play)
     if (Pack_Running(CHAOS_DOLLY_ZOOM))
         View_Dolly(view);
     if (dwi)
-        View_DealZoom(link, view);
+        View_DealZoom(play, link, view);
     if (view->fovy < 10.f)
         view->fovy = 10.f;
     if (view->fovy > 150.f)
@@ -544,6 +558,9 @@ static void View_DealWithIt(PlayState* play, Player* link)
         PlaySound(SFX_EXPLOSION);
         Plus_Quake(play, 6, 10);
     }
+    /* They gleam as they land, and once the edit is over */
+    if (sView.dwiFrames == DWI_FALL || sView.dwiFrames == DWI_EDIT)
+        Pack_Burst(&link->actor.focus.pos, PART_STAR, 8, 2.5f, 0xffffffff);
     if (sView.dwiFrames < DWI_FALL || sView.dwiFrames >= DWI_EDIT)
         return;
 
@@ -864,10 +881,62 @@ static void View_DrawGlasses(Gfx** dl, int x, int y, int px)
     }
 }
 
-static void View_DrawDealWithIt(PlayState* play, Gfx** dl)
+/* The same as blocks in the world, on his face: pixels of 47 across his eyes,
+ * in his head's own units (x the way he looks, -y up, z across) */
+static void View_WorldGlasses(PlayState* play)
 {
-    Player* link;
-    ViewMarker* m;
+    /* Each row's blocks: first and last column, and the row; the glints stand out */
+    static const struct { u8 row, from, to, glint; } kBlocks[] = {
+        { 0, 0, 16, 0 }, { 1, 0, 9, 0 }, { 1, 10, 16, 0 }, { 2, 1, 7, 0 }, { 2, 11, 15, 0 }, { 3, 2, 6, 0 }, { 3, 12, 14, 0 },
+        { 1, 1, 3, 1 }, { 1, 11, 13, 1 },
+    };
+    MtxF h;
+    f32 z;
+    f32 up;
+
+    if (!sView.headSet)
+        return;
+    sView.headSet = 0;
+    h = sView.head;
+    if (sView.dwiFrames < DWI_FALL)
+    {
+        /* Coming down onto his nose */
+        up = 1.f - (f32)sView.dwiFrames / DWI_FALL;
+        h.yw += up * 120.f;
+    }
+    K3_Begin(play, 0);
+    for (int i = 0; i < ARRAY_COUNT(kBlocks); ++i)
+    {
+        z = ((kBlocks[i].from + kBlocks[i].to) * 0.5f - 8.f) * 47.f;
+        K3_Part(K3_CUBE, &h, kBlocks[i].glint ? 803.f : 780.f, -375.f + kBlocks[i].row * 47.f, z,
+            kBlocks[i].glint ? 8.f : 44.f, 47.f, (kBlocks[i].to - kBlocks[i].from) * 47.f, kBlocks[i].glint ? 0xffffffff : 0x080808ff);
+    }
+    for (int side = -1; side <= 1; side += 2)
+        K3_PartR(K3_CUBE, &h, 590.f, -375.f, side * 362.f, 0, (s16)(side * 0x400), 0, 400.f, 47.f, 30.f, 0x080808ff);
+}
+
+static int View_WantsLink(void)
+{
+    return Pack_Running(CHAOS_DEAL_WITH_IT) != 0;
+}
+
+static void View_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot)
+{
+    if (limbIndex != LIMB_HEAD || !*dList || !GET_PLAYER(play))
+        return;
+    sView.headSet = Pack_HeadFrame(GET_PLAYER(play), &sView.head, pos, rot);
+    sView.no3d = !sView.headSet;
+}
+
+static void View_DrawWorld(PlayState* play)
+{
+    if (!(GET_PLAYER(play)->stateFlags1 & P1_FIRST_PERSON))
+        View_WorldGlasses(play);
+}
+
+/* On a body with no face of its own: flat, where his head is */
+static void View_FlatGlasses(PlayState* play, Player* link, Gfx** dl)
+{
     Vec3f head;
     f32 tall;
     f32 top;
@@ -875,14 +944,9 @@ static void View_DrawDealWithIt(PlayState* play, Gfx** dl)
     f32 y;
     f32 w;
     int px;
-    int gy;
-    int t;
 
-    link = GET_PLAYER(play);
-    if (!link)
-        return;
-    /* On his eyes, a little under his focus, and as wide as his face is on
-     * the screen (measured there, so the camera's zoom counts too) */
+    /* A little under his focus, and as wide as his face is on the screen
+     * (measured there, so the camera's zoom counts too) */
     tall = link->actor.focus.pos.y - link->actor.world.pos.y;
     head = link->actor.focus.pos;
     head.y += tall * 0.14f;
@@ -894,20 +958,27 @@ static void View_DrawDealWithIt(PlayState* play, Gfx** dl)
     px = (int)((y - top) / 14.f + 0.5f);
     if (px > 10)
         px = 10;
-
     if (sView.dwiFrames < DWI_FALL)
-    {
-        /* Coming down from the top of the screen */
-        gy = -20 + (int)((y + 20) * sView.dwiFrames / DWI_FALL);
-        View_DrawGlasses(dl, (int)x, gy, px);
+        y = -20 + (y + 20) * sView.dwiFrames / DWI_FALL;
+    View_DrawGlasses(dl, (int)x, (int)y, px);
+}
+
+static void View_DrawDealWithIt(PlayState* play, Gfx** dl)
+{
+    Player* link;
+    ViewMarker* m;
+    f32 x;
+    int t;
+
+    link = GET_PLAYER(play);
+    if (!link)
         return;
-    }
+    if (sView.no3d)
+        View_FlatGlasses(play, link, dl);
+    if (sView.dwiFrames < DWI_FALL)
+        return;
     if (sView.dwiFrames >= DWI_EDIT)
     {
-        /* They gleam once they are on */
-        if (sView.dwiFrames < DWI_EDIT + FPS)
-            Art_Icon(dl, ART_SPARK, x + 5 * px, y - px, 4 + (sView.dwiFrames - DWI_EDIT) % 12, 0xffffffff);
-        View_DrawGlasses(dl, (int)x, (int)y, px);
         if (sView.dwiFrames < DWI_EDIT + 2 * FPS)
             Plus_BigCentered(dl, 190, "DEAL WITH IT", 0xffffffff, 2);
         return;
@@ -916,7 +987,6 @@ static void View_DrawDealWithIt(PlayState* play, Gfx** dl)
     /* The edit */
     t = sView.dwiFrames - DWI_FALL;
     Art_Gradient(dl, 0, 0, SCREEN_W, SCREEN_H, (kPackColors[(t / 4) & 7] & 0xffffff00) | 0x60, (kPackColors[(t / 4 + 3) & 7] & 0xffffff00) | 0x60);
-    View_DrawGlasses(dl, (int)x, (int)y, px);
     for (int i = 0; i < MAX_MARKERS; ++i)
     {
         m = &sView.markers[i];
@@ -1065,7 +1135,9 @@ const PlusPart kPlusView = {
     View_PreDraw,
     View_PostDraw,
     View_DrawHud,
+    View_WantsLink,
     NULL,
     NULL,
-    NULL,
+    View_DrawWorld,
+    View_Limb,
 };

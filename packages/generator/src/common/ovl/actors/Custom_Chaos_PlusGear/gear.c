@@ -649,6 +649,8 @@ static void Gear_SharpSword(PlayState* play, Player* link)
             continue;
         damage = a->colChkInfo.damage * 2;
         a->colChkInfo.damage = (damage > 255) ? 255 : (u8)damage;
+        Pack_Burst(&a->focus.pos, PART_STAR, 6, 5.f, 0xd0f4ffff);
+        Pack_FloatText(&a->focus.pos, "x2!", 0xd0f4ffff, 0);
     }
 }
 
@@ -725,6 +727,10 @@ static void Gear_Fairy(PlayState* play, Player* link)
         vel.z = Pack_RandF(-0.4f, 0.4f);
         Pack_Particle(&fairy, &vel, PART_STAR, 10, 0xffc0f0ff);
     }
+    /* Her light, and what it lights around a zap */
+    Pack_SignAt(&fairy, SIGN_LIGHT, 24.f, 0, 0xff80d0b0, 0xffffffff);
+    if (sGear.zapLeft)
+        Pack_SignAt(&sGear.zapTo, SIGN_LIGHT, 8.f + 7.f * sGear.zapLeft, 0, 0xff80d0c0, 0xffffc0ff);
     if (sGear.zapLeft)
         sGear.zapLeft--;
     if (sGear.fairyWait)
@@ -757,11 +763,23 @@ static void Gear_Fairy(PlayState* play, Player* link)
     Actor_PlaySfx(best, SFX_LIGHT_HIT);
 }
 
+/* What shows the effects that only change how he plays (Custom_Chaos/signs.c) */
+static const SignRow kSigns[] = {
+    { CHAOS_GOLDEN_HOUR, SIGN_AIR + ART_TEXTURES + ART_RUPEE, 7, { 0, -6, 0 }, 0, 0xffd838ff },
+    { CHAOS_GOLDEN_HOUR, SIGN_AIR + ART_SPARK, 6, { 0, 3, 0 }, 0, 0xffe870ff },
+    { CHAOS_SHARP_SWORD, SIGN_GLOW, 46, { 0 }, 0x081828ff, 0xa0e0ff80 },
+    { CHAOS_SHARP_SWORD, SIGN_AIR + ART_SPARK, 6, { 0, 6, 0 }, 0, 0xe0f8ffff },
+    { CHAOS_FROST_TOUCH, SIGN_AIR + ART_SPARK, 10, { 2, -5, 1 }, 0, 0xb0e8ffff },
+    { CHAOS_STATUE_LINK, SIGN_POOL, 30, { 0 }, 0x504c48ff, 0xc8c0b8c0 },
+    { CHAOS_FREE_SHOPPING, SIGN_AIR + ART_TEXTURES + ART_STAR, 6, { 0, 5, 0 }, 0, 0xffe060ff },
+};
+
 static void Gear_Update(PlayState* play, Player* link)
 {
     Input* input;
     u8* wait;
 
+    Pack_SignTable(play, kSigns, ARRAY_COUNT(kSigns));
     if (sGear.owlOn)
         Gear_Owl(play);
     if (Pack_Running(CHAOS_LENS_LOCK))
@@ -874,9 +892,7 @@ static void Gear_WorldFairy(PlayState* play, Player* link)
         K3_PartR(K3_BALL, &f, side * 7.f, 5.f, -2.f, 0, side * 0x0800, (s16)(side * (0x1400 + flap)), 15.f, 7.f, 0.8f, 0xffe0ffb0);
         K3_PartR(K3_BALL, &f, side * 5.5f, -3.f, -2.f, 0, side * 0x0800, (s16)(side * (-0x1400 - flap / 2)), 11.f, 5.f, 0.8f, 0xffd0f8a0);
     }
-    K3_At(K3_BALL, &fairy, 22.f, 0xff70c838);
-    K3_At(K3_BALL, &fairy, 14.f, 0xffa0e070);
-    K3_At(K3_BALL, &fairy, 7.f, 0xffffffff);
+    K3_At(K3_BALL, &fairy, 5.f, 0xffffffff);
     if (!sGear.zapLeft)
         return;
     from = sGear.zapFrom;

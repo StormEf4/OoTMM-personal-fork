@@ -53,6 +53,7 @@ typedef struct
     void (*linkMatrix)(Actor* link, PlayState* play);
     int  (*busy)(void);
     void (*drawWorld)(PlayState* play);         /* Things in the world (chaos_3d.h), while wantsLink */
+    void (*limb)(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot);      /* Before each of Link's limbs, while wantsLink */
 }
 PlusPart;
 

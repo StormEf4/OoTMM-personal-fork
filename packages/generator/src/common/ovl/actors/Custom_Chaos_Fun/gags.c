@@ -1110,9 +1110,9 @@ void FunGags_DrawHud(PlayState* play, Gfx** dl)
     /* Fake Chat, down the left: the names in their colors */
     if (Pack_Running(CHAOS_FAKE_CHAT))
     {
-        Art_Panel(dl, 4, CHAT_Y, 178, CHAT_Y + 18 + CHAT_LINES * 13, 0x18142ad0, 0x0a0814d8, 0x9060ff90);
+        Art_Panel(dl, 4, CHAT_Y, 190, CHAT_Y + 18 + CHAT_LINES * 13, 0x18142ad0, 0x0a0814d8, 0x9060ff90);
         Art_Text(dl, 10, CHAT_Y + 2, "STREAM CHAT", 0xb090ffff, 11.f, 0);
-        Art_Circle(dl, 169, CHAT_Y + 8, 3, ((gChaosState.ticks >> 3) & 1) ? 0xff3030ff : 0xff303060);
+        Art_Circle(dl, 181, CHAT_Y + 8, 3, ((gChaosState.ticks >> 3) & 1) ? 0xff3030ff : 0xff303060);
         for (int i = 0; i < CHAT_LINES; ++i)
         {
             GagChat* c = &sGags.chat[i];

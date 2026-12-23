@@ -85,7 +85,6 @@ extern const DarePart kDareCrossover;
 
 /* Player state bits (the same in both games) */
 #define P1_SHIELDING    (1 << 22)
-#define P1_FIRST_PERSON (1 << 20)
 
 /* Arrows: shot by Link's bow or slingshot, and the hookshot (OoT ArmsHook / MM Actor_ArmsHook) */
 #if defined(GAME_OOT)

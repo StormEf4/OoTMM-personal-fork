@@ -570,11 +570,16 @@ typedef struct PlayState PlayState;
 
 /* The effects' names, as the Chaos page has them: a file the generator adds
  * at this address, CHAOS_NAME_SIZE bytes for each effect in its order (the
- * name, then zeros), read by the module only when it shows a name, as the
- * game reads a text box (FAIRY_NAME: the file says "Navi", the module puts
- * "Tatl" in Majora's Mask) */
+ * name, then zeros), then CHAOS_HINT_SIZE for its hint (what shows next to
+ * the name: zeros if it has none, or with Chaos Hints off), read by the
+ * module only when it shows a name, as the game reads a text box
+ * (FAIRY_NAME: the file says "Navi", the module puts "Tatl" in Majora's Mask).
+ * In a hint, 1 to 14 are the font's button icons (ART_A...), and: */
+#define CHAOS_HINT_BADGE        0x10    /* + ART_HEART...: a badge */
+#define CHAOS_HINT_PAD          0x14    /* The small stick */
 #define CHAOS_NAMES_VROM        0xf1700000
 #define CHAOS_NAME_SIZE         24
+#define CHAOS_HINT_SIZE         16
 
 typedef struct
 {
@@ -663,6 +668,7 @@ extern ChaosPackInfo    gChaosPacks[CHAOS_PACKS];
 
 /* src/common/chaos.c */
 const ChaosApi* Chaos_Load(void);
+void Overlay_LoadTrim(u32 vromStart, u32 vromEnd, u32 vramStart, u32 vramEnd, void* dst);
 void Chaos_Update(PlayState* play);     /* Multi_Update, after Pranks_Update */
 void Chaos_PreDraw(PlayState* play);    /* OoT: Play_Main's call of Play_Draw. MM: Play_DrawMainWrapper */
 void Chaos_PostDraw(PlayState* play);

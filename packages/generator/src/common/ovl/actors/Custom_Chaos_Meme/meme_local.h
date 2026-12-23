@@ -85,7 +85,6 @@ extern const MemePart kMemeTv;
 /* Player state bits (the same in both games) */
 #define P1_SHIELDING    (1 << 22)
 #define P1_CARRYING     (1 << 11)
-#define P1_FIRST_PERSON (1 << 20)
 
 #if defined(GAME_OOT)
 # define A_DO_ACTION(play)  ((play)->interfaceCtx.unk_1ee)

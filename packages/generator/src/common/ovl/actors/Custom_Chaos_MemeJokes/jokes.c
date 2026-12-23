@@ -884,16 +884,15 @@ static void Joke_DirectedView(PlayState* play, Player* link)
     face = link->actor.focus.pos;
     if (sJoke.dirStep < DIR_ZOOM)
     {
-        /* Slowly onto his face, from in front */
+        /* A cut to in front of him, then onto his face, faster and faster */
         t = (f32)sJoke.dirStep / DIR_ZOOM;
-        t = t * t;
+        t = 170.f - 125.f * t * t;
         yaw = link->actor.shape.rot.y;
-        view->at.x += (face.x - view->at.x) * t;
-        view->at.y += (face.y - view->at.y) * t;
-        view->at.z += (face.z - view->at.z) * t;
-        view->eye.x += (face.x + Math_SinS(yaw) * 45.f - view->eye.x) * t;
-        view->eye.y += (face.y + 4.f - view->eye.y) * t;
-        view->eye.z += (face.z + Math_CosS(yaw) * 45.f - view->eye.z) * t;
+        view->at = face;
+        view->eye.x = face.x + Math_SinS(yaw) * t;
+        view->eye.y = face.y + 4.f;
+        view->eye.z = face.z + Math_CosS(yaw) * t;
+        Pack_Camera(play, &face, &view->eye, 0);
         return;
     }
     if (sJoke.dirStep < DIR_TITLE)
@@ -905,6 +904,7 @@ static void Joke_DirectedView(PlayState* play, Player* link)
     view->eye.x = face.x + Math_SinS(yaw) * (70.f + (shot % 3) * 40.f);
     view->eye.y = face.y + ((shot & 1) ? 25.f : -5.f);
     view->eye.z = face.z + Math_CosS(yaw) * (70.f + (shot % 3) * 40.f);
+    Pack_Camera(play, &face, &view->eye, 1);
 }
 
 static void Joke_DrawDirected(Gfx** dl)
@@ -1218,6 +1218,7 @@ static void Joke_CutView(PlayState* play, Player* link)
     view->eye.x = view->at.x + Math_SinS(yaw) * 170.f;
     view->eye.y = view->at.y + 45.f;
     view->eye.z = view->at.z + Math_CosS(yaw) * 170.f;
+    Pack_Camera(play, &view->at, &view->eye, 1);
     if (sJoke.cutKind == 5 && sJoke.cutStep > 3 * FPS && sJoke.cutStep < 8 * FPS)
         view->up.y = -view->up.y;
 }

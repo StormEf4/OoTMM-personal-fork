@@ -23,6 +23,22 @@
 /* Vanilla: loads an overlay file and relocates it for where it was loaded */
 u32 Overlay_Load(u32 vromStart, u32 vromEnd, u32 vramStart, u32 vramEnd, void* dst);
 
+/*
+ * Loads one of the fork's modules into memory from malloc, and gives back
+ * what its relocations took there, a sixth or so of it: they are the end of
+ * the file (its last word says how far back they start), and of no use once
+ * the module is where it stays
+ */
+void Overlay_LoadTrim(u32 vromStart, u32 vromEnd, u32 vramStart, u32 vramEnd, void* dst)
+{
+    u32 size;
+
+    size = vromEnd - vromStart;
+    Overlay_Load(vromStart, vromEnd, vramStart, vramEnd, dst);
+    if (size == vramEnd - vramStart)
+        mallocTrim(dst, size - ((u32*)((u32)dst + size))[-1]);
+}
+
 /* Set by the generator */
 ChaosInfo gChaosInfo;
 #if defined(GAME_OOT)
@@ -54,7 +70,7 @@ const ChaosApi* Chaos_Load(void)
         dst = malloc(gChaosInfo.vramEnd - gChaosInfo.vramStart);
         if (!dst)
             return NULL;
-        Overlay_Load(gChaosInfo.vromStart, gChaosInfo.vromEnd, gChaosInfo.vramStart, gChaosInfo.vramEnd, dst);
+        Overlay_LoadTrim(gChaosInfo.vromStart, gChaosInfo.vromEnd, gChaosInfo.vramStart, gChaosInfo.vramEnd, dst);
         gChaos = (const ChaosApi*)((u32)dst + (gChaosInfo.api - gChaosInfo.vramStart));
     }
     return gChaos;

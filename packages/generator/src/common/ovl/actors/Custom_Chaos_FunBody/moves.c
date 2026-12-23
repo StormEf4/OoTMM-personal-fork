@@ -262,8 +262,16 @@ static void Moves_Bubbles(Player* link)
     Pack_Particle(&pos, &vel, PART_BUBBLE, 70, 0xc0e8ffd0);
 }
 
+/* What shows the effects that only change how he plays (Custom_Chaos/signs.c) */
+static const SignRow kSigns[] = {
+    { CHAOS_SLIP_N_SLIDE, SIGN_LIQUID, 56, { 0 }, 0x58a8d8ff, 0xffffffc0 },
+    { CHAOS_SLIP_N_SLIDE, SIGN_AIR + ART_BUBBLE, 8, { 0, 4, 0 }, 0, 0xe0f8ffe0 },
+    { CHAOS_RUBBER_LINK, SIGN_WAVE, 34, { 0 }, 0, 0xff90c8b0 },
+};
+
 void FunMoves_Update(PlayState* play, Player* link)
 {
+    Pack_SignTable(play, kSigns, ARRAY_COUNT(kSigns));
     if (!gChaosState.ctrl)
     {
         sMoves.thrusting = 0;
@@ -420,6 +428,7 @@ void FunMoves_PreDraw(PlayState* play)
         view->eye.x = face.x + Math_SinS(yaw) * 45.f;
         view->eye.y = face.y + 4.f;
         view->eye.z = face.z + Math_CosS(yaw) * 45.f;
+        Pack_Camera(play, &face, &view->eye, 1);
         view->at = face;
         view->fovy = 45.f;
         return;

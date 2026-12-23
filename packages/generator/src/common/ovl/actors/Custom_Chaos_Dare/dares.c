@@ -211,8 +211,33 @@ static void Dares_DrawPotato(PlayState* play, Gfx** dl)
 /*
  * Electric Walls
  */
+/* One line a frame, a way of its own: where it meets a wall close by, the wall crackles */
+static void Dares_WallSparks(PlayState* play, Player* link)
+{
+    CollisionPoly* poly;
+    Vec3f from;
+    Vec3f to;
+    Vec3f hit;
+    s32 bgId;
+    s16 yaw;
+
+    yaw = (s16)Rand_Next();
+    from = link->actor.world.pos;
+    from.y += Pack_RandF(10.f, 70.f);
+    to.x = from.x + 170.f * Math_SinS(yaw);
+    to.y = from.y;
+    to.z = from.z + 170.f * Math_CosS(yaw);
+    if (!BgCheck_EntityLineTest1(&play->colCtx, &from, &to, &hit, &poly, 1, 0, 0, 1, &bgId))
+        return;
+    hit.x -= 3.f * Math_SinS(yaw);
+    hit.z -= 3.f * Math_CosS(yaw);
+    Pack_Burst(&hit, PART_STAR, 3, 3.f, (yaw & 1) ? 0xfff890ff : 0x90d0ffff);
+}
+
 static void Dares_Walls(PlayState* play, Player* link)
 {
+    if (Dares_Free(link))
+        Dares_WallSparks(play, link);
     if (Dares_Free(link) && (link->actor.bgCheckFlags & BGCHECKFLAG_WALL))
         Dare_Hurt(play, link, QUARTER_HEART, 1);
 }
@@ -278,6 +303,7 @@ static void Dares_Glass(PlayState* play, Player* link)
             continue;
         damage = a->colChkInfo.damage * 3;
         a->colChkInfo.damage = (damage > 255) ? 255 : (u8)damage;
+        Pack_FloatText(&a->focus.pos, "x3!", 0xd8f4ffff, 0);
     }
     hurt = Dare_HurtTaken();
     if (!hurt)
@@ -285,6 +311,8 @@ static void Dares_Glass(PlayState* play, Player* link)
     health = gSave.info.playerData.health;
     floor = (health < QUARTER_HEART) ? health : QUARTER_HEART;
     health -= hurt * 4;
+    Pack_Note(play, "x5!", 0xff4038ff);
+    Pack_Burst(&link->actor.focus.pos, PART_CONFETTI, 12, 6.f, 0xd8f4ffff);
     if (health < floor)
         health = floor;
     Pack_SetHealth(health);
@@ -467,7 +495,7 @@ static void Dares_DrawGetOut(Gfx** dl)
 /*
  * No Healing
  */
-static void Dares_NoHealing(void)
+static void Dares_NoHealing(PlayState* play)
 {
     s16 health;
 
@@ -479,7 +507,10 @@ static void Dares_NoHealing(void)
         return;
     }
     if (gChaosState.health > 0 && health > gChaosState.health)
+    {
         Pack_SetHealth(gChaosState.health);
+        Pack_Note(play, "Nope!", 0xa0a0a8ff);
+    }
 }
 
 /*
@@ -962,10 +993,20 @@ static void Dares_Start(PlayState* play, int effect)
     }
 }
 
+/* What shows the effects that only change how he plays (Custom_Chaos/signs.c) */
+static const SignRow kSigns[] = {
+    { CHAOS_GLASS_CANNON, SIGN_GLOW, 50, { 0 }, 0x101828ff, 0xd0f0ffa0 },
+    { CHAOS_GLASS_CANNON, SIGN_AIR + ART_SPARK, 8, { 0, 4, 0 }, 0, 0xe8f8ffff },
+    { CHAOS_NO_HEALING, SIGN_AIR + ART_TEXTURES + ART_HEART, 6, { 0, -4, 0 }, 0, 0x505058d8 },
+    { CHAOS_ELECTRIC_WALLS, SIGN_AIR + ART_SPARK, 8, { 0, 3, 0 }, 0, 0xfff070ff },
+    { CHAOS_DONT_STOP, SIGN_POOL, 40, { 0 }, 0x601010ff, 0xff906890 },
+};
+
 static void Dares_Update(PlayState* play, Player* link)
 {
     Input* input;
 
+    Pack_SignTable(play, kSigns, ARRAY_COUNT(kSigns));
     input = &play->state.input[0];
     if (!link)
         return;
@@ -984,7 +1025,7 @@ static void Dares_Update(PlayState* play, Player* link)
     if (Pack_Running(CHAOS_GET_OUT))
         Dares_GetOut(play, link);
     if (Pack_Running(CHAOS_NO_HEALING))
-        Dares_NoHealing();
+        Dares_NoHealing(play);
     if (Pack_Running(CHAOS_HOLD_IT))
         Dares_Hold(play, link, input);
     if (Pack_Running(CHAOS_CURSED_TRAIL))

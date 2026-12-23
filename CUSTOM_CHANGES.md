@@ -4,6 +4,28 @@ Every change made in this fork, newest first. Each entry says where the change s
 
 <!-- new entries go below this line -->
 
+## 2026-12-23: Chaos Mode: every effect refined, with signs in the world and short hints
+
+- Where in the app: Custom > General, Chaos Mode has a new switch, **Chaos Hints** (on by default). Everything else is in the effects themselves; Custom > Chaos is unchanged.
+- What it does: Elijah asked to "refine all effects further". All 533 were looked at again in both games. The main weakness left was that many effects showed nothing but their name.
+  - **Signs**: about 120 effects that only change how something plays now show it. Ice, lava, glue, soap and cracks on the ground around Link; a whirlpool that turns; arrows on a conveyor belt; wind, falling streaks and floating stones for the winds and gravities; light rising around Link or an enemy (Invincible, Double Damage, Riot...); trails behind him (Super Speed, Bullet Time); rings that push out or pull in (Repulsor, Enemy Magnet); hearts, rupees, skulls and sparks around him where health, money and luck change; a red cross over the button that does nothing.
+  - **Hints**: a small tag next to the name of 147 effects says what changed or what to do: "keep moving", "speed x2", a button's picture and "off", or a small stick that shows where the effect points it.
+  - **New things to see**: a pogo stick, springs and loose shoe laces, an iron ball on a chain at each foot for Ankle Weights, Iron Enemies in metal, target corners for Auto-Aim, marks on the ground before an Airstrike lands, a hand of shadow that closes on Link for Shadow Hand, a soft glow for Bodyguard Fairy, dark clouds over the crowd in Riot, sweat on Scaredy Cats, 3D glasses on Link's face for Deal With It (they were drawn over the picture, and showed through the back of his head), a small clock in Ocarina of Time for the clock effects, words when an effect has just acted ("Healed!", "Nope!", "x3!").
+  - **In the world instead of over the picture**: Snow falls around Link in soft flakes; real leaves blow by in Gale Force Winds, feathers drift down for Featherweight and Double Jump; Price Surge's tags are as big as the shelf is near, so they no longer cover the shop.
+  - **The chaos bar** looks its part: red in Sudden Death, burning in Overdrive, blue in Slowdown, gray with a pause sign in No Chaos.
+- Fixed on the way:
+  - Cameras no longer end up inside or behind a wall (Bird's Eye, Far Camera, Orbit Cam, Lock Camera, Survival Horror, Side-Scroller, Enemy Cam, Ankle Cam, Over the Shoulder, Jump Cuts, Previously On, Dramatic Zoom, Directed By, Unskippable Cutscene, Deal With It). They stay in front of it, or go around to a side with more room.
+  - Stormy Weather, Doomsday, Snow, Pea Soup Fog, Low Render Distance and Haunted Room had fog so thick and white that Link was hard to see.
+  - Heart Rain dropped green rupees at full health (the game turns hearts into them): it is only picked when Link is hurt.
+  - Cucco Storm could never start in Majora's Mask: the Cucco Shack's cuccos there are another kind. Now one of the right kind comes along with it.
+  - In Majora's Mask the new drawings had left memory for only one of the bigger groups of effects at a time. Each module of the fork (Chaos Mode, its effect packs, Versus) now takes a sixth less there and in Ocarina of Time: what is only needed while it loads is given back. Effects of two groups always run together, of three most of the time.
+  - Directed By's zoom went from behind Link straight through his head: it now cuts to in front of him and closes in on his face.
+  - The locks and marks some effects draw on the C buttons were beside them.
+  - Words over Link's head were cut after 11 letters ("Nothing personnel, kid").
+  - Fake Chat's longest lines touched the edge of its panel.
+- How: `Custom_Chaos/signs.c` (new) draws the signs; a pack lists them in a `SignRow` table. `Pack_Burst`, `Pack_Note` and `Pack_Camera` in `Custom_Chaos/packlib.c`. Three textures that repeat (`cells`, `stream`, `liquid`) and a leaf in `scripts/chaos-art.py`. Hints: `hint` in `CHAOS_EFFECTS` and the setting `chaosHints` in `packages/core/src/settings/custom.ts`, written to the names file by `lib/combo/randomizer/custom-chaos.ts`, drawn by `Custom_Chaos/chaos.c`. `Overlay_LoadTrim` in `src/common/chaos.c`, used by `src/common/pranks.c` too. Notes: `docs/custom/chaos-art.md` (Signs, Cameras), `docs/custom/chaos-mode.md` (Chaos Hints, Adding an effect).
+- Checked: `pnpm typecheck`, `pnpm test` (263). On an emulator, all 533 effects run one after the other in both games: no freeze, no hang. Every effect was seen to start in at least one place in each game, those that need a shop, a cucco, a mask, pots, ReDeads, bees or night in a place that has them. Pictures of the 139 effects with a new look, in both games. Not checked: a real console, sound, how each one feels to play, the black-and-white filters (the emulator here can't show them).
+
 ## 2026-12-22: Chaos Mode: Streamer Mode removed
 
 - Where in the app: Custom > Chaos no longer lists Streamer Mode (it was under the screen effects). Fake Chat is still there, unchanged.

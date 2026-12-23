@@ -468,21 +468,13 @@ static void Scenes_Prev(PlayState* play, Player* link)
     sScenes.prevLeft--;
 }
 
-/* A camera at `off` from where it looks, brought closer if a wall is in the way */
+/* A camera at `off` from where it looks, where there is room for it */
 static void Scenes_PrevEye(PlayState* play, Vec3f* eye, const Vec3f* at, f32 x, f32 y, f32 z)
 {
-    static const f32 kTry[] = { 1.f, 0.6f, 0.35f, 0.2f };
-    Vec3f e;
-
-    for (int i = 0; i < (int)ARRAY_COUNT(kTry); ++i)
-    {
-        e.x = at->x + x * kTry[i];
-        e.y = at->y + y * kTry[i];
-        e.z = at->z + z * kTry[i];
-        if (!Show_Blocked(play, at, &e))
-            break;
-    }
-    *eye = e;
+    eye->x = at->x + x;
+    eye->y = at->y + y;
+    eye->z = at->z + z;
+    Pack_Camera(play, at, eye, 1);
 }
 
 static void Scenes_PrevPreDraw(PlayState* play)

@@ -219,6 +219,7 @@ static void Sky_EnvRestore(PlayState* play)
 
 static void Sky_EnvApply(PlayState* play)
 {
+    static const s16 kHaunt[3] = { 34, 58, 84 };     /* Haunted Room: a dark, cold fog */
     SkyEnv env;
     ChaosSlot* slot;
     s16 col[3];
@@ -294,10 +295,10 @@ static void Sky_EnvApply(PlayState* play)
         env.ambient[0] -= (s16)(50.f * f);
         env.ambient[1] -= (s16)(30.f * f);
         env.ambient[2] += (s16)(10.f * f);
-        env.fog[0] += (s16)(10.f * f);
-        env.fog[1] += (s16)(40.f * f);
-        env.fog[2] += (s16)(70.f * f);
-        *env.fogNear -= (s16)(150.f * f);
+        for (int i = 0; i < 3; ++i)
+            env.fog[i] += (s16)((kHaunt[i] - play->envCtx.lightSettings.fogColor[i]) * 0.8f * f);
+        if (play->envCtx.lightSettings.fogNear > 955)
+            *env.fogNear += (s16)((955 - play->envCtx.lightSettings.fogNear) * f);
         if (sSky.flickerLeft && (sSky.flickerLeft & 2))
         {
             for (int i = 0; i < 3; ++i)

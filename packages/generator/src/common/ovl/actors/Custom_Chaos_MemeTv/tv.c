@@ -205,27 +205,6 @@ static f32 Tv_Progress(int effect)
     return (f32)slot->age / slot->total;
 }
 
-/* The camera pulled in front of the walls between it and what it looks at */
-static void Tv_Clip(PlayState* play, const Vec3f* at, Vec3f* eye)
-{
-    CollisionPoly* poly;
-    Vec3f hit;
-    s32 bgId;
-    f32 d;
-
-    if (!BgCheck_EntityLineTest1(&play->colCtx, (Vec3f*)at, eye, &hit, &poly, 1, 1, 1, 1, &bgId))
-        return;
-    d = Math_Vec3f_DistXYZ((Vec3f*)at, &hit);
-    if (d < 20.f)
-    {
-        *eye = hit;
-        return;
-    }
-    eye->x = at->x + (hit.x - at->x) * (d - 10.f) / d;
-    eye->y = at->y + (hit.y - at->y) * (d - 10.f) / d;
-    eye->z = at->z + (hit.z - at->z) * (d - 10.f) / d;
-}
-
 /* A frame alone, nothing inside it touched */
 static void Tv_Frame(Gfx** dl, int x0, int y0, int x1, int y1, int t, u32 rgba)
 {
@@ -1044,7 +1023,7 @@ static void Tv_Shoulder(PlayState* play, Player* link)
     at.x = head.x + fx * 300.f + rx * 12.f;
     at.y = head.y - 10.f;
     at.z = head.z + fz * 300.f + rz * 12.f;
-    Tv_Clip(play, &head, &eye);
+    Pack_Camera(play, &head, &eye, 0);
     view = Meme_View(play);
     view->eye = eye;
     view->at = at;
@@ -1094,7 +1073,7 @@ static void Tv_NewCut(PlayState* play, Player* link)
     sTv.cutEye.x = at.x + Math_SinS(yaw) * d;
     sTv.cutEye.y = at.y + h;
     sTv.cutEye.z = at.z + Math_CosS(yaw) * d;
-    Tv_Clip(play, &at, &sTv.cutEye);
+    Pack_Camera(play, &at, &sTv.cutEye, 1);
     sTv.cutLeft = CUT_EVERY;
     sTv.cutSet = 1;
 }

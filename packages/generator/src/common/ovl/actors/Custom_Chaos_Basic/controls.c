@@ -333,6 +333,13 @@ static int Chaos_IsOcarina(u8 item)
 #endif
 }
 
+/* The buttons that do nothing, crossed out on the HUD */
+static const SignRow kSigns[] = {
+    { CHAOS_NO_A,       SIGN_BUTTONS, 0, { 0 }, A_BUTTON },
+    { CHAOS_NO_B,       SIGN_BUTTONS, 0, { 0 }, B_BUTTON },
+    { CHAOS_NO_ITEMS,   SIGN_BUTTONS, 0, { 0 }, L_CBUTTONS | D_CBUTTONS | R_CBUTTONS | D_JPAD },
+};
+
 static void Chaos_BlockItems(Input* input)
 {
     static const u16 kC[3] = { L_CBUTTONS, D_CBUTTONS, R_CBUTTONS };
@@ -342,10 +349,14 @@ static void Chaos_BlockItems(Input* input)
     {
         item = C_ITEM(c);
         if (Chaos_IsOcarina(item))
+        {
             Chaos_Buttons(input, kC[c - 1]);
+            Pack_SignButtons(kC[c - 1]);
+        }
     }
     /* The D-pad's ocarina is on down (down also turns its pages) */
     Chaos_Buttons(input, D_JPAD);
+    Pack_SignButtons(D_JPAD);
 }
 
 /* Simon Says: the shown button, pressed on the pad itself, before any other
@@ -428,7 +439,7 @@ static void Chaos_Kickflip(PlayState* play, Player* link, Input* input)
     }
 }
 
-static void Chaos_Tired(Input* input)
+static void Chaos_Tired(PlayState* play, Input* input)
 {
     /* A roll wakes him up for two seconds */
     if ((input->press.button & A_BUTTON) && !Chaos_StickIdle(input->rel.stick_x, input->rel.stick_y))
@@ -443,7 +454,9 @@ static void Chaos_Tired(Input* input)
     }
     if (sCtl.stopLeft)
     {
-        /* Stopped for a breather */
+        /* Stopped for a breather, asleep on his feet */
+        if (!(sCtl.stopLeft % 7))
+            Pack_Note(play, "z", (sCtl.stopLeft % 14) ? 0x90c0ffff : 0xd0e8ffff);
         sCtl.stopLeft--;
         Chaos_SetStick(input, 0, 0);
         return;
@@ -493,10 +506,12 @@ static void Chaos_Cruise(Player* link, Input* input)
 void BasicCtl_Update(PlayState* play, Player* link)
 {
     static const u16 kPhantom[] = { A_BUTTON, B_BUTTON, R_TRIG, Z_TRIG };
+    static const char* const kPhantomIcon[] = { ART_A, ART_B, ART_R, ART_Z };
+    static const u32 kPhantomColor[] = { 0x5a96ffff, 0x64ff78ff, 0xd2d2d2ff, 0xd2d2d2ff };
     Input* input;
     int fresh;
+    int i;
     s16 angle;
-    u16 button;
 
     if (!gChaosState.ctrl)
         return;
@@ -549,9 +564,9 @@ void BasicCtl_Update(PlayState* play, Player* link)
             sCtl.phantomLeft--;
         else
         {
-            button = kPhantom[ChaosFx_Rand(ARRAY_COUNT(kPhantom))];
-            input->cur.button |= button;
-            input->press.button |= button;
+            i = ChaosFx_Rand(ARRAY_COUNT(kPhantom));
+            Chaos_Press(input, kPhantom[i]);
+            Pack_Note(play, kPhantomIcon[i], kPhantomColor[i]);
             sCtl.phantomLeft = FPS + ChaosFx_Rand(FPS * 3 / 2);
         }
     }
@@ -575,6 +590,7 @@ void BasicCtl_Update(PlayState* play, Player* link)
         else
         {
             Chaos_Press(input, D_CBUTTONS);
+            Pack_Note(play, ART_CDOWN, 0xffe030ff);
             sCtl.itchyLeft = 2 * FPS + ChaosFx_Rand(2 * FPS);
         }
     }
@@ -594,6 +610,7 @@ void BasicCtl_Update(PlayState* play, Player* link)
         Chaos_Buttons(input, L_CBUTTONS | D_CBUTTONS | R_CBUTTONS | U_JPAD | D_JPAD | L_JPAD | R_JPAD);
     if (ChaosFx_Running(CHAOS_NO_OCARINA))
         Chaos_BlockItems(input);
+    Pack_SignTable(play, kSigns, ARRAY_COUNT(kSigns));
 
     /* The stick */
     if (ChaosFx_Running(CHAOS_STUCK_DIRECTION))
@@ -650,7 +667,7 @@ void BasicCtl_Update(PlayState* play, Player* link)
     if (ChaosFx_Running(CHAOS_TANK_CONTROLS))
         Chaos_Tank(play, link, input);
     if (ChaosFx_Running(CHAOS_SO_TIRED))
-        Chaos_Tired(input);
+        Chaos_Tired(play, input);
     if (ChaosFx_Running(CHAOS_SNAIL_PACE))
     {
         /* Never more than about a third of the way: a walk */

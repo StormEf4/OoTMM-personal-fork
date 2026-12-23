@@ -20,9 +20,8 @@
 #define SCREEN_W        320
 #define SCREEN_H        240
 #define LAG_CAMERA      FPS             /* Laggy Camera: a second late */
-#define P1_FIRST_PERSON (1 << 20)
 #define RAIN_DROPS      20              /* As many as the Song of Storms brings */
-#define SNOW_FLAKES     64
+#define SNOW_FLAKES     90
 #define CRACK_SPOTS     3               /* Shattered Screen: where the screen was hit... */
 #define CRACK_LINES     7               /* ...cracks from each... */
 #define CRACK_RINGS     5               /* ...with rings of cracks between them (the first: the spot itself) */
@@ -69,6 +68,7 @@ static struct
 
     /* Lock Camera: where the camera stays */
     u8          lockSet;
+    u8          lockBlocked;        /* Frames a wall hid Link from it */
     Vec3f       lockEye;
 
     /* Shattered Screen: the cracks come from this seed */
@@ -177,6 +177,19 @@ static void Chaos_EnvRestore(PlayState* play)
     sScr.envSaved = 0;
 }
 
+/* The scene's fog made to start at `near` (of 1000: 930 about where Link is,
+ * 960 past him), unless it starts closer by itself, and three quarters of the
+ * way to a color: as thick and as pale in every scene, whatever it has */
+static void Chaos_FogTo(PlayState* play, ChaosEnv* env, s16 near, u8 r, u8 g, u8 b)
+{
+    const s16 want[3] = { r, g, b };
+
+    if (play->envCtx.lightSettings.fogNear > near)
+        *env->fogNear += near - play->envCtx.lightSettings.fogNear;
+    for (int i = 0; i < 3; ++i)
+        env->fog[i] += (want[i] - play->envCtx.lightSettings.fogColor[i]) * 3 / 4;
+}
+
 static void Chaos_EnvApply(PlayState* play)
 {
     static const s16 kBloodMoon[9] = { 90, -60, -60, 90, -80, -80, 120, -50, -50 };
@@ -204,14 +217,14 @@ static void Chaos_EnvApply(PlayState* play)
         {
             env.ambient[i] -= 70;
             env.light1[i] -= 90;
-            env.fog[i] -= 60;
         }
         if (ChaosFx_Running(CHAOS_DOOMSDAY))
         {
-            env.ambient[0] += 50;
-            env.fog[0] += 60;
-            *env.fogNear -= 150;
+            env.ambient[0] += 60;
+            Chaos_FogTo(play, &env, 965, 96, 22, 14);
         }
+        else
+            Chaos_FogTo(play, &env, 970, 44, 48, 60);
     }
     else if (ChaosFx_Running(CHAOS_SNOW))
     {
@@ -219,9 +232,7 @@ static void Chaos_EnvApply(PlayState* play)
         env.ambient[0] += 30;
         env.ambient[1] += 40;
         env.ambient[2] += 70;
-        for (int i = 0; i < 3; ++i)
-            env.fog[i] += 140;
-        *env.fogNear -= 250;
+        Chaos_FogTo(play, &env, 958, 188, 200, 220);
     }
     else if (ChaosFx_Running(CHAOS_HEAT_VISION))
     {
@@ -238,12 +249,10 @@ static void Chaos_EnvApply(PlayState* play)
     }
     else if (ChaosFx_Running(CHAOS_LOW_RENDER))
     {
-        /* Black fog close by, and nothing drawn past it */
-        for (int i = 0; i < 3; ++i)
-            env.fog[i] -= 255;
-        *env.fogNear -= 700;
-        if (play->envCtx.lightSettings.zFar > 1800)
-            *env.zFar += 1800 - play->envCtx.lightSettings.zFar;
+        /* An old game's: gray fog a few steps away, and nothing drawn past it */
+        Chaos_FogTo(play, &env, 945, 60, 64, 72);
+        if (play->envCtx.lightSettings.zFar > 1100)
+            *env.zFar += 1100 - play->envCtx.lightSettings.zFar;
     }
     else if (ChaosFx_Running(CHAOS_FULLBRIGHT))
     {
@@ -275,10 +284,8 @@ static void Chaos_EnvApply(PlayState* play)
     }
     else if (ChaosFx_Running(CHAOS_FOG))
     {
-        /* The fog starts much closer and turns pale */
-        for (int i = 0; i < 3; ++i)
-            env.fog[i] += 90;
-        *env.fogNear -= 400;
+        /* Thick, and the color of the soup */
+        Chaos_FogTo(play, &env, 925, 140, 158, 96);
     }
     else if (ChaosFx_Running(CHAOS_BLOOD_MOON))
     {
@@ -294,9 +301,17 @@ static void Chaos_EnvApply(PlayState* play)
 /*
  * Sounds
  */
-static void Chaos_Sounds(int effect)
+#if defined(GAME_OOT)
+# define CHAOS_FAIRY(link)      ((link)->naviActor)
+#else
+# define CHAOS_FAIRY(link)      ((link)->tatlActor)
+#endif
+
+static void Chaos_Sounds(Player* link, int effect)
 {
     u8* left;
+    Actor* fairy;
+    Vec3f pos;
 
     left = &sScr.soundLeft[effect == CHAOS_HEY_LISTEN ? 0 : 1];
     if (*left)
@@ -307,6 +322,16 @@ static void Chaos_Sounds(int effect)
 
     if (effect == CHAOS_HEY_LISTEN)
     {
+        /* From the fairy, in her color */
+        fairy = CHAOS_FAIRY(link);
+        pos = fairy ? fairy->world.pos : link->actor.focus.pos;
+        pos.y += 14.f;
+#if defined(GAME_OOT)
+        Pack_FloatText(&pos, sScr.soundWord ? "Listen!" : "Hey!", 0xa0e8ffff, 0);
+#else
+        Pack_FloatText(&pos, "Hey!", 0xffe890ff, 0);
+#endif
+        Pack_Burst(&pos, PART_NOTE, 3, 1.6f, 0xc0f0ffff);
 #if defined(GAME_OOT)
         /* "Hey!", "Listen!", then a pause of 2 to 4 seconds */
         PlaySound(sScr.soundWord ? SFX_LISTEN : SFX_HEY);
@@ -458,12 +483,18 @@ static void Chaos_ViewCamera(PlayState* play, View* view)
         view->up.x = Math_SinS(yaw);
         view->up.y = 0.f;
         view->up.z = Math_CosS(yaw);
+        /* Under a ceiling, wider the lower it is */
+        Pack_Camera(play, &view->at, &view->eye, 0);
+        s = view->eye.y - view->at.y;
+        if (s < 400.f)
+            view->fovy += (400.f - s) * 0.13f;
     }
     else if (ChaosFx_Running(CHAOS_FAR_CAMERA))
     {
         view->eye.x = view->at.x + (view->eye.x - view->at.x) * 2.5f;
         view->eye.y = view->at.y + (view->eye.y - view->at.y) * 2.5f + 40.f;
         view->eye.z = view->at.z + (view->eye.z - view->at.z) * 2.5f;
+        Pack_Camera(play, &view->at, &view->eye, 0);
     }
     else if (ChaosFx_Running(CHAOS_ORBIT_CAM))
     {
@@ -476,15 +507,24 @@ static void Chaos_ViewCamera(PlayState* play, View* view)
         d.z = view->eye.z - view->at.z;
         view->eye.x = view->at.x + d.x * c + d.z * s;
         view->eye.z = view->at.z - d.x * s + d.z * c;
+        Pack_Camera(play, &view->at, &view->eye, 0);
     }
     else if (ChaosFx_Running(CHAOS_LOCK_CAMERA))
     {
         /* The camera stays put and only turns. Far behind, it moves again */
-        if (!sScr.lockSet || Math_Vec3f_DistXYZ(&sScr.lockEye, &view->at) > 1500.f)
+        if (!sScr.lockSet || Math_Vec3f_DistXYZ(&sScr.lockEye, &view->at) > 1500.f || sScr.lockBlocked > 3 * FPS)
         {
             sScr.lockEye = view->eye;
             sScr.lockSet = 1;
+            sScr.lockBlocked = 0;
         }
+        /* A wall between them for three seconds: it moves too */
+        d = sScr.lockEye;
+        Pack_Camera(play, &view->at, &d, 0);
+        if (Math_Vec3f_DistXYZ(&d, &sScr.lockEye) > 30.f)
+            sScr.lockBlocked++;
+        else
+            sScr.lockBlocked = 0;
         view->eye = sScr.lockEye;
     }
     else if (ChaosFx_Running(CHAOS_LAGGY_CAMERA))
@@ -738,30 +778,6 @@ static void Chaos_DrawGameOver(Gfx** dl, ChaosSlot* slot)
             PlaySound(SFX_CHIME);
             sScr.gameOverChime = 1;
         }
-    }
-}
-
-/* Snow: flakes drifting down, each at its own speed and sway */
-static void Chaos_DrawSnow(Gfx** dl)
-{
-    u32 t;
-    int x;
-    int y;
-    int size;
-
-    t = gChaosState.ticks;
-    for (int i = 0; i < SNOW_FLAKES; ++i)
-    {
-        u32 h = (u32)i * 2654435761u;
-
-        /* Near flakes are bigger, faster and brighter */
-        size = 2 + (h >> 30);
-        y = (int)(((h >> 8) & 0xff) + t * (1 + ((h >> 4) & 3))) % 250 - 10;
-        x = (int)((h >> 16) % SCREEN_W) + (int)(Math_SinS((s16)(t * 0x300 + i * 0x1234)) * 10.f);
-        if (x < -6 || x > SCREEN_W + 6 || y < -6 || y > SCREEN_H + 6)
-            continue;
-        Art_Glow(dl, x, y, size * 1.6f, 0xffffff00 | (150 + size * 20));
-        Art_Circle(dl, x, y, size * 0.55f, 0xffffffe0);
     }
 }
 
@@ -1183,10 +1199,11 @@ void BasicScreen_DrawUnder(PlayState* play, Gfx** dl)
     }
     if (ChaosFx_Running(CHAOS_BINOCULARS))
         Chaos_DrawBinoculars(dl);
-    if (ChaosFx_Running(CHAOS_SNOW))
-        Chaos_DrawSnow(dl);
     if (ChaosFx_Running(CHAOS_TV_STATIC))
         Chaos_DrawStatic(dl);
+    /* Low Health Alarm: the edges flash red with each beep */
+    if (ChaosFx_Running(CHAOS_LOW_HEALTH_ALARM) && gChaosState.ctrl)
+        Art_Vignette(dl, 0.15f, 0xd8101000 | (u32)(sScr.soundLeft[1] * 10));
     slot = ChaosFx_Slot(CHAOS_ROLL_CREDITS);
     if (slot)
         Chaos_DrawCredits(dl, slot);
@@ -1559,10 +1576,12 @@ void BasicScreen_Update(PlayState* play, Player* link)
     if (ChaosFx_Running(CHAOS_FIREWORKS))
         Chaos_Fireworks(play, link);
 
+    if (ChaosFx_Running(CHAOS_SNOW))
+        Pack_SignAir(AIR_SNOW, SNOW_FLAKES, 0.5f, -2.6f, 0.3f, 0xffffffff);
     if (ChaosFx_Running(CHAOS_HEY_LISTEN))
-        Chaos_Sounds(CHAOS_HEY_LISTEN);
+        Chaos_Sounds(link, CHAOS_HEY_LISTEN);
     if (ChaosFx_Running(CHAOS_LOW_HEALTH_ALARM))
-        Chaos_Sounds(CHAOS_LOW_HEALTH_ALARM);
+        Chaos_Sounds(link, CHAOS_LOW_HEALTH_ALARM);
 
     if (ChaosFx_Running(CHAOS_CAMERA_SHAKE))
         Chaos_QuakeKeep(play, 3, 2, 25000);

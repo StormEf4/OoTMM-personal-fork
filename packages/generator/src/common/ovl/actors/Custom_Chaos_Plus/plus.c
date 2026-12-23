@@ -593,6 +593,11 @@ static void Plus_LinkMatrix(Actor* link, PlayState* play)
 
 static void Plus_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot)
 {
+    for (int i = 0; i < PART_COUNT; ++i)
+    {
+        if (kParts[i]->limb && kParts[i]->wantsLink && kParts[i]->wantsLink())
+            kParts[i]->limb(play, limbIndex, dList, pos, rot);
+    }
 }
 
 static void Plus_DrawWorld(PlayState* play)

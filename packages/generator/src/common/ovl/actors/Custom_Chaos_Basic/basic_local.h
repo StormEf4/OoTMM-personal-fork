@@ -54,6 +54,7 @@ void BasicLink_PostDraw(PlayState* play);
 int  BasicLink_WantsLink(void);
 void BasicLink_LinkMatrix(Actor* actor, PlayState* play);
 void BasicLink_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot);
+void BasicLink_DrawWorld(PlayState* play);
 int  BasicLink_Busy(void);
 
 /* screen.c */
@@ -80,6 +81,7 @@ void BasicWorld_NewScene(void);
 void BasicWorld_PreDraw(PlayState* play);
 void BasicWorld_PostDraw(PlayState* play);
 int  BasicWorld_Busy(void);
+void BasicWorld_DrawHud(PlayState* play, Gfx** dl);    /* The clock of the clock effects */
 
 /* combat.c */
 int  BasicCombat_CanPick(PlayState* play, int effect);
@@ -92,6 +94,7 @@ void BasicCombat_NewScene(void);
 void BasicCombat_PreDraw(PlayState* play);
 void BasicCombat_PostDraw(PlayState* play);
 int  BasicCombat_Busy(void);
+void BasicCombat_DrawHud(PlayState* play, Gfx** dl);   /* Auto-Aim's mark */
 
 /* crowd.c */
 int  BasicCrowd_CanPick(PlayState* play, int effect);

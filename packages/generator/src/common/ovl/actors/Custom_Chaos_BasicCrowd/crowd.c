@@ -329,7 +329,24 @@ static void Crowd_Famous(PlayState* play, Player* link)
 static void Crowd_Riot(PlayState* play, Player* link)
 {
     s16 health;
+    Vec3f pos;
+    int n;
 
+    /* Everyone is furious: red, a dark cloud over each head */
+    n = 0;
+    for (Actor* a = play->actorCtx.actors[ACTORCAT_NPC].first; a && n < 6; a = a->next)
+    {
+        if (!a->update || !a->draw || a->xzDistToPlayer > 500.f)
+            continue;
+        Pack_Sign(a, SIGN_GLOW, 46.f, n * 0x2700, 0x600000ff, 0xff5030b0);
+        if (!((gChaosState.ticks + n * 7) % 14))
+        {
+            pos = a->focus.pos;
+            pos.y += 18.f;
+            Pack_Burst(&pos, PART_SMOKE, 2, 0.8f, 0x603038c0);
+        }
+        n++;
+    }
     if (sCrowd.riotWait)
     {
         sCrowd.riotWait--;
@@ -518,6 +535,9 @@ static void Crowd_Scared(PlayState* play, Player* link)
             continue;
         yaw = Math_Vec3f_Yaw(&link->actor.world.pos, &a->world.pos);
         push = 6.f * (1.f - a->xzDistToPlayer / 250.f) + 1.f;
+        /* Sweating (and shaking: BasicCrowd_PreDraw) */
+        if (!((gChaosState.ticks + (((uintptr_t)a >> 4) & 7)) & 7))
+            Pack_Burst(&a->focus.pos, PART_DROP, 2, 2.2f, 0xa0e0ffff);
         a->world.pos.x += push * Math_SinS(yaw);
         a->world.pos.z += push * Math_CosS(yaw);
     }
@@ -1026,7 +1046,10 @@ void BasicCrowd_PreDraw(PlayState* play)
         if (ChaosFx_Running(CHAOS_STOP_AND_STARE))
             a->shape.rot.y = a->yawTowardsPlayer;
         else if (ChaosFx_Running(CHAOS_SCAREDY_CATS) && a->xzDistToPlayer < 300.f)
+        {
             a->shape.rot.y = a->yawTowardsPlayer + 0x8000;
+            a->shape.rot.z += (gChaosState.ticks & 1) ? 0x200 : -0x200;
+        }
         if (ChaosFx_Running(CHAOS_JUMP_JUMP))
             a->world.pos.y += fabsf(Math_SinS((s16)(gChaosState.ticks * 0x900 + i * 0x2400))) * 40.f;
         if (ChaosFx_Running(CHAOS_RAGDOLL))

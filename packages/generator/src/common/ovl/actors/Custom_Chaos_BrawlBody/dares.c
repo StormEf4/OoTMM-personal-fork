@@ -20,6 +20,7 @@
 #define HEAT_MAX        100
 #define HEAT_LOCK       (5 * FPS)
 #define TRIP_WAIT       FPS
+#define CHAIN           24.f            /* Ankle Weights: from a foot to its ball */
 
 static struct
 {
@@ -40,6 +41,9 @@ static struct
     u8      lockLeft;
     /* Ankle Weights */
     u8      tripWait;
+    u8      ballsSet;
+    s16     ballRoll;
+    Vec3f   balls[2];
 }
 sDares;
 
@@ -528,12 +532,23 @@ static void Dares_Start(PlayState* play, int effect)
         break;
     case CHAOS_ANKLE_WEIGHTS:
         sDares.tripWait = 0;
+        sDares.ballsSet = 0;
         break;
     }
 }
 
+/* What shows the effects that only change how he plays (Custom_Chaos/signs.c) */
+static const SignRow kSigns[] = {
+    { CHAOS_CURSED_BLADE, SIGN_GLOW, 50, { 0 }, 0x180028ff, 0xb050ffa0 },
+    { CHAOS_CURSED_BLADE, SIGN_AIR + ART_TEXTURES + ART_SKULL, 4, { 0, 4, 0 }, 0, 0xc080ffc0 },
+    { CHAOS_MIRROR_DAMAGE, SIGN_ENEMIES | SIGN_GLOW, 0, { 0 }, 0x101820ff, 0xd8e8ff90 },
+    { CHAOS_SQUARE_ONE, SIGN_POOL, 36, { 0 }, 0x303858ff, 0xa8b8ff90 },
+    { CHAOS_EXPLODING_DOORS, SIGN_AIR + ART_FLAME, 4, { 0, 7, 0 }, 0, 0xff9030d0 },
+};
+
 static void Dares_Update(PlayState* play, Player* link)
 {
+    Pack_SignTable(play, kSigns, ARRAY_COUNT(kSigns));
     if (!link)
         return;
     if (Pack_Running(CHAOS_MIRROR_DAMAGE) && gChaosState.ctrl)
@@ -574,13 +589,82 @@ static void Dares_DrawHud(PlayState* play, Gfx** dl)
         Dares_DrawOverheat(play, dl);
 }
 
+/*
+ * Ankle Weights: an iron ball on a chain at each foot, dragged along: each
+ * follows its foot no closer than the chain is long
+ */
+static void Dares_Chains(PlayState* play)
+{
+    static const u8 kFeet[2] = { BP_L_FOOT, BP_R_FOOT };
+    Player* link;
+    Vec3f foot;
+    Vec3f pos;
+    Vec3f probe;
+    Vec3f* ball;
+    MtxF f;
+    f32 d;
+    f32 floor;
+    s16 yaw;
+
+    link = GET_PLAYER(play);
+    if (!link->actor.draw || (link->stateFlags1 & P1_FIRST_PERSON))
+        return;
+    K3_Begin(play, 0);
+    for (int i = 0; i < 2; ++i)
+    {
+        foot = link->bodyPartsPos[kFeet[i]];
+        ball = &sDares.balls[i];
+        d = Math_Vec3f_DistXZ(ball, &foot);
+        if (d > 120.f || !sDares.ballsSet)
+        {
+            /* Just put on, or he was moved far: behind him, one to each side */
+            yaw = link->actor.shape.rot.y + 0x8000 + (i ? 0x1c00 : -0x1c00);
+            ball->x = foot.x + CHAIN * Math_SinS(yaw);
+            ball->z = foot.z + CHAIN * Math_CosS(yaw);
+            ball->y = foot.y;
+            d = CHAIN;
+        }
+        if (d > CHAIN)
+        {
+            ball->x = foot.x + (ball->x - foot.x) * CHAIN / d;
+            ball->z = foot.z + (ball->z - foot.z) * CHAIN / d;
+            sDares.ballRoll += (s16)((d - CHAIN) * 0x300);
+        }
+        /* On the ground, or hanging from his foot */
+        probe = *ball;
+        probe.y = foot.y + 30.f;
+        floor = Pack_Floor(play, &probe) + 6.5f;
+        if (floor < foot.y - CHAIN)
+            floor = foot.y - CHAIN;
+        ball->y += (floor - ball->y) * 0.6f;
+        yaw = Math_Vec3f_Yaw(&foot, ball);
+        K3_Frame(&f, ball, -sDares.ballRoll, yaw, 0, 1.f);
+        K3_Part(K3_BALL, &f, 0.f, 0.f, 0.f, 15.f, 15.f, 15.f, 0x3c4048ff);
+        K3_Part(K3_BALL, &f, 0.f, 4.f, 4.f, 7.f, 7.f, 7.f, 0x686e7cff);
+        for (int k = 1; k <= 5; ++k)
+        {
+            /* Links, turned one way then the other */
+            pos.x = foot.x + (ball->x - foot.x) * k / 6.5f;
+            pos.y = foot.y + (ball->y - foot.y) * k / 6.5f - 2.f + ((k - 3) * (k - 3)) * 0.4f;
+            pos.z = foot.z + (ball->z - foot.z) * k / 6.5f;
+            K3_Frame(&f, &pos, 0, yaw, (s16)((k & 1) ? 0x4000 : 0), 1.f);
+            K3_Part(K3_BALL, &f, 0.f, 0.f, 0.f, 2.8f, 1.2f, 5.f, 0xa0a8b8ff);
+        }
+        K3_Frame(&f, &foot, 0, link->actor.shape.rot.y, 0, 1.f);
+        K3_Part(K3_CYL, &f, 0.f, 3.f, 0.f, 8.f, 3.f, 8.f, 0x585e6cff);
+    }
+    sDares.ballsSet = 1;
+}
+
 static int Dares_WantsLink(void)
 {
-    return Pack_Running(CHAOS_LASER_GRID);
+    return Pack_Running(CHAOS_LASER_GRID) || Pack_Running(CHAOS_ANKLE_WEIGHTS);
 }
 
 static void Dares_DrawWorld(PlayState* play)
 {
+    if (Pack_Running(CHAOS_ANKLE_WEIGHTS))
+        Dares_Chains(play);
     if (Pack_Running(CHAOS_LASER_GRID) && sDares.center.x < 1e8f)
         Dares_DrawLaser(play);
 }

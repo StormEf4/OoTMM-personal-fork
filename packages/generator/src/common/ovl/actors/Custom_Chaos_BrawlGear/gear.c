@@ -80,8 +80,8 @@ typedef struct
 GearReturn;
 
 static const u16 kCButtons[3] = { L_CBUTTONS, D_CBUTTONS, R_CBUTTONS };
-static const s16 kCx[3] = { 227, 249, 271 };
-static const s16 kCy[3] = { 18, 34, 18 };
+static const s16 kCx[3] = { 240, 262, 284 };
+static const s16 kCy[3] = { 31, 47, 31 };
 static const char* const kCNames[3] = { ART_CLEFT, ART_CDOWN, ART_CRIGHT };
 
 static const char* const kRarity[3] = { "Common", "Rare", "Legendary" };

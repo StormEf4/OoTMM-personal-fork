@@ -91,3 +91,12 @@ PACK_CALL void Art_Center(Gfx** dl, f32 y, const char* str, u32 rgba, f32 size, 
 PACK_CALL void Art_Bubble(Gfx** dl, f32 cx, f32 bottom, const char* text, u32 fill, u32 ink) { PACK_LIB->artBubble(dl, cx, bottom, text, fill, ink); }
 PACK_CALL void Art_Banner(Gfx** dl, const char* text, u32 rgba, int left) { PACK_LIB->artBanner(dl, text, rgba, left); }
 PACK_CALL void K3_Bomb(const MtxF* f, int hot) { PACK_LIB->k3Bomb(f, hot); }
+PACK_CALL void Pack_Sign(const Actor* on, int kind, f32 size, s16 yaw, u32 dark, u32 light) { PACK_LIB->sign(on, kind, size, yaw, dark, light); }
+PACK_CALL void Pack_SignAir(int picture, int count, f32 vx, f32 vy, f32 vz, u32 rgba) { PACK_LIB->signAir(picture, count, vx, vy, vz, rgba); }
+PACK_CALL void Pack_SignButtons(u16 buttons) { PACK_LIB->signButtons(buttons); }
+PACK_CALL void Pack_SignTable(PlayState* play, const SignRow* rows, int count) { PACK_LIB->signTable(play, rows, count); }
+PACK_CALL void Pack_Burst(const Vec3f* pos, int kind, int count, f32 speed, u32 rgba) { PACK_LIB->burst(pos, kind, count, speed, rgba); }
+PACK_CALL void Pack_Note(PlayState* play, const char* text, u32 rgba) { PACK_LIB->note(play, text, rgba); }
+PACK_CALL void Pack_SignAt(const Vec3f* pos, int kind, f32 size, s16 yaw, u32 dark, u32 light) { PACK_LIB->signAt(pos, kind, size, yaw, dark, light); }
+PACK_CALL void Pack_SignEnemies(PlayState* play, int kind, u32 dark, u32 light) { PACK_LIB->signEnemies(play, kind, dark, light); }
+PACK_CALL void Pack_Camera(PlayState* play, const Vec3f* at, Vec3f* eye, int swing) { PACK_LIB->camera(play, at, eye, swing); }

@@ -3,7 +3,7 @@
 
 /*
  * Fork: Chaos Mode's pack library: the helpers every effect pack uses
- * (drawing on the screen, confetti, what happened this frame: hits, jumps,
+ * (drawing on the screen, confetti, signs, what happened this frame: hits, jumps,
  * kills, rupees...) and the 3D kit (chaos_3d.h). Their code is in the Chaos
  * module, once (packlib.c, k3.c): the module calls them by name, and a pack
  * calls them through gPackCore->lib (chaos_pack.h), since a pack can't call
@@ -48,6 +48,15 @@ f32 BgCheck_EntityRaycastFloor1(CollisionContext* colCtx, CollisionPoly** outPol
 #define LIMB_TORSO      21
 #define LIMB_MAX        22
 
+/* Link's body parts (bodyPartsPos), the same in both games */
+#define BP_WAIST        0
+#define BP_R_FOOT       3
+#define BP_L_FOOT       6
+#define BP_HEAD         7
+#define BP_L_HAND       12
+#define BP_R_HAND       15
+
+#define P1_FIRST_PERSON (1 << 20)
 #define P1_CHARGING     (1 << 12)       /* Holding B for a spin attack (both games) */
 #define P1_Z_TARGET     ((1 << 4) | (1 << 17))
 #define P2_OCARINA      (1 << 27)       /* Playing the ocarina (both games) */
@@ -139,6 +148,7 @@ int         Pack_Standing(Player* link);         /* On his own feet, on the grou
 int         Pack_Free(Player* link);             /* Not climbing, riding, talking... */
 f32         Pack_Floor(PlayState* play, const Vec3f* pos);
 void        Pack_FreezeAll(PlayState* play, u8 frames, int link);
+void        Pack_Camera(PlayState* play, const Vec3f* at, Vec3f* eye, int swing);     /* A camera at eye, kept out of the walls (swing: it may go around to a side with more room) */
 void        Pack_Blast(PlayState* play, const Vec3f* pos);   /* Looks and sounds like a bomb, hurts nothing */
 void        Pack_Push(f32 x, f32 z);             /* Pushes Link this frame (every effect's push adds up: PackLib_ApplyPush) */
 
@@ -170,6 +180,10 @@ enum
     ART_BUBBLE,
     ART_FLAME,
     ART_LENS,       /* Clear in the middle, full toward the rim (Art_Vignette) */
+    ART_CELLS,      /* These three repeat without a seam (signs.c): cells with bright veins between them... */
+    ART_STREAM,     /* ...streaks from top to bottom... */
+    ART_LIQUID,     /* ...and swirls with a line of light along each */
+    ART_LEAF,       /* A leaf, narrow a feather */
     ART_TEXTURES,
 };
 
@@ -270,12 +284,77 @@ enum
     PART_BUBBLE,
     PART_FLAME,     /* A flickering flame that rises a little */
     PART_DROP,      /* A falling streak: rain, hail */
+    PART_HEART,     /* Badges, small: slowing down... */
+    PART_RUPEE,     /* ...falling */
+    PART_KINDS,
 };
 
 void        Pack_Particle(const Vec3f* pos, const Vec3f* vel, u8 kind, u8 life, u32 rgba);
 void        Pack_Confetti(const Vec3f* pos, int count, f32 speed);
+void        Pack_Burst(const Vec3f* pos, int kind, int count, f32 speed, u32 rgba);     /* `count` of them, all around */
+void        Pack_Note(PlayState* play, const char* text, u32 rgba);                      /* What an effect just did to Link, over his head */
 void        Pack_FloatText(const Vec3f* pos, const char* text, u32 rgba, u8 big);
 extern const u32 kPackColors[8];
+
+/*
+ * Signs (signs.c): what shows an effect that only changes how things play.
+ * Asked for every frame, from a pack's update; at most 12 at once
+ */
+enum
+{
+    /* On the ground: size is how far it reaches from the middle */
+    SIGN_POOL,      /* Ground of another kind, in cells: lava, ice, cracks */
+    SIGN_LIQUID,    /* The same, wet and slowly moving: glue, soap */
+    SIGN_WHIRL,     /* Turning around him */
+    SIGN_WAVE,      /* A ring going out, again and again (yaw: when, 0x10000 a turn); size < 0: coming in */
+    SIGN_ARROWS,    /* Arrows moving toward yaw */
+    SIGN_HAND,      /* A hand's shadow, its fingers toward yaw; dark's last byte: how closed */
+    /* Around him */
+    SIGN_GLOW,      /* Light rising: size is how tall he is, about */
+    SIGN_STONES,    /* Floating up from the ground */
+    SIGN_LIGHT,     /* A soft ball of light, size its radius, `dark` the light around it */
+    /* Where he just was */
+    SIGN_STRIP,     /* On the ground, size half its width */
+    SIGN_STREAKS,   /* Behind him through the air, size 1 */
+    SIGN_AIR,       /* + a picture: Pack_SignAir */
+    SIGN_BUTTONS = 0x7f,    /* In a SignRow: Pack_SignButtons(dark) */
+    SIGN_ENEMIES = 0x80,    /* In a SignRow, with one of the above: on the enemies around instead of Link */
+};
+/* What Pack_SignAir makes fly: ART_SPARK..., ART_TEXTURES + ART_HEART..., or */
+#define AIR_STREAK      0x40            /* Streaks along their way */
+#define AIR_SNOW        0x41            /* Soft flakes that sway, far around him */
+#define AIR_LEAF        0x42            /* These tumble: leaves... */
+#define AIR_FEATHER     0x43
+#define AIR_FLAKE       0x44            /* ...and bits of rust and such */
+
+/* An effect's sign as data: a pack lists those that never change in a table */
+typedef struct
+{
+    u16     effect;
+    u8      kind;
+    s8      size;           /* Or how many, in the air */
+    s8      vel[3];         /* In the air: how fast, in eighths of a unit a frame */
+    u32     dark;
+    u32     light;
+}
+SignRow;
+
+void        Pack_Sign(const Actor* on, int kind, f32 size, s16 yaw, u32 dark, u32 light);      /* on: NULL for Link. light's alpha is the sign's */
+void        Pack_SignAt(const Vec3f* pos, int kind, f32 size, s16 yaw, u32 dark, u32 light);     /* At a place of its own */
+void        Pack_SignEnemies(PlayState* play, int kind, u32 dark, u32 light);                 /* On the enemies around, as big as each is */
+void        Pack_SignAir(int picture, int count, f32 vx, f32 vy, f32 vz, u32 rgba);           /* Around Link, that fast a frame */
+void        Pack_SignButtons(u16 buttons);                                                    /* Crossed out on the HUD: A_BUTTON, L_CBUTTONS..., D_JPAD: the D-pad */
+void        Pack_SignTable(PlayState* play, const SignRow* rows, int count);                    /* Those of the effects that run now */
+void        Signs_Begin(PlayState* play, Player* link);        /* packlib.c: before the packs' update... */
+void        Signs_End(PlayState* play);                        /* ...and after it */
+void        Signs_NewScene(void);
+int         Signs_Busy(void);
+void        Signs_DrawWorld(PlayState* play);
+void        Signs_DrawHud(PlayState* play, Gfx** dl);
+void        Signs_DrawStick(Gfx** dl, f32 cx, f32 cy, f32 r);
+
+/* Sparks and flames add their light to what is behind them */
+#define RM_ADD2     (Z_CMP | IM_RD | CVG_DST_FULL | ZMODE_XLU | FORCE_BL | GBL_c2(G_BL_CLR_IN, G_BL_A_IN, G_BL_CLR_MEM, G_BL_1))
 
 /* Run by the Chaos module (packlib.c), not by the packs */
 void        PackLib_Update(PlayState* play, Player* link);     /* Every frame while a pack is loaded, before the packs' update */
@@ -288,6 +367,7 @@ void        PackLib_ShowHud(PlayState* play);                   /* After the dra
 void        PackLib_HudEnd(Gfx** dl);                          /* After each pack's drawHud */
 int         Pack_Rolling(Player* link);                        /* In a roll */
 void        PackLib_ApplyPush(Player* link);                   /* After the packs' update: this frame's pushes, on Link's own pushed speed */
+int         PackLib_Flying(void);                               /* Particles or floating words left */
 int         PackLib_WorldBusy(void);                           /* Particles to draw in the world (Link is drawn through the module) */
 void        PackLib_DrawWorld(PlayState* play);                /* After Link: the particles, in the world */
 
@@ -382,6 +462,16 @@ struct ChaosPackLib
     void        (*artBanner)(Gfx** dl, const char* text, u32 rgba, int left);
     void        (*k3Bomb)(const MtxF* f, int hot);
     void        (*fullScreen)(PlayState* play);
+    /* Signs (signs.c) */
+    void        (*sign)(const Actor* on, int kind, f32 size, s16 yaw, u32 dark, u32 light);
+    void        (*signAir)(int picture, int count, f32 vx, f32 vy, f32 vz, u32 rgba);
+    void        (*signButtons)(u16 buttons);
+    void        (*signTable)(PlayState* play, const SignRow* rows, int count);
+    void        (*signAt)(const Vec3f* pos, int kind, f32 size, s16 yaw, u32 dark, u32 light);
+    void        (*signEnemies)(PlayState* play, int kind, u32 dark, u32 light);
+    void        (*burst)(const Vec3f* pos, int kind, int count, f32 speed, u32 rgba);
+    void        (*camera)(PlayState* play, const Vec3f* at, Vec3f* eye, int swing);
+    void        (*note)(PlayState* play, const char* text, u32 rgba);
 };
 
 extern const ChaosPackLib kChaosPackLib;

@@ -264,10 +264,19 @@ static void Moves_Sidehops(PlayState* play, Player* link, Input* input)
     sMoves.hopWait = HOP_WAIT;
 }
 
+/* What shows the effects that only change how he plays (Custom_Chaos/signs.c) */
+static const SignRow kSigns[] = {
+    { CHAOS_MOMENTUM, SIGN_STREAKS, 1, { 0 }, 0xff4010ff, 0xffd870c0 },
+    { CHAOS_BLJ, SIGN_STREAKS, 1, { 0 }, 0x4040ffff, 0xffe060c0 },
+    { CHAOS_WIDE_TURNS, SIGN_STRIP, 10, { 0 }, 0x201814ff, 0x6c6058a0 },
+    { CHAOS_DOUBLE_JUMP, SIGN_AIR + AIR_FEATHER, 5, { 1, 4, 1 }, 0, 0xf4f8ffe0 },
+};
+
 static void Moves_Update(PlayState* play, Player* link)
 {
     Input* input;
 
+    Pack_SignTable(play, kSigns, ARRAY_COUNT(kSigns));
     input = &play->state.input[0];
     if (!link)
         return;

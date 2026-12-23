@@ -14,6 +14,10 @@
  * the spots the game measures on his body are still worked out by the game's
  * own drawing, so only Headstand, Moonwalk and Big Head Mode move his
  * sword's reach with what is drawn.
+ *
+ * What he feels but wouldn't see (the wind, the gravity, the ice...) is shown
+ * by signs (Custom_Chaos/signs.c): those that never change are in kSigns,
+ * the others where their effect is.
  */
 #include "basic_local.h"
 #include <combo/effect.h>
@@ -35,6 +39,37 @@ extern Color_RGB8 sTunicColors[4];
 # define TUNIC_COLORS   ((u8*)sTunicColors)
 # define TUNIC_BYTES    12
 #endif
+
+/* Floating stones and sparks going up, or air streaming down: Moon and Heavy
+ * Gravity, and Random Gravity's turns of each */
+#define STONE_DARK      0x5c5448ff
+#define STONE_LIGHT     0x9c9280ff
+#define SPARK_UP        0xc8d8ffd0
+#define WEIGHT          0xb8a0ff98
+
+static const SignRow kSigns[] = {
+    { CHAOS_MOON_GRAVITY,   SIGN_STONES,            52, { 0 },          STONE_DARK, STONE_LIGHT },
+    { CHAOS_MOON_GRAVITY,   SIGN_AIR + ART_SPARK,   8,  { 0, 8, 0 },    0,          SPARK_UP },
+    { CHAOS_HEAVY_GRAVITY,  SIGN_AIR + AIR_STREAK,  14, { 0, -72, 0 },  0,          WEIGHT },
+    { CHAOS_INVINCIBLE,     SIGN_GLOW,              52, { 0 },          0x502800ff, 0xffd860c8 },
+    { CHAOS_INVINCIBLE,     SIGN_AIR + ART_SPARK,   8,  { 0, 6, 0 },    0,          0xfff0a0ff },
+    { CHAOS_SUPER_SPEED,    SIGN_STREAKS,           1,  { 0 },          0x2060ffff, 0xa0e8ffd8 },
+    { CHAOS_HYPER_LINK,     SIGN_STREAKS,           1,  { 0 },          0xff3010ff, 0xffd060d0 },
+    { CHAOS_HYPER_LINK,     SIGN_AIR + ART_SPARK,   8,  { 0, 16, 0 },   0,          0xffb040ff },
+    { CHAOS_SNAIL_PACE,     SIGN_STRIP,             9,  { 0 },          0x4c6420ff, 0xd0e880d0 },
+    { CHAOS_SLOW_MOTION,    SIGN_WAVE,              64, { 0 },          0x102848ff, 0x90b8ffc0 },
+    { CHAOS_BULLET_TIME,    SIGN_WAVE,              90, { 0 },          0x103820ff, 0x80ffb0c0 },
+    { CHAOS_BULLET_TIME,    SIGN_AIR + ART_SPARK,   7,  { 0, 1, 0 },    0,          0xa0ffc0e0 },
+    { CHAOS_ICE_FLOORS,     SIGN_POOL,              62, { 0 },          0x4c8cc0ff, 0xf4fcffd8 },
+    { CHAOS_WHIRLPOOL,      SIGN_WHIRL,             74, { 0 },          0x0c3c74ff, 0xa8e4ffd8 },
+    { CHAOS_ENEMY_MAGNET,   SIGN_WAVE,              -72, { 0 },         0x400810ff, 0xff5060e0 },
+    { CHAOS_ENEMY_MAGNET,   SIGN_ENEMIES | SIGN_WAVE, 1, { 0 },         0x400810ff, 0xff5060d0 },
+    { CHAOS_REPULSOR,       SIGN_WAVE,              84, { 0 },          0x082048ff, 0x60a8ffe0 },
+    { CHAOS_FEATHERWEIGHT,  SIGN_AIR + AIR_FEATHER, 10, { 3, -5, 2 },   0,          0xf4f4ffe8 },
+    { CHAOS_TELEPORTER,     SIGN_AIR + ART_SPARK,   9,  { 0, 10, 0 },   0,          0xd880ffff },
+    { CHAOS_SENSITIVE_TOUCH, SIGN_GLOW,             44, { 0 },          0x400000ff, 0xff606070 },
+    { CHAOS_CRUISE_CONTROL, SIGN_STREAKS,           1,  { 0 },          0x108040ff, 0x90ffb0b0 },
+};
 
 /* Shadow Link: no light at all, so every lit part of Link is black */
 static Lights1 kChaosBlackLights = gdSPDefLights1(0, 0, 0, 0, 0, 0, 0x49, 0x49, 0x49);
@@ -209,9 +244,14 @@ static void Chaos_Pushes(PlayState* play, Player* link)
         }
         sLink.windLeft--;
         Chaos_Push(&vx, &vz, 3.5f, sLink.windYaw);
+        Pack_SignAir(AIR_STREAK, 14, 11.f * Math_SinS(sLink.windYaw), 0.2f, 11.f * Math_CosS(sLink.windYaw), 0xe8f4ffb0);
+        Pack_SignAir(AIR_LEAF, 7, 7.f * Math_SinS(sLink.windYaw), -0.4f, 7.f * Math_CosS(sLink.windYaw), 0x88b040f0);
     }
     if (ChaosFx_Running(CHAOS_CONVEYOR))
+    {
         Chaos_Push(&vx, &vz, 2.5f, sLink.conveyorYaw);
+        Pack_Sign(NULL, SIGN_ARROWS, 62.f, sLink.conveyorYaw, 0xd07000ff, 0xffe040d8);
+    }
     if (ChaosFx_Running(CHAOS_WHIRLPOOL))
         Chaos_Push(&vx, &vz, 3.f, (s16)(gChaosState.ticks * 0x380));
     if (ChaosFx_Running(CHAOS_ENEMY_MAGNET))
@@ -310,6 +350,8 @@ static void Chaos_Bonk(PlayState* play, Player* link)
     link->actor.colChkInfo.damage = 0;
     Player_ApplyDamage(play, link, DAMAGE_SMALL, 0.f, 0.f, link->actor.shape.rot.y, 10);
     PlaySound(SFX_BODY_HIT);
+    Pack_Burst(&link->actor.focus.pos, PART_STAR, 9, 5.f, 0xffe060ff);
+    Pack_Note(play, "BONK!", 0xffe060ff);
     quake = Quake_Request(Play_GetCamera(play, CAM_ID_MAIN), QUAKE_TYPE_3);
     Quake_SetSpeed(quake, -32536);
     Quake_SetPerturbations(quake, 2, 0, 0, 0);
@@ -397,6 +439,16 @@ static void Chaos_MoveTo(Player* link, const Vec3f* pos, s16 yaw, int keepYaw)
         link->actor.shape.rot.y = link->actor.world.rot.y = LINK_YAW(link) = yaw;
 }
 
+/* Around the middle of him */
+static void Chaos_Puff(Player* link, int kind, u32 rgba)
+{
+    Vec3f pos;
+
+    pos = link->actor.world.pos;
+    pos.y += (kind == PART_SMOKE) ? 4.f : 28.f;
+    Pack_Burst(&pos, kind, 10, 4.f, rgba);
+}
+
 /* Teleporter Malfunction: a few steps any way he can go */
 static void Chaos_Blink(PlayState* play, Player* link)
 {
@@ -408,7 +460,10 @@ static void Chaos_Blink(PlayState* play, Player* link)
         yaw = (s16)Rand_Next();
         if (Chaos_FreeSpot(play, link, yaw, ChaosFx_RandF(80.f, 160.f), &to))
         {
+            /* Sparks where he was, and where he is now */
+            Chaos_Puff(link, PART_STAR, 0xd880ffff);
             Chaos_MoveTo(link, &to, 0, 1);
+            Chaos_Puff(link, PART_STAR, 0xf0c0ffff);
             PlaySound(SFX_DEKU_NUT);
             return;
         }
@@ -430,14 +485,16 @@ static void Chaos_LagRecord(Player* link)
         sLink.lagCount++;
 }
 
-static void Chaos_LagBack(Player* link)
+static void Chaos_LagBack(PlayState* play, Player* link)
 {
     int i;
 
     if (sLink.lagCount < LAG_STEPS)
         return;
     i = sLink.lagIndex;
+    Chaos_Puff(link, PART_CONFETTI, 0x60ff80ff);
     Chaos_MoveTo(link, &sLink.lagPos[i], sLink.lagYaw[i], 0);
+    Pack_Note(play, ChaosFx_Rand(2) ? "LAG!" : "999 ms", 0xff6060ff);
     sLink.lagCount = 0;
 }
 
@@ -468,7 +525,8 @@ static void Chaos_Smoke(PlayState* play, Player* link)
 int BasicLink_WantsLink(void)
 {
     return sLink.sit || ChaosFx_Running(CHAOS_BIG_HEAD) || ChaosFx_Running(CHAOS_HEADSTAND) || ChaosFx_Running(CHAOS_MOONWALK)
-        || ChaosFx_Running(CHAOS_SHADOW_LINK) || ChaosFx_Running(CHAOS_JELLY_LINK);
+        || ChaosFx_Running(CHAOS_SHADOW_LINK) || ChaosFx_Running(CHAOS_JELLY_LINK)
+        || ChaosFx_Running(CHAOS_POGO) || ChaosFx_Running(CHAOS_SUPER_JUMP) || ChaosFx_Running(CHAOS_UNTIED_SHOES) || ChaosFx_Running(CHAOS_AUTOPILOT);
 }
 
 /* Link's head is drawn three times as big, around its joint: scaling first,
@@ -521,6 +579,97 @@ void BasicLink_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec
         Chaos_BigHead(pos);
     if (sLink.sit)
         Chaos_Sit(limbIndex, pos, rot);
+}
+
+/*
+ * Things he wears or rides, in the world: a pogo stick, springs under his
+ * shoes, loose laces, an antenna
+ */
+/* Rings one above the other, from y0 up to y1 */
+static void Chaos_Spring(const MtxF* f, f32 x, f32 z, f32 y0, f32 y1, f32 wide)
+{
+    for (int i = 0; i < 4; ++i)
+        K3_Part(K3_CYL, f, x, y0 + (y1 - y0) * (i + 0.5f) * 0.25f, z, wide, 0.9f, wide, (i & 1) ? 0x8890a0ff : 0xd8e0f0ff);
+}
+
+static void Chaos_DrawPogo(Player* link, int ground)
+{
+    MtxF f;
+    f32 low;
+    f32 k;
+
+    /* As tall as he is */
+    k = (link->actor.focus.pos.y - link->actor.world.pos.y) * (1.f / 44.f);
+    k = (k < 0.5f) ? 0.5f : (k > 2.f) ? 2.f : k;
+    low = ground ? 4.f : 9.f;       /* The spring's length: pressed on the ground */
+    K3_Frame(&f, &link->actor.world.pos, 0, link->actor.shape.rot.y, 0, k);
+    K3_Part(K3_CYL, &f, 0.f, 3.f - (low - 4.f), 8.f, 5.f, 2.f, 5.f, 0x303038ff);
+    Chaos_Spring(&f, 0.f, 8.f, 4.f - (low - 4.f), 9.f, 5.f);
+    K3_Part(K3_CYL, &f, 0.f, 24.f, 8.f, 2.8f, 32.f, 2.8f, 0xe03028ff);
+    K3_PartR(K3_CYL, &f, 0.f, 9.f, 6.f, 0, 0, 0x4000, 2.4f, 18.f, 2.4f, 0x505868ff);
+    K3_PartR(K3_CYL, &f, 0.f, 39.f, 8.f, 0, 0, 0x4000, 2.4f, 18.f, 2.4f, 0x505868ff);
+    for (int i = -1; i <= 1; i += 2)
+        K3_PartR(K3_CYL, &f, i * 8.f, 39.f, 8.f, 0, 0, 0x4000, 3.6f, 6.f, 3.6f, 0x2060e0ff);
+}
+
+void BasicLink_DrawWorld(PlayState* play)
+{
+    static const u8 kFeet[2] = { BP_L_FOOT, BP_R_FOOT };
+    Player* link;
+    MtxF f;
+    Vec3f a;
+    Vec3f b;
+    f32 out;
+    s16 yaw;
+    int ground;
+
+    link = GET_PLAYER(play);
+    if (!link->actor.draw || (link->stateFlags1 & P1_FIRST_PERSON))
+        return;
+    ground = (link->actor.bgCheckFlags & BGCHECKFLAG_GROUND) != 0;
+    K3_Begin(play, 0);
+    if (ChaosFx_Running(CHAOS_POGO))
+        Chaos_DrawPogo(link, ground);
+    if (ChaosFx_Running(CHAOS_SUPER_JUMP))
+    {
+        /* Pressed flat on the ground, long in the air */
+        for (int i = 0; i < 2; ++i)
+        {
+            K3_Frame(&f, &link->bodyPartsPos[kFeet[i]], 0, link->actor.shape.rot.y, 0, 1.f);
+            Chaos_Spring(&f, 0.f, 2.f, ground ? -3.f : -13.f, -1.f, 7.f);
+        }
+    }
+    if (ChaosFx_Running(CHAOS_UNTIED_SHOES))
+    {
+        /* Two laces a shoe, flapping as he runs */
+        for (int i = 0; i < 4; ++i)
+        {
+            a = link->bodyPartsPos[kFeet[i >> 1]];
+            yaw = link->actor.shape.rot.y + ((i & 1) ? 0x2000 : -0x2000) + (s16)(Math_SinS((s16)(gChaosState.ticks * 0xc00 + i * 0x3000)) * 0x1000);
+            a.x += 4.f * Math_SinS(link->actor.shape.rot.y);
+            a.y += 1.f;
+            a.z += 4.f * Math_CosS(link->actor.shape.rot.y);
+            out = 9.f;
+            b.x = a.x + out * Math_SinS(yaw);
+            b.y = a.y - 1.5f + 1.5f * Math_SinS((s16)(gChaosState.ticks * 0x1100 + i * 0x4000));
+            b.z = a.z + out * Math_CosS(yaw);
+            K3_Beam(&a, &b, 0.9f, 0xffffffff);
+            K3_At(K3_BALL, &b, 1.7f, 0xff4040ff);
+        }
+    }
+    if (ChaosFx_Running(CHAOS_AUTOPILOT))
+    {
+        /* On his head, a dish turning and a light blinking */
+        a = link->bodyPartsPos[BP_HEAD];
+        a.y += 12.f;
+        b = a;
+        b.y += 14.f;
+        K3_Beam(&a, &b, 1.f, 0x9098a8ff);
+        K3_Frame(&f, &b, 0, (s16)(gChaosState.ticks * 0x700), 0, 1.f);
+        K3_PartR(K3_CONE, &f, 0.f, -3.f, 3.f, -0x4000, 0, 0, 9.f, 4.f, 9.f, 0xd8dce8ff);
+        K3_Glow(1);
+        K3_At(K3_BALL, &b, 3.6f, (gChaosState.ticks & 8) ? 0xff3020ff : 0x601010ff);
+    }
 }
 
 /* Right before Link is drawn: the matrix is the actor's (its position, its
@@ -685,6 +834,8 @@ int BasicLink_Fire(PlayState* play, Player* link, int effect)
         if (!Chaos_Standing(link))
             return 0;
         link->actor.velocity.y = LAUNCH_SPEED;
+        Chaos_Puff(link, PART_SMOKE, 0xe8e0d0d0);
+        Chaos_Puff(link, PART_STAR, 0xffc040ff);
         ChaosLink_SafeFall();
         PlaySound(SFX_BODY_HIT);
         return 1;
@@ -717,6 +868,8 @@ int BasicLink_Fire(PlayState* play, Player* link, int effect)
         link->actor.shape.rot.y += 0x8000;
         link->actor.world.rot.y += 0x8000;
         LINK_YAW(link) += 0x8000;
+        Chaos_Puff(link, PART_SMOKE, 0xe8e0d0c0);
+        Pack_Note(play, "U-turn!", 0xffffffff);
         return 1;
     }
     return -1;
@@ -734,6 +887,7 @@ void BasicLink_NewScene(void)
 void BasicLink_Update(PlayState* play, Player* link)
 {
     int ground;
+    int i;
 
     /* Size, whether or not the player has control */
     if (ChaosFx_Running(CHAOS_GIANT_LINK) || ChaosFx_Running(CHAOS_TINY_LINK) || ChaosFx_Running(CHAOS_PAPER_LINK) || ChaosFx_Running(CHAOS_STRETCHED_LINK))
@@ -782,9 +936,24 @@ void BasicLink_Update(PlayState* play, Player* link)
             sLink.gravityLeft--;
         else
         {
+            static const char* const kMode[3] = { "Light!", "Normal", "Heavy!" };
+
             sLink.gravityMode = (sLink.gravityMode + 1 + ChaosFx_Rand(2)) % 3;
+            Pack_Note(play, kMode[sLink.gravityMode], sLink.gravityMode == 0 ? SPARK_UP | 0xff : sLink.gravityMode == 2 ? WEIGHT | 0xff : 0xffffffff);
             sLink.gravityLeft = 3 * FPS + ChaosFx_Rand(2 * FPS);
         }
+    }
+    if (ChaosFx_Running(CHAOS_RANDOM_GRAVITY) && sLink.gravityMode == 0)
+    {
+        Pack_Sign(NULL, SIGN_STONES, 52.f, 0, STONE_DARK, STONE_LIGHT);
+        Pack_SignAir(ART_SPARK, 8, 0.f, 1.f, 0.f, SPARK_UP);
+    }
+    else if (ChaosFx_Running(CHAOS_RANDOM_GRAVITY) && sLink.gravityMode == 2)
+        Pack_SignAir(AIR_STREAK, 14, 0.f, -9.f, 0.f, WEIGHT);
+    if (gPackEv.landed && gPackEv.airFrames > 6 && (ChaosFx_Running(CHAOS_HEAVY_GRAVITY) || (ChaosFx_Running(CHAOS_RANDOM_GRAVITY) && sLink.gravityMode == 2)))
+    {
+        Chaos_Puff(link, PART_SMOKE, 0xc8b898e0);
+        PlaySound(SFX_BODY_HIT);
     }
     if (!ground && link->actor.gravity < 0.f && !(link->stateFlags1 & (P1_NOT_FREE | P1_WATER)))
     {
@@ -797,6 +966,8 @@ void BasicLink_Update(PlayState* play, Player* link)
     /* Jumps: off a ledge (on the ground last frame, going up now) */
     if (ChaosFx_Running(CHAOS_SUPER_JUMP) && sLink.wasGround && !ground && link->actor.velocity.y > 0.f && !(link->stateFlags1 & (P1_NOT_FREE | P1_WATER)))
     {
+        Chaos_Puff(link, PART_SMOKE, 0xf0f0e0c0);
+        Pack_Note(play, "Boing!", 0xa0ffa0ff);
         link->actor.velocity.y *= 1.45f;
         LINK_SPEED(link) *= 1.6f;
         link->actor.speed *= 1.6f;
@@ -826,6 +997,21 @@ void BasicLink_Update(PlayState* play, Player* link)
         }
         else
             sLink.stillFrames = 0;
+        /* The ground glows hotter the longer he stands, and spits flames before it burns him */
+        i = sLink.stillFrames * 160 / FPS;
+        if (i > 160)
+            i = 160;
+        Pack_Sign(NULL, SIGN_POOL, 62.f, 0, (0x50 + i) << 24 | (i / 3) << 16 | 0x00ff, 0xff000000 | (0x70 + i * 4 / 5) << 16 | (0x10 + i / 2) << 8 | 0xe0);
+        if (!(gChaosState.ticks % (i > 80 ? 2 : 6)))
+        {
+            Vec3f pos = link->actor.world.pos;
+            Vec3f vel = { 0.f, 1.6f, 0.f };
+
+            pos.x += ChaosFx_RandF(-40.f, 40.f);
+            pos.z += ChaosFx_RandF(-40.f, 40.f);
+            pos.y += 4.f;
+            Pack_Particle(&pos, &vel, PART_FLAME, 14, 0xff9030ff);
+        }
         if (sLink.stillFrames > FPS && !sLink.lavaWait)
         {
             if (gSharedCustomSave.traps[TRAP_FIRE] < 255)
@@ -851,6 +1037,7 @@ void BasicLink_Update(PlayState* play, Player* link)
     {
         if (ChaosFx_Running(CHAOS_FEATHERWEIGHT))
         {
+            Chaos_Puff(link, PART_CONFETTI, 0xffffffff);
             LINK_SPEED(link) *= 3.f;
             link->actor.speed *= 3.f;
             link->actor.velocity.y *= 1.5f;
@@ -860,6 +1047,8 @@ void BasicLink_Update(PlayState* play, Player* link)
             /* Away from the closest enemy (or backward), high and far */
             Actor* enemy = Chaos_NearestEnemy(play, link, 400.f);
 
+            Chaos_Puff(link, PART_STAR, 0xff6050ff);
+            Pack_Note(play, "OUCH!!", 0xff5040ff);
             ChaosLink_Fling(enemy ? Math_Vec3f_Yaw(&enemy->world.pos, &link->actor.world.pos) : (s16)(link->actor.shape.rot.y + 0x8000), 12.f, 15);
             link->actor.velocity.y = 12.f;
             ChaosLink_SafeFall();
@@ -906,6 +1095,7 @@ void BasicLink_Update(PlayState* play, Player* link)
             else
             {
                 ChaosLink_Trip(play, link);
+                Pack_Note(play, "Oops!", 0xffffffff);
                 sLink.tripLeft = 3 * FPS + ChaosFx_Rand(3 * FPS);
             }
         }
@@ -929,11 +1119,12 @@ void BasicLink_Update(PlayState* play, Player* link)
             sLink.lagLeft--;
         else
         {
-            Chaos_LagBack(link);
+            Chaos_LagBack(play, link);
             sLink.lagLeft = 2 * FPS + ChaosFx_Rand(3 * FPS);
         }
     }
 
+    Pack_SignTable(play, kSigns, ARRAY_COUNT(kSigns));
     if (ChaosFx_Running(CHAOS_SMOKE_TRAIL) && (LINK_SPEED(link) > 1.f || LINK_SPEED(link) < -1.f || !ground))
         Chaos_Smoke(play, link);
 

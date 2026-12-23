@@ -230,9 +230,6 @@ typedef struct
 }
 ChaosPackApi;
 
-/* Vanilla: loads an overlay file and relocates it for where it was loaded */
-u32 Overlay_Load(u32 vromStart, u32 vromEnd, u32 vramStart, u32 vramEnd, void* dst);
-
 /* chaos.c */
 const ChaosPackApi* ChaosFx_Pack(int pack); /* A loaded pack, or NULL */
 
