@@ -546,7 +546,6 @@ const ChaosEffect kChaosEffects[CHAOS_MAX] = {
     [CHAOS_OPENING_CREDITS]     = { F_TIMED,          G_NONE },
     [CHAOS_COOL_GUYS]           = { F_TIMED,          G_NONE },
     [CHAOS_PHOTO_FILTERS]       = { F_TIMED,          G_MONO },
-    [CHAOS_STREAMER_MODE]       = { F_TIMED,          G_NONE },
     [CHAOS_HELPFUL_ASSISTANT]   = { F_TIMED,          G_NONE },
     [CHAOS_HELMET_CAM]          = { F_TIMED,          G_CAMERA },
     [CHAOS_FILM_NOIR]           = { F_TIMED,          G_MONO },

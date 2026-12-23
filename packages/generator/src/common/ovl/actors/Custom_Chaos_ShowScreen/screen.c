@@ -1,17 +1,13 @@
 /*
  * Fork: Chaos Mode's "Show" packs (see show_local.h): the picture and
- * the camera. Photo Filters, Streamer Mode, Helpful Assistant, Helmet Cam,
- * Film Noir and Jumpscare.
+ * the camera. Photo Filters, Helpful Assistant, Helmet Cam, Film Noir and
+ * Jumpscare.
  *
  * Notes: docs/custom/chaos-mode.md.
  */
 #include "../Custom_Chaos_Show/show_local.h"
 
 #define FILTER_TIME     (4 * FPS)
-#define CHAT_LINES      7
-#define CHAT_CHARS      24
-#define DONATE_TIME     (3 * FPS)
-#define MOOD_TIME       (3 * FPS / 2)
 #define NOIR_TIME       (6 * FPS)
 #define SCARE_TIME      (FPS / 2)
 
@@ -35,31 +31,6 @@ static const ScreenFilter kFilters[] = {
     { "Gingham",    { 210, 210, 230, 140 }, 0xffffff30, 0x10 },
     { "Lark",       { 220, 255, 220, 70 },  0xe0ffe018, 0x20 },
     { "Moon",       { 200, 200, 255, 230 }, 0x20204020, 0x60 },
-};
-
-static const char* const kChatNames[] = {
-    "Ganon99", "NaviFan", "Tingle", "DekuNut", "Epona", "MidoH8r", "CuccoKng", "Saria4E", "ZoraBoi", "Goron",
-};
-
-static const char* const kChatIdle[] = {
-    "first", "hi chat", "go left", "go right", "Kappa", "monkaS", "copium", "chill", "?????",
-    "use hookshot", "is this rando", "no way", "sheesh", "he's lost", "5Head", "lurking",
-};
-
-static const char* const kChatHurt[] = {
-    "LUL", "F", "skill issue", "he's so bad", "L", "unlucky", "throw", "OMEGALUL", "rip",
-};
-
-static const char* const kChatKill[] = {
-    "POG", "W", "LETS GOOO", "clip it", "GG", "EZ", "cracked", "nice",
-};
-
-static const char* const kDonors[] = {
-    "Ganon", "Tingle", "Mido", "Ruto", "Skull Kid", "Ingo", "Beedle", "The Moon",
-};
-
-static const char* const kDonations[] = {
-    "get good", "do a flip", "hi mom", "go left", "say my name", "rip", "nice hat", "touch grass",
 };
 
 static const char* const kClipGeneric[] = {
@@ -89,20 +60,6 @@ static struct
     /* Photo Filters */
     u8          filter;
     u8          filterLeft;
-    /* Streamer Mode */
-    u16         viewers;
-    u16         followers;
-    char        chat[CHAT_LINES][CHAT_CHARS];
-    u8          chatName[CHAT_LINES];
-    u8          chatWait;
-    u8          mood;
-    u8          moodLeft;
-    u8          donor;
-    u8          donation;
-    u8          donateAmount;
-    u8          donateLeft;
-    u16         donateWait;
-    u16         streamTicks;
     /* Helpful Assistant */
     u8          clipShown;
     u8          clipWait;
@@ -172,168 +129,6 @@ static void Screen_DrawFilters(PlayState* play, Gfx** dl)
     w = Art_TextWidth(f->name, 13.f) + 20.f;
     Art_Panel(dl, (SCREEN_W - w) * 0.5f, 185, (SCREEN_W + w) * 0.5f, 205, 0xffffff00 | (a * 15 / 16), 0xe8e8f000 | (a * 15 / 16), 0);
     Art_Text(dl, (SCREEN_W - w) * 0.5f + 10.f, 188, f->name, 0x20202800 | a, 13.f, 0);
-}
-
-/*
- * Streamer Mode
- */
-static void Screen_Chat(u8 kind)
-{
-    const char* text;
-    u8 name;
-
-    for (int i = 0; i < CHAT_LINES - 1; ++i)
-    {
-        Show_Copy(sScreen.chat[i], sScreen.chat[i + 1]);
-        sScreen.chatName[i] = sScreen.chatName[i + 1];
-    }
-    if (kind == 1)
-        text = kChatHurt[Pack_Rand(ARRAY_COUNT(kChatHurt))];
-    else if (kind == 2)
-        text = kChatKill[Pack_Rand(ARRAY_COUNT(kChatKill))];
-    else
-        text = kChatIdle[Pack_Rand(ARRAY_COUNT(kChatIdle))];
-    name = Pack_Rand(ARRAY_COUNT(kChatNames));
-    sScreen.chatName[CHAT_LINES - 1] = name;
-    Show_Copy(sScreen.chat[CHAT_LINES - 1], text);
-}
-
-static void Screen_Mood(u8 mood)
-{
-    sScreen.mood = mood;
-    sScreen.moodLeft = MOOD_TIME;
-}
-
-static void Screen_StreamStart(void)
-{
-    sScreen.viewers = 1000 + Pack_Rand(4000);
-    sScreen.followers = 10000 + Pack_Rand(40000);
-    for (int i = 0; i < CHAT_LINES; ++i)
-    {
-        sScreen.chat[i][0] = 0;
-        sScreen.chatName[i] = 0;
-    }
-    sScreen.chatWait = FPS;
-    sScreen.moodLeft = 0;
-    sScreen.donateLeft = 0;
-    sScreen.donateWait = 6 * FPS;
-    sScreen.streamTicks = 0;
-}
-
-static void Screen_Stream(PlayState* play, Player* link)
-{
-    int n;
-
-    sScreen.streamTicks++;
-    if (sScreen.moodLeft)
-        sScreen.moodLeft--;
-    if (sScreen.donateLeft)
-        sScreen.donateLeft--;
-    if (gChaosState.ctrl && gPackEv.hit)
-    {
-        Screen_Mood(FACE_HURT);
-        Screen_Chat(1);
-        Screen_Chat(1);
-        n = Pack_Rand(150);
-        sScreen.viewers = (sScreen.viewers > n + 100) ? sScreen.viewers - n : 100;
-    }
-    if (gChaosState.ctrl && gPackEv.kills)
-    {
-        Screen_Mood(FACE_GRIN);
-        Screen_Chat(2);
-        Screen_Chat(2);
-        sScreen.viewers += 50 + Pack_Rand(300);
-        sScreen.followers += 1 + Pack_Rand(20);
-    }
-    if (sScreen.chatWait)
-        sScreen.chatWait--;
-    else
-    {
-        Screen_Chat(0);
-        sScreen.chatWait = FPS / 2 + Pack_Rand(FPS * 3 / 2);
-        if (sScreen.viewers < 60000)
-            sScreen.viewers += Pack_Rand(40) - 15;
-        if (Pack_Rand(3) == 0)
-            sScreen.followers++;
-    }
-    if (sScreen.donateWait)
-        sScreen.donateWait--;
-    else
-    {
-        sScreen.donor = Pack_Rand(ARRAY_COUNT(kDonors));
-        sScreen.donation = Pack_Rand(ARRAY_COUNT(kDonations));
-        sScreen.donateAmount = 1 + Pack_Rand(100);
-        sScreen.donateLeft = DONATE_TIME;
-        sScreen.donateWait = 8 * FPS + Pack_Rand(4 * FPS);
-        PlaySound(NA_SE_SY_GET_RUPY);
-    }
-}
-
-static void Screen_DrawStream(PlayState* play, Gfx** dl)
-{
-    char buf[48];
-    int mood;
-    int y;
-    f32 x;
-    f32 w;
-
-    /* LIVE, pulsing, and the viewers, over the chat */
-    Art_Panel(dl, 4, 94, 40, 109, 0xf03030ff, 0xb81818ff, 0);
-    if ((sScreen.streamTicks >> 4) & 1)
-        Art_Glow(dl, 22, 101, 22, 0xff202050);
-    Art_Text(dl, 22 - Art_TextWidth("LIVE", 11.f) * 0.5f, 96, "LIVE", 0xffffffff, 11.f, ART_TITLE);
-    Show_Number(buf, sScreen.viewers);
-    Show_Cat(buf, " watching");
-    w = Art_TextWidth(buf, 11.f);
-    Art_Panel(dl, 43, 94, 58 + w, 109, 0x202028c0, 0x000000c0, 0);
-    Art_Circle(dl, 49, 101.5f, 2.5f, 0xff4040ff);
-    Art_Text(dl, 55, 96, buf, 0xffffffff, 11.f, ART_SHADOW);
-    /* Chat, each name in its color */
-    Art_Panel(dl, 4, 112, 180, 118 + CHAT_LINES * 12, 0x1c1430d0, 0x0a0614d8, 0x9050ff90);
-    gDPPipeSync((*dl)++);
-    gDPSetScissor((*dl)++, G_SC_NON_INTERLACE, 5, 0, 178, SCREEN_H);
-    for (int i = 0; i < CHAT_LINES; ++i)
-    {
-        if (!sScreen.chat[i][0])
-            continue;
-        y = 115 + i * 12;
-        Art_Text(dl, 9, y, kChatNames[sScreen.chatName[i]], Art_Shade(kPackColors[sScreen.chatName[i] & 7], 0.25f), 11.f, ART_SHADOW);
-        x = 9 + Art_TextWidth(kChatNames[sScreen.chatName[i]], 11.f);
-        Show_Copy(buf, ": ");
-        Show_Cat(buf, sScreen.chat[i]);
-        Art_Text(dl, x, y, buf, 0xf0f0f8ff, 11.f, ART_SHADOW);
-    }
-    gDPPipeSync((*dl)++);
-    gDPSetScissor((*dl)++, G_SC_NON_INTERLACE, 0, 0, SCREEN_W, SCREEN_H);
-    /* The facecam, its name plate, and the followers under it */
-    mood = sScreen.moodLeft ? sScreen.mood : (gSave.info.playerData.health <= 0x10 ? FACE_SHOCK : FACE_CALM);
-    Art_Panel(dl, 198, 76, 266, 152, 0x485870ff, 0x202838ff, 0x9050ffff);
-    Art_Glow(dl, 232, 104, 30, 0xffe0c040);
-    Show_Face(dl, 232, 110, 34, mood);
-    Art_Gradient(dl, 199, 140, 265, 151, 0xa060ffff, 0x6030c0ff);
-    Art_Text(dl, 232 - Art_TextWidth("LinkTV", 11.f) * 0.5f, 140, "LinkTV", 0xffffffff, 11.f, ART_TITLE);
-    Show_Number(buf, sScreen.followers);
-    Show_Cat(buf, " followers");
-    w = Art_TextWidth(buf, 11.f);
-    Art_Panel(dl, 260 - w, 154, 266, 168, 0x202028c0, 0x000000c0, 0);
-    Art_Text(dl, 263 - w, 155, buf, 0xc8a8ffff, 11.f, ART_SHADOW);
-    /* A donation: it pops in with a glowing rupee */
-    if (sScreen.donateLeft)
-    {
-        Art_Glow(dl, 160, 180, 110, 0xffd04030);
-        Art_Panel(dl, 56, 162, 264, 198, 0x44207af0, 0x1c0a3cf0, 0xffd040ff);
-        Art_Glow(dl, 72, 180, 14, 0x40ff60a0);
-        Art_Badge(dl, ART_RUPEE, 72, 180, 9, 0x40e060ff);
-        Show_Copy(buf, kDonors[sScreen.donor]);
-        Show_Cat(buf, " donated ");
-        Show_Number(buf + strlen(buf), sScreen.donateAmount);
-        Show_Cat(buf, sScreen.donateAmount == 1 ? " rupee:" : " rupees:");
-        Art_Text(dl, 168 - Art_TextWidth(buf, 12.f) * 0.5f, 166, buf, 0xffd040ff, 12.f, ART_SHADOW);
-        Show_Copy(buf, "\"");
-        Show_Cat(buf, kDonations[sScreen.donation]);
-        Show_Cat(buf, "\"");
-        Art_Text(dl, 168 - Art_TextWidth(buf, 12.f) * 0.5f, 181, buf, 0xffffffff, 12.f, ART_SHADOW);
-    }
 }
 
 /*
@@ -699,9 +494,6 @@ static void Screen_Start(PlayState* play, int effect)
         sScreen.filter = Pack_Rand(ARRAY_COUNT(kFilters));
         sScreen.filterLeft = FILTER_TIME;
         break;
-    case CHAOS_STREAMER_MODE:
-        Screen_StreamStart();
-        break;
     case CHAOS_HELPFUL_ASSISTANT:
         sScreen.clipShown = 0;
         sScreen.clipWait = FPS;
@@ -738,8 +530,6 @@ static void Screen_Update(PlayState* play, Player* link)
 {
     if (Pack_Running(CHAOS_PHOTO_FILTERS))
         Screen_Filters(play, link);
-    if (Pack_Running(CHAOS_STREAMER_MODE))
-        Screen_Stream(play, link);
     if (Pack_Running(CHAOS_HELPFUL_ASSISTANT))
         Screen_Clip(play, link);
     if (Pack_Running(CHAOS_HELMET_CAM))
@@ -773,8 +563,6 @@ static void Screen_DrawHud(PlayState* play, Gfx** dl)
         Screen_DrawFilters(play, dl);
     if (Pack_Running(CHAOS_HELMET_CAM))
         Screen_DrawHelmet(play, dl);
-    if (Pack_Running(CHAOS_STREAMER_MODE))
-        Screen_DrawStream(play, dl);
     if (Pack_Running(CHAOS_HELPFUL_ASSISTANT))
         Screen_DrawClip(play, dl);
     if (Pack_Running(CHAOS_JUMPSCARE))

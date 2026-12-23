@@ -25,7 +25,8 @@ built simpler than pitched. Things the pitches put in the world are now real 3D 
 kit of shapes, see How it is built) instead of flat drawings on the screen; gold and orange tints really color the
 enemies; Link sits down when AFK; Victory Pose works in every form; Helicopter really lifts him; Din's Fire Hiccups,
 Invasion and Stuck Mask work in both games; Sword Toss throws Link's own sword; FINISH HIM! tears the enemy in two
-halves. Trivia Time (third list), skipped at first, is built too, for 534 effects. The list of what changed is the
+halves. Trivia Time (third list), skipped at first, is built too, for 534 effects. (533 since 2026-12-22: Elijah had
+Streamer Mode, from the sixth list, taken out, and Fake Chat kept.) The list of what changed is the
 Claude Doc "Chaos Mode: effects not built or changed".
 
 ## Inspirations
@@ -85,7 +86,7 @@ its cards are the `custom.chaos.*` groups in `CUSTOM_SECTIONS`. The app draws th
 The settings are in the spoiler log's settings like other customs, only while Chaos Mode is on. The generator
 (`lib/combo/randomizer/custom-chaos.ts`) writes them to a file of their own in the ROM, `custom/chaos` at vrom
 `0xf1600000` (`ChaosConfig` in `include/combo/chaos.h`: a u32 effect mask per 32 effects, u16 interval, a u16 length
-per effect, 1,140 bytes with 534 effects), which the module reads the first time it runs.
+per effect, 1,136 bytes with 533 effects), which the module reads the first time it runs.
 
 ## How it plays
 
@@ -107,7 +108,7 @@ per effect, 1,140 bytes with 534 effects), which the module reads the first time
   Motion Blur) draws the last frame over the new one; Moon Tremors in Ocarina of Time has Ganon roar in place of the
   moon. Ocarina of Time's clock effects (Time Skip, Rewind Hour, Day/Night Flip) only happen where time goes by.
 
-### Effects (534)
+### Effects (533)
 
 Lengths are the defaults; each can be changed on the Chaos page.
 
@@ -286,7 +287,6 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | News Ticker | 45 s | A news ticker scrolls along the bottom with headlines about what Link is doing: "LOCAL HERO ROLLS INTO WALL". |
 | Game Boy | 30 s | The picture turns shades of green, smaller, inside a chunky handheld's frame. |
 | Photo Filters | 30 s | Photo-app filters change every few seconds, each with its name (Valencia, Clarendon, Juno...). |
-| Streamer Mode | 45 s | A streamer overlay frames the screen: a facecam of Link reacting, viewers, followers, chat and donation alerts ("Ganon donated 5 rupees: get good"). |
 | Helpful Assistant | 45 s | A paperclip assistant pops up with useless help ("It looks like you're trying to fight an enemy..."). Closing it with A only brings it back a few seconds later. |
 | Film Noir | 45 s | Black and white, with blind shadows across the screen and a detective's narration in captions ("The rain fell like bad news."). |
 
@@ -1232,8 +1232,8 @@ the MM decomp. Fixed in the fork (with `Quake_GetTimeLeft` 0x8012a940 added). Up
   - Sus: the marked one stabs for half a heart when Link looks away, then backs off.
   - Creeper, Cucco Head's cucco head, Puppet Strings' strings and cross, the Sore Losers' cuccos, the Hecklers' rocks,
     Enemy Shields, Front Armor, Mega Arrows' bolts, the Smash Ball, Kirby's star, the Cool Guys' sunglasses and
-    Gigachad's jaw are 3D models in the world. Tetris Blocks, Doom Face, Clickbait's arrows, the UNO card, the
-    paperclip and the streamer overlay stay on the screen (they are gags about the screen).
+    Gigachad's jaw are 3D models in the world. Tetris Blocks, Doom Face, Clickbait's arrows, the UNO card and
+    the paperclip stay on the screen (they are gags about the screen).
   - Hotline Mode and Ring Loss with no rupees: a hit on Link is lethal, as pitched (the game's own game over).
   - Battle Screen: Fight takes 2 of the enemy's health; the enemy's turn costs Link half a heart.
   - Back to Square One and Flashback send Link back the way falling into a pit does.
@@ -1279,7 +1279,7 @@ Elijah's rule (2026-12-19): every new effect also goes on the Chaos page, with i
 The row in step 3 does that; the test fails without it.
 
 1. Add `CHAOS_<NAME>` before `CHAOS_MAX` in `include/combo/chaos.h` and raise `CHAOS_MAX` by one (it is the number
-   of effects, 534 now; the test checks it). Slots keep the effect in a u16 (0xffff, `CHAOS_NONE`, meaning none).
+   of effects, 533 now; the test checks it). Slots keep the effect in a u16 (0xffff, `CHAOS_NONE`, meaning none).
    `CHAOS_WORDS` and the settings file grow with it; the generator pads it the same way.
 2. Add it to `kChaosEffects` in the module's `chaos.c` (`F_TIMED` or `F_SAFE`, `F_OOT`/`F_MM` for one game only,
    `F_TOP` if another effect must never pick it, group; its name is only in `custom.ts`, step 3) and do its work in
@@ -1302,3 +1302,6 @@ The row in step 3 does that; the test fails without it.
    to the Chaos page, to the settings file and to the names file. `packages/logic/tests/custom/chaos.test.ts` checks
    the header, the module and the table agree.
 4. Add it to the effect tables above and to the change log.
+
+To take an effect out, undo the same four steps and lower the numbers after it in `chaos.h` by one, `CHAOS_MAX` too.
+Settings saved with it still load: a setting that no longer exists is ignored.

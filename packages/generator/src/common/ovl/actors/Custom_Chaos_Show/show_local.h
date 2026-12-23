@@ -17,8 +17,8 @@
  *           Doom, Kirby, Pokemon, Sonic, Smash, Animal Crossing, QWOP...
  * scenes.c  the fake cutscenes: Flashback, Plot Twist, Dream Sequence,
  *           Cliffhanger, Opening Credits...
- * screen.c  the picture and the camera: Photo Filters, Streamer Mode, the
- *           paperclip, Helmet Cam, Film Noir and the Jumpscare
+ * screen.c  the picture and the camera: Photo Filters, the paperclip,
+ *           Helmet Cam, Film Noir and the Jumpscare
  *
  * Each file gives its hooks in a ShowPart (any of them may be NULL), which
  * show.c calls in turn.
