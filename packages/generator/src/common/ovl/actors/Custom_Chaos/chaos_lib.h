@@ -74,9 +74,14 @@ f32 BgCheck_EntityRaycastFloor1(CollisionContext* colCtx, CollisionPoly** outPol
 # define BOMB_TIMER(a)  (*(s16*)((u8*)(a) + 0x1f0))
 #endif
 
+/* A sound that goes on for as long as it is asked for: each frame, as the
+ * game does with a bomb's fuse. Without the 0x800 bit (which the other sounds
+ * have) it stops by itself after that; with it, it would never stop */
+#define SFX_LOOP(sfx)   ((sfx) & ~0x800)
+
 /* Sounds (the same numbers in both games) */
 #define SFX_EXPLOSION   0x180e          /* NA_SE_IT_BOMB_EXPLOSION */
-#define SFX_FUSE        0x180d          /* NA_SE_IT_BOMB_IGNIT */
+#define SFX_FUSE        SFX_LOOP(0x180d) /* NA_SE_IT_BOMB_IGNIT */
 #define SFX_BOUND       0x282f          /* NA_SE_EV_BOMB_BOUND */
 #define SFX_DECIDE      0x4808          /* NA_SE_SY_DECIDE */
 #define SFX_CURSOR      0x4809          /* NA_SE_SY_CURSOR */
@@ -87,6 +92,7 @@ f32 BgCheck_EntityRaycastFloor1(CollisionContext* colCtx, CollisionPoly** outPol
 #define SFX_BOX         0x4807          /* NA_SE_SY_TRE_BOX_APPEAR */
 #define SFX_FIVE        0x28e8          /* NA_SE_EV_FIVE_COUNT_LUPY */
 /* Link's voice (the adult's number: Pack_Voice picks his age's or form's) */
+#define VOICE_LINK      0x6800          /* The first of the 32 that each has */
 #define VOICE_DAMAGE    0x6805          /* NA_SE_VO_LI_DAMAGE_S */
 #define VOICE_FALL      0x6808          /* NA_SE_VO_LI_FALL_L */
 #define VOICE_SNEEZE    0x680e          /* NA_SE_VO_LI_SNEEZE */
@@ -155,6 +161,7 @@ void        Pack_Push(f32 x, f32 z);             /* Pushes Link this frame (ever
 /* Drawing on the screen */
 void        Pack_HideHud(PlayState* play);       /* From preDraw: the game's HUD isn't drawn this frame */
 void        Pack_FullScreen(PlayState* play);    /* Nor the timer bar and the list (play NULL: only those, from drawHud) */
+void        Pack_Mono(u32 rgba, u8 gain);        /* From preDraw: this frame in shades of one color (alpha: how much of it), gain (up to 127) of 255 brighter */
 int         Pack_Project(PlayState* play, const Vec3f* pos, f32* x, f32* y, f32* w);   /* 0: behind the camera */
 int         Pack_Room(Gfx** dl, int commands);   /* The display list still has room */
 void        Pack_Color(Gfx** dl, u32 rgba);
@@ -505,6 +512,7 @@ struct ChaosPackLib
     void        (*burst)(const Vec3f* pos, int kind, int count, f32 speed, u32 rgba);
     void        (*camera)(PlayState* play, const Vec3f* at, Vec3f* eye, int swing);
     void        (*note)(PlayState* play, const char* text, u32 rgba);
+    void        (*mono)(u32 rgba, u8 gain);
 };
 
 extern const ChaosPackLib kChaosPackLib;

@@ -446,6 +446,8 @@ void FunProps_Update(PlayState* play, Player* link)
     if (!gChaosState.ctrl)
         return;
 
+    if (Pack_Running(CHAOS_TICKING_HEAD))
+        PlaySound(SFX_FUSE);
     if (sProps.rocketWait)
         sProps.rocketWait--;
     if (sProps.rupeeWait)
@@ -1093,9 +1095,6 @@ void FunProps_Start(PlayState* play, int effect)
     case CHAOS_PANCAKE_ENEMIES:
         for (int i = 0; i < MAX_SQUASHED; ++i)
             sProps.squashed[i].left = 0;
-        break;
-    case CHAOS_TICKING_HEAD:
-        PlaySound(SFX_FUSE);
         break;
     }
 }

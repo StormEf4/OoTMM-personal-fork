@@ -105,3 +105,4 @@ PACK_CALL void Pack_Note(PlayState* play, const char* text, u32 rgba) { PACK_LIB
 PACK_CALL void Pack_SignAt(const Vec3f* pos, int kind, f32 size, s16 yaw, u32 dark, u32 light) { PACK_LIB->signAt(pos, kind, size, yaw, dark, light); }
 PACK_CALL void Pack_SignEnemies(PlayState* play, int kind, u32 dark, u32 light) { PACK_LIB->signEnemies(play, kind, dark, light); }
 PACK_CALL void Pack_Camera(PlayState* play, const Vec3f* at, Vec3f* eye, int swing) { PACK_LIB->camera(play, at, eye, swing); }
+PACK_CALL void Pack_Mono(u32 rgba, u8 gain) { PACK_LIB->mono(rgba, gain); }

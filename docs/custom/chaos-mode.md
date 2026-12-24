@@ -48,12 +48,20 @@ On Custom > General, the **Chaos Mode** card:
 | Chaos Mode | `chaosMode` | off | Turns it on. The card's title toggle. Also shows the Chaos page |
 | Chaos Interval (seconds) | `chaosInterval` | 30 s (5 to 600) | How long the bar takes to fill |
 | Chaos Hints | `chaosHints` | on | A short hint next to the name of an effect that needs one (below) |
+| Chaos Sounds | `chaosSounds` | on | An effect that would start in silence starts with a sound of the game that fits it (below) |
 | Chaos Test Mode | `chaosTestMode` | off | For trying effects one at a time: the timer never picks one, and holding L in game opens a picker of every effect (below) |
 
 **Chaos Hints**: a small tag after an effect's name in the list that says what changed or what to do about it: "{B} off" with
 the button's icon, "speed x2", "keep moving", or a small stick that shows where the effect points it next to where it is
 held. It is an effect's `hint` in `CHAOS_EFFECTS` (15 characters at most; `{A}`, `{B}`, `{Z}`, `{CD}`..., `{heart}`,
 `{rupee}`, `{star}`, `{skull}` and `{pad}` are pictures), written by the generator after its name in the names file.
+
+**Chaos Sounds**: 116 effects made no sound of their own when they start, so only the list said that something had changed.
+Each now starts with one of the game's sounds: a howl for Black Hole, a cucco for Cucco Cannon, a click for No Z-Targeting
+(`CHAOS_SOUNDS` in `lib/combo/randomizer/custom-chaos.ts`: sound number, then the effects). The generator writes them after the
+names, 2 bytes for each effect, and the module reads one when its effect starts (`Chaos_Sound` in `chaos.c`). A sound must have
+the same number in both games and play once: some go on until the game stops them (freezing ice, a rumble), and nothing here
+would. An effect that makes its own sound when it starts has none there.
 
 **Chaos Test Mode** (Elijah's ask, 2026-12-20: "an easy way for me to use each effect individually for testing in a
 dev type mode"). While it is on, the bar never fills (Instant Chaos still fills it, so it can be tried too) and
@@ -110,9 +118,9 @@ per effect, 1,136 bytes with 533 effects), which the module reads the first time
   items on the C buttons, and so on (each effect's `CanPick` rule in its file).
 - Every effect works in both games (since 2026-12-20; before, 9 were one game's only). Where one game has nothing of
   its own for an effect, it is built for it: Majora's Mask's Arwing Attack is a fighter ship of our own design and
-  Ocarina of Time's Bees a swarm of our own (`Custom_Chaos_Dare/crossover.c`); Ocarina of Time's blur (I Need Glasses,
-  Motion Blur) draws the last frame over the new one; Moon Tremors in Ocarina of Time has Ganon roar in place of the
-  moon. Ocarina of Time's clock effects (Time Skip, Rewind Hour, Day/Night Flip) only happen where time goes by.
+  Ocarina of Time's Bees a swarm of our own (`Custom_Chaos_DareGear/crossover.c`); Moon Tremors in Ocarina of Time has
+  Ganon roar in place of the moon. Ocarina of Time's clock effects (Time Skip, Rewind Hour, Day/Night Flip) only happen
+  where time goes by.
 
 ### Effects (533)
 
@@ -269,7 +277,7 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Static | 20 s | TV static flickers over the picture. |
 | Portrait Mode | 30 s | Black bars on the left and right squeeze the view into a tall strip. |
 | No Minimap | 60 s | The minimap is gone. |
-| I Need Glasses | 20 s | The picture goes blurry. In Ocarina of Time some emulators may not show the blur. |
+| I Need Glasses | 20 s | The picture goes blurry (misty in emulators that can't blur it). |
 | Roll Credits | 30 s | Credits scroll over the screen while you keep playing. |
 | Speed Lines | 30 s | Anime speed lines streak across the screen while Link runs. |
 | Confetti Rain | 20 s | Confetti falls from the sky everywhere. |
@@ -288,7 +296,7 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Giant HUD | 30 s | Hearts, rupees, magic and buttons are drawn three times bigger and cover much of the screen. |
 | Speeding Ticket | 45 s | A speedometer shows Link's speed; going over the limit flashes "SPEEDING" and fines him 10 rupees and a quarter heart every 2 seconds. |
 | Commercial Break | once | Everything stops for a fake commercial: "We'll be right back", then an ad for a made-up product from the world of Zelda. |
-| Motion Blur | 30 s | Everything leaves a blurry smear behind it as it moves. In Ocarina of Time some emulators may not show the blur. |
+| Motion Blur | 30 s | Everything leaves a blurry smear behind it as it moves. Some emulators may not show it. |
 | Flashlight | 30 s | Everything is dark except a beam of light in front of Link. |
 | News Ticker | 45 s | A news ticker scrolls along the bottom with headlines about what Link is doing: "LOCAL HERO ROLLS INTO WALL". |
 | Game Boy | 30 s | The picture turns shades of green, smaller, inside a chunky handheld's frame. |
@@ -888,7 +896,8 @@ choices below). From the sixth list, all 79 were built too (see Sixth-list choic
   - `base.c`: what the module does itself, because it watches the game all the time or every pack needs it: Rewind
     (where Link was, every quarter second), Enemy Heal (each enemy's most health), Invisible Link, Link's draw hook
     (through which the packs change how he is drawn: `wantsLink`, `linkMatrix`, `limb`, `drawWorld`), the push of
-    `ChaosCore.fling`, safe falls, the white flash, and Ocarina of Time's blur (I Need Glasses, Motion Blur).
+    `ChaosCore.fling`, safe falls, the white flash, the color filters (`Pack_Mono`) and the blurs (I Need Glasses,
+    Motion Blur).
   - `packlib.c`, `art.c` and `k3.c`: the pack library (`chaos_lib.h`), what every pack uses (see below), the art kit
     (text, shapes, glows, pictures on the screen) and the 3D kit: how to draw with them is in `chaos-art.md`.
   - `room.c`: the memory all this is drawn in. In Ocarina of Time it is Chaos Mode's own (224 KB of the fork's heap),
@@ -1004,9 +1013,8 @@ choices below). From the sixth list, all 79 were built too (see Sixth-list choic
       theirs), gravity, pushes (wind, conveyor, magnets, ice...: `Pack_Push`), and how he is drawn (through the
       module's draw hook).
     - `screen.c`: lights and fog (the environment's adjustment colors, saved and put back), the camera (`play->view`
-      after the game's camera wrote it; put back the next frame if nothing wrote it again), tints (the game's own black
-      and white filter, VisMono, with a color; Heat Vision's glow), quakes, fireworks, and what is drawn over the
-      picture.
+      after the game's camera wrote it; put back the next frame if nothing wrote it again), tints (`Pack_Mono`, see
+      `chaos-art.md`; Heat Vision's glow), quakes, fireworks, and what is drawn over the picture.
     - `world.c`: the items on the C buttons (Carousel and Roulette are the only effects that change the save for a
       while: what was there is put back whenever the player doesn't have control, since the pause menu and some text
       boxes can save, and when the effect ends), No Sword's B button and No Masks' C buttons, health, magic, rupees
@@ -1059,8 +1067,7 @@ choices below). From the sixth list, all 79 were built too (see Sixth-list choic
     player never plays (OoT 13, the Lost Woods memory game; MM 23) with 19 random notes and plays it back with the
     game's `AudioOcarina_SetPlaybackSong`, three times, then presses B; the slot's notes are put back. Free play reads
     the pad, not the playback, so no song can come out of it.
-  - `Custom_Chaos_Meme`: `meme.c` (entry points; what its files share: the view, the black and white filter and the
-    picture's box changed for one frame, enemies held still, the stick, drawing), `jokes.c` (the memes), `games.c`
+  - `Custom_Chaos_Meme`: `meme.c` (entry points; what its files share: the view and the picture's box changed for one frame, enemies held still, the stick, drawing), `jokes.c` (the memes), `games.c`
     (borrowed from other games), `tv.c` (the picture, the HUD and the camera). Shrinking Screen and Game Boy draw the
     game into a smaller box (the view's viewport) with black around it; Game Boy wins when both run. Giant HUD hides
     the game's own HUD and draws its own (the item icons are the game's, from the interface's icon segment).
@@ -1069,8 +1076,7 @@ choices below). From the sixth list, all 79 were built too (see Sixth-list choic
     (gear), `dares.c` (dares and punishments), `luck.c` (lucky breaks), `crossover.c` (Bees in Ocarina of Time, a
     swarm of five; Arwing Attack in Majora's Mask, the Wasp Skiff, a ship of our own,
     its lasers `K3_Beam`s that hurt when one reaches Link's chest).
-  - `Custom_Chaos_Show`: `show.c` (entry points; what its files share: the view and the black and white filter
-    changed for one frame, the stick and buttons, enemies held still, a banner, text boxes of its own, drawing),
+  - `Custom_Chaos_Show`: `show.c` (entry points; what its files share: the view changed for one frame, the stick and buttons, enemies held still, a banner, text boxes of its own, drawing),
     `memes.c`, `games.c` (borrowed from other games), `scenes.c` (the fake cutscenes), `screen.c` (the picture and the
     camera).
   - `Custom_Chaos_Brawl`: `brawl.c` (entry points; what its files share: enemies held still or knocked away, arrows
@@ -1221,8 +1227,8 @@ the MM decomp. Fixed in the fork (with `Quake_GetTimeLeft` 0x8012a940 added). Up
   - Honk's cucco, the Comet Conch, the Big Brass round, the banana peels and the Cardboard Box are 3D models in the world.
   - Katamari: small enemies (4 health or less), bombs, pots, grass and rocks stick to Link and circle him, held still
     (a stuck bomb doesn't go off) until the effect ends.
-  - Motion Blur uses Majora's Mask's own blur; Ocarina of Time has none, so there the module draws it (see "How it is
-    built", `base.c`).
+  - I Need Glasses and Motion Blur lay the last frame over the new one (`ChaosBase_DrawUnder` in `base.c`). Majora's
+    Mask's own blur isn't used: like its color filter, emulators only follow it in a ROM named after the game.
   - Get Out: if Link is still in the room when the time runs out, he is sent to the file select screen (what wasn't
     saved is lost). It is never picked in a room with a boss in it.
   - Wrong Lines: canned lines replace what people say (not enemies, signs or the fairy).
@@ -1310,6 +1316,9 @@ The row in step 3 does that; the test fails without it.
    the module by name: that doesn't link). To draw, use the art kit and the 3D kit (`chaos-art.md`), never flat
    rectangles. An effect that only changes how something plays needs a sign: a row in its pack's `SignRow` table
    (`chaos-art.md`, Signs), so that it can be seen and not only read.
+   A sound that goes on by itself (a fuse, wind, a quake, a warp's hum) is asked for each frame, as `SFX_LOOP(number)`
+   (`chaos_lib.h`), for as long as it should last: the game's own way. Asked for once by its full number it would never
+   stop. The test knows these numbers (`LOOPING_SOUNDS`).
 3. Add its row at the end of `CHAOS_EFFECTS` in `packages/core/src/settings/custom.ts`: its name (what the Chaos page
    and the game show: plain characters, 23 at most; "Navi" becomes "Tatl" in Majora's Mask), a group of the Chaos page (`custom.chaos.*`, or a new group in `CUSTOM_SECTIONS`),
    a description, a `hint` if its name doesn't say what to do (see Chaos Hints), and `length` (its default in seconds)

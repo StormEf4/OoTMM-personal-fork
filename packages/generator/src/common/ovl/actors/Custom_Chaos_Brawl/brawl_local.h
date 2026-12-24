@@ -74,7 +74,6 @@ int     BrawlTrivia_Busy(void);                 /* A question or its answer is o
 #define SFX_HAMMER      0x180a          /* NA_SE_IT_HAMMER_HIT */
 #define SFX_FOUND       0x482c          /* NA_SE_SY_FOUND */
 #define SFX_LAUGH       0x386a          /* NA_SE_EN_STALTU_LAUGH */
-#define SFX_FREEZE      0x28b2          /* NA_SE_EV_ICE_FREEZE */
 #define SFX_IGNITE      0x2822          /* NA_SE_EV_FLAME_IGNITION */
 #define SFX_RUPEE_COUNT 0x482f          /* NA_SE_SY_RUPY_COUNT */
 
@@ -124,7 +123,6 @@ void    Brawl_StepToward(PlayState* play, Actor* a, const Vec3f* to, f32 speed);
 int     Brawl_Outside(PlayState* play, const Vec3f* pos, f32 margin);   /* Off the screen */
 int     Brawl_SwordOnB(void);
 void    Brawl_VoidOut(PlayState* play);         /* Back to where Link came into the area, as from a pit */
-void    Brawl_Mono(u8 r, u8 g, u8 b, u8 a);     /* The black and white filter's color for this frame (alpha 0: off) */
 
 void    Brawl_Knock(Actor* a, s16 yaw, f32 dist);   /* Slid that far away over a few frames, never through a wall */
 Actor*  Brawl_Arrow(PlayState* play, const Vec3f* pos, s16 pitch, s16 yaw, s16 params);   /* An arrow of this pack's, not Link's */

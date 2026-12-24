@@ -71,8 +71,9 @@ static int Cross_Swung(Player* link, Vec3f* pos, f32 reach, f32 high)
 #define LASER_LIFE      25
 #define LASER_REACH     28.f
 #define LASER_LONG      60.f
-#define SFX_LASER       0x3971          /* NA_SE_EN_BIMOS_LAZER */
-#define SFX_FLY_BY      0x1810          /* NA_SE_IT_BOOMERANG_FLY */
+#define SFX_LASER       0x182a          /* NA_SE_IT_SWORD_REFLECT_MG, as Ocarina of Time's own Arwing */
+#define SFX_FLYING      SFX_LOOP(0x1810) /* NA_SE_IT_BOOMERANG_FLY */
+#define SHIP_NEAR       450.f           /* It is heard this close to him */
 
 enum
 {
@@ -137,7 +138,6 @@ static void Ship_Start(PlayState* play, Player* link)
     sShip.fireWait = FPS;
     for (int i = 0; i < LASER_MAX; ++i)
         sShip.lasers[i].life = 0;
-    PlaySound(SFX_FLY_BY);
 }
 
 /* A wing gun, in the world (side -1 or 1) */
@@ -248,7 +248,6 @@ static void Ship_Hits(PlayState* play, Player* link)
     sShip.stage = SHIP_FALL;
     sShip.stageLeft = SHIP_CRASH;
     sShip.vy = 2.f;
-    PlaySound(SFX_FLY_BY);
 }
 
 static void Ship_Fly(PlayState* play, s16 want, f32 wantY)
@@ -296,6 +295,8 @@ static void Ship_Update(PlayState* play, Player* link)
     dist = Math_Vec3f_DistXZ(&sShip.pos, &aim);
     want = sShip.yaw;
     wantY = aim.y + SHIP_HIGH;
+    if (dist < SHIP_NEAR)
+        PlaySound(SFX_FLYING);
     switch (sShip.stage)
     {
     case SHIP_ATTACK:
@@ -317,7 +318,6 @@ static void Ship_Update(PlayState* play, Player* link)
         {
             sShip.stage = SHIP_ON_PAST;
             sShip.stageLeft = SHIP_PASS;
-            PlaySound(SFX_FLY_BY);
         }
         break;
     case SHIP_ON_PAST:
@@ -360,7 +360,6 @@ static void Ship_Update(PlayState* play, Player* link)
         {
             sShip.stage = SHIP_LEAVE;
             sShip.stageLeft = SHIP_AWAY;
-            PlaySound(SFX_FLY_BY);
         }
     }
     if (sShip.stage == SHIP_OFF)
@@ -449,8 +448,7 @@ static void Ship_NewScene(void)
 #define BEE_SPEED       7.f
 #define BEE_PULL        1.1f
 #define BEE_STING       16.f            /* From his chest */
-#define BEE_BUZZ        10              /* Frames between buzzes */
-#define SFX_BUZZ        0x3984          /* NA_SE_EN_PIHAT_SM_FLY */
+#define SFX_BUZZ        SFX_LOOP(0x3984) /* NA_SE_EN_PIHAT_SM_FLY */
 
 typedef struct
 {
@@ -467,7 +465,6 @@ static struct
     Bee     bees[BEE_COUNT];
     u16     left;
     u8      away;
-    u8      buzz;
     s16     flap;
 }
 sBees;
@@ -494,7 +491,6 @@ static void Bee_Start(PlayState* play, Player* link)
     }
     sBees.left = BEE_LIFE;
     sBees.away = 0;
-    sBees.buzz = 0;
 }
 
 static void Bee_Swat(PlayState* play, Bee* b)
@@ -597,11 +593,7 @@ static void Bee_Update(PlayState* play, Player* link)
         sBees.away = 0;
         return;
     }
-    if (++sBees.buzz >= BEE_BUZZ)
-    {
-        sBees.buzz = 0;
-        PlaySound(SFX_BUZZ);
-    }
+    PlaySound(SFX_BUZZ);
 }
 
 /* A bee: a striped yellow body, a black head, a stinger, wings that beat */

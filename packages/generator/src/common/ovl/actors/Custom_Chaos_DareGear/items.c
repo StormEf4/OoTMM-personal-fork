@@ -164,8 +164,7 @@ static void Items_Toss(PlayState* play, Player* link, Input* input)
     /* B does nothing while the sword is away */
     Dare_Release(input, B_BUTTON);
     sItems.tossSpin += 0x1800;
-    if ((sItems.tossTime % 5) == 0)
-        PlaySound(NA_SE_IT_BOOMERANG_FLY);
+    PlaySound(SFX_LOOP(NA_SE_IT_BOOMERANG_FLY));
     sItems.tossTime++;
     hand = link->actor.focus.pos;
     hand.y -= 10.f;

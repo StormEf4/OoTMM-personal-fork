@@ -131,6 +131,19 @@ swing)`: it brings the eye in front of the walls between it and what it looks at
 at a corner that would hide half of Link. With `swing` it may also go around to a side with more room: right for a cut, wrong
 for a camera that stays (it would jump).
 
+## Filters over the whole picture: `Pack_Mono`
+
+`Pack_Mono(0xc0a070ff, gain)` from an effect's `preDraw` shows that frame in shades of one color: Sepia, Night Vision, Black
+and White, Film Noir, Heat Vision, Game Boy, Gigachad... The color's alpha is how much of the filter there is, `gain` (up to 127)
+how much brighter it makes the dark parts. It is drawn before the HUD (`ChaosBase_DrawUnder` in `Custom_Chaos/base.c`), from the
+frame buffer read back as a texture.
+
+Never the game's own filter (`gVisMonoColor`, `VisMono`): emulators only follow it in a ROM that has one of the two games'
+names. This one has neither, and there the game's filter turns the world white (GLideN64) or black.
+
+Some emulator plugins keep the picture on the PC only, and the frame buffer stays empty. Two pixels in its corner tell
+(`Base_CanRead`): where it can't be read, the filter is a see-through tint, and the blurs are a haze.
+
 ## Meshes of an effect's own: `Custom_Chaos/chaos_mesh.inc`
 
 What the 3D kit's shapes can't do (smooth fades across a surface) is a mesh

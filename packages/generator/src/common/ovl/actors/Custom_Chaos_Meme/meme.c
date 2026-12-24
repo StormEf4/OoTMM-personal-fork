@@ -23,13 +23,6 @@
 u32 SurfaceType_GetMaterial(CollisionContext* colCtx, CollisionPoly* poly, s32 bgId);
 #endif
 
-/* Vanilla: the color of the black and white filter, see-through when its alpha is 0 */
-#if defined(GAME_OOT)
-# define VIS_MONO_COLOR ((u8*)0x8011d160)   /* gVisMonoColor */
-#else
-# define VIS_MONO_COLOR ((u8*)0x801f6d30)   /* gPlayVisMonoColor */
-#endif
-
 static struct
 {
     /* The view as it was before this pack changed it, and as this pack left it */
@@ -43,9 +36,6 @@ static struct
     Vec3f       setAt;
     Vec3f       setUp;
     f32         setFovy;
-    /* The black and white filter */
-    u8          monoSet;
-    u8          mono[4];
     /* The picture's box */
     u8          portSet;
     Viewport    port;
@@ -396,17 +386,6 @@ View* Meme_View(PlayState* play)
     return view;
 }
 
-void Meme_Mono(u8 r, u8 g, u8 b, u8 a)
-{
-    if (!sMeme.monoSet)
-        memcpy(sMeme.mono, VIS_MONO_COLOR, 4);
-    sMeme.monoSet = 1;
-    VIS_MONO_COLOR[0] = r;
-    VIS_MONO_COLOR[1] = g;
-    VIS_MONO_COLOR[2] = b;
-    VIS_MONO_COLOR[3] = a;
-}
-
 void Meme_Viewport(PlayState* play, int x0, int y0, int x1, int y1)
 {
     Viewport* port;
@@ -429,7 +408,6 @@ static void Meme_Init(const ChaosCore* core)
     Pack_LibInit(core);
     sMeme.viewBegun = 0;
     sMeme.viewSet = 0;
-    sMeme.monoSet = 0;
     sMeme.portSet = 0;
 }
 
@@ -544,11 +522,6 @@ static void Meme_PostDraw(PlayState* play)
     {
         if (kParts[i]->postDraw)
             kParts[i]->postDraw(play);
-    }
-    if (sMeme.monoSet)
-    {
-        memcpy(VIS_MONO_COLOR, sMeme.mono, 4);
-        sMeme.monoSet = 0;
     }
     if (sMeme.portSet)
     {

@@ -1277,4 +1277,5 @@ const ChaosPackLib kChaosPackLib = {
     Pack_Burst,
     Pack_Camera,
     Pack_Note,
+    Pack_Mono,
 };

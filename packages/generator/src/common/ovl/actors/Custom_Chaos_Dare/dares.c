@@ -139,7 +139,6 @@ static void Dares_Potato(PlayState* play, Player* link)
         {
             sDares.potatoOn = NULL;
             sDares.potatoFuse = POTATO_FUSE;
-            PlaySound(SFX_FUSE);
         }
         return;
     }
@@ -161,6 +160,7 @@ static void Dares_Potato(PlayState* play, Player* link)
         sDares.potatoOn = NULL;
         PlaySound(SFX_SKIP);
     }
+    PlaySound(SFX_FUSE);
     if ((sDares.potatoFuse % FPS) == 0)
         PlaySound(sDares.potatoFuse <= 3 * FPS ? SFX_TICK_END : SFX_TICK);
     if (sDares.potatoFuse)

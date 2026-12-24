@@ -240,12 +240,13 @@ static void Games_Creeper(PlayState* play, Player* link)
             sGames.creeperOn = 0;
             sGames.creeperWait = CREEPER_WAIT;
         }
+        else
+            PlaySound(SFX_FUSE);
         return;
     }
     if (d < 70.f)
     {
         sGames.fuse = 1;
-        PlaySound(SFX_FUSE);
         return;
     }
     if (Games_StepPos(play, &sGames.creeper, &link->actor.world.pos, CREEPER_SPEED))
@@ -642,7 +643,7 @@ static void Games_HotlinePreDraw(PlayState* play)
     f32 len;
     f32 a;
 
-    Show_Mono(255, 50, 190, 120);
+    Pack_Mono(0xff32be78, 0);
     /* The camera rocks: its up turns around the way it looks */
     view = Show_View(play);
     f.x = view->at.x - view->eye.x;
@@ -724,8 +725,7 @@ static void Games_Kirby(PlayState* play, Player* link)
     else if (input->cur.button & B_BUTTON)
     {
         sGames.inhaling = 1;
-        if ((gChaosState.ticks & 7) == 0)
-            Actor_PlaySfx(&link->actor, NA_SE_EV_WIND_TRAP);
+        Actor_PlaySfx(&link->actor, SFX_LOOP(NA_SE_EV_WIND_TRAP));
         for (int c = 0; c < (int)ARRAY_COUNT(kCats) && !sGames.mouthful; ++c)
         {
             for (Actor* a = play->actorCtx.actors[kCats[c]].first; a; a = a->next)

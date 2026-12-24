@@ -4,6 +4,20 @@ Every change made in this fork, newest first. Each entry says where the change s
 
 <!-- new entries go below this line -->
 
+## 2026-12-24: Chaos Mode: sounds, color filters and cameras refined, and Navi says "Listen!"
+
+- Where in the app: Custom > General, Chaos Mode has a new switch, **Chaos Sounds** (on by default). Everything else is in the effects themselves, and in Host Pranks.
+- What it does: Elijah asked to "refine all further". All 533 effects were looked at and listened to again.
+  - **Chaos Sounds**: 116 effects began in silence, so only the list said that something had changed. Each now starts with one of the game's own sounds that fits it: a click for No Z-Targeting, a cucco for Cucco Cannon, a howl for Black Hole, Link out of breath for I'm So Tired.
+  - **Color filters**: Sepia, Night Vision, Black and White, Silent Film, Film Noir, Game Boy, Photo Filters, Gigachad, Hotline Mode, To Be Continued, Flashback, Dream Sequence and Only in Ohio color the whole picture with a filter of our own. The game's own one, which they used, only works in emulators that know the ROM by its name: here it could turn the whole world white or black. Where an emulator can't do it at all, they tint the picture.
+  - **Blurs**: I Need Glasses and Motion Blur use a blur of our own in Majora's Mask too, for the same reason. In an emulator that can't blur, I Need Glasses is misty.
+- Fixed on the way:
+  - About 20 effects asked for a sound that has no end, and it went on until the next area: the fuse of Ticking Head, Hot Potato, Bomb Defuse and Hiss Bulb, Earthquake's rumble, Moon Tremors, Fake Teleport, Frost Touch, Arwing Attack, the buzz of Bees, Sword Toss, the hookshot's chain, Din's Fire Hiccups in Majora's Mask, Kirby Inhale, Spin Dash, Emergency Meeting, Flashback, Dramatic Death, Dream Sequence, Nothing Personal, Swap Places, Enemy Swap, Drop In and Rewind Hour. Now such a sound lasts exactly as long as what makes it, and the others play one that ends.
+  - "Hey! Listen!" said "Hey!" and then nothing: Navi's "Listen!" was a voice the game has but left silent. It is now the one she says when you call her. The same in Host Pranks' "Hey! Listen!" prank.
+  - Survival Horror's camera could stand outside the walls in small rooms.
+- How: `CHAOS_SOUNDS` in `lib/combo/randomizer/custom-chaos.ts` (written after the names in their ROM file), `Chaos_Sound` in `Custom_Chaos/chaos.c`, the setting `chaosSounds` in `packages/core/src/settings/custom.ts`. The filter and the blur: `Pack_Mono` and `ChaosBase_DrawUnder` in `Custom_Chaos/base.c`, which first checks that the picture can be read back. `SFX_LOOP` in `Custom_Chaos/chaos_lib.h`: a sound without an end, asked for each frame, as the game does it. "Listen!": `Custom_Chaos/chaos_local.h`, `Custom_Pranks/pranks.c`. The effects: `Custom_Chaos_BasicScreen`, `Brawl`, `BrawlBody`, `Dare`, `DareGear`, `FunProps`, `Meme`, `MemeJokes`, `MemeTv`, `Plus`, `PlusArcade`, `PlusFoes`, `PlusGear`, `PlusSky`, `PlusTrials`, `Show`, `ShowMemes`, `ShowScenes`, `ShowScreen`. Tests: `packages/logic/tests/custom/chaos.test.ts` (two new). Notes: `docs/custom/chaos-mode.md` (Chaos Sounds, Adding an effect), `docs/custom/chaos-art.md` (Filters over the whole picture).
+- Checked: typecheck and all 267 tests. In an emulator, in both games: the 150 sounds recorded with the music off (each is heard and ends), and what the changed effects play while they run and after they end. The filter's commands carried out as the N64 would give the right colors. Not checked: a real console, GLideN64 itself, how the sounds feel in play.
+
 ## 2026-12-23: Chaos Mode: new in-game UI and 40 sculpted 3D models
 
 - Where in the app: nothing new to switch on. It is what Chaos Mode draws in the game; on Custom > Chaos four effects have a new name (below), and Arwing Attack and Stalker a new description.

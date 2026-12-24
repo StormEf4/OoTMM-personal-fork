@@ -574,6 +574,8 @@ typedef struct PlayState PlayState;
  * the name: zeros if it has none, or with Chaos Hints off), read by the
  * module only when it shows a name, as the game reads a text box
  * (FAIRY_NAME: the file says "Navi", the module puts "Tatl" in Majora's Mask).
+ * After all of them, 2 bytes for each effect: the sound it starts with (0:
+ * none, it makes its own, or Chaos Sounds is off).
  * In a hint, 1 to 14 are the font's button icons (ART_A...), and: */
 #define CHAOS_HINT_BADGE        0x10    /* + ART_HEART...: a badge */
 #define CHAOS_HINT_PAD          0x14    /* The small stick */

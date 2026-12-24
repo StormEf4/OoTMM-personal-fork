@@ -7,6 +7,13 @@ import { CHAOS_EFFECTS, CUSTOM_CATEGORIES, CUSTOM_SECTIONS, CUSTOM_SETTINGS, DEF
 const generator = fileURLToPath(new URL('../../../generator/', import.meta.url));
 const read = (path: string) => readFileSync(generator + path, 'utf8');
 
+/* Asked for once, these go on until the scene ends (heard in the emulator, in at least one of the games): a bomb's fuse,
+ * the hookshot's chain, a boomerang in the air, an earthquake, a wind... */
+const LOOPING_SOUNDS = [
+  0x180b, 0x180d, 0x1810, 0x1831, 0x1833, 0x1834, 0x2821, 0x2825, 0x2826, 0x2833, 0x2847, 0x2854, 0x2857, 0x2886, 0x2898, 0x289a,
+  0x289d, 0x28b2, 0x28bd, 0x28d5, 0x389a, 0x38a0, 0x38e1, 0x3911, 0x3912, 0x3971, 0x3972, 0x3984, 0x5805,
+];
+
 const settings = CUSTOM_SETTINGS as ReadonlyArray<any>;
 const setting = (key: string) => settings.find(s => s.key === key);
 const snake = (name: string) => name.replace(/([A-Z])/g, '_$1').toUpperCase();
@@ -59,6 +66,38 @@ test('Every hint fits next to its effect, with icons the game has', () => {
     expect(effect.hint.replace(/\{\w+\}/g, '*'), `${effect.key}: at most 15 characters (CHAOS_HINT_SIZE)`).toMatch(/^[ -z]{1,15}$/);
   }
   expect((DEFAULT_SETTINGS as any).chaosHints).toBe(true);
+});
+
+test('Every sound an effect starts with is in the names file once, for an effect there is', () => {
+  const table = read('lib/combo/randomizer/custom-chaos.ts').match(/const CHAOS_SOUNDS[^=]*= \[([\s\S]*?)\n\];/)![1];
+  const rows = [...table.matchAll(/\[(0x[0-9a-f]+), \[([^\]]*)\]\]/g)].map(m => ({ sound: Number(m[1]), keys: [...m[2].matchAll(/'(\w+)'/g)].map(k => k[1]) }));
+  expect(rows.length).toBe(table.match(/^ {2}\[/gm)!.length);
+  expect(new Set(rows.map(r => r.sound)).size, 'one row for each sound').toBe(rows.length);
+  const keys = rows.flatMap(r => r.keys);
+  expect(new Set(keys).size, 'an effect starts with one sound').toBe(keys.length);
+  expect(CHAOS_EFFECTS.map(e => e.key as string)).toEqual(expect.arrayContaining(keys));
+  for (const loop of LOOPING_SOUNDS)
+    expect(rows.map(r => r.sound)).not.toContain(loop);
+  expect((DEFAULT_SETTINGS as any).chaosSounds).toBe(true);
+  expect(setting('chaosSounds').confvar, 'the sounds are in the names file, no flag in the game').toBe(false);
+});
+
+test('A sound that never stops by itself is only asked for frame by frame', () => {
+  /* SFX_LOOP takes the bit off its number that makes the game play it to its end, which these don't have */
+  const dir = 'src/common/ovl/actors/';
+  const modules = readdirSync(generator + dir).filter(d => d.startsWith('Custom_Chaos'));
+  let loops = 0;
+  for (const file of modules.flatMap(d => readdirSync(generator + dir + d).map(f => `${d}/${f}`)).filter(f => /\.(c|h|inc)$/.test(f))) {
+    const code = read(dir + file);
+    expect(code, `${file}: SFX_LOOP(...) around it`).not.toMatch(/(?<!SFX_LOOP\(|\* )NA_SE_(IT_BOMB_IGNIT|IT_HOOKSHOT_CHAIN|IT_BOOMERANG_FLY|IT_BOMBCHU_MOVE|EV_WIND_TRAP|EV_EARTHQUAKE|EV_GOTO_HEAVEN|PL_SLIP)\b/);
+    for (const m of code.matchAll(/(SFX_LOOP\()?\b(0x[0-9a-f]{4})\b/gi)) {
+      if (LOOPING_SOUNDS.includes(Number(m[2])) && /sfx|sound/i.test(code.slice(code.lastIndexOf('\n', m.index) + 1, m.index))) {
+        expect(m[1], `${file}: ${m[2]} never stops, SFX_LOOP(${m[2]}) does`).toBe('SFX_LOOP(');
+        loops++;
+      }
+    }
+  }
+  expect(loops).toBeGreaterThan(5);
 });
 
 test('Every group of effects has its icon, one the game has', () => {

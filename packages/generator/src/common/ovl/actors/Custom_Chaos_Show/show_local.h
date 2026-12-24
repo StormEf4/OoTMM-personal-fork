@@ -74,7 +74,7 @@ extern const ShowPart kShowScreen;
 #define SFX_RUPEE_COUNT 0x482f          /* NA_SE_SY_RUPY_COUNT */
 #define SFX_LAUGH       0x386a          /* NA_SE_EN_STALTU_LAUGH */
 #define SFX_GHOST       0x38ec          /* NA_SE_EN_PO_LAUGH */
-#define SFX_HEAVEN      0x2886          /* NA_SE_EV_GOTO_HEAVEN */
+#define SFX_HEAVEN      SFX_LOOP(0x2886) /* NA_SE_EV_GOTO_HEAVEN */
 #define SFX_HEART_PIECE 0x4823          /* NA_SE_SY_PIECE_OF_HEART */
 #define VOICE_ATTACK    0x6800          /* NA_SE_VO_LI_SWORD_N (Pack_Voice) */
 
@@ -138,6 +138,5 @@ enum
  * after Show_View; it goes back right after the frame is drawn */
 View*   Show_View(PlayState* play);
 /* The black and white filter's color for this frame (alpha 0: off) */
-void    Show_Mono(u8 r, u8 g, u8 b, u8 a);
 
 #endif

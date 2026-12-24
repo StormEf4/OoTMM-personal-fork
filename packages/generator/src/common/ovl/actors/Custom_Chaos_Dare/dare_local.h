@@ -73,7 +73,6 @@ extern const DarePart kDareCrossover;
 #define SFX_TARGET      0x480c          /* NA_SE_SY_ATTENTION_ON */
 #define SFX_CANCEL      0x480a          /* NA_SE_SY_CANCEL */
 #define SFX_STONE       0x2893          /* NA_SE_EV_STONEDOOR_STOP */
-#define SFX_FREEZE      0x28b2          /* NA_SE_EV_ICE_FREEZE */
 #define SFX_ICE_BREAK   0x183b          /* NA_SE_IT_EXPLOSION_ICE */
 #define SFX_LAUGH       0x386a          /* NA_SE_EN_STALTU_LAUGH */
 #define SFX_ARROW       0x1804          /* NA_SE_IT_ARROW_SHOT */

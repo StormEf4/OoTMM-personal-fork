@@ -233,6 +233,7 @@ static void Trials_Defuse(PlayState* play, Player* link)
     press = Trials_TakeButtons(play);
     if (Trials_Over(CHAOS_BOMB_DEFUSE))
         return;
+    PlaySound(SFX_FUSE);
     slot = Pack_Slot(CHAOS_BOMB_DEFUSE);
     if (slot && slot->left > 2 && (slot->left % FPS) == 0)
         PlaySound(slot->left <= 3 * FPS ? SFX_TICK_END : SFX_TICK);
@@ -769,7 +770,6 @@ static void Trials_Start(PlayState* play, int effect)
         for (int i = 0; i < CODE_LENGTH; ++i)
             sTrials.code[i] = (u8)Pack_Rand(ARRAY_COUNT(kButtonMasks));
         sTrials.codeDone = 0;
-        PlaySound(SFX_FUSE);
         break;
     case CHAOS_STARING_CONTEST:
         PlaySound(SFX_FOUND);

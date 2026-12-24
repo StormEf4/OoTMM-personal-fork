@@ -26,6 +26,7 @@
 #define CLAP_TIME       (3 * FPS / 2)
 #define CREDIT_TIME     (4 * FPS)
 #define COOL_TIME       (3 * FPS)
+#define SFX_WAKE        0x2880          /* NA_SE_EV_GREAT_FAIRY_VANISH */
 
 enum
 {
@@ -217,13 +218,13 @@ static int Scenes_FlashbackFire(PlayState* play, Player* link)
 {
     sScenes.flashLeft = FLASHBACK_TIME;
     sScenes.flashTicks = 0;
-    PlaySound(SFX_HEAVEN);
     return 1;
 }
 
 static void Scenes_Flashback(PlayState* play, Player* link)
 {
     sScenes.flashTicks++;
+    PlaySound(SFX_HEAVEN);
     Show_Stop(play, Scenes_Input(play));
     sScenes.flashLeft--;
     if (!sScenes.flashLeft && gChaosState.ctrl)
@@ -235,7 +236,7 @@ static void Scenes_FlashbackPreDraw(PlayState* play)
     View* view;
     f32 a;
 
-    Show_Mono(170, 120, 70, 200);
+    Pack_Mono(0xaa7846c8, 0x30);
     view = Show_View(play);
     a = Math_SinS((s16)(sScenes.flashTicks * 0x900));
     view->fovy += a * 10.f;
@@ -573,6 +574,7 @@ static void Scenes_Death(PlayState* play, Player* link)
     if (sScenes.deathLeft)
     {
         sScenes.deathLeft--;
+        PlaySound(SFX_HEAVEN);
         Scenes_SlowMotion(play, sScenes.deathLeft);
         return;
     }
@@ -581,7 +583,6 @@ static void Scenes_Death(PlayState* play, Player* link)
     sScenes.deathLeft = DEATH_TIME;
     sScenes.deathLine = Pack_Rand(ARRAY_COUNT(kLastWords));
     sScenes.deathPos = gPackEv.killPos[0];
-    PlaySound(SFX_HEAVEN);
 }
 
 static void Scenes_DrawDeath(PlayState* play, Gfx** dl)
@@ -640,7 +641,7 @@ static void Scenes_DreamEnd(PlayState* play)
         Scenes_Place(link, &sScenes.dreamPos, sScenes.dreamYaw);
     Pack_SetHealth(sScenes.dreamHealth);
     gPackCore->flash(4);
-    PlaySound(SFX_HEAVEN);
+    PlaySound(SFX_WAKE);
     Show_Banner("...it was all a dream", 0xffc0e0ff, 50);
 }
 
@@ -667,7 +668,7 @@ static void Scenes_DreamPreDraw(PlayState* play)
 {
     View* view;
 
-    Show_Mono(255, 150, 210, 110);
+    Pack_Mono(0xff96d26e, 0);
     view = Show_View(play);
     view->fovy += Math_SinS((s16)(sScenes.dreamTicks * 0x380)) * 6.f;
     view->up.x += Math_SinS((s16)(sScenes.dreamTicks * 0x240)) * 0.07f;

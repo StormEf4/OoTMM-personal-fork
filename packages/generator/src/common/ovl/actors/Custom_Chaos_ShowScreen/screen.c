@@ -14,23 +14,24 @@
 typedef struct
 {
     const char* name;
-    u8          mono[4];        /* The black and white filter's color, see-through with alpha 0 */
+    u32         mono;           /* The picture in shades of this color (Pack_Mono): alpha, how much of it... */
     u32         tint;           /* Over the whole picture */
     u8          vignette;       /* How dark the corners get */
+    u8          gain;           /* ...and how much brighter */
 }
 ScreenFilter;
 
 static const ScreenFilter kFilters[] = {
-    { "Valencia",   { 255, 200, 150, 70 },  0xffd0a020, 0x30 },
-    { "Clarendon",  { 120, 200, 255, 60 },  0x60a0ff18, 0x40 },
-    { "Juno",       { 255, 230, 120, 80 },  0xfff08020, 0x20 },
-    { "Inkwell",    { 255, 255, 255, 255 }, 0x00000000, 0x50 },
-    { "Nashville",  { 255, 170, 200, 90 },  0xffa0c028, 0x30 },
-    { "X-Pro II",   { 255, 160, 60, 120 },  0x40200020, 0x90 },
-    { "Lo-Fi",      { 255, 90, 90, 90 },    0x00000020, 0x70 },
-    { "Gingham",    { 210, 210, 230, 140 }, 0xffffff30, 0x10 },
-    { "Lark",       { 220, 255, 220, 70 },  0xe0ffe018, 0x20 },
-    { "Moon",       { 200, 200, 255, 230 }, 0x20204020, 0x60 },
+    { "Valencia",   0xffc89646, 0xffd0a020, 0x30, 0 },
+    { "Clarendon",  0x78c8ff3c, 0x60a0ff18, 0x40, 0 },
+    { "Juno",       0xffe67850, 0xfff08020, 0x20, 0 },
+    { "Inkwell",    0xffffffff, 0x00000000, 0x50, 0x30 },
+    { "Nashville",  0xffaac85a, 0xffa0c028, 0x30, 0 },
+    { "X-Pro II",   0xffa03c78, 0x40200020, 0x90, 0 },
+    { "Lo-Fi",      0xff5a5a5a, 0x00000020, 0x70, 0 },
+    { "Gingham",    0xd2d2e68c, 0xffffff30, 0x10, 0 },
+    { "Lark",       0xdcffdc46, 0xe0ffe018, 0x20, 0 },
+    { "Moon",       0xc8c8ffe6, 0x20204020, 0x60, 0x30 },
 };
 
 static const char* const kClipGeneric[] = {
@@ -107,7 +108,7 @@ static void Screen_FiltersPreDraw(PlayState* play)
     const ScreenFilter* f;
 
     f = &kFilters[sScreen.filter];
-    Show_Mono(f->mono[0], f->mono[1], f->mono[2], f->mono[3]);
+    Pack_Mono(f->mono, f->gain);
 }
 
 static void Screen_DrawFilters(PlayState* play, Gfx** dl)
@@ -333,7 +334,7 @@ static void Screen_Noir(PlayState* play, Player* link)
 
 static void Screen_NoirPreDraw(PlayState* play)
 {
-    Show_Mono(230, 230, 230, 255);
+    Pack_Mono(0xe6e6e6ff, 0x30);
 }
 
 static void Screen_DrawNoir(PlayState* play, Gfx** dl)

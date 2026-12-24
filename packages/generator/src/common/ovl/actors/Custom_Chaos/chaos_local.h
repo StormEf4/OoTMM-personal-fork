@@ -67,17 +67,16 @@
 #endif
 
 #define SFX_HEY         0x6843          /* NA_SE_VO_NAVY_CALL: Navi's "Hey!", Tatl's chime in MM */
-#define SFX_LISTEN      0x6842          /* NA_SE_VO_NAVY_HEAR: Navi's "Listen!" (OoT) */
+#define SFX_LISTEN      0x6873          /* Navi's "Listen!" (OoT), what she says when he calls her */
 #define SFX_ALARM       0x481b          /* NA_SE_SY_HITPOINT_ALARM, the low health beep */
 #define SFX_HEAL        0x480b          /* NA_SE_SY_HP_RECOVER */
 #define SFX_CHIME       0x4802          /* NA_SE_SY_CORRECT_CHIME */
 #define SFX_ERROR       0x4806          /* NA_SE_SY_ERROR */
 #define SFX_BODY_HIT    0x083e          /* NA_SE_PL_BODY_HIT: Link bonks into a wall */
 #define SFX_DEKU_NUT    0x182b          /* NA_SE_IT_DEKU: a Deku Nut's flash */
-#define SFX_EARTHQUAKE  0x2898          /* NA_SE_EV_EARTHQUAKE */
+#define SFX_EARTHQUAKE  SFX_LOOP(0x2898) /* NA_SE_EV_EARTHQUAKE */
 #define SFX_LIGHTNING   0x282e          /* NA_SE_EV_LIGHTNING */
 #if defined(GAME_MM)
-void Play_DisableMotionBlur(void);
 void EffectSsDust_Spawn(PlayState* play, u16 drawFlags, Vec3f* pos, Vec3f* velocity, Vec3f* accel, Color_RGBA8* primColor, Color_RGBA8* envColor, s16 scale, s16 scaleStep, s16 life, u8 updateMode);
 #endif
 #if defined(GAME_MM)

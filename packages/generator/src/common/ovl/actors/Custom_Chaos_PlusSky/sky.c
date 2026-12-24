@@ -34,8 +34,10 @@
 #define HOUR            0xaab
 #if defined(GAME_OOT)
 # define CLOCK          (gSave.dayTime)
+# define SFX_TIME_BACK  0x5804          /* NA_SE_OC_SECRET_WARP_OUT */
 #else
 # define CLOCK          (gSave.time)
+# define SFX_TIME_BACK  0x485d          /* NA_SE_SY_TIME_CONTROL_SLOW, as the Inverted Song of Time */
 #endif
 
 typedef struct
@@ -1360,7 +1362,7 @@ static int Sky_Fire(PlayState* play, Player* link, int effect)
 #if defined(GAME_OOT)
         gSaveContext.skyboxTime = CLOCK;
 #endif
-        PlaySound(SFX_HEAVEN);
+        PlaySound(SFX_TIME_BACK);
         pos = link->actor.world.pos;
         pos.y += 70.f;
         Pack_FloatText(&pos, "-1 hour", 0x80c0ffff, 1);

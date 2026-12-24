@@ -650,7 +650,7 @@ static void Memes_OhioPreDraw(PlayState* play)
     if (!Pack_Running(CHAOS_ONLY_IN_OHIO))
         return;
     if (sMemes.ohio == OHIO_GREEN)
-        Show_Mono(90, 255, 90, 150);
+        Pack_Mono(0x5aff5a96, 0);
     if (sMemes.ohio != OHIO_FLIP || !Memes_OhioOk(play))
         return;
     a = sMemes.ohioActor;

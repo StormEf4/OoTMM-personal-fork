@@ -19,13 +19,6 @@
 #endif
 #include "../Custom_Chaos/chaos_pack.inc"
 
-/* Vanilla: the color of the black and white filter, see-through when its alpha is 0 */
-#if defined(GAME_OOT)
-# define VIS_MONO_COLOR ((u8*)0x8011d160)   /* gVisMonoColor */
-#else
-# define VIS_MONO_COLOR ((u8*)0x801f6d30)   /* gPlayVisMonoColor */
-#endif
-
 #if defined(GAME_OOT)
 void Play_TriggerVoidOut(PlayState* play);
 #else
@@ -48,9 +41,6 @@ BrawlKnock;
 
 static struct
 {
-    /* The black and white filter */
-    u8          monoSet;
-    u8          mono[4];
     /* A line across the middle of the screen */
     char        banner[40];
     u32         bannerColor;
@@ -401,17 +391,6 @@ void Brawl_VoidOut(PlayState* play)
 }
 
 
-void Brawl_Mono(u8 r, u8 g, u8 b, u8 a)
-{
-    if (!sBrawl.monoSet)
-        memcpy(sBrawl.mono, VIS_MONO_COLOR, 4);
-    sBrawl.monoSet = 1;
-    VIS_MONO_COLOR[0] = r;
-    VIS_MONO_COLOR[1] = g;
-    VIS_MONO_COLOR[2] = b;
-    VIS_MONO_COLOR[3] = a;
-}
-
 void Brawl_Knock(Actor* a, s16 yaw, f32 dist)
 {
     BrawlKnock* k;
@@ -513,7 +492,6 @@ u8 Brawl_CItem(int c)
 static void Brawl_Init(const ChaosCore* core)
 {
     Pack_LibInit(core);
-    sBrawl.monoSet = 0;
     sBrawl.bannerLeft = 0;
     for (int i = 0; i < MAX_KNOCKS; ++i)
         sBrawl.knocks[i].frames = 0;
@@ -605,11 +583,6 @@ static void Brawl_PreDraw(PlayState* play)
 
 static void Brawl_PostDraw(PlayState* play)
 {
-    if (sBrawl.monoSet)
-    {
-        memcpy(VIS_MONO_COLOR, sBrawl.mono, 4);
-        sBrawl.monoSet = 0;
-    }
 }
 
 static void Brawl_DrawHud(PlayState* play, Gfx** dl)

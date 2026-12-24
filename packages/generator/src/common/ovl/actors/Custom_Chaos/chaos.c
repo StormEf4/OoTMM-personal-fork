@@ -599,6 +599,7 @@ const ChaosEffect kChaosEffects[CHAOS_MAX] = {
 ChaosState gChaosState;
 
 static void Chaos_Pick(PlayState* play, int nested, u16 frames);
+static void Chaos_Sound(PlayState* play, int effect);
 
 /*
  * Effect packs: each one is loaded, into the custom heap, only while one of
@@ -941,6 +942,7 @@ static void Chaos_Start(PlayState* play, int effect, u16 frames)
 
         if (pack >= 0)
             sPacks[pack].api->start(play, effect);
+        Chaos_Sound(play, effect);
     }
     else
     {
@@ -1041,6 +1043,22 @@ static const char* Chaos_Name(int effect)
 #endif
     sNameOf[i] = effect + 1;
     return text;
+}
+
+/* What an effect that would start in silence starts with (custom-chaos.ts):
+ * in the ROM too, after all the names. Read with its 7 neighbors, a whole
+ * line of the cache. Link's own voice (VOICE_LINK) is the one he has now */
+static void Chaos_Sound(PlayState* play, int effect)
+{
+    u16 ids[8] ALIGNED(16);
+    u16 sfx;
+
+    comboDmaLoadFilePartial(ids, CHAOS_NAMES_VROM, CHAOS_MAX * NAME_ENTRY + (effect & ~7) * 2, sizeof(ids));
+    sfx = ids[effect & 7];
+    if ((sfx & ~0x1f) == VOICE_LINK)
+        Pack_Voice(GET_PLAYER(play), sfx);
+    else if (sfx)
+        PlaySound(sfx);
 }
 
 /* The kinds' own colors, by glyph */
@@ -1543,6 +1561,7 @@ static void Chaos_ModUpdate(PlayState* play)
             {
                 if (Chaos_Fire(play, link, slot->effect))
                 {
+                    Chaos_Sound(play, slot->effect);
                     slot->state = SLOT_FLASH;
                     slot->age = 0;
                 }

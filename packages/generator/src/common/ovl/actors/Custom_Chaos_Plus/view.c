@@ -13,13 +13,6 @@
  */
 #include "plus_local.h"
 
-/* Vanilla: the color of the black and white filter, see-through when its alpha is 0 */
-#if defined(GAME_OOT)
-# define VIS_MONO_COLOR ((u8*)0x8011d160)   /* gVisMonoColor */
-#else
-# define VIS_MONO_COLOR ((u8*)0x801f6d30)   /* gPlayVisMonoColor */
-#endif
-
 #define MAX_SPLATS      6
 #define SPLAT_LIFE      (6 * FPS)
 #define MAX_DROPS       14
@@ -81,8 +74,6 @@ static struct
     u8          sideSet;
     u8          sideNear;           /* Frames a wall kept it too close */
     /* Silent Film */
-    u8          monoSet;
-    u8          mono[4];
     u8          cardLeft;
     u8          cardWait;
     u8          cardText;
@@ -220,7 +211,8 @@ static void View_Horror(PlayState* play, Player* link, View* view)
             spot.x += Math_SinS(yaw) * 300.f;
             spot.z += Math_CosS(yaw) * 300.f;
             spot.y += 190.f;
-            if (View_Clear(play, &target, &spot))
+            /* (With ground under it: outside a room's walls there is none) */
+            if (View_Clear(play, &target, &spot) && Pack_Floor(play, &spot) > BGCHECK_Y_MIN + 1.f)
             {
                 sView.spot = spot;
                 sView.spotSet = 1;
@@ -631,26 +623,13 @@ static void View_PreDraw(PlayState* play)
     View_Camera(play);
 
     if (Pack_Running(CHAOS_SILENT_FILM))
-    {
-        if (!sView.monoSet)
-            memcpy(sView.mono, VIS_MONO_COLOR, 4);
-        sView.monoSet = 1;
-        VIS_MONO_COLOR[0] = 255;
-        VIS_MONO_COLOR[1] = 250;
-        VIS_MONO_COLOR[2] = 235;
-        VIS_MONO_COLOR[3] = 255;
-    }
+        Pack_Mono(0xfffaebff, 0x30);
 }
 
 static void View_PostDraw(PlayState* play)
 {
     View* view;
 
-    if (sView.monoSet)
-    {
-        memcpy(VIS_MONO_COLOR, sView.mono, 4);
-        sView.monoSet = 0;
-    }
     /* The view goes back as soon as the frame is drawn */
     if (sView.viewSet)
     {

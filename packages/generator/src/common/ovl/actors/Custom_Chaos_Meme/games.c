@@ -318,7 +318,7 @@ static void Game_Peels(PlayState* play, Player* link, Input* input)
         p->on = 0;
         sGame.slipLeft = SLIP_TIME;
         ChaosLink_Fling(link->actor.shape.rot.y, 9.f, SLIP_TIME - 4);
-        Actor_PlaySfx(&link->actor, NA_SE_PL_SLIP);
+        Actor_PlaySfx(&link->actor, NA_SE_PL_SLIPDOWN);
         Pack_Voice(link, VOICE_SURPRISE);
         break;
     }
@@ -1004,12 +1004,14 @@ static void Game_SpinDash(PlayState* play, Player* link, Input* input)
     }
     if (input->cur.button & R_TRIG)
     {
+        if (sGame.rev)
+            Actor_PlaySfx(&link->actor, SFX_LOOP(NA_SE_IT_BOMBCHU_MOVE));
         if (input->press.button & A_BUTTON)
         {
             Meme_Release(input, A_BUTTON);
             if (sGame.rev < 6)
                 sGame.rev++;
-            Actor_PlaySfx(&link->actor, NA_SE_IT_BOMBCHU_MOVE);
+            Actor_PlaySfx(&link->actor, NA_SE_IT_SWORD_SWING_HARD);
             for (int i = 0; i < 4; ++i)
             {
                 pos = link->actor.world.pos;

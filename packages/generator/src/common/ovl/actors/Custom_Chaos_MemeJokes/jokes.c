@@ -326,9 +326,10 @@ static void Joke_Meet(PlayState* play, Player* link, Input* input)
             sJoke.votes[who]++;
         PlaySound(SFX_CURSOR);
     }
+    if (sJoke.meetStep >= MEET_VOTE)
+        PlaySound(SFX_HEAVEN);
     if (sJoke.meetStep == MEET_VOTE)
     {
-        PlaySound(SFX_HEAVEN);
         if (sJoke.victim < 0)
         {
             /* Link is out: into the sky he goes */
@@ -1340,7 +1341,7 @@ static void Joke_PreDraw(PlayState* play)
     if (sJoke.tbcLeft || sJoke.dirStep || sJoke.cutStep || sJoke.meetStep)
         Pack_FullScreen(play);
     if (sJoke.tbcLeft)
-        Meme_Mono(255, 214, 150, 255);
+        Pack_Mono(0xffd696ff, 0x30);
     if (sJoke.dirStep && !(link->stateFlags1 & P1_FIRST_PERSON))
         Joke_DirectedView(play, link);
     if (sJoke.cutStep)

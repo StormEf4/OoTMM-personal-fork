@@ -81,9 +81,9 @@ extern const PlusPart kPlusTrials;
 #define ONE_HEART       0x10
 
 /* Sounds (the same numbers in both games) */
-#define SFX_HOOKSHOT    0x180b          /* NA_SE_IT_HOOKSHOT_CHAIN */
+#define SFX_HOOKSHOT    SFX_LOOP(0x180b) /* NA_SE_IT_HOOKSHOT_CHAIN */
 #define SFX_HAMMER      0x180a          /* NA_SE_IT_HAMMER_HIT */
-#define SFX_FREEZE      0x28b2          /* NA_SE_EV_ICE_FREEZE */
+#define SFX_FREEZE      0x389e          /* NA_SE_EN_COMMON_FREEZE: an enemy turning to ice */
 #define SFX_ICE_BREAK   0x183b          /* NA_SE_IT_EXPLOSION_ICE */
 #define SFX_GHOST       0x38ec          /* NA_SE_EN_PO_LAUGH */
 #define SFX_LAUGH       0x386a          /* NA_SE_EN_STALTU_LAUGH */
@@ -93,17 +93,15 @@ extern const PlusPart kPlusTrials;
 #define SFX_TICK        0x4819          /* NA_SE_SY_WARNING_COUNT_N */
 #define SFX_TICK_END    0x481a          /* NA_SE_SY_WARNING_COUNT_E */
 #define SFX_LIGHT_HIT   0x3836          /* NA_SE_EN_LIGHT_ARROW_HIT */
-#define SFX_WIND        0x2857          /* NA_SE_EV_WIND_TRAP */
 #define SFX_THUD        0x2896          /* NA_SE_EV_HUMAN_BOUND */
 #define SFX_FOUND       0x482c          /* NA_SE_SY_FOUND */
 #define SFX_OWL         0x38b6          /* NA_SE_EN_KAICHO_CRY */
 #define SFX_STRIKE      0x1811          /* NA_SE_IT_SWORD_STRIKE */
-#define SFX_PILLAR      0x2833          /* NA_SE_EV_FIRE_PILLAR */
+#define SFX_PILLAR      SFX_LOOP(0x2833) /* NA_SE_EV_FIRE_PILLAR */
 #define SFX_LASH        0x181e          /* NA_SE_IT_LASH */
 #define SFX_BLOCK       0x2835          /* NA_SE_EV_BLOCK_BOUND */
 #define SFX_DIRT        0x2870          /* NA_SE_EV_FALL_DOWN_DIRT */
 #define SFX_STONE       0x2893          /* NA_SE_EV_STONEDOOR_STOP */
-#define SFX_HEAVEN      0x2886          /* NA_SE_EV_GOTO_HEAVEN */
 #define SFX_TARGET      0x480c          /* NA_SE_SY_ATTENTION_ON */
 #define SFX_HEART_PIECE 0x4823          /* NA_SE_SY_PIECE_OF_HEART */
 #define SFX_SKIP        0x083d          /* NA_SE_PL_SKIP */

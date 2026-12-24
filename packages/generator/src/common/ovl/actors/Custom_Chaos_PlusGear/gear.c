@@ -305,6 +305,7 @@ static void Gear_Dome(PlayState* play)
     u8* wait;
 
     sGear.domeLeft--;
+    PlaySound(SFX_PILLAR);
     r = Gear_DomeRadius();
     /* Flames on its edge */
     for (int i = 0; i < 3; ++i)
@@ -368,7 +369,6 @@ static void Gear_Hiccups(PlayState* play, Player* link)
 #else
     sGear.domeLeft = DOME_TIME;
     sGear.domePos = link->actor.world.pos;
-    PlaySound(SFX_PILLAR);
 #endif
     Pack_Voice(link, VOICE_SURPRISE);
     pos = link->actor.focus.pos;
@@ -400,6 +400,7 @@ static void Gear_Yank(PlayState* play, Player* link)
     if (sGear.yankLeft)
     {
         sGear.yankLeft--;
+        Player_PlaySfx(link, SFX_HOOKSHOT);
         ChaosLink_SafeFall();
         return;
     }

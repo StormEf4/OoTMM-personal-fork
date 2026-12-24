@@ -351,7 +351,7 @@ static void Body_Update(PlayState* play, Player* link)
 static void Body_PreDraw(PlayState* play)
 {
     if (Pack_Running(CHAOS_GIGACHAD))
-        Brawl_Mono(255, 255, 255, 255);
+        Pack_Mono(0xffffffff, 0x30);
 }
 
 static void Body_DrawWorld(PlayState* play)

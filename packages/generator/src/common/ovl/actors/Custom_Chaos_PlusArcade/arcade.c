@@ -96,7 +96,8 @@ static int Arcade_SneakyBomb(PlayState* play, Player* link)
     if (!bomb)
         return 0;
     BOMB_TIMER(bomb) = 45;
-    PlaySound(SFX_FUSE);
+    /* It hisses by itself */
+    PlaySound(SFX_BOUND);
     return 1;
 }
 

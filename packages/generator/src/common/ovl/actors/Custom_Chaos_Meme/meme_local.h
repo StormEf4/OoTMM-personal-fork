@@ -75,8 +75,7 @@ extern const MemePart kMemeTv;
 #define SFX_RUPEE_COUNT 0x482f          /* NA_SE_SY_RUPY_COUNT */
 #define SFX_LAUGH       0x386a          /* NA_SE_EN_STALTU_LAUGH */
 #define SFX_GHOST       0x38ec          /* NA_SE_EN_PO_LAUGH */
-#define SFX_WIND        0x2857          /* NA_SE_EV_WIND_TRAP */
-#define SFX_HEAVEN      0x2886          /* NA_SE_EV_GOTO_HEAVEN */
+#define SFX_HEAVEN      SFX_LOOP(0x2886) /* NA_SE_EV_GOTO_HEAVEN */
 #define SFX_TARGET      0x480c          /* NA_SE_SY_ATTENTION_ON */
 #define SFX_HEART_PIECE 0x4823          /* NA_SE_SY_PIECE_OF_HEART */
 #define SFX_PLAYER_BOUND 0x0850         /* NA_SE_PL_BOUND */
@@ -123,7 +122,6 @@ u32     Meme_Floor(PlayState* play, Player* link);     /* What Link stands on (S
  * after Meme_View; it goes back right after the frame is drawn */
 View*   Meme_View(PlayState* play);
 /* The black and white filter's color for this frame (alpha 0: off) */
-void    Meme_Mono(u8 r, u8 g, u8 b, u8 a);
 /* The picture drawn in that box for this frame */
 void    Meme_Viewport(PlayState* play, int x0, int y0, int x1, int y1);
 
