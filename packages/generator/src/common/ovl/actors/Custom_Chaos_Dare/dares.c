@@ -1133,19 +1133,14 @@ static int Dares_Busy(void)
     return sDares.stone != 0;
 }
 
-const DarePart kDareDares = {
-    Dares_CanPick,
-    Dares_Start,
-    NULL,
-    NULL,
-    Dares_Update,
-    Dares_NewScene,
-    NULL,
-    NULL,
-    Dares_DrawHud,
-    Dares_WantsLink,
-    Dares_LinkMatrix,
-    Dares_Busy,
-    NULL,
-    Dares_DrawWorld,
+const ChaosPart kDareDares = {
+    .canPick    = Dares_CanPick,
+    .start      = Dares_Start,
+    .busy       = Dares_Busy,
+    .update     = Dares_Update,
+    .newScene   = Dares_NewScene,
+    .drawHud    = Dares_DrawHud,
+    .wantsLink  = Dares_WantsLink,
+    .linkMatrix = Dares_LinkMatrix,
+    .drawWorld  = Dares_DrawWorld,
 };

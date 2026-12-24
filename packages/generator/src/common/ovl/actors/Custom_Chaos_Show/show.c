@@ -1,23 +1,22 @@
 /*
- * Fork: Chaos Mode's "Show" packs (see show_local.h): its entry points,
- * what its files share, and its gPackCore (the helpers every pack shares are
- * in the module: Custom_Chaos/chaos_lib.h).
+ * Fork: Chaos Mode's "Show" packs (see show_local.h): what their files share,
+ * and the list of the pack's parts (the helpers every pack shares are in the
+ * module: Custom_Chaos/chaos_lib.h).
  *
  * Notes: docs/custom/chaos-mode.md.
  */
 #include "show_local.h"
 
 /*
- * The files of this pack (kParts), and its number: Custom_Chaos_Show's own,
- * unless another pack of the Show family includes this file with its own
- * (the Show effects are split in packs small enough for MM to run a few
- * at once, each pack with a copy of what the files share)
+ * The parts of this pack, and its number: Custom_Chaos_Show's own, unless
+ * another pack of the Show family includes this file with its own (the Show
+ * effects are split in packs small enough for MM to run a few at once, each
+ * pack with a copy of what the files share)
  */
 #if !defined(SHOW_PACK)
 # define SHOW_PACK      CHAOS_PACK_SHOW
 # define SHOW_PARTS     &kShowGames
 #endif
-#include "../Custom_Chaos/chaos_pack.inc"
 
 #if defined(GAME_OOT)
 void Play_TriggerVoidOut(PlayState* play);
@@ -44,12 +43,6 @@ static struct
     u8          bannerLeft;
 }
 sShow;
-
-static const ShowPart* const kParts[] = {
-    SHOW_PARTS
-};
-
-#define PART_COUNT  ((int)ARRAY_COUNT(kParts))
 
 /*
  * What the files share
@@ -593,198 +586,68 @@ View* Show_View(PlayState* play)
 }
 
 /*
- * The pack's entry points (ChaosPackApi)
+ * What the family does before and after the pack's own files: the view they
+ * change (Show_ViewBegin) goes back before they change it again, and after the
+ * drawing; the banner goes over what they draw
  */
-static void Show_Init(const ChaosCore* core)
-{
-    Pack_LibInit(core);
-    sShow.viewBegun = 0;
-    sShow.viewSet = 0;
-    sShow.bannerLeft = 0;
-}
-
-static int Show_CanPick(PlayState* play, int effect)
-{
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->canPick && !kParts[i]->canPick(play, effect))
-            return 0;
-    }
-    return 1;
-}
-
-static void Show_Start(PlayState* play, int effect)
-{
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->start)
-            kParts[i]->start(play, effect);
-    }
-}
-
-static void Show_EndEffect(PlayState* play, int effect)
-{
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->end)
-            kParts[i]->end(play, effect);
-    }
-}
-
-static int Show_Fire(PlayState* play, Player* link, int effect)
-{
-    int ret;
-
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (!kParts[i]->fire)
-            continue;
-        ret = kParts[i]->fire(play, link, effect);
-        if (ret >= 0)
-            return ret;
-    }
-    return -1;
-}
-
 static int Show_Busy(void)
 {
-    if (sShow.bannerLeft)
-        return 1;
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->busy && kParts[i]->busy())
-            return 1;
-    }
-    return 0;
+    return sShow.bannerLeft != 0;
 }
 
 static void Show_Update(PlayState* play, Player* link)
 {
-    Pack_LibUpdate(play, link);
     if (sShow.bannerLeft)
         sShow.bannerLeft--;
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->update)
-            kParts[i]->update(play, link);
-    }
-}
-
-static void Show_Paused(PlayState* play)
-{
 }
 
 static void Show_NewScene(void)
 {
-    Pack_LibNewScene();
     sShow.viewSet = 0;
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->newScene)
-            kParts[i]->newScene();
-    }
 }
 
-static void Show_PreDraw(PlayState* play)
+static void Show_FirstPreDraw(PlayState* play)
+{
+    Show_ViewRestore(play);
+    sShow.viewBegun = 0;
+}
+
+static const ChaosPart kShowFirst = {
+    .busy       = Show_Busy,
+    .update     = Show_Update,
+    .newScene   = Show_NewScene,
+    .preDraw    = Show_FirstPreDraw,
+    .postDraw   = Show_ViewRestore,
+};
+
+static void Show_LastPreDraw(PlayState* play)
 {
     View* view;
 
-    Show_ViewRestore(play);
+    if (!sShow.viewBegun)
+        return;
+    view = &play->view;
+    if (view->fovy < 10.f)
+        view->fovy = 10.f;
+    if (view->fovy > 150.f)
+        view->fovy = 150.f;
+    sShow.setEye = view->eye;
+    sShow.setAt = view->at;
+    sShow.setUp = view->up;
+    sShow.setFovy = view->fovy;
+    sShow.viewSet = 1;
     sShow.viewBegun = 0;
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->preDraw)
-            kParts[i]->preDraw(play);
-    }
-    if (sShow.viewBegun)
-    {
-        view = &play->view;
-        if (view->fovy < 10.f)
-            view->fovy = 10.f;
-        if (view->fovy > 150.f)
-            view->fovy = 150.f;
-        sShow.setEye = view->eye;
-        sShow.setAt = view->at;
-        sShow.setUp = view->up;
-        sShow.setFovy = view->fovy;
-        sShow.viewSet = 1;
-        sShow.viewBegun = 0;
-    }
-}
-
-static void Show_PostDraw(PlayState* play)
-{
-    for (int i = PART_COUNT - 1; i >= 0; --i)
-    {
-        if (kParts[i]->postDraw)
-            kParts[i]->postDraw(play);
-    }
-    Show_ViewRestore(play);
 }
 
 static void Show_DrawHud(PlayState* play, Gfx** dl)
 {
-    Pack_LibHudBegin(play, dl);
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->drawHud)
-            kParts[i]->drawHud(play, dl);
-    }
     if (sShow.bannerLeft)
         Art_Banner(dl, sShow.banner, sShow.bannerColor, sShow.bannerLeft);
-    Pack_LibHudEnd(dl);
 }
 
-static int Show_WantsLink(void)
-{
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->wantsLink && kParts[i]->wantsLink())
-            return 1;
-    }
-    return 0;
-}
-
-static void Show_LinkMatrix(Actor* link, PlayState* play)
-{
-}
-
-static void Show_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot)
-{
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->limb)
-            kParts[i]->limb(play, limbIndex, dList, pos, rot);
-    }
-}
-
-static void Show_DrawWorld(PlayState* play)
-{
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->drawWorld && kParts[i]->wantsLink && kParts[i]->wantsLink())
-            kParts[i]->drawWorld(play);
-    }
-}
-
-static const ChaosPackApi kShowApi = {
-    Show_Init,
-    Show_CanPick,
-    Show_Start,
-    Show_EndEffect,
-    Show_Fire,
-    Show_Busy,
-    Show_Update,
-    Show_Paused,
-    Show_NewScene,
-    Show_PreDraw,
-    Show_PostDraw,
-    Show_DrawHud,
-    Show_WantsLink,
-    Show_LinkMatrix,
-    Show_Limb,
-    Show_DrawWorld,
+static const ChaosPart kShowLast = {
+    .preDraw    = Show_LastPreDraw,
+    .drawHud    = Show_DrawHud,
 };
 
-/* Type 0x12: a Chaos Mode effect pack, its id its number (SHOW_PACK), not an actor (lib/combo/patch-build/index.ts) */
-__attribute__((section(".meta"), used)) static OvlInfoMetaActor __meta = { { 0x12 }, SHOW_PACK, (void*)&kShowApi };
+CHAOS_PACK(SHOW_PACK, &kShowFirst, SHOW_PARTS, &kShowLast);

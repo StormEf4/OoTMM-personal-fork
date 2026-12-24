@@ -601,31 +601,12 @@ typedef struct
 }
 ChaosApi;
 
-/* Set by the generator (CHAOS_INFO_OOT, CHAOS_INFO_MM): every seed has the module */
-typedef struct
-{
-    u32 vromStart;  /* The module's file */
-    u32 vromEnd;
-    u32 vramStart;  /* The addresses it was linked for */
-    u32 vramEnd;
-    u32 api;        /* Its ChaosApi */
-    u8  limbHook;   /* Not from the generator: set by the module while it draws Link with an effect that changes his limbs (Big Head Mode, T-Pose...) */
-    u8  hudHidden;  /* The same: no HUD this frame, for what the payload adds to it (OoT's D-pad items, drawn after the frame) */
-    u8  unused[2];
-}
-ChaosInfo;
-
-extern ChaosInfo        gChaosInfo;
-extern const ChaosApi*  gChaos;     /* NULL until the module is loaded (Chaos_Load) */
-
 /*
  * Effect packs: more effects in modules of their own
  * (src/common/ovl/actors/Custom_Chaos_<Name>/), which the Chaos module loads
- * only while one of their effects is on, and frees again a little after.
- * The generator fills gChaosPacks (CHAOS_PACKS_OOT, CHAOS_PACKS_MM): pack i
- * is the overlay of type 0x12 whose id is i. The module calls the packs in
- * this order (the Basic ones first: they read the pad before the others, as
- * when they were in the module).
+ * only while one of their effects is on, and frees again a little after. The
+ * module calls the packs in this order (the Basic ones first: they read the
+ * pad before the others, as when they were in the module).
  */
 #define CHAOS_PACKS             27
 #define CHAOS_PACK_BASIC        0       /* Custom_Chaos_Basic: controls.c and link.c of the first two lists */
@@ -655,22 +636,53 @@ extern const ChaosApi*  gChaos;     /* NULL until the module is loaded (Chaos_Lo
 #define CHAOS_PACK_BRAWL_GEAR   24      /* Custom_Chaos_BrawlGear: gear.c of the sixth list */
 #define CHAOS_PACK_BRAWL_BODY   25      /* Custom_Chaos_BrawlBody: body.c and dares.c of the sixth list */
 #define CHAOS_PACK_BRAWL_TRIVIA 26      /* Custom_Chaos_BrawlTrivia: trivia.c of the third list */
+#define CHAOS_PACK_TEST         CHAOS_PACKS     /* Custom_Chaos_Test: no effects, Chaos Test Mode's picker. In the ROM, and always in memory, with the mode on */
 
+/*
+ * The module and its packs are files that the generator adds, only to seeds
+ * with Chaos Mode, and only the packs that one of the effects that can be
+ * picked is in (lib/combo/randomizer/custom-chaos.ts): a game's module at
+ * CHAOS_MODULE_VROM, pack i at CHAOS_PACK_VROM(i)
+ */
+#if defined(GAME_OOT)
+# define CHAOS_MODULE_VROM      0xf1800000
+#else
+# define CHAOS_MODULE_VROM      0xf1a00000
+#endif
+#define CHAOS_PACK_VROM(pack)   (CHAOS_MODULE_VROM + 0x20000 + (pack) * 0x8000)
+
+/* Their little textures (Custom_Chaos/art.c), then the list of their models
+ * and each model (Custom_Chaos/chaos_3d.inc), the same for both games */
+#define CHAOS_ART_VROM          0xf1c00000
+#define CHAOS_MODELS_VROM       0xf1d00000
+#define CHAOS_MODEL_VROM(model) (CHAOS_MODELS_VROM + 0x10000 + (model) * 0x8000)
+
+/* The end of the module's or a pack's file, made by packages/tools/src/zovlc.c:
+ * its code and data come first, then its relocations */
 typedef struct
 {
-    u32 vromStart;
-    u32 vromEnd;
-    u32 vramStart;
-    u32 vramEnd;
-    u32 api;        /* Its ChaosPackApi (Custom_Chaos/chaos_local.h) */
+    u32 image;      /* How long its code and data are */
+    u32 memory;     /* What it takes in memory, with what starts as zeros (never more than its whole file) */
+    u32 vram;       /* The address it was linked for */
+    u32 api;        /* What it offers, at that address: its ChaosApi, or a pack's parts (Custom_Chaos/chaos_local.h) */
 }
-ChaosPackInfo;
+ChaosModuleEnd;
 
-extern ChaosPackInfo    gChaosPacks[CHAOS_PACKS];
+/* What the payload and the module share */
+typedef struct
+{
+    u32 move;       /* How far the module is loaded from where it was linked: its packs use it by name */
+    u8  limbHook;   /* Set by the module while it draws Link with an effect that changes his limbs (Big Head Mode, T-Pose...) */
+    u8  hudHidden;  /* The same: no HUD this frame, for what the payload adds to it (OoT's D-pad items, drawn after the frame) */
+}
+ChaosInfo;
+
+extern ChaosInfo        gChaosInfo;
+extern const ChaosApi*  gChaos;     /* NULL until the module is loaded (Chaos_Load) */
 
 /* src/common/chaos.c */
 const ChaosApi* Chaos_Load(void);
-void Overlay_LoadTrim(u32 vromStart, u32 vromEnd, u32 vramStart, u32 vramEnd, void* dst);
+const void* Chaos_LoadModule(void* dst, u32 vrom);      /* Returns its `api`. dst: from malloc, with room for its whole file */
 void Chaos_Update(PlayState* play);     /* Multi_Update, after Pranks_Update */
 void Chaos_PreDraw(PlayState* play);    /* OoT: Play_Main's call of Play_Draw. MM: Play_DrawMainWrapper */
 void Chaos_PostDraw(PlayState* play);

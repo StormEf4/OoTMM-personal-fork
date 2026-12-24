@@ -807,17 +807,13 @@ static void Trials_NewScene(void)
     sTrials.spotSet = 0;
 }
 
-const PlusPart kPlusTrials = {
-    Trials_CanPick,
-    Trials_Start,
-    Trials_End,
-    NULL,
-    Trials_Update,
-    Trials_NewScene,
-    NULL,
-    NULL,
-    Trials_DrawHud,
-    Trials_WantsLink,
-    Trials_LinkMatrix,
-    NULL,
+const ChaosPart kPlusTrials = {
+    .canPick    = Trials_CanPick,
+    .start      = Trials_Start,
+    .end        = Trials_End,
+    .update     = Trials_Update,
+    .newScene   = Trials_NewScene,
+    .drawHud    = Trials_DrawHud,
+    .wantsLink  = Trials_WantsLink,
+    .linkMatrix = Trials_LinkMatrix,
 };

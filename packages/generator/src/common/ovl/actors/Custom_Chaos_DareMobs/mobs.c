@@ -1093,19 +1093,17 @@ static int Mobs_Busy(void)
     return 0;
 }
 
-const DarePart kDareMobs = {
-    Mobs_CanPick,
-    Mobs_Start,
-    Mobs_End,
-    Mobs_Fire,
-    Mobs_Update,
-    Mobs_NewScene,
-    Mobs_PreDraw,
-    Mobs_PostDraw,
-    Mobs_DrawHud,
-    Mobs_Busy,
-    NULL,
-    Mobs_Busy,
-    NULL,
-    Mobs_DrawWorld,
+const ChaosPart kDareMobs = {
+    .canPick   = Mobs_CanPick,
+    .start     = Mobs_Start,
+    .fire      = Mobs_Fire,
+    .busy      = Mobs_Busy,
+    .end       = Mobs_End,
+    .update    = Mobs_Update,
+    .newScene  = Mobs_NewScene,
+    .preDraw   = Mobs_PreDraw,
+    .postDraw  = Mobs_PostDraw,
+    .drawHud   = Mobs_DrawHud,
+    .wantsLink = Mobs_Busy,
+    .drawWorld = Mobs_DrawWorld,
 };

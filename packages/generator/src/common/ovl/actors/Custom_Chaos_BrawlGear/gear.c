@@ -1207,16 +1207,13 @@ static void Gear_DrawHud(PlayState* play, Gfx** dl)
         Gear_DrawDlc(play, dl);
 }
 
-const BrawlPart kBrawlGear = {
-    Gear_CanPick,
-    Gear_Start,
-    Gear_End,
-    Gear_Update,
-    Gear_NewScene,
-    NULL,
-    Gear_DrawHud,
-    Gear_WantsLink,
-    NULL,
-    NULL,
-    Gear_DrawShots,
+const ChaosPart kBrawlGear = {
+    .canPick   = Gear_CanPick,
+    .start     = Gear_Start,
+    .end       = Gear_End,
+    .update    = Gear_Update,
+    .newScene  = Gear_NewScene,
+    .drawHud   = Gear_DrawHud,
+    .wantsLink = Gear_WantsLink,
+    .drawWorld = Gear_DrawShots,
 };

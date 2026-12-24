@@ -1,7 +1,7 @@
 /*
  * Fork: Chaos Mode's effect pack "ShowMemes" (CHAOS_PACK_SHOW_MEMES), one of the
  * Show family (see Custom_Chaos_Show/show_local.h): the effects of
- * memes.c, with the Show family's entry points and shared helpers
+ * memes.c, with the Show family's shared helpers
  * (Custom_Chaos_Show/show.c).
  *
  * Notes: docs/custom/chaos-mode.md.

@@ -570,15 +570,11 @@ static void Screen_DrawHud(PlayState* play, Gfx** dl)
         Screen_DrawScare(play, dl);
 }
 
-const ShowPart kShowScreen = {
-    NULL,
-    Screen_Start,
-    Screen_End,
-    NULL,
-    Screen_Update,
-    Screen_NewScene,
-    Screen_PreDraw,
-    NULL,
-    Screen_DrawHud,
-    NULL,
+const ChaosPart kShowScreen = {
+    .start    = Screen_Start,
+    .end      = Screen_End,
+    .update   = Screen_Update,
+    .newScene = Screen_NewScene,
+    .preDraw  = Screen_PreDraw,
+    .drawHud  = Screen_DrawHud,
 };

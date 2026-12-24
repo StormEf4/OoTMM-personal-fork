@@ -40,8 +40,10 @@ BaseEnemy;
 
 static struct
 {
-    /* Drawing: the game's draw function of Link, while it is replaced */
+    /* Drawing: the game's draw function of Link, while it is replaced, and
+     * the parts that change how he is drawn (while he is) */
     ActorDrawFunc linkDraw;
+    const ChaosPart** linkParts;
 
     /* A fling: a push for a few frames */
     s16         flyYaw;
@@ -251,14 +253,11 @@ static int Base_HealEnemies(PlayState* play, int heal)
  */
 static int Base_DrawEffects(void)
 {
-    const ChaosPackApi* pack;
-
     if (Pack_Running(CHAOS_INVISIBLE_LINK) || PackLib_WorldBusy())
         return 1;
-    for (int i = 0; i < CHAOS_PACKS; ++i)
+    for (const ChaosPart** p = gChaosParts; *p; ++p)
     {
-        pack = ChaosFx_Pack(i);
-        if (pack && pack->wantsLink())
+        if ((*p)->wantsLink && (*p)->wantsLink())
             return 1;
     }
     return 0;
@@ -268,19 +267,17 @@ static int Base_DrawEffects(void)
  * he is drawn through Base_LinkDraw */
 void ChaosBase_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot)
 {
-    const ChaosPackApi* pack;
-
-    for (int i = 0; i < CHAOS_PACKS; ++i)
+    for (const ChaosPart** p = sBase.linkParts; *p; ++p)
     {
-        pack = ChaosFx_Pack(i);
-        if (pack)
-            pack->limb(play, limbIndex, dList, pos, rot);
+        if ((*p)->limb)
+            (*p)->limb(play, limbIndex, dList, pos, rot);
     }
 }
 
 static void Base_LinkDraw(Actor* actor, PlayState* play)
 {
-    const ChaosPackApi* pack;
+    const ChaosPart* parts[CHAOS_PARTS + 1];    /* The parts with something to do here */
+    const ChaosPart** p;
     Gfx* opa;
     Gfx* xlu;
     int invisible;
@@ -294,12 +291,16 @@ static void Base_LinkDraw(Actor* actor, PlayState* play)
     invisible = Pack_Running(CHAOS_INVISIBLE_LINK);
 
     /* The matrix is the actor's: its position, its rotation and its size */
-    for (int i = 0; i < CHAOS_PACKS; ++i)
+    sBase.linkParts = p = parts;
+    for (const ChaosPart** q = gChaosParts; *q; ++q)
     {
-        pack = ChaosFx_Pack(i);
-        if (pack && pack->wantsLink())
-            pack->linkMatrix(actor, play);
+        if (!(*q)->wantsLink || !(*q)->wantsLink())
+            continue;
+        *p++ = *q;
+        if ((*q)->linkMatrix)
+            (*q)->linkMatrix(actor, play);
     }
+    *p = NULL;
     gChaosInfo.limbHook = 1;
 
     sBase.linkDraw(actor, play);
@@ -315,11 +316,10 @@ static void Base_LinkDraw(Actor* actor, PlayState* play)
 
     /* What the packs put in the world (chaos_3d.h), with the scene's camera */
     Room_Begin(play);
-    for (int i = 0; i < CHAOS_PACKS; ++i)
+    for (p = parts; *p; ++p)
     {
-        pack = ChaosFx_Pack(i);
-        if (pack && pack->drawWorld && pack->wantsLink() && Room_Has(play, NULL, ROOM_WORLD))
-            pack->drawWorld(play);
+        if ((*p)->drawWorld && Room_Has(play, NULL, ROOM_WORLD))
+            (*p)->drawWorld(play);
     }
     /* The sparks, smoke, confetti... (packlib.c) */
     if (Room_Has(play, NULL, ROOM_WORLD))

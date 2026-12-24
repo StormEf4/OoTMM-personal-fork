@@ -2,76 +2,100 @@
  * Fork: Chaos Mode (Custom > General > "Chaos Mode").
  *
  * Only what has to be in the payload is here: the loader of the Chaos
- * module (src/common/ovl/actors/Custom_Chaos/), built like an actor overlay
- * and loaded once per boot into the custom heap, and the calls into it:
- * every frame of normal play (Chaos_Update, from Multi_Update), between the
- * frame's update and its drawing (Chaos_PreDraw: camera effects, the effect
- * timer) and right after the drawing (Chaos_PostDraw: what goes over the
- * whole picture, and putting back what was changed only for the picture).
- * The settings are a file in the ROM that the module reads itself. The
- * effects that change Link's limbs (Big Head Mode, T-Pose...) need one hook
- * of their own, at the end of the player's override limb hooks
- * (Chaos_Limb). Effect packs, more effects in modules of their own, are
- * loaded by the module itself: only where they are (gChaosPacks) is here.
+ * module (src/common/ovl/actors/Custom_Chaos/), loaded once per boot into the
+ * custom heap, and the calls into it: every frame of normal play
+ * (Chaos_Update, from Multi_Update), between the frame's update and its
+ * drawing (Chaos_PreDraw: camera effects, the effect timer) and right after
+ * the drawing (Chaos_PostDraw: what goes over the whole picture, and putting
+ * back what was changed only for the picture). The settings are a file in the
+ * ROM that the module reads itself. The effects that change Link's limbs (Big
+ * Head Mode, T-Pose...) need one hook of their own, at the end of the
+ * player's override limb hooks (Chaos_Limb). Effect packs, more effects in
+ * modules of their own, are loaded by the module itself, with the same loader
+ * (Chaos_LoadModule).
  *
  * Notes: docs/custom/chaos-mode.md.
  */
 #include <combo.h>
 #include <combo/chaos.h>
 #include <combo/config.h>
+#include <combo/dma.h>
 
-/* Vanilla: loads an overlay file and relocates it for where it was loaded */
-u32 Overlay_Load(u32 vromStart, u32 vromEnd, u32 vramStart, u32 vramEnd, void* dst);
-
-/*
- * Loads one of the fork's modules into memory from malloc, and gives back
- * what its relocations took there, a sixth or so of it: they are the end of
- * the file (its last word says how far back they start), and of no use once
- * the module is where it stays
- */
-void Overlay_LoadTrim(u32 vromStart, u32 vromEnd, u32 vramStart, u32 vramEnd, void* dst)
-{
-    u32 size;
-
-    size = vromEnd - vromStart;
-    Overlay_Load(vromStart, vromEnd, vramStart, vramEnd, dst);
-    if (size == vramEnd - vramStart)
-        mallocTrim(dst, size - ((u32*)((u32)dst + size))[-1]);
-}
-
-/* Set by the generator */
 ChaosInfo gChaosInfo;
-#if defined(GAME_OOT)
-EXPORT_SYMBOL(CHAOS_INFO_OOT, gChaosInfo);
-#else
-EXPORT_SYMBOL(CHAOS_INFO_MM, gChaosInfo);
-#endif
-
 const ChaosApi* gChaos;
-
-/* Set by the generator: the effect packs */
-ChaosPackInfo gChaosPacks[CHAOS_PACKS];
-#if defined(GAME_OOT)
-EXPORT_SYMBOL(CHAOS_PACKS_OOT, gChaosPacks);
-#else
-EXPORT_SYMBOL(CHAOS_PACKS_MM, gChaosPacks);
-#endif
 
 #if defined(GAME_MM)
 int Picto_IsCapturing(void);
 #endif
 
+/*
+ * Loads the module or one of its packs, and makes it run where it is: every
+ * address in it moves with it, and in a pack those of the module's functions
+ * and data move with the module (the file's kinds of relocations are explained
+ * in packages/tools/src/zovlc.c). What the file has after its code and data
+ * is of no use then: some becomes the zeros that the code expects, the rest
+ * goes back to the heap.
+ */
+const void* Chaos_LoadModule(void* dst, u32 vrom)
+{
+    ChaosModuleEnd end;
+    const u16* reloc;
+    u32* at;
+    u32 own;
+    u32 move;
+    u32 e;
+
+    at = (u32*)((u32)dst + comboDmaLoadFile(dst, vrom));
+    end = ((ChaosModuleEnd*)at)[-1];
+    own = (u32)dst - end.vram;
+    if (!gChaos)
+        gChaosInfo.move = own;  /* The module itself, before any pack */
+    reloc = (const u16*)((u32)dst + end.image);
+    at = (u32*)dst - 1;
+    while ((e = *reloc++))
+    {
+        if (!(e & 0x1fff))
+        {
+            /* None for a while */
+            at += 0x1fff;
+            continue;
+        }
+        at += e & 0x1fff;
+        move = (e & 0x8000) ? gChaosInfo.move : own;
+        switch ((e >> 13) & 3)
+        {
+        case 0: /* An address */
+            *at += move;
+            break;
+        case 1: /* A jump's */
+            *at = (*at & 0xfc000000) | ((*at + (move >> 2)) & 0x03ffffff);
+            break;
+        case 2: /* The high half of one: its low half is signed, and is with the relocation */
+            *at = (*at & 0xffff0000) | (((*at << 16) + (s16)*reloc++ + move + 0x8000) >> 16);
+            break;
+        case 3: /* The low half */
+            *at = (*at & 0xffff0000) | ((*at + move) & 0xffff);
+            break;
+        }
+    }
+    bzero((void*)((u32)dst + end.image), end.memory - end.image);
+    osWritebackDCache(dst, end.memory);
+    osInvalICache(dst, end.memory);
+    mallocTrim(dst, end.memory);
+    return (const void*)(end.api + own);
+}
+
 const ChaosApi* Chaos_Load(void)
 {
+    DmaEntry file;
     void* dst;
 
-    if (!gChaos && gChaosInfo.vramStart)
+    if (!gChaos && comboDmaLookup(&file, CHAOS_MODULE_VROM))
     {
-        dst = malloc(gChaosInfo.vramEnd - gChaosInfo.vramStart);
+        dst = malloc(file.vend - file.vstart);
         if (!dst)
             return NULL;
-        Overlay_LoadTrim(gChaosInfo.vromStart, gChaosInfo.vromEnd, gChaosInfo.vramStart, gChaosInfo.vramEnd, dst);
-        gChaos = (const ChaosApi*)((u32)dst + (gChaosInfo.api - gChaosInfo.vramStart));
+        gChaos = Chaos_LoadModule(dst, CHAOS_MODULE_VROM);
     }
     return gChaos;
 }

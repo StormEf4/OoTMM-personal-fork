@@ -33,7 +33,7 @@
 #define GLYPH_SLOTS     64              /* Letters kept in memory, loaded as they are needed */
 
 /*
- * The pictures (chaos_art.bin, at CUSTOM_CHAOS_ART_ADDR): 32x32 texels, 4 bits each.
+ * The pictures (chaos_art.bin, at CHAOS_ART_VROM): 32x32 texels, 4 bits each.
  * Discs and rings are only their top left quarter, mirrored: as fine as twice
  * the size. The ones over DISC_BIG pixels of radius have quarters of 64x64.
  */
@@ -70,35 +70,32 @@ static const u32 kIconColor[FONT_ICONS] = {
     0xffd23cff, 0xffd23cff, 0xffd23cff, 0xffd23cff, 0xd2d2d2ff, 0xd2d2d2ff,
 };
 
-typedef struct
-{
-    u16 usedAt;                         /* The frame it was last drawn in */
-    u8  pic;                            /* PIC_* */
-}
-ArtSlot;
-
 static struct
 {
     u8  glyph[GLYPH_SLOTS][GLYPH_BYTES] ALIGNED(16);
     u8  small[SMALL_SLOTS][SMALL_BYTES] ALIGNED(16);
     u8  big[BIG_SLOTS][BIG_BYTES] ALIGNED(16);
     u8  ramp[16 * 16 / 2] ALIGNED(16);  /* 16x16: bright at the top, dark at the bottom */
-    ArtSlot slots[SMALL_SLOTS + BIG_SLOTS];
+    u8  picIn[SMALL_SLOTS + BIG_SLOTS]; /* The picture in each slot (PIC_*) */
+    u16 picAt[SMALL_SLOTS + BIG_SLOTS]; /* The frame it was last drawn in */
     u8  slotOf[FONT_GLYPHS];            /* Where each letter is (0xff: not loaded) */
     u8  glyphIn[GLYPH_SLOTS];           /* The letter in each slot (0xff: none) */
     u16 usedAt[GLYPH_SLOTS];            /* The frame it was last drawn in */
     u16 frame;
-    u8  ready;
+    u16 loaded;                         /* What is in the texture memory: a PIC_*, with TMEM_BIG, or TMEM_RAMP (0: not known) */
     u8  combine;                        /* The color combiner set (ART_CC_*) */
     u8  primSet;
     u32 prim;                           /* The color set, once primSet */
-    const u8* loaded;                   /* The texture in the texture memory (NULL: not known) */
+    Gfx* last;                          /* Where the last drawing ended: the four above hold only there */
+    Gfx* end;                           /* Where the display list has to end (NULL: none to draw in) */
     f32 boxLeft;                        /* This frame's big boxes: how far left they reach, from where, to where */
     f32 boxTop;
     f32 boxBottom;
-    Gfx* last;                          /* Where the last drawing ended: the three above hold only there */
 }
 sArt;
+
+#define TMEM_BIG        0x100
+#define TMEM_RAMP       0x200
 
 enum
 {
@@ -110,23 +107,19 @@ enum
     ART_CC_INVERT,      /* The color, its alpha where the texture is not (a hole) */
 };
 
-static f32 Art_Limit(f32 v, f32 lo, f32 hi)
+static inline f32 Art_Limit(f32 v, f32 lo, f32 hi)
 {
     return v < lo ? lo : v > hi ? hi : v;
 }
 
-/* Before the first drawing: nothing is loaded yet */
-int Art_Init(void)
+/* Once, before the first drawing: nothing is loaded yet */
+void Art_Init(void)
 {
-    if (sArt.ready)
-        return 1;
     memset(sArt.slotOf, 0xff, sizeof(sArt.slotOf));
     memset(sArt.glyphIn, 0xff, sizeof(sArt.glyphIn));
     for (int y = 0; y < 16; ++y)
         memset(sArt.ramp + y * 8, (15 - y) * 0x11, 8);
     osWritebackDCache(sArt.ramp, sizeof(sArt.ramp));
-    sArt.ready = 1;
-    return 1;
 }
 
 /* The top left quarter of a ring, its hole in 64ths of its size */
@@ -163,9 +156,8 @@ static void Art_MakeRing(u8* tex, int hole, int size)
  */
 static const u8* Art_Pic(int pic, int big)
 {
-    ArtSlot* slot;
     u8* tex;
-    int best;
+    int slot;
     int first;
     int end;
     int size;
@@ -174,31 +166,28 @@ static const u8* Art_Pic(int pic, int big)
 
     first = big ? SMALL_SLOTS : 0;
     end = big ? SMALL_SLOTS + BIG_SLOTS : SMALL_SLOTS;
-    size = big ? BIG_BYTES : SMALL_BYTES;
-    best = -1;
-    oldest = 0;
-    for (int i = first; i < end; ++i)
+    for (slot = first; slot < end && sArt.picIn[slot] != pic; ++slot)
+        ;
+    if (slot == end)
     {
-        slot = &sArt.slots[i];
-        if (slot->pic == pic)
+        oldest = SAFE_AGE;
+        for (int i = first; i < end; ++i)
         {
-            best = i;
-            break;
+            age = sArt.picIn[i] ? sArt.frame - sArt.picAt[i] : 0xffff;
+            if (age > oldest)
+            {
+                oldest = age;
+                slot = i;
+            }
         }
-        age = slot->pic ? sArt.frame - slot->usedAt : 0xffff;
-        if (age > SAFE_AGE && age > oldest)
-        {
-            oldest = age;
-            best = i;
-        }
+        if (slot == end)
+            return NULL;
     }
-    if (best < 0)
-        return NULL;
-    slot = &sArt.slots[best];
-    tex = big ? sArt.big[best - first] : sArt.small[best];
-    if (slot->pic != pic)
+    tex = big ? sArt.big[slot - first] : sArt.small[slot];
+    if (sArt.picIn[slot] != pic)
     {
-        slot->pic = pic;
+        sArt.picIn[slot] = pic;
+        size = big ? BIG_BYTES : SMALL_BYTES;
         if (pic >= PIC_RING(0))
         {
             Art_MakeRing(tex, pic - PIC_RING(0), big ? BIG_TEX : SMALL_TEX);
@@ -206,12 +195,10 @@ static const u8* Art_Pic(int pic, int big)
         }
         else
         {
-            comboDmaLoadFilePartial(tex, CUSTOM_CHAOS_ART_ADDR, (pic - 1 + big) * SMALL_BYTES, size);
+            comboDmaLoadFilePartial(tex, CHAOS_ART_VROM, (pic - 1 + big) * SMALL_BYTES, size);
         }
-        if (sArt.loaded == tex)
-            sArt.loaded = NULL;
     }
-    slot->usedAt = sArt.frame;
+    sArt.picAt[slot] = sArt.frame;
     return tex;
 }
 
@@ -226,55 +213,128 @@ const u8* Art_Texture(int kind)
  */
 void Art_Begin(void)
 {
-    sArt.loaded = NULL;
+    sArt.loaded = 0;
     sArt.combine = ART_CC_NONE;
     sArt.primSet = 0;
     sArt.last = NULL;
 }
 
-/* Something else was drawn since (the list grew): what it set isn't known, so
- * the combiner, color and texture are set again. Otherwise they still hold,
- * and a run of the same shape costs only its rectangles. */
-static void Art_Sync(Gfx** dl)
+/* The display list drawn in from now on has to end before `end` (NULL: no more drawing) */
+void Art_Open(Gfx* end)
+{
+    sArt.end = end;
+    Art_Begin();
+}
+
+static inline __attribute__((always_inline)) int Art_Left(const Gfx* dl, int commands)
+{
+    return sArt.end && sArt.end - dl > commands + 64;
+}
+
+int Pack_Room(Gfx** dl, int commands)
+{
+    return Art_Left(*dl, commands);
+}
+
+/* There is room for a drawing of so many commands. If something else was
+ * drawn since the last one (the list grew), what it set isn't known, so the
+ * combiner, color and texture are set again. Otherwise they still hold, and a
+ * run of the same shape costs only its rectangles. */
+static int Art_Room(Gfx** dl, int commands)
 {
     if (*dl != sArt.last)
         Art_Begin();
+    return Art_Left(*dl, commands);
+}
+
+/* And its color shows */
+static int Art_Ok(Gfx** dl, u32 rgba, int commands)
+{
+    return Art_Room(dl, commands) && (rgba & 0xff);
 }
 
 static void Art_Combine(Gfx** dl, int cc)
 {
+    Gfx* g;
+
     if (sArt.combine == cc)
         return;
     sArt.combine = cc;
-    gDPPipeSync((*dl)++);
+    g = *dl;
+    gDPPipeSync(g++);
     switch (cc)
     {
     case ART_CC_TINT:
-        gDPSetCombineLERP((*dl)++, 0, 0, 0, PRIMITIVE, TEXEL0, 0, PRIMITIVE, 0, 0, 0, 0, PRIMITIVE, TEXEL0, 0, PRIMITIVE, 0);
+        gDPSetCombineLERP(g++, 0, 0, 0, PRIMITIVE, TEXEL0, 0, PRIMITIVE, 0, 0, 0, 0, PRIMITIVE, TEXEL0, 0, PRIMITIVE, 0);
         break;
     case ART_CC_RAMP:
-        gDPSetCombineLERP((*dl)++, PRIMITIVE, ENVIRONMENT, TEXEL0, ENVIRONMENT, PRIMITIVE, ENVIRONMENT, TEXEL0, ENVIRONMENT,
+        gDPSetCombineLERP(g++, PRIMITIVE, ENVIRONMENT, TEXEL0, ENVIRONMENT, PRIMITIVE, ENVIRONMENT, TEXEL0, ENVIRONMENT,
             PRIMITIVE, ENVIRONMENT, TEXEL0, ENVIRONMENT, PRIMITIVE, ENVIRONMENT, TEXEL0, ENVIRONMENT);
         break;
     case ART_CC_MODULATE:
-        gDPSetCombineLERP((*dl)++, TEXEL0, 0, PRIMITIVE, 0, TEXEL0, 0, PRIMITIVE, 0, TEXEL0, 0, PRIMITIVE, 0, TEXEL0, 0, PRIMITIVE, 0);
+        gDPSetCombineLERP(g++, TEXEL0, 0, PRIMITIVE, 0, TEXEL0, 0, PRIMITIVE, 0, TEXEL0, 0, PRIMITIVE, 0, TEXEL0, 0, PRIMITIVE, 0);
         break;
     case ART_CC_FILL:
-        gDPSetCombineLERP((*dl)++, 0, 0, 0, PRIMITIVE, 0, 0, 0, PRIMITIVE, 0, 0, 0, PRIMITIVE, 0, 0, 0, PRIMITIVE);
+        gDPSetCombineLERP(g++, 0, 0, 0, PRIMITIVE, 0, 0, 0, PRIMITIVE, 0, 0, 0, PRIMITIVE, 0, 0, 0, PRIMITIVE);
         break;
     case ART_CC_INVERT:
-        gDPSetCombineLERP((*dl)++, 0, 0, 0, PRIMITIVE, 1, TEXEL0, PRIMITIVE, 0, 0, 0, 0, PRIMITIVE, 1, TEXEL0, PRIMITIVE, 0);
+        gDPSetCombineLERP(g++, 0, 0, 0, PRIMITIVE, 1, TEXEL0, PRIMITIVE, 0, 0, 0, 0, PRIMITIVE, 1, TEXEL0, PRIMITIVE, 0);
         break;
     }
+    *dl = g;
 }
 
+/* (rgba goes as it is: the command's second word) */
 static void Art_Prim(Gfx** dl, u32 rgba)
 {
+    Gfx* g;
+
     if (sArt.primSet && sArt.prim == rgba)
         return;
     sArt.primSet = 1;
     sArt.prim = rgba;
-    gDPSetPrimColor((*dl)++, 0, 0, rgba >> 24, (rgba >> 16) & 0xff, (rgba >> 8) & 0xff, rgba & 0xff);
+    g = (*dl)++;
+    g->words.w0 = _SHIFTL(G_SETPRIMCOLOR, 24, 8);
+    g->words.w1 = rgba;
+}
+
+/* (Unlike the one above, what is still being drawn could show this one) */
+static void Art_Env(Gfx** dl, u32 rgba)
+{
+    Gfx* g;
+
+    g = *dl;
+    gDPPipeSync(g++);
+    g->words.w0 = _SHIFTL(G_SETENVCOLOR, 24, 8);
+    g->words.w1 = rgba;
+    *dl = g + 1;
+}
+
+/* The color for a mask: most of the shapes */
+static void Art_Tint(Gfx** dl, u32 rgba)
+{
+    Art_Combine(dl, ART_CC_TINT);
+    Art_Prim(dl, rgba);
+}
+
+/* A square texture of 16, 32 or 64 texels, 4 bits each, into the texture
+ * memory: gDPLoadTextureBlock_4b, once for all of them. wrap: G_TX_CLAMP, or
+ * how it goes on past its edges, every 1 << mask texels */
+static void Art_LoadTex(Gfx** dl, const u8* tex, int fmt, int size, int wrap, int mask)
+{
+    Gfx* g;
+    int line;
+
+    g = *dl;
+    line = size >> 4;
+    gDPSetTextureImage(g++, fmt, G_IM_SIZ_16b, 1, tex);
+    gDPSetTile(g++, fmt, G_IM_SIZ_16b, 0, 0, G_TX_LOADTILE, 0, wrap, mask, G_TX_NOLOD, wrap, mask, G_TX_NOLOD);
+    gDPLoadSync(g++);
+    gDPLoadBlock(g++, G_TX_LOADTILE, 0, 0, size * size / 4 - 1, CALC_DXT_4b(16) >> (line >> 1));
+    gDPPipeSync(g++);
+    gDPSetTile(g++, fmt, G_IM_SIZ_4b, line, 0, G_TX_RENDERTILE, 0, wrap, mask, G_TX_NOLOD, wrap, mask, G_TX_NOLOD);
+    gDPSetTileSize(g++, G_TX_RENDERTILE, 0, 0, (size - 1) << G_TEXTURE_IMAGE_FRAC, (size - 1) << G_TEXTURE_IMAGE_FRAC);
+    *dl = g;
 }
 
 /* Loads a picture, unless it is the one loaded. 0: no room for it now */
@@ -282,20 +342,13 @@ static int Art_Load(Gfx** dl, int pic)
 {
     const u8* tex;
 
+    if (sArt.loaded == pic)
+        return 1;
     tex = Art_Pic(pic, 0);
-    if (!tex || sArt.loaded == tex)
-        return tex != NULL;
-    sArt.loaded = tex;
-    if (pic >= PIC_BADGE(0))
-    {
-        gDPLoadTextureBlock_4b((*dl)++, tex, G_IM_FMT_IA, SMALL_TEX, SMALL_TEX, 0,
-            G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
-    }
-    else
-    {
-        gDPLoadTextureBlock_4b((*dl)++, tex, G_IM_FMT_I, SMALL_TEX, SMALL_TEX, 0,
-            G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
-    }
+    if (!tex)
+        return 0;
+    sArt.loaded = pic;
+    Art_LoadTex(dl, tex, pic >= PIC_BADGE(0) ? G_IM_FMT_IA : G_IM_FMT_I, SMALL_TEX, G_TX_CLAMP, G_TX_NOMASK);
     return 1;
 }
 
@@ -304,100 +357,148 @@ static int Art_Load(Gfx** dl, int pic)
 static f32 Art_LoadDisc(Gfx** dl, int pic, f32 r)
 {
     const u8* tex;
-    int size;
-    int mask;
+    int big;
 
-    size = BIG_TEX;
-    tex = (r > DISC_BIG) ? Art_Pic(pic, 1) : NULL;
-    if (!tex)
+    big = r > DISC_BIG;
+    if (sArt.loaded != (big ? pic + TMEM_BIG : pic))
     {
-        size = SMALL_TEX;
-        tex = Art_Pic(pic, 0);
+        tex = big ? Art_Pic(pic, 1) : NULL;
+        if (!tex)
+        {
+            big = 0;
+            tex = Art_Pic(pic, 0);
+        }
+        if (!tex)
+            return 0.f;
+        sArt.loaded = big ? pic + TMEM_BIG : pic;
+        Art_LoadTex(dl, tex, G_IM_FMT_I, big ? BIG_TEX : SMALL_TEX, G_TX_MIRROR | G_TX_WRAP, big ? 6 : 5);
     }
-    if (!tex)
-        return 0.f;
-    if (sArt.loaded != tex)
-    {
-        sArt.loaded = tex;
-        mask = (size == BIG_TEX) ? 6 : 5;
-        gDPLoadTextureBlock_4b((*dl)++, tex, G_IM_FMT_I, size, size, 0,
-            G_TX_MIRROR | G_TX_WRAP, G_TX_MIRROR | G_TX_WRAP, mask, mask, G_TX_NOLOD, G_TX_NOLOD);
-    }
-    return size * 2.f;
+    return big ? BIG_TEX * 2.f : SMALL_TEX * 2.f;
 }
 
-static void Art_LoadRamp(Gfx** dl)
+/* From one color at the top to another at the bottom: the ramp texture between them */
+static void Art_LoadRamp(Gfx** dl, u32 top, u32 bottom)
 {
-    if (sArt.loaded == sArt.ramp)
-        return;
-    sArt.loaded = sArt.ramp;
-    gDPLoadTextureBlock_4b((*dl)++, sArt.ramp, G_IM_FMT_I, 16, 16, 0,
-        G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
+    if (sArt.loaded != TMEM_RAMP)
+    {
+        sArt.loaded = TMEM_RAMP;
+        Art_LoadTex(dl, sArt.ramp, G_IM_FMT_I, 16, G_TX_CLAMP, G_TX_NOMASK);
+    }
+    Art_Combine(dl, ART_CC_RAMP);
+    Art_Prim(dl, top);
+    Art_Env(dl, bottom);
 }
 
-/* A texture rectangle from (x0, y0) to (x1, y1) on the screen (in quarter
- * pixels), showing the texels from (s0, t0) to (s1, t1) */
+/*
+ * A texture rectangle is two of these, across and down: from a0 to a1 on the
+ * screen, showing the texels from t0 to t1. What several rectangles have in
+ * common (a line of text, the sides of a box) is worked out once. Each part is
+ * where the rectangle's commands have it, so one is only the two put together.
+ */
+typedef struct
+{
+    u32 from;                           /* In quarter pixels */
+    u32 to;                             /* 0: nothing of it is on the screen */
+    u32 tex;                            /* The texel it starts at, in 32nds */
+    u32 step;                           /* Texels a pixel, in 1024ths */
+}
+ArtSpan;
+
+#define ART_ACROSS      1
+
+static inline __attribute__((always_inline)) void Art_SpanIn(ArtSpan* s, int across, f32 a0, f32 a1, f32 t0, f32 t1)
+{
+    f32 step;
+    f32 limit;
+    int from;
+    int to;
+
+    s->to = 0;
+    if (a1 <= a0)
+        return;
+    step = (t1 - t0) / (a1 - a0);
+    /* What falls off the screen is cut, its texture moved along */
+    if (a0 < 0.f)
+    {
+        t0 -= a0 * step;
+        a0 = 0.f;
+    }
+    limit = across ? SCREEN_W : SCREEN_H;
+    if (a1 > limit)
+        a1 = limit;
+    from = (int)(a0 * 4.f);
+    to = (int)(a1 * 4.f);
+    if (to <= from)
+        return;
+    s->from = across ? from << 12 : from;
+    s->to = across ? to << 12 : to;
+    s->tex = across ? (u32)(int)(t0 * 32.f) << 16 : (u16)(int)(t0 * 32.f);
+    s->step = across ? (u32)(int)(step * 1024.f) << 16 : (u16)(int)(step * 1024.f);
+}
+
+static void Art_Across(ArtSpan* s, f32 x0, f32 x1, f32 s0, f32 s1)
+{
+    Art_SpanIn(s, ART_ACROSS, x0, x1, s0, s1);
+}
+
+static void Art_Down(ArtSpan* s, f32 y0, f32 y1, f32 t0, f32 t1)
+{
+    Art_SpanIn(s, 0, y0, y1, t0, t1);
+}
+
+/* gSPTextureRectangle */
+static inline __attribute__((always_inline)) Gfx* Art_RectIn(Gfx* g, const ArtSpan* x, const ArtSpan* y)
+{
+    if (!x->to || !y->to)
+        return g;
+    g[0].words.w0 = _SHIFTL(G_TEXRECT, 24, 8) | x->to | y->to;
+    g[0].words.w1 = _SHIFTL(G_TX_RENDERTILE, 24, 3) | x->from | y->from;
+    g[1].words.w0 = _SHIFTL(G_RDPHALF_1, 24, 8);
+    g[1].words.w1 = x->tex | y->tex;
+    g[2].words.w0 = _SHIFTL(G_RDPHALF_2, 24, 8);
+    g[2].words.w1 = x->step | y->step;
+    return g + 3;
+}
+
+static void Art_Rect(Gfx** dl, const ArtSpan* x, const ArtSpan* y)
+{
+    *dl = sArt.last = Art_RectIn(*dl, x, y);
+}
+
+/* One on its own, from (x0, y0) to (x1, y1), showing the texels from (s0, t0) to (s1, t1) */
 static void Art_TexRect(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, f32 s0, f32 t0, f32 s1, f32 t1)
 {
-    f32 dsdx;
-    f32 dtdy;
-    int ix0;
-    int iy0;
-    int ix1;
-    int iy1;
+    ArtSpan x;
+    ArtSpan y;
 
-    if (x1 <= x0 || y1 <= y0)
-        return;
-    dsdx = (s1 - s0) / (x1 - x0);
-    dtdy = (t1 - t0) / (y1 - y0);
-    /* What falls off the screen is cut, its texture moved along */
-    if (x0 < 0.f)
-    {
-        s0 -= x0 * dsdx;
-        x0 = 0.f;
-    }
-    if (y0 < 0.f)
-    {
-        t0 -= y0 * dtdy;
-        y0 = 0.f;
-    }
-    if (x1 > SCREEN_W)
-        x1 = SCREEN_W;
-    if (y1 > SCREEN_H)
-        y1 = SCREEN_H;
-    ix0 = (int)(x0 * 4.f);
-    iy0 = (int)(y0 * 4.f);
-    ix1 = (int)(x1 * 4.f);
-    iy1 = (int)(y1 * 4.f);
-    if (ix1 <= ix0 || iy1 <= iy0)
-        return;
-    gSPTextureRectangle((*dl)++, ix0, iy0, ix1, iy1, G_TX_RENDERTILE,
-        (s16)(s0 * 32.f), (s16)(t0 * 32.f), (s16)(dsdx * 1024.f), (s16)(dtdy * 1024.f));
-    sArt.last = *dl;
-}
-
-/* Can draw */
-static int Art_Ok(Gfx** dl, u32 rgba, int commands)
-{
-    Art_Sync(dl);
-    return sArt.ready && (rgba & 0xff) && Pack_Room(dl, commands);
+    Art_Across(&x, x0, x1, s0, s1);
+    Art_Down(&y, y0, y1, t0, t1);
+    Art_Rect(dl, &x, &y);
 }
 
 /*
  * Shapes
  */
+/* A disc (or a ring: PIC_RING), r its radius for how fine it is. 0: no room for it now */
+static f32 Art_Disc(Gfx** dl, int pic, f32 r, u32 rgba)
+{
+    f32 span;
+
+    span = Art_LoadDisc(dl, pic, r);
+    if (span != 0.f)
+        Art_Tint(dl, rgba);
+    return span;
+}
+
 void Art_Oval(Gfx** dl, f32 cx, f32 cy, f32 rx, f32 ry, u32 rgba)
 {
     f32 span;
 
     if (rx < 0.5f || ry < 0.5f || !Art_Ok(dl, rgba, 16))
         return;
-    span = Art_LoadDisc(dl, PIC_DISC, rx > ry ? rx : ry);
-    if (span == 0.f)
-        return;
-    Art_Combine(dl, ART_CC_TINT);
-    Art_Prim(dl, rgba);
-    Art_TexRect(dl, cx - rx, cy - ry, cx + rx, cy + ry, 0.f, 0.f, span, span);
+    span = Art_Disc(dl, PIC_DISC, rx > ry ? rx : ry, rgba);
+    if (span != 0.f)
+        Art_TexRect(dl, cx - rx, cy - ry, cx + rx, cy + ry, 0.f, 0.f, span, span);
 }
 
 void Art_Circle(Gfx** dl, f32 cx, f32 cy, f32 r, u32 rgba)
@@ -415,12 +516,9 @@ void Art_Ring(Gfx** dl, f32 cx, f32 cy, f32 r, f32 thick, u32 rgba)
     hole = (int)((r - thick) * 64.f / r + 0.5f);
     if (hole > 63)
         hole = 63;
-    span = Art_LoadDisc(dl, hole < 1 ? PIC_DISC : PIC_RING(hole), r);
-    if (span == 0.f)
-        return;
-    Art_Combine(dl, ART_CC_TINT);
-    Art_Prim(dl, rgba);
-    Art_TexRect(dl, cx - r, cy - r, cx + r, cy + r, 0.f, 0.f, span, span);
+    span = Art_Disc(dl, hole < 1 ? PIC_DISC : PIC_RING(hole), r, rgba);
+    if (span != 0.f)
+        Art_TexRect(dl, cx - r, cy - r, cx + r, cy + r, 0.f, 0.f, span, span);
 }
 
 /* One of the soft textures (ART_GLOW...), its half sizes rx and ry */
@@ -428,8 +526,7 @@ static void Art_Soft(Gfx** dl, int kind, f32 cx, f32 cy, f32 rx, f32 ry, u32 rgb
 {
     if (rx < 1.f || !Art_Ok(dl, rgba, 16) || !Art_Load(dl, PIC_SOFT(kind)))
         return;
-    Art_Combine(dl, ART_CC_TINT);
-    Art_Prim(dl, rgba);
+    Art_Tint(dl, rgba);
     Art_TexRect(dl, cx - rx, cy - ry, cx + rx, cy + ry, 0.f, 0.f, SMALL_TEX, SMALL_TEX);
 }
 
@@ -512,8 +609,7 @@ static void Art_GlyphFlip(Gfx** dl, int glyph, f32 cx, f32 cy, f32 r, int flip, 
     t0 = ((glyph >> 1) & 1) * 16.f + 0.5f;
     s1 = s0 + 15.f;
     t1 = t0 + 15.f;
-    Art_Combine(dl, ART_CC_TINT);
-    Art_Prim(dl, rgba);
+    Art_Tint(dl, rgba);
     Art_TexRect(dl, cx - r, cy - r, cx + r, cy + r, (flip & 1) ? s1 : s0, (flip & 2) ? t1 : t0, (flip & 1) ? s0 : s1, (flip & 2) ? t0 : t1);
 }
 
@@ -531,49 +627,69 @@ void Art_Flow(Gfx** dl, int kind, f32 x0, f32 y0, f32 x1, f32 y1, f32 s, f32 t, 
     tex = Art_Pic(PIC_SOFT(kind), 0);
     if (!tex)
         return;
-    gDPLoadTextureBlock_4b((*dl)++, tex, G_IM_FMT_I, SMALL_TEX, SMALL_TEX, 0,
-        G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, 5, 5, G_TX_NOLOD, G_TX_NOLOD);
     /* (Repeating, unlike Art_Load's: the next one loads it again) */
-    sArt.loaded = NULL;
-    Art_Combine(dl, ART_CC_TINT);
-    Art_Prim(dl, rgba);
+    sArt.loaded = 0;
+    Art_LoadTex(dl, tex, G_IM_FMT_I, SMALL_TEX, G_TX_NOMIRROR | G_TX_WRAP, 5);
+    Art_Tint(dl, rgba);
     Art_TexRect(dl, x0, y0, x1, y1, s, t, s + (x1 - x0) * zoom, t + (y1 - y0) * zoom);
+}
+
+/* The edges of a fill, in quarter pixels: no texture to move along */
+static u32 Art_Edge(f32 a, f32 limit)
+{
+    return (u32)(int)(Art_Limit(a, 0.f, limit) * 4.f);
 }
 
 void Art_Fill(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, u32 rgba)
 {
+    ArtSpan x;
+    ArtSpan y;
+
     if (!Art_Ok(dl, rgba, 8))
         return;
     /* A texture rectangle too: its texture, whatever it is, isn't used */
     Art_Combine(dl, ART_CC_FILL);
     Art_Prim(dl, rgba);
-    Art_TexRect(dl, x0, y0, x1, y1, 0.f, 0.f, 1.f, 1.f);
+    x.from = Art_Edge(x0, SCREEN_W) << 12;
+    x.to = Art_Edge(x1, SCREEN_W) << 12;
+    y.from = Art_Edge(y0, SCREEN_H);
+    y.to = Art_Edge(y1, SCREEN_H);
+    if (x.to <= x.from || y.to <= y.from)
+        x.to = 0;
+    x.tex = y.tex = 0;
+    x.step = 1 << 26;
+    y.step = 1 << 10;
+    Art_Rect(dl, &x, &y);
 }
 
-/* From one color at y0 to another at y1 (the ramp texture, top to bottom) */
-static void Art_RampRect(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, f32 top, f32 h)
+/* The rows of the ramp from y0 to y1, out of a gradient from top down h */
+static void Art_DownRamp(ArtSpan* s, f32 y0, f32 y1, f32 top, f32 h)
 {
-    /* Its rows over the whole height h, from top (the gradient's own top) */
-    Art_TexRect(dl, x0, y0, x1, y1, 0.f, 0.5f + 15.f * (y0 - top) / h, 1.f, 0.5f + 15.f * (y1 - top) / h);
+    Art_Down(s, y0, y1, 0.5f + 15.f * (y0 - top) / h, 0.5f + 15.f * (y1 - top) / h);
 }
 
 void Art_Gradient(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, u32 top, u32 bottom)
 {
-    Art_Sync(dl);
-    if (!sArt.ready || !((top | bottom) & 0xff) || !Pack_Room(dl, 24))
+    ArtSpan x;
+    ArtSpan y;
+
+    if (!Art_Ok(dl, top | bottom, 24))
         return;
-    Art_LoadRamp(dl);
-    Art_Combine(dl, ART_CC_RAMP);
-    Art_Prim(dl, top);
-    gDPSetEnvColor((*dl)++, bottom >> 24, (bottom >> 16) & 0xff, (bottom >> 8) & 0xff, bottom & 0xff);
-    Art_RampRect(dl, x0, y0, x1, y1, y0, y1 - y0);
+    Art_LoadRamp(dl, top, bottom);
+    Art_Across(&x, x0, x1, 0.f, 1.f);
+    Art_DownRamp(&y, y0, y1, y0, y1 - y0);
+    Art_Rect(dl, &x, &y);
 }
 
 /* A rounded rectangle, its corners quarters of the disc */
 static void Art_Rounded(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, f32 r, u32 top, u32 bottom)
 {
+    ArtSpan left;
+    ArtSpan right;
+    ArtSpan s;
     f32 h;
     f32 q;
+    int round;
 
     h = y1 - y0;
     if (r * 2.f > h)
@@ -581,42 +697,51 @@ static void Art_Rounded(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, f32 r, u32 top
     if (r * 2.f > x1 - x0)
         r = (x1 - x0) * 0.5f;
     q = SMALL_TEX;
-    if (r >= 0.5f && Art_LoadDisc(dl, PIC_DISC, r) != 0.f)
+    round = r >= 0.5f;
+    if (round && Art_Disc(dl, PIC_DISC, r, top) != 0.f)
     {
-        Art_Combine(dl, ART_CC_TINT);
-        Art_Prim(dl, top);
-        Art_TexRect(dl, x0, y0, x0 + r, y0 + r, 0.f, 0.f, q, q);
-        Art_TexRect(dl, x1 - r, y0, x1, y0 + r, q, 0.f, q * 2.f, q);
+        Art_Across(&left, x0, x0 + r, 0.f, q);
+        Art_Across(&right, x1 - r, x1, q, q * 2.f);
+        Art_Down(&s, y0, y0 + r, 0.f, q);
+        Art_Rect(dl, &left, &s);
+        Art_Rect(dl, &right, &s);
         Art_Prim(dl, bottom);
-        Art_TexRect(dl, x0, y1 - r, x0 + r, y1, 0.f, q, q, q * 2.f);
-        Art_TexRect(dl, x1 - r, y1 - r, x1, y1, q, q, q * 2.f, q * 2.f);
+        Art_Down(&s, y1 - r, y1, q, q * 2.f);
+        Art_Rect(dl, &left, &s);
+        Art_Rect(dl, &right, &s);
     }
-    Art_LoadRamp(dl);
-    Art_Combine(dl, ART_CC_RAMP);
-    Art_Prim(dl, top);
-    gDPSetEnvColor((*dl)++, bottom >> 24, (bottom >> 16) & 0xff, (bottom >> 8) & 0xff, bottom & 0xff);
-    Art_RampRect(dl, x0 + r, y0, x1 - r, y1, y0, h);
-    if (r >= 0.5f)
+    Art_LoadRamp(dl, top, bottom);
+    Art_Across(&s, x0 + r, x1 - r, 0.f, 1.f);
+    Art_DownRamp(&left, y0, y1, y0, h);
+    Art_Rect(dl, &s, &left);
+    if (round)
     {
-        Art_RampRect(dl, x0, y0 + r, x0 + r, y1 - r, y0, h);
-        Art_RampRect(dl, x1 - r, y0 + r, x1, y1 - r, y0, h);
+        Art_DownRamp(&s, y0 + r, y1 - r, y0, h);
+        Art_Across(&left, x0, x0 + r, 0.f, 1.f);
+        Art_Across(&right, x1 - r, x1, 0.f, 1.f);
+        Art_Rect(dl, &left, &s);
+        Art_Rect(dl, &right, &s);
     }
 }
 
 /* A color made lighter (amount > 0, toward white) or darker (< 0) */
 u32 Art_Shade(u32 rgba, f32 amount)
 {
-    int c[3];
+    u32 shade;
+    u32 from;
 
-    for (int i = 0; i < 3; ++i)
+    /* So much of what each part has, or, toward white, of what it lacks on top of it */
+    shade = rgba;
+    from = ~rgba;
+    if (amount <= 0.f)
     {
-        c[i] = (rgba >> (24 - i * 8)) & 0xff;
-        if (amount > 0.f)
-            c[i] += (int)((255 - c[i]) * amount);
-        else
-            c[i] = (int)(c[i] * (1.f + amount));
+        shade = rgba & 0xff;
+        from = rgba;
+        amount += 1.f;
     }
-    return ((u32)c[0] << 24) | ((u32)c[1] << 16) | ((u32)c[2] << 8) | (rgba & 0xff);
+    for (int i = 8; i < 32; i += 8)
+        shade += (u32)(int)((int)((from >> i) & 0xff) * amount) << i;
+    return shade;
 }
 
 static u32 Art_Alpha(u32 rgba, f32 times)
@@ -648,8 +773,7 @@ void Art_Panel(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, u32 top, u32 bottom, u3
     u32 a;
     int big;
 
-    Art_Sync(dl);
-    if (!sArt.ready || !Pack_Room(dl, 200))
+    if (!Art_Room(dl, 200))
         return;
     a = top & 0xff;
     if ((bottom & 0xff) > a)
@@ -730,8 +854,7 @@ void Art_Bar(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, f32 fill, u32 rgba)
     f32 r;
     f32 fx;
 
-    Art_Sync(dl);
-    if (!sArt.ready || !Pack_Room(dl, 100))
+    if (!Art_Room(dl, 100))
         return;
     if (fill < 0.f)
         fill = 0.f;
@@ -755,26 +878,35 @@ void Art_Bar(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, f32 fill, u32 rgba)
  * a see-through color gets denser: for solid ones) */
 void Art_Line(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, f32 thick, u32 rgba)
 {
+    ArtSpan across;
+    ArtSpan down;
     f32 dx;
     f32 dy;
     f32 r;
     f32 x;
     f32 y;
+    f32 span;
     int steps;
 
     dx = x1 - x0;
     dy = y1 - y0;
     r = thick * 0.5f + 0.25f;
+    if (r < 0.5f || !Art_Ok(dl, rgba, 16))
+        return;
     /* The thicker, the closer for its size: its edges stay straight */
     steps = (int)(sqrtf(dx * dx + dy * dy) / (r > 1.f ? sqrtf(r) : 1.f)) + 1;
     if (steps > 120)
         steps = 120;
-    for (int i = 0; i <= steps; ++i)
+    span = Art_Disc(dl, PIC_DISC, r, rgba);
+    if (span == 0.f)
+        return;
+    for (int i = 0; i <= steps && Pack_Room(dl, 16); ++i)
     {
         x = x0 + dx * i / steps;
         y = y0 + dy * i / steps;
-        if (x > -r && x < SCREEN_W + r && y > -r && y < SCREEN_H + r)
-            Art_Circle(dl, x, y, r, rgba);
+        Art_Across(&across, x - r, x + r, 0.f, span);
+        Art_Down(&down, y - r, y + r, 0.f, span);
+        Art_Rect(dl, &across, &down);
     }
 }
 
@@ -850,24 +982,27 @@ void Art_Pieces(Gfx** dl, const ArtPiece* p, int count, f32 cx, f32 cy, f32 k)
  * at most 4 KB (the texture memory) */
 void Art_Picture(Gfx** dl, const void* tex, int fmt, int siz, int tw, int th, f32 x, f32 y, f32 w, f32 h, u32 rgba)
 {
+    Gfx* g;
     int load;
     int bytes;
     int words;
 
     if (!Art_Ok(dl, rgba, 24))
         return;
-    sArt.loaded = NULL;
+    sArt.loaded = 0;
     /* gDPLoadTextureBlock with its size worked out here: 8, 16 or 32 bits a texel */
     bytes = (siz == G_IM_SIZ_8b) ? 1 : (siz == G_IM_SIZ_16b) ? 2 : 4;
     load = (siz == G_IM_SIZ_32b) ? G_IM_SIZ_32b : G_IM_SIZ_16b;
     words = (siz == G_IM_SIZ_32b) ? tw * 2 / 8 : tw * bytes / 8;
-    gDPSetTextureImage((*dl)++, fmt, load, 1, tex);
-    gDPSetTile((*dl)++, fmt, load, 0, 0, G_TX_LOADTILE, 0, G_TX_CLAMP, G_TX_NOMASK, G_TX_NOLOD, G_TX_CLAMP, G_TX_NOMASK, G_TX_NOLOD);
-    gDPLoadSync((*dl)++);
-    gDPLoadBlock((*dl)++, G_TX_LOADTILE, 0, 0, (tw * th * bytes / (load == G_IM_SIZ_32b ? 4 : 2)) - 1, CALC_DXT(tw, bytes));
-    gDPPipeSync((*dl)++);
-    gDPSetTile((*dl)++, fmt, siz, words, 0, G_TX_RENDERTILE, 0, G_TX_CLAMP, G_TX_NOMASK, G_TX_NOLOD, G_TX_CLAMP, G_TX_NOMASK, G_TX_NOLOD);
-    gDPSetTileSize((*dl)++, G_TX_RENDERTILE, 0, 0, (tw - 1) << G_TEXTURE_IMAGE_FRAC, (th - 1) << G_TEXTURE_IMAGE_FRAC);
+    g = *dl;
+    gDPSetTextureImage(g++, fmt, load, 1, tex);
+    gDPSetTile(g++, fmt, load, 0, 0, G_TX_LOADTILE, 0, G_TX_CLAMP, G_TX_NOMASK, G_TX_NOLOD, G_TX_CLAMP, G_TX_NOMASK, G_TX_NOLOD);
+    gDPLoadSync(g++);
+    gDPLoadBlock(g++, G_TX_LOADTILE, 0, 0, (tw * th * bytes / (load == G_IM_SIZ_32b ? 4 : 2)) - 1, CALC_DXT(tw, bytes));
+    gDPPipeSync(g++);
+    gDPSetTile(g++, fmt, siz, words, 0, G_TX_RENDERTILE, 0, G_TX_CLAMP, G_TX_NOMASK, G_TX_NOLOD, G_TX_CLAMP, G_TX_NOMASK, G_TX_NOLOD);
+    gDPSetTileSize(g++, G_TX_RENDERTILE, 0, 0, (tw - 1) << G_TEXTURE_IMAGE_FRAC, (th - 1) << G_TEXTURE_IMAGE_FRAC);
+    *dl = g;
     Art_Combine(dl, ART_CC_MODULATE);
     Art_Prim(dl, rgba);
     Art_TexRect(dl, x, y, x + w, y + h, 0.f, 0.f, tw, th);
@@ -882,14 +1017,11 @@ static int Art_CharOf(char c)
 {
     u8 u;
 
-    u = (u8)c;
-    if (u == 0x0e)
-        u = 0x0a;
-    if (u >= 1 && u <= FONT_ICONS)
-        return FONT_ASCII + u - 1;
-    if (u < ' ' || u > '~')
-        return -1;
-    return u - ' ';
+    u = (u8)c - ' ';
+    if (u < FONT_ASCII)
+        return u;
+    u = (c == 0x0e) ? 0x0a : c;
+    return (u >= 1 && u <= FONT_ICONS) ? FONT_ASCII + u - 1 : -1;
 }
 
 /* Once a frame, before drawing */
@@ -903,9 +1035,10 @@ void Art_NewFrame(void)
 }
 
 /*
- * A letter's texture: loaded from the ROM the first time it is needed, into
- * a slot whose letter was not drawn in this frame nor the one before (the
- * picture of which may still be being drawn). NULL when all are in use.
+ * Where a letter's texture is: loaded from the ROM the first time it is
+ * needed, into a slot whose letter was not drawn in this frame nor the one
+ * before (the picture of which may still be being drawn). NULL when all are
+ * in use.
  */
 static const u8* Art_GlyphTex(int g)
 {
@@ -947,103 +1080,135 @@ static const u8* Art_GlyphTex(int g)
     return sArt.glyph[slot];
 }
 
-static f32 Art_Advance(int g)
+static int Art_Advance(int g)
 {
-    return g < FONT_ASCII ? kFontAdvance[g] : 14.f;
+    return g < FONT_ASCII ? kFontAdvance[g] : 14;
 }
 
 f32 Art_TextWidth(const char* str, f32 size)
 {
-    f32 w;
-    f32 best;
+    int w;
+    int best;
     int g;
 
-    w = 0.f;
-    best = 0.f;
+    w = 0;
+    best = 0;
     for (; *str; ++str)
     {
-        if (*str == '\n')
-        {
-            best = w > best ? w : best;
-            w = 0.f;
-            continue;
-        }
         g = Art_CharOf(*str);
-        if (g >= 0)
+        if (*str == '\n')
+            w = 0;
+        else if (g >= 0)
             w += Art_Advance(g);
+        best = w > best ? w : best;
     }
-    best = w > best ? w : best;
     return best * size * (1.f / 16.f);
 }
 
-/* The letters, each loaded once: under (the shadow and the rim, at each of
- * the offsets, in the dark color) or the letters themselves */
-static void Art_TextSweep(Gfx** dl, f32 x, f32 y, const char* str, f32 size, const s8* offs, int count, f32 o, u32 rgba, int shine)
+/* How a pass draws each letter: how many times, and where (in steps right and
+ * down). The shadow and the letters themselves: once. The rim: under the
+ * letters and to their right first, then all around */
+static const s8 kShadow[1 * 2] = { 1, 1 };
+static const s8 kInk[1 * 2] = { 0, 0 };
+static const s8 kRim[9 * 2] = {
+    1, 2, -1, -1, 0, -1, 1, -1, -1, 0, 1, 0, -1, 1, 0, 1, 1, 1,
+};
+
+/* A color at the bottom of letters with a shine */
+static void Art_EnvDeep(Gfx** dl, u32 rgba)
 {
+    Art_Env(dl, ((rgba >> 24) * 5 / 8) << 24 | (((rgba >> 16) & 0xff) * 5 / 8) << 16 | (((rgba >> 8) & 0xff) * 5 / 8) << 8 | (rgba & 0xff));
+}
+
+/*
+ * One pass over the letters, each loaded once and drawn `count` times, at
+ * `at` * o from its place (kRim uses every step from -1 to 1 across and to 2
+ * down: each is worked out once, for a letter and for a line of them).
+ * ink: the letters themselves, in this color (0: their shadow or rim)
+ */
+static void Art_TextSweep(Gfx** dl, f32 x, f32 y, const char* str, f32 size, const s8* at, int count, f32 o, u32 ink, int shine)
+{
+    ArtSpan across[3];
+    ArtSpan down[4];
+    Gfx* g;
     const u8* tex;
     f32 cx;
     f32 k;
-    int g;
+    f32 p;
+    int first;
+    int c;
+    int line;
     int icon;
-    u32 c;
-
-    icon = 0;
 
     k = size * (1.f / 16.f);
+    size = 16.f * k;
     cx = x;
+    line = 1;
+    icon = 0;
+    first = count > 1 ? 0 : at[0] + 1;
     for (; *str; ++str)
     {
         if (*str == '\n')
         {
             cx = x;
             y += size;
+            line = 1;
             continue;
         }
-        g = Art_CharOf(*str);
-        if (g < 0)
+        c = Art_CharOf(*str);
+        if (c < 0)
             continue;
-        if (g > 0 && (tex = Art_GlyphTex(g)) != NULL)
+        /* (Not for a space, nor past the sides of the screen) */
+        if (c > 0 && cx - o < SCREEN_W && cx + size + o > 0.f && (tex = Art_GlyphTex(c)) != NULL)
         {
-            gDPLoadTextureBlock_4b((*dl)++, tex, G_IM_FMT_I, 16, 16, 0,
-                G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
-            if (count)
+            if (line)
             {
-                for (int i = 0; i < count; ++i)
-                    Art_TexRect(dl, cx + offs[i * 2] * o, y + offs[i * 2 + 1] * o, cx + offs[i * 2] * o + 16.f * k, y + offs[i * 2 + 1] * o + 16.f * k, 0.f, 0.f, 16.f, 16.f);
-            }
-            else
-            {
-                /* The button icons in their own colors */
-                if ((g >= FONT_ASCII) != icon || icon)
+                line = 0;
+                for (int i = count > 1 ? 0 : at[1] + 1; i < (count > 1 ? 4 : at[1] + 2); ++i)
                 {
-                    icon = g >= FONT_ASCII;
-                    c = icon ? ((kIconColor[g - FONT_ASCII] & 0xffffff00) | (rgba & 0xff)) : rgba;
-                    Art_Prim(dl, shine ? Art_Shade(c, 0.35f) : c);
-                    if (shine)
-                        gDPSetEnvColor((*dl)++, (c >> 24) * 5 / 8, ((c >> 16) & 0xff) * 5 / 8, ((c >> 8) & 0xff) * 5 / 8, c & 0xff);
+                    p = y + (i - 1) * o;
+                    Art_Down(&down[i], p, p + size, 0.f, 16.f);
                 }
-                Art_TexRect(dl, cx, y, cx + 16.f * k, y + 16.f * k, 0.f, 0.f, 16.f, 16.f);
             }
+            g = *dl;
+            gDPLoadTextureBlock_4b(g++, tex, G_IM_FMT_I, 16, 16, 0,
+                G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
+            /* The button icons in their own colors */
+            if (ink && (c >= FONT_ASCII || icon))
+            {
+                u32 rgba;
+
+                icon = c >= FONT_ASCII;
+                rgba = icon ? ((kIconColor[c - FONT_ASCII] & 0xffffff00) | (ink & 0xff)) : ink;
+                *dl = g;
+                Art_Prim(dl, shine ? Art_Shade(rgba, 0.35f) : rgba);
+                if (shine)
+                    Art_EnvDeep(dl, rgba);
+                g = *dl;
+            }
+            for (int i = first; i < first + (count > 1 ? 3 : 1); ++i)
+            {
+                p = cx + (i - 1) * o;
+                Art_SpanIn(&across[i], ART_ACROSS, p, p + size, 0.f, 16.f);
+            }
+            for (int i = 0; i < count; ++i)
+                g = Art_RectIn(g, &across[at[i * 2] + 1], &down[at[i * 2 + 1] + 1]);
+            *dl = sArt.last = g;
         }
-        cx += Art_Advance(g) * k;
+        cx += Art_Advance(c) * k;
     }
 }
 
-/* Where the rim is drawn: the shadow first (down and right), then all around */
-static const s8 kRim[9 * 2] = {
-    1, 2, -1, -1, 0, -1, 1, -1, -1, 0, 1, 0, -1, 1, 0, 1, 1, 1,
-};
-
 void Art_Text(Gfx** dl, f32 x, f32 y, const char* str, u32 rgba, f32 size, int style)
 {
-    const char* first;
+    Gfx* g;
     f32 o;
     u32 dark;
     u32 a;
 
     if (!*str || !Art_Ok(dl, rgba, (int)strlen(str) * ((style & ART_OUTLINE) ? 40 : 24) + 48))
         return;
-    sArt.loaded = NULL;
+    sArt.loaded = 0;
     o = size >= 20.f ? size / 14.f : 1.f;
     a = rgba & 0xff;
     dark = (style & ART_DARK_INK) ? 0xffffff00 : 0x00000000;
@@ -1052,34 +1217,37 @@ void Art_Text(Gfx** dl, f32 x, f32 y, const char* str, u32 rgba, f32 size, int s
     {
         Art_Prim(dl, dark | (u32)(a * ((style & ART_OUTLINE) ? 0.85f : 0.65f)));
         if (style & ART_OUTLINE)
-            Art_TextSweep(dl, x, y, str, size, kRim, 9, o, rgba, 0);
+            Art_TextSweep(dl, x, y, str, size, kRim, 9, o, 0, 0);
         else
-            Art_TextSweep(dl, x, y, str, size, (const s8[]){ 1, 1 }, 1, o, rgba, 0);
+            Art_TextSweep(dl, x, y, str, size, kShadow, 1, o, 0, 0);
     }
-    first = str;
     if (style & ART_SHINE)
     {
         /* Lighter at the top of the letters, deeper at the bottom: the
          * ramp, as a second texture, over each letter */
-        gDPPipeSync((*dl)++);
-        gDPSetCycleType((*dl)++, G_CYC_2CYCLE);
-        gDPSetRenderMode((*dl)++, G_RM_PASS, G_RM_XLU_SURF2);
-        gDPLoadMultiBlock_4b((*dl)++, sArt.ramp, 32, 1, G_IM_FMT_I, 16, 16, 0,
+        g = *dl;
+        gDPPipeSync(g++);
+        gDPSetCycleType(g++, G_CYC_2CYCLE);
+        gDPSetRenderMode(g++, G_RM_PASS, G_RM_XLU_SURF2);
+        gDPLoadMultiBlock_4b(g++, sArt.ramp, 32, 1, G_IM_FMT_I, 16, 16, 0,
             G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
-        gDPSetCombineLERP((*dl)++, PRIMITIVE, ENVIRONMENT, TEXEL1, ENVIRONMENT, TEXEL0, 0, PRIMITIVE, 0,
+        gDPSetCombineLERP(g++, PRIMITIVE, ENVIRONMENT, TEXEL1, ENVIRONMENT, TEXEL0, 0, PRIMITIVE, 0,
             0, 0, 0, COMBINED, 0, 0, 0, COMBINED);
+        *dl = g;
         Art_Prim(dl, Art_Shade(rgba, 0.35f));
-        gDPSetEnvColor((*dl)++, (rgba >> 24) * 5 / 8, ((rgba >> 16) & 0xff) * 5 / 8, ((rgba >> 8) & 0xff) * 5 / 8, a);
-        Art_TextSweep(dl, x, y, first, size, NULL, 0, o, rgba, 1);
-        gDPPipeSync((*dl)++);
-        gDPSetCycleType((*dl)++, G_CYC_1CYCLE);
-        gDPSetRenderMode((*dl)++, G_RM_XLU_SURF, G_RM_XLU_SURF2);
+        Art_EnvDeep(dl, rgba);
+        Art_TextSweep(dl, x, y, str, size, kInk, 1, o, rgba, 1);
+        g = *dl;
+        gDPPipeSync(g++);
+        gDPSetCycleType(g++, G_CYC_1CYCLE);
+        gDPSetRenderMode(g++, G_RM_XLU_SURF, G_RM_XLU_SURF2);
+        *dl = g;
         sArt.combine = ART_CC_NONE;
     }
     else
     {
         Art_Prim(dl, rgba);
-        Art_TextSweep(dl, x, y, first, size, NULL, 0, o, rgba, 0);
+        Art_TextSweep(dl, x, y, str, size, kInk, 1, o, rgba, 0);
     }
 }
 

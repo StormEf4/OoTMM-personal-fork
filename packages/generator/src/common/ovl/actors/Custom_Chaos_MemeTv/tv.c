@@ -1440,17 +1440,14 @@ static int Tv_Busy(void)
     return sTv.adStep != 0;
 }
 
-const MemePart kMemeTv = {
-    Tv_CanPick,
-    Tv_Start,
-    Tv_End,
-    Tv_Fire,
-    Tv_Update,
-    Tv_NewScene,
-    Tv_PreDraw,
-    NULL,
-    Tv_DrawHud,
-    NULL,
-    NULL,
-    Tv_Busy,
+const ChaosPart kMemeTv = {
+    .canPick  = Tv_CanPick,
+    .start    = Tv_Start,
+    .fire     = Tv_Fire,
+    .busy     = Tv_Busy,
+    .end      = Tv_End,
+    .update   = Tv_Update,
+    .newScene = Tv_NewScene,
+    .preDraw  = Tv_PreDraw,
+    .drawHud  = Tv_DrawHud,
 };

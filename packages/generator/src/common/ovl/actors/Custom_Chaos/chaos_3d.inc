@@ -17,7 +17,8 @@
 #define K3_LIGHTS       7       /* Directional lights the RSP takes, with the ambient */
 #define K3_HI_BUDGET    2400    /* Detailed triangles in a frame */
 
-/* The models (chaos_models.bin, at CUSTOM_CHAOS_MODELS_ADDR) */
+/* The models (chaos_models.bin: in the ROM its list, at CHAOS_MODELS_VROM,
+ * and each model a file of its own, compressed: CHAOS_MODEL_VROM) */
 #define MODEL_SCALE     (1.f / 16.f)    /* Their vertices are 16 to a unit */
 #define MODEL_GIVEN     0
 #define MODEL_POLISHED  1
@@ -351,7 +352,7 @@ static f32 K3_Place(const MtxF* m)
     return hi;
 }
 
-void K3_Shape(int shape, u32 rgba)
+static void K3_Shape(int shape, u32 rgba)
 {
     const MtxF* m;
     Gfx* dl;
@@ -396,7 +397,7 @@ static void K3_ModelLoad(K3ModelSlot* s)
     s->mem = mallocWithReserve(s->info.size, MODEL_RESERVE);
     if (!s->mem)
         return;
-    comboDmaLoadFilePartial(s->mem, CUSTOM_CHAOS_MODELS_ADDR, s->info.offset, s->info.size);
+    comboDmaLoadFile(s->mem, CHAOS_MODEL_VROM(s->model - 1));
     for (g = (Gfx*)(s->mem + s->info.list); (g->words.w0 >> 24) != G_ENDDL; ++g)
     {
         op = g->words.w0 >> 24;
@@ -428,7 +429,7 @@ static K3ModelSlot* K3_ModelGet(int model)
     }
     if (!spare)
         return NULL;
-    comboDmaLoadFilePartial(&read, CUSTOM_CHAOS_MODELS_ADDR, model * sizeof(K3ModelInfo), sizeof(K3ModelInfo));
+    comboDmaLoadFilePartial(&read, CHAOS_MODELS_VROM, model * sizeof(K3ModelInfo), sizeof(K3ModelInfo));
     spare->info = read.info;
     spare->model = model + 1;
     spare->used = gChaosState.ticks;

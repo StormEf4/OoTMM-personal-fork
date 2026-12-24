@@ -1104,19 +1104,16 @@ static void View_NewScene(void)
     sView.cardLeft = 0;
 }
 
-const PlusPart kPlusView = {
-    View_CanPick,
-    View_Start,
-    View_End,
-    NULL,
-    View_Update,
-    View_NewScene,
-    View_PreDraw,
-    View_PostDraw,
-    View_DrawHud,
-    View_WantsLink,
-    NULL,
-    NULL,
-    View_DrawWorld,
-    View_Limb,
+const ChaosPart kPlusView = {
+    .canPick   = View_CanPick,
+    .start     = View_Start,
+    .end       = View_End,
+    .update    = View_Update,
+    .newScene  = View_NewScene,
+    .preDraw   = View_PreDraw,
+    .postDraw  = View_PostDraw,
+    .drawHud   = View_DrawHud,
+    .wantsLink = View_WantsLink,
+    .limb      = View_Limb,
+    .drawWorld = View_DrawWorld,
 };

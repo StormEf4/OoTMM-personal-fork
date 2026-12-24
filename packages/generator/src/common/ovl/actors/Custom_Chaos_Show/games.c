@@ -848,7 +848,7 @@ static void Games_Battle(PlayState* play, Player* link)
         sGames.foeDown = 0;
         sGames.battleTimer = 50;
         sGames.cursor = 0;
-        gPackCore->flash(8);
+        ChaosBase_Flash(8);
         PlaySound(NA_SE_SY_TRE_BOX_APPEAR);
     }
     if (!Show_EnemyOk(play, sGames.foe))
@@ -1084,7 +1084,7 @@ static void Games_SmashBall(PlayState* play, Player* link)
     if (sGames.ballHits < 3)
         return;
     /* The Final Smash: every enemy in sight */
-    gPackCore->flash(10);
+    ChaosBase_Flash(10);
     Show_Quake(play, 6, 20);
     Show_Banner("FINAL SMASH!", 0xffe020ff, 2 * FPS);
     PlaySound(NA_SE_SY_TRE_BOX_APPEAR);
@@ -1188,7 +1188,7 @@ static void Games_GettingOverIt(PlayState* play, Player* link)
     input = Games_Input(play);
     Games_TurnOnly(play, link, input);
     if (gPackEv.swung)
-        gPackCore->fling(link->actor.shape.rot.y, 9.f, 6);
+        ChaosBase_Fling(link->actor.shape.rot.y, 9.f, 6);
 }
 
 static void Games_Qwop(PlayState* play, Player* link)
@@ -1246,7 +1246,7 @@ static void Games_Qwop(PlayState* play, Player* link)
         return;
     }
     sGames.lastLeg = leg;
-    gPackCore->fling(link->actor.shape.rot.y, 7.f, 7);
+    ChaosBase_Fling(link->actor.shape.rot.y, 7.f, 7);
     Actor_PlaySfx(&link->actor, SFX_SKIP);
 }
 
@@ -1449,18 +1449,14 @@ static void Games_DrawWorld(PlayState* play)
         Games_DrawStar(play);
 }
 
-const ShowPart kShowGames = {
-    Games_CanPick,
-    Games_Start,
-    Games_End,
-    NULL,
-    Games_Update,
-    Games_NewScene,
-    Games_PreDraw,
-    NULL,
-    Games_DrawHud,
-    NULL,
-    Games_WantsLink,
-    NULL,
-    Games_DrawWorld,
+const ChaosPart kShowGames = {
+    .canPick   = Games_CanPick,
+    .start     = Games_Start,
+    .end       = Games_End,
+    .update    = Games_Update,
+    .newScene  = Games_NewScene,
+    .preDraw   = Games_PreDraw,
+    .drawHud   = Games_DrawHud,
+    .wantsLink = Games_WantsLink,
+    .drawWorld = Games_DrawWorld,
 };

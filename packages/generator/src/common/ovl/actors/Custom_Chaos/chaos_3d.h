@@ -21,7 +21,7 @@
  * K3_Model instead of the parts. It is in memory only while it is drawn.
  *
  * Their code is in the Chaos module, once (k3.c, which includes
- * chaos_3d.inc): a pack calls them through gPackCore->lib (chaos_pack.h).
+ * chaos_3d.inc).
  */
 #include "chaos_models.h"
 
@@ -36,7 +36,6 @@ enum
 /* Colors are 0xRRGGBBAA; an alpha under 255 needs K3_Begin(play, 1) */
 void K3_Begin(PlayState* play, int xlu);        /* Before drawing: the opaque list (0) or the see-through one (1) */
 void K3_Glow(int on);                           /* The color alone, no shading: beams, sparks (until K3_Begin) */
-void K3_Shape(int shape, u32 rgba);             /* One shape at the current matrix */
 void K3_Frame(MtxF* out, const Vec3f* pos, s16 pitch, s16 yaw, s16 roll, f32 scale);
 void K3_LimbFrame(MtxF* out, Vec3f* pos, Vec3s* rot);  /* In a limb hook of Link's: the limb's own frame */
 /* A part: its middle at (x, y, z) in the frame, w by h by d units (along x, y, z) */
@@ -51,7 +50,6 @@ void K3_Halo(const Vec3f* pos, f32 size, u32 rgba);
 void K3_Model(int model, const MtxF* f, u32 rgba);
 /* The same, placed, turned and sized (1: as it is; a size under 0: mirrored) in the frame */
 void K3_ModelR(int model, const MtxF* f, f32 x, f32 y, f32 z, s16 rx, s16 ry, s16 rz, f32 sx, f32 sy, f32 sz, u32 rgba);
-void K3_ModelsFree(u32 unused);     /* The module: gives back the memory of the models not drawn for as many frames */
 void K3_Bomb(const MtxF* f, int hot);              /* A lit bomb 20 units wide, its middle at the frame's; hot: red, about to blow */
 void K3_Cucco(const MtxF* f, s16 flap, u32 body);   /* A cucco 30 units tall, its feet at the frame's middle, facing +z */
 

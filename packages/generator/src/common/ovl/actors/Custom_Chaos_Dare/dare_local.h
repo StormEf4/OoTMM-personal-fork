@@ -10,7 +10,7 @@
  * module (src/common/ovl/actors/Custom_Chaos/) loads this pack only while one
  * of them is on, and frees it a little after the last one ends.
  *
- * dare.c    the pack's entry points (kDareApi), what its files share (the
+ * dare.c    what the packs' files share (the
  *           stick and buttons, enemies held still or copied, Link's
  *           colors, drawing), and the helpers every pack shares
  *           (in the module: Custom_Chaos/chaos_lib.h)
@@ -34,31 +34,12 @@
  */
 #include "../Custom_Chaos/chaos_pack.h"
 
-typedef struct
-{
-    int  (*canPick)(PlayState* play, int effect);
-    void (*start)(PlayState* play, int effect);
-    void (*end)(PlayState* play, int effect);
-    int  (*fire)(PlayState* play, Player* link, int effect);   /* 1 done, 0 try again, -1 not mine */
-    void (*update)(PlayState* play, Player* link);             /* Every frame, control or not */
-    void (*newScene)(void);
-    void (*preDraw)(PlayState* play);
-    void (*postDraw)(PlayState* play);
-    void (*drawHud)(PlayState* play, Gfx** dl);
-    int  (*wantsLink)(void);
-    void (*linkMatrix)(Actor* link, PlayState* play);
-    int  (*busy)(void);
-    void (*limb)(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot);    /* While wantsLink */
-    void (*drawWorld)(PlayState* play);                         /* Things in the world (chaos_3d.h), while wantsLink */
-}
-DarePart;
-
-extern const DarePart kDareMoves;
-extern const DarePart kDareMobs;
-extern const DarePart kDareItems;
-extern const DarePart kDareDares;
-extern const DarePart kDareLuck;
-extern const DarePart kDareCrossover;
+extern const ChaosPart kDareMoves;
+extern const ChaosPart kDareMobs;
+extern const ChaosPart kDareItems;
+extern const ChaosPart kDareDares;
+extern const ChaosPart kDareLuck;
+extern const ChaosPart kDareCrossover;
 
 #define QUARTER_HEART   0x04
 #define HALF_HEART      0x08

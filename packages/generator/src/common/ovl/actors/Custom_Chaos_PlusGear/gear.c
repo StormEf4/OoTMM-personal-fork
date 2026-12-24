@@ -174,7 +174,8 @@ static void Gear_OwlWrite(PlayState* play)
     comboTextAppendHeader(&b);
     start = b;
     comboTextAppendStr(&b, kOwl[sGear.owlText]);
-    comboTextAppendStr(&b, TEXT_BB "Do you want to hear what I said again?" TEXT_NL TEXT_NL TEXT_CHOICE2 "Yes" TEXT_NL "No" TEXT_END);
+    /* (One line: with the empty one, Yes and No, that is all a box holds) */
+    comboTextAppendStr(&b, TEXT_BB "Want to hear what I said again?" TEXT_NL TEXT_NL TEXT_CHOICE2 "Yes" TEXT_NL "No" TEXT_END);
     comboTextAutoLineBreaks(start);
 }
 
@@ -1089,18 +1090,14 @@ static int Gear_Busy(void)
     return sGear.owlOn;
 }
 
-const PlusPart kPlusGear = {
-    Gear_CanPick,
-    Gear_Start,
-    Gear_End,
-    Gear_Fire,
-    Gear_Update,
-    Gear_NewScene,
-    NULL,
-    NULL,
-    NULL,
-    Gear_WantsLink,
-    NULL,
-    Gear_Busy,
-    Gear_DrawWorld,
+const ChaosPart kPlusGear = {
+    .canPick   = Gear_CanPick,
+    .start     = Gear_Start,
+    .fire      = Gear_Fire,
+    .busy      = Gear_Busy,
+    .end       = Gear_End,
+    .update    = Gear_Update,
+    .newScene  = Gear_NewScene,
+    .wantsLink = Gear_WantsLink,
+    .drawWorld = Gear_DrawWorld,
 };

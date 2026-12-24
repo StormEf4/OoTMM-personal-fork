@@ -672,16 +672,12 @@ static void Dares_DrawWorld(PlayState* play)
         Dares_DrawLaser(play);
 }
 
-const BrawlPart kBrawlDares = {
-    Dares_CanPick,
-    Dares_Start,
-    NULL,
-    Dares_Update,
-    Dares_NewScene,
-    NULL,
-    Dares_DrawHud,
-    Dares_WantsLink,
-    NULL,
-    NULL,
-    Dares_DrawWorld,
+const ChaosPart kBrawlDares = {
+    .canPick   = Dares_CanPick,
+    .start     = Dares_Start,
+    .update    = Dares_Update,
+    .newScene  = Dares_NewScene,
+    .drawHud   = Dares_DrawHud,
+    .wantsLink = Dares_WantsLink,
+    .drawWorld = Dares_DrawWorld,
 };

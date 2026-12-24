@@ -1,7 +1,7 @@
 /*
  * Fork: Chaos Mode's effect pack "PlusFoes" (CHAOS_PACK_PLUS_FOES), one of the
  * Plus family (see Custom_Chaos_Plus/plus_local.h): the effects of
- * foes.c, with the Plus family's entry points and shared helpers
+ * foes.c, with the Plus family's shared helpers
  * (Custom_Chaos_Plus/plus.c).
  *
  * Notes: docs/custom/chaos-mode.md.

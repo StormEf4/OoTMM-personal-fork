@@ -2,7 +2,7 @@
 
 Since 2026-12-22 ("improve all visuals of the custom effects and things added they are far too simple and poor looking") every
 effect draws with one shared art kit instead of flat rectangles and the debug font. The kit is in the Chaos module, once, and
-the packs call it through `ChaosPackLib` (see `chaos-mode.md`, How it is built). Declarations: `Custom_Chaos/chaos_lib.h`
+the packs call it by name (see `chaos-mode.md`, How it is built). Declarations: `Custom_Chaos/chaos_lib.h`
 (2D) and `chaos_3d.h` (3D).
 
 ## On the screen: `Custom_Chaos/art.c`
@@ -12,7 +12,7 @@ the packs call it through `ChaosPackLib` (see `chaos-mode.md`, How it is built).
   str, rgba, size, style)` takes any size and `ART_SHADOW`, `ART_OUTLINE`, `ART_SHINE` (a light to deep ramp down the
   letters) or `ART_TITLE` (outline and shine: big titles); `ART_DARK_INK` for dark letters on light. `ART_A`, `ART_CUP`...
   in a string are the game's button icons. `Art_Center`, `Art_Bubble` (a speech bubble) and `Art_Banner` (a ribbon across
-  the screen) are ready-made. `Pack_Text` and the like draw with it too.
+  the screen) are ready-made. `Pack_TextCentered` and the like draw with it too.
 - **Boxes**: `Art_Panel` (rounded, a ramp, a border): a soft shadow, a rim lit from above, a light along its top and a sheen
   on its upper half. From 84 by 40 it is set in its rim, a dark groove between; dark ones 60 high also get ornate corners.
   Every box of every effect is one of these, so a change here changes them all. A box at the left of the screen (36 high or
@@ -32,7 +32,7 @@ the packs call it through `ChaosPackLib` (see `chaos-mode.md`, How it is built).
   of more than three or four shapes.
 - **Textures**: nothing is made in memory ahead of time. The pictures (soft shapes, badges, the discs) are one 12 KB file,
   `packages/generator/data/static/chaos_art.bin`, drawn by `python3 scripts/chaos-art.py` and put in the ROM with the custom
-  files (`CUSTOM_CHAOS_ART_ADDR`). `Art_Pic` reads one the first time it is drawn, into one of 12 small slots (512 bytes) or
+  files (`CHAOS_ART_VROM`). `Art_Pic` reads one the first time it is drawn, into one of 12 small slots (512 bytes) or
   2 big ones (2 KB), in the place of the one not drawn for the longest time. A ring depends on its thickness, so its quarter
   is computed instead, into the same slots. When every slot was drawn in the last two frames the new picture is left out for
   that frame: `Art_Texture` can return NULL. To add a picture: a drawing in `chaos-art.py`, and its `ART_*` in `chaos_lib.h`.
@@ -70,8 +70,8 @@ or three shapes. Forty of them, sculpted by `scripts/chaos-models.py` with the t
 - Each is one smooth mesh with little textures (feathers, wood, cardboard, brushed metal...: 32x32, one shade each, between
   two colors of the material) and polished metal: `shine`, a picture of what is around it, which slides over it as the camera
   moves (`gSPLookAt`).
-- `python3 scripts/chaos-models.py` writes `packages/generator/data/static/chaos_models.bin` (340 KB, in the ROM as
-  `CUSTOM_CHAOS_MODELS_ADDR`) and the list `Custom_Chaos/chaos_models.h`. `python3 scripts/chaos-models.py out.png bomb hen`
+- `python3 scripts/chaos-models.py` writes `packages/generator/data/static/chaos_models.bin` (340 KB; in the ROM
+  each is a compressed file of its own, `CHAOS_MODEL_VROM(model)`, 179 KB in all) and the list `Custom_Chaos/chaos_models.h`. `python3 scripts/chaos-models.py out.png bomb hen`
   draws those models from four sides without building anything.
 - To add one: a function that returns its `Mesh`, its docstring its comment in the header, at the end of `MODELS`. World
   units, facing +z, up +y; on Link's head, `to_head`. `Mat(None, ...)` leaves the color to the call. Keep it to 2-12 KB and
@@ -97,7 +97,7 @@ asking has no sign. At most 12 at once.
   `Pack_SignTable(play, kSigns, ARRAY_COUNT(kSigns))` at the top of the update. This is what most use. Several rows may name
   the same effect.
 - **By hand**, when it depends on something: `Pack_Sign(actor or NULL for Link, kind, size, yaw, dark, light)`,
-  `Pack_SignAt(&pos, ...)`, `Pack_SignEnemies(play, kind, dark, light)` (on the enemies around, as big as each is),
+  `Pack_SignAt(&pos, ...)`, `SIGN_ENEMIES | kind` in a table's row (on the enemies around, as big as each is),
   `Pack_SignAir(picture, how many, vx, vy, vz, color)`, `Pack_SignButtons(B_BUTTON | L_CBUTTONS...)`.
 
 | Kind | What it is | Used by |

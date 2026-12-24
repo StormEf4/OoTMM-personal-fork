@@ -600,19 +600,15 @@ static int Items_Busy(void)
     return sItems.tossOn;
 }
 
-const DarePart kDareItems = {
-    Items_CanPick,
-    Items_Start,
-    Items_End,
-    NULL,
-    Items_Update,
-    Items_NewScene,
-    NULL,
-    NULL,
-    Items_DrawHud,
-    Items_WantsLink,
-    NULL,
-    Items_Busy,
-    Items_Limb,
-    Items_DrawWorld,
+const ChaosPart kDareItems = {
+    .canPick   = Items_CanPick,
+    .start     = Items_Start,
+    .busy      = Items_Busy,
+    .end       = Items_End,
+    .update    = Items_Update,
+    .newScene  = Items_NewScene,
+    .drawHud   = Items_DrawHud,
+    .wantsLink = Items_WantsLink,
+    .limb      = Items_Limb,
+    .drawWorld = Items_DrawWorld,
 };

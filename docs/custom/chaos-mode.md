@@ -79,8 +79,9 @@ text box), so B can always end what's running; A only starts an effect while he 
 
 While L is held, L, A, B and the D-pad only work the list (so L doesn't toggle the minimap and the D-pad items wait).
 Text boxes, cutscenes and the pause screen never open it. It is a config flag (`CFG_CUSTOM_CHAOS_TEST_MODE`), not
-part of `ChaosConfig`; the code is "Test Mode" in the module's `chaos.c` (`Chaos_TestUpdate` runs before the effects
-read the pad, `Chaos_TestDraw` after the packs' HUD). Turn it off for a real run.
+part of `ChaosConfig`; the code is a pack of its own (`Custom_Chaos_Test/picker.c`, `CHAOS_PACK_TEST`), in the ROM and
+in memory only with the mode on (`Picker_Update` runs before the effects read the pad, `Picker_DrawHud` after the packs'
+HUD). Turn it off for a real run.
 
 On Custom > **Chaos** (Elijah's ask, 2026-12-19: a page only there while Chaos Mode is on, with every effect, a switch
 for each and its length): one card per kind of effect, one row per effect with its switch (on by default) and, for an
@@ -634,7 +635,7 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Jump Attack Only | 30 s | Every B press with a sword is a jump attack (pressed for him as Z and A). |
 | Leaky Bomb Bag | 30 s | A lit bomb drops out of Link's pocket every few seconds. It costs no bombs. |
 | Arrow Rain | 20 s | Arrows fall from the sky all around Link and hit the enemies below. |
-| Owl Advice | once | A wise owl's text box gives useless advice, then asks "Do you want to hear what I said again?" Yes repeats it. |
+| Owl Advice | once | A wise owl's text box gives useless advice, then asks "Want to hear what I said again?" Yes repeats it. |
 | Statue Link | 8 s | Link turns to stone: he can't move, but nothing hurts him. |
 | Spread Shot | 45 s | Arrows and seeds fire three at a time in a fan. |
 | Negative Rupees | 30 s | Every rupee Link picks up takes that many rupees away instead. |
@@ -859,7 +860,7 @@ choices below). From the sixth list, all 79 were built too (see Sixth-list choic
 
 ## How it is built
 
-- **Payload** (about 600 bytes in each game): `src/common/chaos.c`. It loads the module, calls it, and holds the one
+- **Payload** (about 900 bytes in each game): `src/common/chaos.c`. It loads the module, calls it, and holds the one
   hook an effect needs inside Link's drawing:
   - `Chaos_Update` every frame of play, pause included (from `Multi_Update`, after `Pranks_Update`).
   - `Chaos_PreDraw` between a frame's update and its drawing, and `Chaos_PostDraw` right after the drawing: OoT
@@ -871,24 +872,19 @@ choices below). From the sixth list, all 79 were built too (see Sixth-list choic
     game's own changes) for every limb while `gChaosInfo.limbHook` is set, which the module sets only around Link's
     drawing while an effect changes his limbs. It calls the module's `ChaosApi.limb` (`ChaosBase_Limb`: each loaded
     pack's limb hook).
-  - `gChaosPacks` (`CHAOS_PACKS_OOT` / `CHAOS_PACKS_MM`): where each effect pack is, written by the generator.
+  - `Chaos_LoadModule`: loads the module, and the packs for it (see The files, below).
   - In MM, `sTunicColors` in `src/mm/actors/Player.c` is no longer `static`: Rainbow Tunic changes it while Link is
     drawn (OoT's table is the vanilla one at 0x800f7ad8).
 - **The Chaos module** (`src/common/ovl/actors/Custom_Chaos/`): the timer and the picking, the few effects that
-  must watch the game all the time, and what every pack shares, the drawing included: about 93 KB in each game. Built like
+  must watch the game all the time, and what every pack shares, the drawing included: about 94 KB in each game. Built like
   an actor overlay but not an actor: `.meta` type 0x11 (`OVL_TYPE_CHAOS`), its `__meta` points at `kChaosApi` (update,
-  draw, postDraw). The generator (`patchChaosModule` in `lib/combo/randomizer/custom-chaos.ts`, called from
-  `lib/combo/patch-build/index.ts`) puts it in every seed and writes its ROM and link addresses and the address of its
-  `ChaosApi` to `CHAOS_INFO_OOT` / `CHAOS_INFO_MM` (`ChaosInfo`). The payload loads it into the fork's heap with the
-  game's `Overlay_Load` the first time Chaos Mode runs (never when it is off), like the Versus module (`pranks.md`).
-  `Overlay_LoadTrim` (`src/common/chaos.c`) does it for all of them, and gives back the memory of the module's
-  relocations: the end of its file, 13 to 20% of it, of no use once it is loaded.
+  draw, postDraw, limb). The payload loads it into the fork's heap the first time Chaos Mode runs (never when it is off).
   The fork's heap is 1 MB in OoT and 256 KB in MM; MM's enemy randomizer also grows its arena there (up to 192 KB,
   keeping 32 KB free), so in MM Chaos Mode leaves it less room: the module, and the packs of the effects running.
   Until 2026-12-21 the first two lists' 210 effects were in the module too (92 KB in MM, always there); they are now
   packs, the Basic ones (below), loaded only while one of their effects runs.
   - `chaos.c`: the timer, picking, starting and ending effects (`kChaosEffects`: kind and group), the effects about
-    chaos itself, the bar and list on screen, and Chaos Test Mode's picker. The effects' names are not in memory: the
+    chaos itself, the bar and list on screen, and the packs. The effects' names are not in memory: the
     generator writes them (from `CHAOS_EFFECTS` in `custom.ts`, the only place they are) to a file in the ROM,
     `CHAOS_NAMES_VROM`, 24 bytes each, and `Chaos_Name` reads one only when it is shown (the list, the picker), as
     the game reads a text box, keeping the last 24 read (Majora's Mask puts "Tatl" for "Navi"). An entry's last byte
@@ -896,7 +892,7 @@ choices below). From the sixth list, all 79 were built too (see Sixth-list choic
   - `base.c`: what the module does itself, because it watches the game all the time or every pack needs it: Rewind
     (where Link was, every quarter second), Enemy Heal (each enemy's most health), Invisible Link, Link's draw hook
     (through which the packs change how he is drawn: `wantsLink`, `linkMatrix`, `limb`, `drawWorld`), the push of
-    `ChaosCore.fling`, safe falls, the white flash, the color filters (`Pack_Mono`) and the blurs (I Need Glasses,
+    `ChaosBase_Fling`, safe falls, the white flash, the color filters (`Pack_Mono`) and the blurs (I Need Glasses,
     Motion Blur).
   - `packlib.c`, `art.c` and `k3.c`: the pack library (`chaos_lib.h`), what every pack uses (see below), the art kit
     (text, shapes, glows, pictures on the screen) and the 3D kit: how to draw with them is in `chaos-art.md`.
@@ -907,105 +903,110 @@ choices below). From the sixth list, all 79 were built too (see Sixth-list choic
     only slows down by itself (1 a frame, 0.5 in water; the same in both games), so it is set once a frame: every
     pack adds its push with `Pack_Push(x, z)`, and the module sets the sum after all the packs' updates
     (`PackLib_ApplyPush`).
-- **Effect packs** (third list on): more effects in modules of their own, `src/common/ovl/actors/Custom_Chaos_<Name>/`,
-  `.meta` type 0x12 (`OVL_TYPE_CHAOS_PACK`) with the pack's number as its id. The generator writes each one's ROM and
-  link addresses and its `ChaosPackApi` to `gChaosPacks` (`patchChaosPacks`, which fails the seed if one is missing).
-  The Chaos module loads a pack (`malloc` in the fork's heap, keeping 32 KB free in OoT and 16 KB in MM, then
-  `Overlay_LoadTrim`) when one of its effects starts, and frees it 2 seconds after the last one ends: with none of them
-  on, a pack takes no memory. If there isn't room the effect is skipped. `kPackOf` in `chaos.c` (generated list
-  `Custom_Chaos/chaos_packs.h`, one `PACK_OF(effect, pack)` line per effect from `CHAOS_T_POSE` on) says which pack
-  has each effect; `PACK_BORROWED` sends Bees in Ocarina of Time and Arwing Attack in Majora's Mask (the module's own
-  effects, which have nothing of their own in that game) to DareGear, in that game only.
+- **Effect packs**: the effects themselves, in modules of their own, `src/common/ovl/actors/Custom_Chaos_<Name>/`,
+  `.meta` type 0x12 (`OVL_TYPE_CHAOS_PACK`) with the pack's number as its id. The Chaos module loads a pack
+  (`Chaos_PackGet`: `malloc` in the fork's heap, keeping 32 KB free in OoT and 16 KB in MM, then `Chaos_LoadModule`)
+  when one of its effects starts, and frees it 2 seconds after the last one ends: with none of them on, a pack takes no
+  memory. If there isn't room the effect is skipped. `kPackOf` in `chaos.c` (the list `Custom_Chaos/chaos_packs.h`, one
+  `PACK_OF(effect, pack)` line per effect) says which pack has each effect; `PACK_BORROWED` sends Bees in Ocarina of Time
+  and Arwing Attack in Majora's Mask (which have nothing of their own in that game) to DareGear, in that game only.
   - Seven families of packs, one per list (Basic: first and second lists; Fun: third; Plus: fourth; Meme and Dare:
-    fifth; Show and Brawl: sixth, and Trivia Time). Each family has one entry file (`basic.c`, `fun.c`, `plus.c`,
-    `meme.c`, `dare.c`, `show.c`, `brawl.c`: the hooks and what its files share) and its effects in files by kind.
+    fifth; Show and Brawl: sixth, and Trivia Time), their effects in files by kind.
     Until 2026-12-21 each family was one pack (55 to 80 KB); none of them fit in MM's heap beside the module (see the
     playtest below), so each family is split along its files. Since 2026-12-22 (the module grew with the art kit) in
-    27 packs, 8 to 28 KB each in MM (code and data; 2 to 6 KB of relocations more while it loads), so that MM still
-    runs effects of three packs at once most of the time:
+    27 packs, 6 to 24 KB each in MM (`python3 scripts/chaos-size.py mm`), so that MM still runs effects of three packs
+    at once most of the time:
 
     | # | Pack | Files | MM size |
     |---|------|-------|---------|
-    | 0 | `Custom_Chaos_Basic` | controls.c, link.c | 18.5 KB |
-    | 1 | `Custom_Chaos_BasicScreen` | screen.c | 21.9 KB |
-    | 2 | `Custom_Chaos_BasicWorld` | combat.c, world.c | 21.3 KB |
-    | 3 | `Custom_Chaos_BasicCrowd` | crowd.c | 15.6 KB |
-    | 4 | `Custom_Chaos_Fun` | gags.c | 19.9 KB |
-    | 10 | `Custom_Chaos_FunBody` | body.c, moves.c | 17.7 KB |
-    | 11 | `Custom_Chaos_FunProps` | props.c | 16.1 KB |
-    | 5 | `Custom_Chaos_Plus` | view.c | 18.7 KB |
-    | 12 | `Custom_Chaos_PlusGear` | gear.c | 15.7 KB |
-    | 13 | `Custom_Chaos_PlusSky` | sky.c | 21.2 KB |
-    | 14 | `Custom_Chaos_PlusFoes` | foes.c | 16.1 KB |
-    | 15 | `Custom_Chaos_PlusArcade` | arcade.c, motion.c | 18.8 KB |
-    | 16 | `Custom_Chaos_PlusTrials` | trials.c | 14.3 KB |
-    | 6 | `Custom_Chaos_Meme` | games.c | 27.5 KB |
-    | 17 | `Custom_Chaos_MemeJokes` | jokes.c | 27.6 KB |
-    | 18 | `Custom_Chaos_MemeTv` | tv.c | 24.4 KB |
-    | 7 | `Custom_Chaos_Dare` | dares.c | 16.9 KB |
-    | 19 | `Custom_Chaos_DareMobs` | mobs.c | 15.6 KB |
-    | 20 | `Custom_Chaos_DareGear` | crossover.c, items.c, luck.c, moves.c | 19.6 KB |
-    | 8 | `Custom_Chaos_Show` | games.c | 24.3 KB |
-    | 21 | `Custom_Chaos_ShowMemes` | memes.c | 18.1 KB |
-    | 22 | `Custom_Chaos_ShowScreen` | screen.c | 12.5 KB |
-    | 23 | `Custom_Chaos_ShowScenes` | scenes.c | 23.0 KB |
-    | 9 | `Custom_Chaos_Brawl` | foes.c | 23.8 KB |
-    | 24 | `Custom_Chaos_BrawlGear` | gear.c | 17.4 KB |
-    | 25 | `Custom_Chaos_BrawlBody` | body.c, dares.c | 18.1 KB |
-    | 26 | `Custom_Chaos_BrawlTrivia` | trivia.c | 7.7 KB |
+    | 0 | `Custom_Chaos_Basic` | controls.c, link.c | 16.4 KB |
+    | 1 | `Custom_Chaos_BasicScreen` | screen.c | 19.8 KB |
+    | 2 | `Custom_Chaos_BasicWorld` | combat.c, world.c | 19.7 KB |
+    | 3 | `Custom_Chaos_BasicCrowd` | crowd.c | 14.3 KB |
+    | 4 | `Custom_Chaos_Fun` | gags.c | 18.0 KB |
+    | 10 | `Custom_Chaos_FunBody` | body.c, moves.c | 15.6 KB |
+    | 11 | `Custom_Chaos_FunProps` | props.c | 13.5 KB |
+    | 5 | `Custom_Chaos_Plus` | view.c | 16.4 KB |
+    | 12 | `Custom_Chaos_PlusGear` | gear.c | 13.8 KB |
+    | 13 | `Custom_Chaos_PlusSky` | sky.c | 18.6 KB |
+    | 14 | `Custom_Chaos_PlusFoes` | foes.c | 14.5 KB |
+    | 15 | `Custom_Chaos_PlusArcade` | arcade.c, motion.c | 16.1 KB |
+    | 16 | `Custom_Chaos_PlusTrials` | trials.c | 12.0 KB |
+    | 6 | `Custom_Chaos_Meme` | games.c | 22.8 KB |
+    | 17 | `Custom_Chaos_MemeJokes` | jokes.c | 23.8 KB |
+    | 18 | `Custom_Chaos_MemeTv` | tv.c | 21.6 KB |
+    | 7 | `Custom_Chaos_Dare` | dares.c | 13.6 KB |
+    | 19 | `Custom_Chaos_DareMobs` | mobs.c | 13.7 KB |
+    | 20 | `Custom_Chaos_DareGear` | crossover.c, items.c, luck.c, moves.c | 15.7 KB |
+    | 8 | `Custom_Chaos_Show` | games.c | 21.0 KB |
+    | 21 | `Custom_Chaos_ShowMemes` | memes.c | 15.8 KB |
+    | 22 | `Custom_Chaos_ShowScreen` | screen.c | 11.5 KB |
+    | 23 | `Custom_Chaos_ShowScenes` | scenes.c | 20.2 KB |
+    | 9 | `Custom_Chaos_Brawl` | foes.c | 20.5 KB |
+    | 24 | `Custom_Chaos_BrawlGear` | gear.c | 14.9 KB |
+    | 25 | `Custom_Chaos_BrawlBody` | body.c, dares.c | 13.5 KB |
+    | 26 | `Custom_Chaos_BrawlTrivia` | trivia.c | 6.4 KB |
+
+    `Custom_Chaos_Test` (number 27, 3.4 KB) has no effects: it is Chaos Test Mode's picker. The sizes are what a pack takes
+    in memory while it is loaded.
 
     The Basic packs are numbered first so they run first each frame (the pad is changed before any other pack reads
     it, as when they were the module's).
 
-    The first pack of a family keeps the family's folder and entry file; the others have a folder of their own with
-    an entry file (`plussky.c`...) that defines `<FAMILY>_PACK` and `<FAMILY>_PARTS` and includes the family's entry
-    file, so each pack has its own copy of what the family shares. Each effect is in exactly one file, and so in
+    Each pack has a folder with an entry file named after it (`plussky.c`...), which says what the pack is:
+    `CHAOS_PACK(its number, its parts)`. In the Plus, Meme, Dare, Show and Brawl families the first pack's entry file
+    (`plus.c`, `meme.c`, `dare.c`, `show.c`, `brawl.c`) also has what the family shares, as a first and a last part: the
+    others define `<FAMILY>_PACK` and `<FAMILY>_PARTS` and include it, so each has its own copy. Each effect is in
+    exactly one file, and so in
     exactly one pack (the test checks every `CHAOS_` name a part file uses against `chaos_packs.h`, and that every
     effect listed in a pack is named by one of its files: Fireworks was listed and never built until 2026-12-21). A
     pack can't ask about another pack's effect either: what an effect does, all of it, is in its own pack (Earthquake's
     stumbles are in screen.c with its shaking, not with link.c's pushes).
-  - Build: the module and the packs are compiled with `-ffunction-sections -fdata-sections -fvisibility=hidden` and
-    linked with `ld -r --gc-sections --gc-keep-exported` (`src/link_ovl_gc.ld`, which keeps `.meta`), then
-    `objcopy --localize-hidden`: what nothing calls is dropped (a few KB a pack), and every name is local to its
-    overlay, so packs of one family can have the same names (all overlays are linked into the game together, and two
-    global names would clash). Check after a build: `nm --defined-only -g` of each `<game>_ovl_Custom_Chaos*.o` is
-    empty.
+  - The files: the module, its packs, the textures and the models are at fixed addresses in the ROM's file table
+    (`CHAOS_MODULE_VROM`, `CHAOS_PACK_VROM(pack)`, `CHAOS_ART_VROM`, `CHAOS_MODELS_VROM`, `CHAOS_MODEL_VROM(model)` in
+    `include/combo/chaos.h`; the test checks that the generator has the same). `addChaosModules`
+    (`lib/combo/randomizer/custom-chaos.ts`) adds them only to seeds with Chaos Mode on, and only the packs that an effect
+    that can be picked is in (`chaosPacks`; every one with Chaos Test Mode). The module and the packs are `.zovlc` files, a
+    format of their own made by `packages/tools/src/zovlc.c` (its comment describes it) and loaded by `Chaos_LoadModule`:
+    2 bytes a relocation instead of 4, no stored zeros, and a pack can use the module's functions and data by name.
+    `code-space.md` has why, and the numbers.
+  - Build: the module and the packs are compiled with `-ffunction-sections -fsection-anchors -fvisibility=hidden` and the
+    size options (`CMakeLists.txt`), linked with `ld -r --gc-sections --gc-keep-exported` (`src/link_ovl_gc.ld`, which keeps
+    `.meta`), then `objcopy --localize-hidden`: what nothing calls is dropped (a few KB a pack), and every name is local to
+    its overlay, so packs of one family can have the same names. Only what the module offers its packs stays global: the
+    declarations between `#pragma GCC visibility push(default)` and `pop` in `chaos_lib.h`, `chaos_3d.h` and
+    `chaos_local.h`. A pack that uses anything else of the module's doesn't link. An exported function is kept even if no
+    pack uses it, so what only the module uses is declared after the `pop`.
   - Memory: the fork's heap is 1 MB in OoT, where everything fits. In MM it is 256 KB, shared with the enemy
-    randomizer's arena; with the module loaded the biggest free block is 77 KB (Southern Swamp, no enemy randomizer),
-    and 16 KB are always kept free. Measured on an emulator, the two biggest packs together left 23 KB (what is left over the 16 KB is for the models of `K3_Model`, which a pack
-    that needs the room takes back); picking timed
-    effects at random, the packs of any two always fit and those of three 85% of the time. The module's biggest parts
-    are the art kit (letters and pictures it keeps: 18 KB, see `chaos-art.md`), the signs (15 KB), the 3D kit's shapes
-    (5 KB) and other code. What it grows by, every pack loses in MM: check the size of
-    `mm_ovl_Custom_Chaos.o` after a change to it (100 KB on 2026-12-23). Each
-    pack is only there while one of its effects runs (and 2 s after, unless another pack needs the room: then a pack
-    none of whose effects is on goes at once), and an effect whose pack doesn't fit is simply skipped (the bar picks
-    another). So in MM, with effects of many packs at once or the enemy randomizer on, pack effects come up less often.
-  - A pack is loaded wherever there is room, so it can't use the module's functions or data by name (those names
-    point where the module was linked, not where it was loaded). What it needs comes through `ChaosCore` (the state,
-    `ChaosBase_Fling`, `ChaosBase_SafeFall`, `ChaosBase_Flash`); `Custom_Chaos/chaos_pack.h`, which every pack
-    includes, gives them their usual names and turns the names it must not use into ones that don't link. Check after
-    a build: `nm -u` of each `<game>_ovl_Custom_Chaos_<Name>.o` shares no symbol with `nm --defined-only` of
-    `<game>_ovl_Custom_Chaos.o`.
+    randomizer's arena; 16 KB are always kept free. The module's biggest parts are the art kit (15 KB of code, and 18 KB
+    of letters and pictures it keeps, see `chaos-art.md`), the signs (14 KB) and the 3D kit (11 KB with its shapes); the
+    rest is in `code-space.md`. What it grows by, every pack loses in MM: check `python3 scripts/chaos-size.py mm` after
+    a change to it (93 KB on 2026-12-24). Each pack is only there while one of its effects runs (and 2 s after, unless
+    another pack needs the room: then a pack none of whose effects is on goes at once), and an effect whose pack doesn't
+    fit is simply skipped (the bar picks another). So in MM, with effects of many packs at once or the enemy randomizer
+    on, pack effects come up less often. The extra pages of the pause screen's map (`comboMenuDraw` in
+    `src/common/menu.c`) want 32 KB at once, more than the effects leave: without them in the heap, MM puts a page's
+    corners in the frame's own drawing memory (68 KB were free there with the dungeon page on). On 2026-12-24, in the Southern Swamp without the enemy randomizer: the biggest
+    free block is 80 KB with the module in, and the two biggest packs together leave 33 KB of it, room for a third of up
+    to 17 KB (17 of the other 25; before that day's change 74 and 21 KB, and none).
   - What every pack shares (drawing on the screen, confetti, what happened this frame:
     hits, jumps, kills, rupees..., and the 3D kit) is the pack library, in the module once (`Custom_Chaos/packlib.c`,
-    `art.c`, `k3.c`; declared in `chaos_lib.h`). The module calls it by name: it works out what happened each frame once,
-    before the packs' `update`, and only while a pack is loaded (the first frame after none was loaded starts
-    afresh, so nothing old counts as just happened), and draws the confetti before the packs' `drawHud`. A pack calls
-    it through `gPackCore->lib` (`kChaosPackLib`, a table of pointers): `chaos_pack.h` gives the pointers the usual
-    names (`Pack_Rect`, `K3_Part`, `gPackEv`...), so a pack's code reads as before. Until 2026-12-21 each pack had
-    its own copy (`chaos_pack.inc`, now only the pack's `gPackCore`), about 11 to 16 KB in every pack; one copy made
-    the packs 20 to 30% smaller and the ROM 143 KB smaller.
-  - The module calls it through its `ChaosPackApi`: `canPick`, `start`, `end`, `fire` (an effect that happens once:
-    1 done, 0 try again next frame, -1 not mine), `busy` (still busy with one, such as a falling crate, or still has
-    something to put back, such as the C buttons or the camera: keep the pack loaded), `update` (after the module's
-    own, in the packs' order), `paused`, `newScene`, `view` (the camera's view, before every `preDraw`), `preDraw` /
-    `postDraw` (`postDraw` in the reverse order, so what was changed for the picture is put back the last change
-    first), `drawUnder` (under the effect list) and `drawHud` (after it), and for Link `wantsLink`, `linkMatrix` and
-    `limb`, and `drawWorld` (3D objects in the world, called right after Link is drawn while the pack's `wantsLink`
-    says yes). `view` and `drawUnder` may be NULL (only BasicScreen has them).
-  - The Basic packs (first and second lists): `basic.c` (entry points; the
-    switches at its top say which files a pack calls: `basicworld.c` sets them and includes it), `basic_local.h`, and:
+    `art.c`, `k3.c`; declared in `chaos_lib.h`). It works out what happened each frame once, before the packs' `update`,
+    and only while a pack is loaded (the first frame after none was loaded starts afresh, so nothing old counts as just
+    happened), and draws the floating words and signs before the packs' `drawHud`. A pack calls it, and reads
+    `gChaosState`, by name: loading the pack puts in where they are. (Until 2026-12-24 through a table of pointers,
+    `ChaosPackLib`, and until 2026-12-21 each pack had its own copy, 11 to 16 KB in every pack.)
+  - The module calls a pack through its parts: each of its files is one, a `const ChaosPart kSomething = { .start = ...,
+    .update = ... }` at its end with only the hooks it has (`chaos_local.h` lists them all: `canPick`, `start`, `end`,
+    `fire` (an effect that happens once: 1 done, 0 try again next frame, -1 not mine), `busy` (still busy with one, such as
+    a falling crate, or still has something to put back, such as the C buttons or the camera: keep the pack loaded),
+    `update` (after the module's own, in the packs' order), `paused`, `newScene`, `view` (the camera's view, before every
+    `preDraw`), `preDraw` / `postDraw` (`postDraw` in the reverse order, so what was changed for the picture is put back
+    the last change first), `drawUnder` (under the effect list) and `drawHud` (after it), and for Link `wantsLink`,
+    `linkMatrix`, `limb`, and `drawWorld` (3D objects in the world, called right after Link is drawn while the part's
+    `wantsLink` says yes)). The entry file names them in order: `CHAOS_PACK(CHAOS_PACK_FUN_BODY, &kFunMovesLink, ...)`.
+    `gChaosParts` has the parts of every loaded pack, so a hook costs one pass over the parts there are.
+  - The Basic packs (first and second lists): an entry file each, `basic_local.h`, and:
     - `controls.c`: the pad (`play->state.input[0]`: cur, press, rel), changed before the game reads it. In order:
       Input Lag replays the pad of half a second ago, then buttons are swapped, held or pressed, then taken away, then
       the stick is changed.
@@ -1033,8 +1034,7 @@ choices below). From the sixth list, all 79 were built too (see Sixth-list choic
     - A pack starts afresh each time it is loaded: what a file watches from frame to frame (Link on the ground, his
       health, the enemies' health, the clock) is taken in again on its first frame, so nothing counts as just
       happened.
-  - The Fun packs: `fun.c` (entry points; what happened this frame: hits, jumps, landings, rolls, swings, kills,
-    rupees, rooms, text boxes; confetti, stars, notes and bubbles), `body.c` (Link's limbs and
+  - The Fun packs: an entry file each, `body.c` (Link's limbs and
     antics), `props.c` (enemies, people, the fairy, swords, bombs, rupees), `gags.c` (on-screen gags, text boxes, fake
     screens, mini-games), `moves.c` (movement and camera).
   - Link's limbs (both games, both ages): 1 root, 2 waist, 3 lower body, 4-6 right leg, 7-9 left leg, 10 upper body,
@@ -1166,6 +1166,23 @@ the MM decomp. Fixed in the fork (with `Quake_GetTimeLeft` 0x8012a940 added). Up
   with no freeze or hang; close-up screenshots of Link (OoT child and adult, MM) for Muscle Link, Clown Shoes, Noodle
   Arms, Gigachad, Mustache Day and Deal With It; MM's biggest free heap block with the module loaded is 138 KB.
   `pnpm typecheck`, `pnpm test` (262 tests).
+- Files of their own, and half the work (2026-12-24): the build before and the one after side by side on an emulator, in
+  both games. Each run starts from the same save state, with the same random numbers, frame counters and buttons
+  (walking, rolling, sword, Z, shield, each C button), and records every frame's Link, actors, camera, health, Rupees,
+  save, running effects, clock and sounds, and a checksum of the picture.
+  - The 533 effects one by one (192 frames, the effect's end among them), 168 mixes of four to six that cover every
+    timed one (250 frames), and those that need something first (less health, ammo, a mask, another effect on): the same,
+    248,000 pictures dot for dot.
+  - What differs, and why: Owl Advice, on purpose (its question is shorter). A few pictures where the game loads something
+    over what the last picture is still being drawn from: the A button's word, Din's Fire (the old build differs from
+    itself there, too). In MM with the effects of three or more packs on, what there is memory for: a model that was a
+    plain ball before, or another one of two when only one fits; a pack that Reroll had to pass over.
+  - The drawing kit's functions called with 80,000 random arguments: the same commands. `zovlc` under the address and
+    undefined-behavior checks: clean.
+  - The normal game left to run with an effect every 5 seconds and random buttons, three runs of 20,000 frames in each
+    game: no freeze, no reset. An earlier one in MM stood still: the test had changed the scene while Owl Advice's text
+    box was open, and `Message_UpdateBlocking` waited for it to close; `hookPlay_Init` now ends that.
+  - `pnpm typecheck`, `pnpm test` (269 tests). Not checked: a real console, GLideN64 itself.
 
 ## Known limits and ideas
 
@@ -1302,18 +1319,18 @@ The row in step 3 does that; the test fails without it.
    `CHAOS_WORDS` and the settings file grow with it; the generator pads it the same way.
 2. Add it to `kChaosEffects` in the module's `chaos.c` (`F_TIMED` or `F_SAFE`, `F_OOT`/`F_MM` for one game only,
    `F_TOP` if another effect must never pick it, group; its name is only in `custom.ts`, step 3) and do its work in
-   an effect pack: in a file of a pack (or a new file in a pack folder, with a `<Family>Part` in the family's `PARTS`):
-   `Start`/`End`/`Update` for a timed effect, `Fire` for one that happens once, and a `CanPick` rule if it can't
-   always do something. Add its `PACK_OF(CHAOS_<NAME>, CHAOS_PACK_<PACK>)` line at the end of
+   an effect pack: in a file of a pack (or a new file in a pack folder, with a `const ChaosPart` at its end that its entry
+   file names in `CHAOS_PACK`): `.start`/`.end`/`.update` for a timed effect, `.fire` for one that happens once, and a
+   `.canPick` rule if it can't always do something. Add its `PACK_OF(CHAOS_<NAME>, CHAOS_PACK_<PACK>)` line at the end of
    `Custom_Chaos/chaos_packs.h` (the test checks it lists every effect, in order, that a file's effects are in its
    folder's pack, and that each pack's effects are named in its files). Only an effect that must watch the game all
    the time goes in the module (`base.c`, `CHAOS_PACK_NONE`). For a new pack, raise `CHAOS_PACKS` in `chaos.h` and in
    `custom-chaos.ts`, add `CHAOS_PACK_<PACK>`, and make `src/common/ovl/actors/Custom_Chaos_<Name>/` with an entry
-   file `<name lowercased>.c` that defines `<FAMILY>_PACK` and `<FAMILY>_PARTS` and includes the family's entry
-   file (as `Custom_Chaos_PlusSky/plussky.c` does), then rerun cmake. A pack is at most what fits beside the module
-   in MM's heap: keep each under about 35 KB, smaller is better, since several run at once (the build prints nothing about it: compare the
-   `<game>_ovl_Custom_Chaos_<Name>.zovlx` sizes). A pack calls the shared helpers through `chaos_pack.h` (never
-   the module by name: that doesn't link). To draw, use the art kit and the 3D kit (`chaos-art.md`), never flat
+   file `<name lowercased>.c` with its `CHAOS_PACK(CHAOS_PACK_<PACK>, &kPart...)` (as `Custom_Chaos_Fun/fun.c`; to use
+   what a family shares, as `Custom_Chaos_PlusSky/plussky.c`), then rerun cmake. A pack is at most what fits beside the
+   module in MM's heap, and its file at most 32 KB (the generator stops if it's more); smaller is better, since several run
+   at once: `python3 scripts/chaos-size.py mm`. A pack calls the shared helpers of `chaos_lib.h` and `chaos_3d.h` by name
+   (anything else of the module's doesn't link). To draw, use the art kit and the 3D kit (`chaos-art.md`), never flat
    rectangles. An effect that only changes how something plays needs a sign: a row in its pack's `SignRow` table
    (`chaos-art.md`, Signs), so that it can be seen and not only read.
    A sound that goes on by itself (a fuse, wind, a quake, a warp's hum) is asked for each frame, as `SFX_LOOP(number)`

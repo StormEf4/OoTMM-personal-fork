@@ -741,7 +741,7 @@ static void Memes_Pov(PlayState* play, Player* link)
         Pack_Trip(play, link);
         break;
     case POV_LIGHTNING:
-        gPackCore->flash(6);
+        ChaosBase_Flash(6);
         PlaySound(NA_SE_EV_LIGHTNING);
         Pack_Hurt(play, link, ONE_HEART, 1);
         break;
@@ -1072,15 +1072,15 @@ static int Memes_Busy(void)
     return sMemes.card || sMemes.povLeft || sMemes.povNap;
 }
 
-const ShowPart kShowMemes = {
-    Memes_CanPick,
-    Memes_Start,
-    Memes_End,
-    Memes_Fire,
-    Memes_Update,
-    Memes_NewScene,
-    Memes_OhioPreDraw,
-    Memes_OhioPostDraw,
-    Memes_DrawHud,
-    Memes_Busy,
+const ChaosPart kShowMemes = {
+    .canPick  = Memes_CanPick,
+    .start    = Memes_Start,
+    .fire     = Memes_Fire,
+    .busy     = Memes_Busy,
+    .end      = Memes_End,
+    .update   = Memes_Update,
+    .newScene = Memes_NewScene,
+    .preDraw  = Memes_OhioPreDraw,
+    .postDraw = Memes_OhioPostDraw,
+    .drawHud  = Memes_DrawHud,
 };

@@ -522,7 +522,7 @@ static void Chaos_Smoke(PlayState* play, Player* link)
 /*
  * Drawing (through the Chaos module's draw function of Link: base.c)
  */
-int BasicLink_WantsLink(void)
+static int BasicLink_WantsLink(void)
 {
     return sLink.sit || ChaosFx_Running(CHAOS_BIG_HEAD) || ChaosFx_Running(CHAOS_HEADSTAND) || ChaosFx_Running(CHAOS_MOONWALK)
         || ChaosFx_Running(CHAOS_SHADOW_LINK) || ChaosFx_Running(CHAOS_JELLY_LINK)
@@ -573,7 +573,7 @@ static void Chaos_Sit(int limbIndex, Vec3f* pos, Vec3s* rot)
 }
 
 /* A limb of Link, after the game's own changes */
-void BasicLink_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot)
+static void BasicLink_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot)
 {
     if (limbIndex == PLAYER_LIMB_HEAD && ChaosFx_Running(CHAOS_BIG_HEAD))
         Chaos_BigHead(pos);
@@ -607,7 +607,7 @@ static void Chaos_DrawPogo(Player* link, int ground)
     K3_Model(K3M_POGO, &f, 0);
 }
 
-void BasicLink_DrawWorld(PlayState* play)
+static void BasicLink_DrawWorld(PlayState* play)
 {
     static const u8 kFeet[2] = { BP_L_FOOT, BP_R_FOOT };
     Player* link;
@@ -674,7 +674,7 @@ void BasicLink_DrawWorld(PlayState* play)
 
 /* Right before Link is drawn: the matrix is the actor's (its position, its
  * rotation and its size) */
-void BasicLink_LinkMatrix(Actor* actor, PlayState* play)
+static void BasicLink_LinkMatrix(Actor* actor, PlayState* play)
 {
     f32 height;
     f32 wobble;
@@ -705,12 +705,12 @@ void BasicLink_LinkMatrix(Actor* actor, PlayState* play)
 }
 
 /* AFK: he gets up again after it ends */
-int BasicLink_Busy(void)
+static int BasicLink_Busy(void)
 {
     return sLink.sit != 0;
 }
 
-void BasicLink_PreDraw(PlayState* play)
+static void BasicLink_PreDraw(PlayState* play)
 {
     u8 r;
     u8 g;
@@ -738,7 +738,7 @@ void BasicLink_PreDraw(PlayState* play)
     }
 }
 
-void BasicLink_PostDraw(PlayState* play)
+static void BasicLink_PostDraw(PlayState* play)
 {
     if (sLink.tunicSaved)
     {
@@ -750,7 +750,7 @@ void BasicLink_PostDraw(PlayState* play)
 /*
  * The hooks
  */
-int BasicLink_CanPick(PlayState* play, int effect)
+static int BasicLink_CanPick(PlayState* play, int effect)
 {
     switch (effect)
     {
@@ -767,7 +767,7 @@ static int Chaos_Standing(Player* link)
     return (link->actor.bgCheckFlags & BGCHECKFLAG_GROUND) && !(link->stateFlags1 & (P1_NOT_FREE | P1_WATER));
 }
 
-void BasicLink_Start(PlayState* play, int effect)
+static void BasicLink_Start(PlayState* play, int effect)
 {
     switch (effect)
     {
@@ -808,7 +808,7 @@ void BasicLink_Start(PlayState* play, int effect)
     }
 }
 
-void BasicLink_End(PlayState* play, int effect)
+static void BasicLink_End(PlayState* play, int effect)
 {
     Player* link;
 
@@ -826,7 +826,7 @@ void BasicLink_End(PlayState* play, int effect)
         Chaos_HyperEnd(link);
 }
 
-int BasicLink_Fire(PlayState* play, Player* link, int effect)
+static int BasicLink_Fire(PlayState* play, Player* link, int effect)
 {
     switch (effect)
     {
@@ -875,7 +875,7 @@ int BasicLink_Fire(PlayState* play, Player* link, int effect)
     return -1;
 }
 
-void BasicLink_NewScene(void)
+static void BasicLink_NewScene(void)
 {
     sLink.sizeSet = 0;
     sLink.iceOn = 0;
@@ -884,7 +884,7 @@ void BasicLink_NewScene(void)
     sLink.sit = 0;
 }
 
-void BasicLink_Update(PlayState* play, Player* link)
+static void BasicLink_Update(PlayState* play, Player* link)
 {
     int ground;
     int i;
@@ -1131,3 +1131,19 @@ void BasicLink_Update(PlayState* play, Player* link)
     sLink.wasGround = ground;
     sLink.lastInvincibility = link->invincibilityTimer;
 }
+
+const ChaosPart kBasicLink = {
+    .canPick    = BasicLink_CanPick,
+    .start      = BasicLink_Start,
+    .fire       = BasicLink_Fire,
+    .busy       = BasicLink_Busy,
+    .end        = BasicLink_End,
+    .update     = BasicLink_Update,
+    .newScene   = BasicLink_NewScene,
+    .preDraw    = BasicLink_PreDraw,
+    .postDraw   = BasicLink_PostDraw,
+    .wantsLink  = BasicLink_WantsLink,
+    .linkMatrix = BasicLink_LinkMatrix,
+    .limb       = BasicLink_Limb,
+    .drawWorld  = BasicLink_DrawWorld,
+};

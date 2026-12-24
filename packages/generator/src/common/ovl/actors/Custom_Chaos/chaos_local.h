@@ -7,12 +7,16 @@
  * chaos.c     the timer, picking, starting and ending effects, the effects
  *             about chaos itself, the bar and list on screen, and the effect
  *             packs: loading them while one of their effects runs, calling
- *             their hooks
+ *             their parts' hooks
  * base.c      what the effects build on (how Link is drawn, pushes, safe
  *             falls, the white flash) and the effects that watch the game
  *             all the time (Rewind, Enemy Heal), with Invisible Link
- * packlib.c   the helpers every effect pack uses (chaos_lib.h), once
- * k3.c        the 3D kit (chaos_3d.h), for the packs
+ * packlib.c   the helpers every effect pack uses (chaos_lib.h): what happened
+ *             this frame, confetti, words, cameras...
+ * art.c       drawing on the screen, for all of them (chaos_lib.h)
+ * signs.c     what shows an effect that only changes how things play
+ * k3.c        the 3D kit (chaos_3d.h)
+ * room.c      memory to draw in
  *
  * Every other effect is in an effect pack (Custom_Chaos_<Name>/, the pack
  * of each effect in chaos_packs.h): the first two lists' in Custom_Chaos_Basic
@@ -163,6 +167,18 @@ typedef struct
 }
 ChaosSlot;
 
+/* Chaos Test Mode's picker (Custom_Chaos_Test) */
+typedef struct
+{
+    u16 cursor;         /* The effect chosen */
+    u16 noteEffect;     /* "Started" or "Can't run here now": which, for how many more frames */
+    u8  open;
+    u8  noteLeft;
+    u8  noteBad;
+    u8  held;           /* A D-pad direction held: frames to its next step */
+}
+ChaosPicker;
+
 typedef struct
 {
     ChaosConfig config;
@@ -177,60 +193,74 @@ typedef struct
     u16         lastEffect;     /* Encore: the effect picked last (CHAOS_NONE: none yet) */
     u16         history[3];     /* Re-Invoke: the last three effects picked, newest first (CHAOS_NONE: none) */
     u16         suddenLeft;     /* Sudden Death: frames to its next effect */
+    ChaosPicker picker;
 }
 ChaosState;
 
+/* What packs use by name, in this header, chaos_lib.h and chaos_3d.h: the
+ * module exports it (everything else it has stays its own) */
+#pragma GCC visibility push(default)
 extern ChaosState gChaosState;
+void ChaosBase_Fling(s16 yaw, f32 speed, u8 frames);    /* base.c: a push for a few frames */
+void ChaosBase_SafeFall(void);                          /* No fall damage until he lands */
+void ChaosBase_Flash(u8 frames);                        /* A white flash over everything */
+
+/* chaos.c, for the picker */
+int  Chaos_CanRun(PlayState* play, int effect);             /* It can do something here and now, */
+int  Chaos_PackCanPick(PlayState* play, int effect);        /* and its pack agrees (loaded for it) */
+void Chaos_Start(PlayState* play, int effect, u16 frames);
+void Chaos_End(PlayState* play, ChaosSlot* slot);
+const char* Chaos_Name(int effect);                         /* Its hint is CHAOS_NAME_SIZE further */
+void Chaos_Coin(Gfx** dl, const char* name, f32 x, f32 y, f32 r, u32 rim);
+f32  Chaos_Hint(Gfx** dl, f32 x, f32 y, const char* hint, u32 rgba);
+#pragma GCC visibility pop
+
+/* Its switch on the Chaos page is on */
+static inline int Chaos_Allowed(int effect)
+{
+    return (gChaosState.config.effects[effect >> 5] >> (effect & 31)) & 1;
+}
 
 #define CHAOS_NONE      0xffff
 
 /*
- * Effect packs (gChaosPacks in combo/chaos.h): more effects in modules of
- * their own, loaded only while one of their effects is on. A pack is loaded
- * wherever there is room, so it can't call this module's functions or use its
- * data by name (those names point where this module was linked, not where it
- * was loaded): it gets what it needs through ChaosCore, and this module calls
- * it through its ChaosPackApi.
+ * Effect packs (CHAOS_PACKS in combo/chaos.h): more effects in modules of
+ * their own, loaded only while one of their effects is on.
+ *
+ * A pack is a list of parts (CHAOS_PACK in chaos_pack.h): each of its files is
+ * one, and what its family does before and after them can be two more. This
+ * module calls the parts' hooks: pack after pack, and in the order of their
+ * list. A part only has the hooks it needs.
  */
 #define CHAOS_PACK_NONE 0xff    /* chaos_packs.h: an effect this module does itself (base.c, chaos.c) */
 
-typedef struct ChaosPackLib ChaosPackLib;     /* chaos_lib.h */
-
 typedef struct
 {
-    ChaosState* state;
-    void        (*fling)(s16 yaw, f32 speed, u8 frames);    /* ChaosBase_Fling: a push for a few frames */
-    void        (*safeFall)(void);                          /* ChaosBase_SafeFall: no fall damage until he lands */
-    void        (*flash)(u8 frames);                        /* ChaosBase_Flash: a white flash over everything */
-    const ChaosPackLib* lib;                                /* The pack library (chaos_lib.h) */
-}
-ChaosCore;
-
-typedef struct
-{
-    void (*init)(const ChaosCore* core);            /* Right after it is loaded */
-    int  (*canPick)(PlayState* play, int effect);
-    void (*start)(PlayState* play, int effect);     /* A timed effect begins */
-    void (*end)(PlayState* play, int effect);
-    int  (*fire)(PlayState* play, Player* link, int effect);   /* An effect that happens once: 1 done, 0 try again next frame, -1 not mine */
-    int  (*busy)(void);                             /* Still busy with an effect that happened once (an animation...), or still has something to put back: keep it loaded */
-    void (*update)(PlayState* play, Player* link);  /* Every frame, in the packs' order */
-    void (*paused)(PlayState* play);
+    /* For an effect of its own pack */
+    int  (*canPick)(PlayState* play, int effect);               /* Every part has to agree */
+    void (*start)(PlayState* play, int effect);                 /* A timed effect begins */
+    int  (*fire)(PlayState* play, Player* link, int effect);    /* An effect that happens once: 1 done, 0 try again next frame, -1 not mine */
+    int  (*busy)(void);                                         /* Still busy with an effect that happened once (an animation...), or still has something to put back: keep the pack loaded */
+    /* While its pack is loaded */
+    void (*end)(PlayState* play, int effect);                   /* A timed effect ended, of any pack */
+    void (*update)(PlayState* play, Player* link);              /* Every frame, whether or not the player has control */
+    void (*paused)(PlayState* play);                            /* Every frame of the pause menu, instead */
     void (*newScene)(void);
-    void (*preDraw)(PlayState* play);               /* In the packs' order */
-    void (*postDraw)(PlayState* play);              /* In the reverse order: each puts back what it changed, the last one first */
-    void (*drawHud)(PlayState* play, Gfx** dl);     /* After the effect list */
-    int  (*wantsLink)(void);                        /* Link is to be drawn through this module (linkMatrix and limb) */
-    void (*linkMatrix)(Actor* link, PlayState* play);   /* Right before Link is drawn */
-    void (*limb)(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot);
-    void (*drawWorld)(PlayState* play);             /* Right after Link is drawn, while wantsLink: things in the world (chaos_3d.h); may be NULL */
-    void (*view)(PlayState* play);                  /* Before every preDraw: the camera's view for this frame; may be NULL */
-    void (*drawUnder)(PlayState* play, Gfx** dl);   /* Before the effect list (under it); may be NULL */
+    void (*view)(PlayState* play);                              /* Before every preDraw: the camera's view for this frame */
+    void (*preDraw)(PlayState* play);
+    void (*postDraw)(PlayState* play);                          /* In the reverse order: each puts back what it changed, the last one first */
+    void (*drawUnder)(PlayState* play, Gfx** dl);               /* Under the game's HUD */
+    void (*drawHud)(PlayState* play, Gfx** dl);                 /* Over it, under the timer and the list */
+    int  (*wantsLink)(void);                                    /* Link is to be drawn through this module, with these: */
+    void (*linkMatrix)(Actor* link, PlayState* play);           /* ...right before him */
+    void (*limb)(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot);  /* ...for each limb (up to LIMB_MAX in chaos_lib.h) */
+    void (*drawWorld)(PlayState* play);                         /* ...right after him: things in the world (chaos_3d.h) */
 }
-ChaosPackApi;
+ChaosPart;
 
 /* chaos.c */
-const ChaosPackApi* ChaosFx_Pack(int pack); /* A loaded pack, or NULL */
+#define CHAOS_PARTS     96
+extern const ChaosPart* gChaosParts[CHAOS_PARTS + 1];   /* The parts of the loaded packs, in their order; then NULL */
 
 /* room.c: memory to draw in, and whether there is enough left for one more (a
  * full list stops the picture). In bytes of the opaque list; what is drawn
@@ -260,9 +290,6 @@ void Room_End(PlayState* play);
 #endif
 
 /* base.c */
-void ChaosBase_Fling(s16 yaw, f32 speed, u8 frames);
-void ChaosBase_SafeFall(void);
-void ChaosBase_Flash(u8 frames);
 int  ChaosBase_CanPick(PlayState* play, int effect);
 int  ChaosBase_Fire(PlayState* play, Player* link, int effect);
 void ChaosBase_End(PlayState* play);

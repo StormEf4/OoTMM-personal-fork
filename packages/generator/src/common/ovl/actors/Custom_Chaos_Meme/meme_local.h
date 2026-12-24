@@ -8,7 +8,7 @@
  * (src/common/ovl/actors/Custom_Chaos/) loads this pack only while one of
  * them is on, and frees it a little after the last one ends.
  *
- * meme.c    the pack's entry points (kMemeApi), what its files share (the
+ * meme.c    what the packs' files share (the
  *           view, the black and white filter and the picture's box changed
  *           for one frame, enemies held still, the stick, drawing), and the
  *           helpers every pack shares (in the module: Custom_Chaos/chaos_lib.h)
@@ -30,27 +30,9 @@
  */
 #include "../Custom_Chaos/chaos_pack.h"
 
-typedef struct
-{
-    int  (*canPick)(PlayState* play, int effect);
-    void (*start)(PlayState* play, int effect);
-    void (*end)(PlayState* play, int effect);
-    int  (*fire)(PlayState* play, Player* link, int effect);   /* 1 done, 0 try again, -1 not mine */
-    void (*update)(PlayState* play, Player* link);             /* Every frame, control or not */
-    void (*newScene)(void);
-    void (*preDraw)(PlayState* play);
-    void (*postDraw)(PlayState* play);
-    void (*drawHud)(PlayState* play, Gfx** dl);
-    int  (*wantsLink)(void);
-    void (*linkMatrix)(Actor* link, PlayState* play);
-    int  (*busy)(void);
-    void (*drawWorld)(PlayState* play);                        /* Things in the world (chaos_3d.h), while wantsLink */
-}
-MemePart;
-
-extern const MemePart kMemeJokes;
-extern const MemePart kMemeGames;
-extern const MemePart kMemeTv;
+extern const ChaosPart kMemeJokes;
+extern const ChaosPart kMemeGames;
+extern const ChaosPart kMemeTv;
 
 #define QUARTER_HEART   0x04
 #define HALF_HEART      0x08

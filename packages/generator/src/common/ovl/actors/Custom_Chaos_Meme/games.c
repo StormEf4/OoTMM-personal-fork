@@ -1808,18 +1808,18 @@ static int Game_Busy(void)
     return sGame.shellStep || sGame.finishStep || sGame.bannerLeft || sGame.billLeft || sGame.encounterFlash;
 }
 
-const MemePart kMemeGames = {
-    Game_CanPick,
-    Game_Start,
-    Game_End,
-    Game_Fire,
-    Game_Update,
-    Game_NewScene,
-    Game_PreDraw,
-    Game_PostDraw,
-    Game_DrawHud,
-    Game_WantsLink,
-    Game_LinkMatrix,
-    Game_Busy,
-    Game_DrawWorld,
+const ChaosPart kMemeGames = {
+    .canPick    = Game_CanPick,
+    .start      = Game_Start,
+    .fire       = Game_Fire,
+    .busy       = Game_Busy,
+    .end        = Game_End,
+    .update     = Game_Update,
+    .newScene   = Game_NewScene,
+    .preDraw    = Game_PreDraw,
+    .postDraw   = Game_PostDraw,
+    .drawHud    = Game_DrawHud,
+    .wantsLink  = Game_WantsLink,
+    .linkMatrix = Game_LinkMatrix,
+    .drawWorld  = Game_DrawWorld,
 };

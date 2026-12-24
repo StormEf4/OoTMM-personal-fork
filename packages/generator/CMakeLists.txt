@@ -37,6 +37,8 @@ add_compile_definitions("F3DEX_GBI_2=1")
 # Tools
 set(TOOL_DIR  "${CMAKE_SOURCE_DIR}/../tools/bin")
 set(TOOL_ZOVL "${TOOL_DIR}/zovl")
+# Fork: the Chaos Mode module and its effect packs have a smaller file format of their own
+set(TOOL_ZOVLC "${TOOL_DIR}/zovlc")
 
 # Linker scripts
 set(LDSCRIPT_IN "${CMAKE_SOURCE_DIR}/src/link.ld.in")
@@ -94,21 +96,24 @@ function(build game)
       # Compile the OVL into objects
       set(target_name "${game}_ovl_${ovl}")
       add_library(${target_name} OBJECT ${OVL_SOURCES})
-      target_compile_options(${target_name} PRIVATE "-fno-merge-constants" "-mno-explicit-relocs" "-mno-split-addresses")
       target_compile_definitions(${target_name} PRIVATE ${game_define})
       target_include_directories(${target_name} PRIVATE ${OVL_INCLUDE_DIRS})
 
       # Fork: Chaos Mode's module and effect packs keep only what they use (unused functions
       # dropped, their names made local so two packs may share them), built for size as the
-      # payload is (no jump tables, less inlining: smaller, the same behavior)
+      # payload is (no jump tables, less inlining: smaller, the same behavior). They have a loader
+      # of their own (Chaos_LoadModule), which follows the compiler's usual addressing: one high
+      # half for several places. The game's loader can't, hence the two -mno- of the other overlays
       set(ovl_ldscript "${LDSCRIPT_OVL}")
       set(ovl_ldflags "")
       set(ovl_objcopy_flags "")
       if(ovl MATCHES "^Custom_Chaos")
-        target_compile_options(${target_name} PRIVATE "-ffunction-sections" "-fdata-sections" "-fvisibility=hidden" "-fno-jump-tables" "-fno-shrink-wrap" "-fno-inline-small-functions" "-fno-partial-inlining")
+        target_compile_options(${target_name} PRIVATE "-fno-merge-constants" "-fsection-anchors" "-ffunction-sections" "-fvisibility=hidden" "-fno-jump-tables" "-fno-shrink-wrap" "-fno-inline-small-functions" "-fno-partial-inlining" "-fno-math-errno")
         set(ovl_ldscript "${LDSCRIPT_OVL_GC}")
         set(ovl_ldflags "--gc-sections" "--gc-keep-exported")
         set(ovl_objcopy_flags "--localize-hidden")
+      else()
+        target_compile_options(${target_name} PRIVATE "-fno-merge-constants" "-mno-explicit-relocs" "-mno-split-addresses")
       endif()
 
       # Merge the objects into a single file, with fixed segments
@@ -172,6 +177,7 @@ function(build game)
   set(OVL_DEFINE "${OVL_NAMES}")
   list(TRANSFORM OVL_DEFINE PREPEND "OVL(")
   list(TRANSFORM OVL_DEFINE APPEND ")")
+  list(TRANSFORM OVL_DEFINE REPLACE "^OVL\\((Custom_Chaos.*)$" "OVL_CHAOS(\\1") # Fork
   string(REPLACE ";" " " OVL_DEFINE "${OVL_DEFINE}")
 
   add_custom_command(
@@ -236,9 +242,18 @@ function(build game)
   # Extract overlays
   foreach(ovl ${OVL_NAMES})
     set(ovl_extracted "${CMAKE_BINARY_DIR}/${game}_ovl_${ovl}.zovlx")
+    set(ovl_extract "${TOOL_ZOVL}" "$<TARGET_FILE:${game}>" "${ovl}" "${ovl_extracted}")
+    # Fork: the Chaos Mode module, and its effect packs, which use the module by name
+    if(ovl MATCHES "^Custom_Chaos")
+      set(ovl_extracted "${CMAKE_BINARY_DIR}/${game}_ovl_${ovl}.zovlc")
+      set(ovl_extract "${TOOL_ZOVLC}" "$<TARGET_FILE:${game}>" "${ovl}" "${ovl_extracted}")
+      if(NOT ovl STREQUAL "Custom_Chaos")
+        list(APPEND ovl_extract "Custom_Chaos")
+      endif()
+    endif()
     add_custom_command(
       OUTPUT "${ovl_extracted}"
-      COMMAND "${TOOL_ZOVL}" "$<TARGET_FILE:${game}>" "${ovl}" "${ovl_extracted}"
+      COMMAND ${ovl_extract}
       DEPENDS ${game}
       COMMENT "Generating zovlx for ${ovl}"
       VERBATIM

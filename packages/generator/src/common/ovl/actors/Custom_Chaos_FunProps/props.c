@@ -439,7 +439,7 @@ static void Props_RupeeSplash(PlayState* play, Player* link)
     PlaySound(SFX_FIVE);
 }
 
-void FunProps_Update(PlayState* play, Player* link)
+static void FunProps_Update(PlayState* play, Player* link)
 {
     Vec3f pos;
 
@@ -587,7 +587,7 @@ static int Props_EnemyLook(void)
         || Pack_Running(CHAOS_NOODLE_ENEMIES) || Pack_Running(CHAOS_JELLY_ENEMIES) || Pack_Running(CHAOS_PANCAKE_ENEMIES);
 }
 
-void FunProps_PreDraw(PlayState* play)
+static void FunProps_PreDraw(PlayState* play)
 {
     PropSaved* s;
     PropTimer* t;
@@ -711,7 +711,7 @@ void FunProps_PreDraw(PlayState* play)
     }
 }
 
-void FunProps_PostDraw(PlayState* play)
+static void FunProps_PostDraw(PlayState* play)
 {
     PropSaved* s;
 
@@ -725,7 +725,7 @@ void FunProps_PostDraw(PlayState* play)
     sProps.savedCount = 0;
 }
 
-int FunProps_WantsLink(void)
+static int FunProps_WantsLink(void)
 {
     return Pack_Running(CHAOS_TINY_SWORD) || Pack_Running(CHAOS_GIANT_SWORD) || Pack_Running(CHAOS_MUSTACHE_DAY)
         || Pack_Running(CHAOS_GOOGLY_EYES) || Pack_Running(CHAOS_PARTY_HATS) || Pack_Running(CHAOS_BALLOON_BOMBS)
@@ -735,7 +735,7 @@ int FunProps_WantsLink(void)
 /* Tiny and Giant Sword: the hand holding it, drawn at another size where it
  * is, without changing the matrix (the game works out where the sword hits
  * from it, after this) */
-void FunProps_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot)
+static void FunProps_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot)
 {
     Player* link;
     f32 s;
@@ -1023,7 +1023,7 @@ static void Props_WorldMustache(PlayState* play)
     K3_Model(K3M_MUSTACHE, &sProps.head, 0);
 }
 
-void FunProps_DrawWorld(PlayState* play)
+static void FunProps_DrawWorld(PlayState* play)
 {
     Player* link;
     Vec3f pos;
@@ -1054,7 +1054,7 @@ void FunProps_DrawWorld(PlayState* play)
 /*
  * The hooks
  */
-int FunProps_CanPick(PlayState* play, int effect)
+static int FunProps_CanPick(PlayState* play, int effect)
 {
     switch (effect)
     {
@@ -1084,7 +1084,7 @@ int FunProps_CanPick(PlayState* play, int effect)
     return 1;
 }
 
-void FunProps_Start(PlayState* play, int effect)
+static void FunProps_Start(PlayState* play, int effect)
 {
     switch (effect)
     {
@@ -1099,7 +1099,7 @@ void FunProps_Start(PlayState* play, int effect)
     }
 }
 
-void FunProps_End(PlayState* play, int effect)
+static void FunProps_End(PlayState* play, int effect)
 {
     Player* link;
     Vec3f pos;
@@ -1122,12 +1122,7 @@ void FunProps_End(PlayState* play, int effect)
     }
 }
 
-void FunProps_Paused(PlayState* play)
-{
-    /* Ticking Head ticks on, quietly: nothing to do */
-}
-
-void FunProps_NewScene(void)
+static void FunProps_NewScene(void)
 {
     for (int i = 0; i < MAX_FLIGHTS; ++i)
         sProps.flights[i].actor = NULL;
@@ -1142,3 +1137,16 @@ void FunProps_NewScene(void)
     sProps.savedCount = 0;
     sProps.hammerWait = 0;
 }
+
+const ChaosPart kFunProps = {
+    .canPick   = FunProps_CanPick,
+    .start     = FunProps_Start,
+    .end       = FunProps_End,
+    .update    = FunProps_Update,
+    .newScene  = FunProps_NewScene,
+    .preDraw   = FunProps_PreDraw,
+    .postDraw  = FunProps_PostDraw,
+    .wantsLink = FunProps_WantsLink,
+    .limb      = FunProps_Limb,
+    .drawWorld = FunProps_DrawWorld,
+};

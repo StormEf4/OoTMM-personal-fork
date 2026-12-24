@@ -7,7 +7,7 @@
  * module (src/common/ovl/actors/Custom_Chaos/) loads this pack only while one
  * of them is on, and frees it a little after the last one ends.
  *
- * plus.c    the pack's entry points (kPlusApi), what its files share
+ * plus.c    what the packs' files share
  *           (enemies held still, arrows that finish enemies off, the stick
  *           pointed a way in the world, sending Link back to where he came
  *           in), and the helpers every pack shares
@@ -38,32 +38,13 @@
 #include "../Custom_Chaos/chaos_pack.h"
 #include <combo/text.h>
 
-typedef struct
-{
-    int  (*canPick)(PlayState* play, int effect);
-    void (*start)(PlayState* play, int effect);
-    void (*end)(PlayState* play, int effect);
-    int  (*fire)(PlayState* play, Player* link, int effect);   /* 1 done, 0 try again, -1 not mine */
-    void (*update)(PlayState* play, Player* link);             /* Every frame, control or not */
-    void (*newScene)(void);
-    void (*preDraw)(PlayState* play);
-    void (*postDraw)(PlayState* play);
-    void (*drawHud)(PlayState* play, Gfx** dl);
-    int  (*wantsLink)(void);
-    void (*linkMatrix)(Actor* link, PlayState* play);
-    int  (*busy)(void);
-    void (*drawWorld)(PlayState* play);         /* Things in the world (chaos_3d.h), while wantsLink */
-    void (*limb)(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot);      /* Before each of Link's limbs, while wantsLink */
-}
-PlusPart;
-
-extern const PlusPart kPlusGear;
-extern const PlusPart kPlusSky;
-extern const PlusPart kPlusArcade;
-extern const PlusPart kPlusFoes;
-extern const PlusPart kPlusMotion;
-extern const PlusPart kPlusView;
-extern const PlusPart kPlusTrials;
+extern const ChaosPart kPlusGear;
+extern const ChaosPart kPlusSky;
+extern const ChaosPart kPlusArcade;
+extern const ChaosPart kPlusFoes;
+extern const ChaosPart kPlusMotion;
+extern const ChaosPart kPlusView;
+extern const ChaosPart kPlusTrials;
 
 /* Actor_SetColorFilter's colors */
 #if defined(GAME_OOT)

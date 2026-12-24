@@ -1559,17 +1559,17 @@ static int Joke_Busy(void)
     return sJoke.meetStep || sJoke.dirStep || sJoke.cutStep || sJoke.stonkShow || sJoke.launchStep;
 }
 
-const MemePart kMemeJokes = {
-    Joke_CanPick,
-    Joke_Start,
-    Joke_End,
-    Joke_Fire,
-    Joke_Update,
-    Joke_NewScene,
-    Joke_PreDraw,
-    Joke_PostDraw,
-    Joke_DrawHud,
-    Joke_WantsLink,
-    Joke_LinkMatrix,
-    Joke_Busy,
+const ChaosPart kMemeJokes = {
+    .canPick    = Joke_CanPick,
+    .start      = Joke_Start,
+    .fire       = Joke_Fire,
+    .busy       = Joke_Busy,
+    .end        = Joke_End,
+    .update     = Joke_Update,
+    .newScene   = Joke_NewScene,
+    .preDraw    = Joke_PreDraw,
+    .postDraw   = Joke_PostDraw,
+    .drawHud    = Joke_DrawHud,
+    .wantsLink  = Joke_WantsLink,
+    .linkMatrix = Joke_LinkMatrix,
 };

@@ -269,7 +269,7 @@ static const SignRow kSigns[] = {
     { CHAOS_RUBBER_LINK, SIGN_WAVE, 34, { 0 }, 0, 0xff90c8b0 },
 };
 
-void FunMoves_Update(PlayState* play, Player* link)
+static void FunMoves_Update(PlayState* play, Player* link)
 {
     Pack_SignTable(play, kSigns, ARRAY_COUNT(kSigns));
     if (!gChaosState.ctrl)
@@ -399,7 +399,7 @@ void FunMoves_Update(PlayState* play, Player* link)
 /*
  * Drawing
  */
-void FunMoves_PreDraw(PlayState* play)
+static void FunMoves_PreDraw(PlayState* play)
 {
     Player* link;
     View* view;
@@ -442,7 +442,7 @@ void FunMoves_PreDraw(PlayState* play)
     view->fovy *= 0.55f;
 }
 
-void FunMoves_PostDraw(PlayState* play)
+static void FunMoves_PostDraw(PlayState* play)
 {
     View* view;
 
@@ -455,18 +455,18 @@ void FunMoves_PostDraw(PlayState* play)
     sMoves.viewSaved = 0;
 }
 
-int FunMoves_WantsLink(void)
+static int FunMoves_WantsLink(void)
 {
     return (Pack_Running(CHAOS_HELICOPTER) && sMoves.lift > 0.f) || sMoves.tornado;
 }
 
-void FunMoves_LinkMatrix(Actor* link, PlayState* play)
+static void FunMoves_LinkMatrix(Actor* link, PlayState* play)
 {
     if ((Pack_Running(CHAOS_HELICOPTER) && sMoves.lift > 0.f) || sMoves.tornado)
         Matrix_RotateYF(sMoves.spin * (M_PI / 0x8000), MTXMODE_APPLY);
 }
 
-void FunMoves_DrawHud(PlayState* play, Gfx** dl)
+static void FunMoves_DrawHud(PlayState* play, Gfx** dl)
 {
     Player* link;
     f32 x;
@@ -571,7 +571,7 @@ void FunMoves_DrawHud(PlayState* play, Gfx** dl)
 /*
  * The hooks
  */
-int FunMoves_CanPick(PlayState* play, int effect)
+static int FunMoves_CanPick(PlayState* play, int effect)
 {
     switch (effect)
     {
@@ -582,7 +582,7 @@ int FunMoves_CanPick(PlayState* play, int effect)
     return 1;
 }
 
-void FunMoves_Start(PlayState* play, int effect)
+static void FunMoves_Start(PlayState* play, int effect)
 {
     Player* link;
 
@@ -618,7 +618,7 @@ void FunMoves_Start(PlayState* play, int effect)
     }
 }
 
-void FunMoves_End(PlayState* play, int effect)
+static void FunMoves_End(PlayState* play, int effect)
 {
     switch (effect)
     {
@@ -640,7 +640,7 @@ void FunMoves_End(PlayState* play, int effect)
     }
 }
 
-void FunMoves_NewScene(void)
+static void FunMoves_NewScene(void)
 {
     sMoves.killCam = 0;
     sMoves.zoom = 0;
@@ -651,3 +651,20 @@ void FunMoves_NewScene(void)
     sMoves.viewSaved = 0;
     sMoves.lastPos.x = sMoves.lastPos.y = sMoves.lastPos.z = 0.f;
 }
+
+const ChaosPart kFunMoves = {
+    .canPick    = FunMoves_CanPick,
+    .start      = FunMoves_Start,
+    .end        = FunMoves_End,
+    .update     = FunMoves_Update,
+    .newScene   = FunMoves_NewScene,
+    .preDraw    = FunMoves_PreDraw,
+    .postDraw   = FunMoves_PostDraw,
+    .drawHud    = FunMoves_DrawHud,
+};
+
+/* How he is turned, on its own: before what body.c does to how he is drawn */
+const ChaosPart kFunMovesLink = {
+    .wantsLink  = FunMoves_WantsLink,
+    .linkMatrix = FunMoves_LinkMatrix,
+};

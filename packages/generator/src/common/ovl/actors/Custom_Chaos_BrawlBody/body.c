@@ -469,16 +469,13 @@ static void Body_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, V
     }
 }
 
-const BrawlPart kBrawlBody = {
-    NULL,
-    Body_Start,
-    Body_End,
-    Body_Update,
-    NULL,
-    Body_PreDraw,
-    NULL,
-    Body_WantsLink,
-    Body_LinkMatrix,
-    Body_Limb,
-    Body_DrawWorld,
+const ChaosPart kBrawlBody = {
+    .start      = Body_Start,
+    .end        = Body_End,
+    .update     = Body_Update,
+    .preDraw    = Body_PreDraw,
+    .wantsLink  = Body_WantsLink,
+    .linkMatrix = Body_LinkMatrix,
+    .limb       = Body_Limb,
+    .drawWorld  = Body_DrawWorld,
 };

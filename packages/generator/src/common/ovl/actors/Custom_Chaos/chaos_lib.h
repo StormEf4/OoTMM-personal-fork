@@ -5,11 +5,10 @@
  * Fork: Chaos Mode's pack library: the helpers every effect pack uses
  * (drawing on the screen, confetti, signs, what happened this frame: hits, jumps,
  * kills, rupees...) and the 3D kit (chaos_3d.h). Their code is in the Chaos
- * module, once (packlib.c, k3.c): the module calls them by name, and a pack
- * calls them through gPackCore->lib (chaos_pack.h), since a pack can't call
- * the module by name. One copy for every pack, kept in memory with the
- * module: each pack is that much smaller, and what happened this frame is
- * worked out once, not once per pack.
+ * module, once (packlib.c, art.c, signs.c, k3.c), kept in memory with it: each
+ * pack is that much smaller, and what happened this frame is worked out once,
+ * not once per pack. Packs call them by name, as the module does: loading a
+ * pack puts in where they are (Chaos_LoadModule in src/common/chaos.c).
  *
  * Notes: docs/custom/chaos-mode.md.
  */
@@ -20,6 +19,10 @@
 #if defined(GAME_OOT)
 f32 BgCheck_EntityRaycastFloor1(CollisionContext* colCtx, CollisionPoly** outPoly, Vec3f* pos);
 #endif
+
+/* The square root is one instruction: no call for it (-fno-math-errno in
+ * CMakeLists.txt lets the compiler) */
+#define sqrtf(v)        __builtin_sqrtf(v)
 
 #define SCREEN_W        320
 #define SCREEN_H        240
@@ -99,6 +102,9 @@ f32 BgCheck_EntityRaycastFloor1(CollisionContext* colCtx, CollisionPoly** outPol
 #define VOICE_GROAN     0x6813          /* NA_SE_VO_LI_GROAN */
 #define VOICE_SURPRISE  0x6816          /* NA_SE_VO_LI_SURPRISE */
 
+/* All below, to the module's own part at the end, is what the packs use */
+#pragma GCC visibility push(default)
+
 /* What happened this frame (only while the player has control) */
 #define PACK_HITS        6
 
@@ -132,7 +138,10 @@ PackEvents;
 extern PackEvents gPackEv;
 
 /* Helpers like the Chaos module's own */
-int         Pack_Running(int effect);
+static inline __attribute__((always_inline)) int Pack_Running(int effect)
+{
+    return (gChaosState.running[effect >> 5] >> (effect & 31)) & 1;
+}
 ChaosSlot*  Pack_Slot(int effect);
 int         Pack_Rand(int n);
 f32         Pack_RandF(f32 min, f32 max);
@@ -166,12 +175,8 @@ int         Pack_Project(PlayState* play, const Vec3f* pos, f32* x, f32* y, f32*
 int         Pack_Room(Gfx** dl, int commands);   /* The display list still has room */
 void        Pack_Color(Gfx** dl, u32 rgba);
 void        Pack_Rect(Gfx** dl, int x0, int y0, int x1, int y1, u32 rgba);
-void        Pack_Circle(Gfx** dl, int cx, int cy, int r, u32 rgba);
-void        Pack_Ring(Gfx** dl, int cx, int cy, int r, int thick, u32 rgba);
-void        Pack_Text(Gfx** dl, int x, int y, const char* str, u32 rgba);
 void        Pack_TextBig(Gfx** dl, int x, int y, const char* str, u32 rgba, int scale);    /* scale: 1 to 3 */
 void        Pack_TextCentered(Gfx** dl, int cx, int y, const char* str, u32 rgba);
-void        Pack_Box(Gfx** dl, int x0, int y0, int x1, int y1, u32 fill, u32 border);
 int         Pack_TextWidth(const char* str);
 
 /*
@@ -277,12 +282,8 @@ enum
 #define ART_CRIGHT      "\x0e"          /* (0x0a is a new line) */
 #define ART_STICK       "\x0c"
 
-#define TEXT_SIZE       12.f            /* Pack_Text's letters: a line 12 pixels high */
+#define TEXT_SIZE       12.f            /* The list's letters, Pack_TextCentered's...: a line 12 pixels high */
 
-int         Art_Init(void);
-void        Art_Begin(void);
-void        Art_NewFrame(void);                             /* Once a frame, before drawing */
-const u8*   Art_Texture(int kind);                          /* 32x32 I4 */
 u32         Art_Shade(u32 rgba, f32 amount);                /* Lighter toward white (> 0) or darker (< 0) */
 void        Art_Fill(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, u32 rgba);
 void        Art_Gradient(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, u32 top, u32 bottom);
@@ -297,9 +298,7 @@ void        Art_Triangle(Gfx** dl, f32 x, f32 y, f32 w, f32 h, u32 rgba);       
 void        Art_Pieces(Gfx** dl, const ArtPiece* p, int count, f32 cx, f32 cy, f32 k);    /* A drawing at (cx, cy), k times its size */
 void        Art_Spot(Gfx** dl, f32 cx, f32 cy, f32 hw, f32 hh, u32 rgba);       /* Dark but a clear oval (smooth edge) */
 void        Art_Badge(Gfx** dl, int kind, f32 cx, f32 cy, f32 r, u32 rgba);       /* A badge (ART_HEART...), r its half size */
-int         Art_UnderBox(f32 x1, f32 y0, f32 y1);              /* What is at the left of the screen, up to x1, would cover a big box already drawn in this frame (the module) */
 void        Art_Glyph(Gfx** dl, int glyph, f32 cx, f32 cy, f32 r, u32 rgba);      /* A glyph (GLYPH_SWIRL...), r its half size */
-void        Art_Flow(Gfx** dl, int kind, f32 x0, f32 y0, f32 x1, f32 y1, f32 s, f32 t, f32 zoom, u32 rgba);  /* One of the textures that repeat, over a rectangle, from (s, t), zoom texels a pixel */
 void        Art_Panel(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, u32 top, u32 bottom, u32 border);
 void        Art_Bar(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, f32 fill, u32 rgba);
 void        Art_Picture(Gfx** dl, const void* tex, int fmt, int siz, int tw, int th, f32 x, f32 y, f32 w, f32 h, u32 rgba); /* 8, 16 or 32 bits a texel */
@@ -376,145 +375,53 @@ SignRow;
 
 void        Pack_Sign(const Actor* on, int kind, f32 size, s16 yaw, u32 dark, u32 light);      /* on: NULL for Link. light's alpha is the sign's */
 void        Pack_SignAt(const Vec3f* pos, int kind, f32 size, s16 yaw, u32 dark, u32 light);     /* At a place of its own */
-void        Pack_SignEnemies(PlayState* play, int kind, u32 dark, u32 light);                 /* On the enemies around, as big as each is */
 void        Pack_SignAir(int picture, int count, f32 vx, f32 vy, f32 vz, u32 rgba);           /* Around Link, that fast a frame */
 void        Pack_SignButtons(u16 buttons);                                                    /* Crossed out on the HUD: A_BUTTON, L_CBUTTONS..., D_JPAD: the D-pad */
 void        Pack_SignTable(PlayState* play, const SignRow* rows, int count);                    /* Those of the effects that run now */
-void        Signs_Begin(PlayState* play, Player* link);        /* packlib.c: before the packs' update... */
+
+/* Sparks and flames add their light to what is behind them */
+#define RM_ADD2     (Z_CMP | IM_RD | CVG_DST_FULL | ZMODE_XLU | FORCE_BL | GBL_c2(G_BL_CLR_IN, G_BL_A_IN, G_BL_CLR_MEM, G_BL_1))
+
+int         Pack_Rolling(Player* link);                        /* In a roll */
+void        PackLib_HudSetup(PlayState* play, Gfx** dl);       /* Before drawing on the screen outside of a drawHud or drawUnder hook (which begin so)... */
+void        PackLib_HudEnd(Gfx** dl);                          /* ...and after it */
+
+/* Things in the world: the 3D kit (k3.c) */
+#include "chaos_3d.h"
+
+#pragma GCC visibility pop
+
+/*
+ * Run by the module, not by the packs
+ */
+/* packlib.c */
+void        PackLib_Update(PlayState* play, Player* link);     /* Every frame while a pack is loaded, before the packs' update */
+void        PackLib_Idle(void);                                 /* Every frame while none is: the next frame seen starts afresh */
+void        PackLib_NewScene(void);
+void        PackLib_DrawFloats(PlayState* play, Gfx** dl);     /* Before the packs' drawHud: the floating words */
+int         PackLib_FullScreen(void);                           /* Something covers the screen this frame */
+void        PackLib_ShowHud(PlayState* play);                   /* After the drawing: undoes Pack_HideHud */
+void        PackLib_ApplyPush(Player* link);                   /* After the packs' update: this frame's pushes, on Link's own pushed speed */
+int         PackLib_Flying(void);                               /* Particles or floating words left */
+int         PackLib_WorldBusy(void);                           /* Particles to draw in the world (Link is drawn through the module) */
+void        PackLib_DrawWorld(PlayState* play);                /* After Link: the particles, in the world */
+/* art.c */
+void        Art_Init(void);
+void        Art_Open(Gfx* end);                                 /* What is drawn next goes into a display list that has to end before `end` (NULL: nothing is) */
+void        Art_Begin(void);                                    /* What the drawing helpers know of the RDP's state is no longer so */
+void        Art_NewFrame(void);                                 /* Once a frame, before drawing */
+const u8*   Art_Texture(int kind);                              /* One of the textures (ART_GLOW...), 32x32 I4 */
+void        Art_Flow(Gfx** dl, int kind, f32 x0, f32 y0, f32 x1, f32 y1, f32 s, f32 t, f32 zoom, u32 rgba);  /* One of those that repeat, over a rectangle, from (s, t), zoom texels a pixel */
+int         Art_UnderBox(f32 x1, f32 y0, f32 y1);              /* What is at the left of the screen, up to x1, would cover a big box already drawn in this frame */
+/* signs.c */
+void        Signs_Begin(PlayState* play, Player* link);        /* Before the packs' update... */
 void        Signs_End(PlayState* play);                        /* ...and after it */
 void        Signs_NewScene(void);
 int         Signs_Busy(void);
 void        Signs_DrawWorld(PlayState* play);
 void        Signs_DrawHud(PlayState* play, Gfx** dl);
 void        Signs_DrawStick(Gfx** dl, f32 cx, f32 cy, f32 r);
-
-/* Sparks and flames add their light to what is behind them */
-#define RM_ADD2     (Z_CMP | IM_RD | CVG_DST_FULL | ZMODE_XLU | FORCE_BL | GBL_c2(G_BL_CLR_IN, G_BL_A_IN, G_BL_CLR_MEM, G_BL_1))
-
-/* Run by the Chaos module (packlib.c), not by the packs */
-void        PackLib_Update(PlayState* play, Player* link);     /* Every frame while a pack is loaded, before the packs' update */
-void        PackLib_Idle(void);                                 /* Every frame while none is: the next frame seen starts afresh */
-void        PackLib_NewScene(void);
-void        PackLib_HudBegin(PlayState* play, Gfx** dl);       /* Before the packs' drawHud: sets up drawing, draws the particles */
-void        PackLib_HudSetup(PlayState* play, Gfx** dl);       /* A pack's drawHud begins: sets up drawing */
-int         PackLib_FullScreen(void);                           /* Something covers the screen this frame */
-void        PackLib_ShowHud(PlayState* play);                   /* After the drawing: undoes Pack_HideHud */
-void        PackLib_HudEnd(Gfx** dl);                          /* After each pack's drawHud */
-int         Pack_Rolling(Player* link);                        /* In a roll */
-void        PackLib_ApplyPush(Player* link);                   /* After the packs' update: this frame's pushes, on Link's own pushed speed */
-int         PackLib_Flying(void);                               /* Particles or floating words left */
-int         PackLib_WorldBusy(void);                           /* Particles to draw in the world (Link is drawn through the module) */
-void        PackLib_DrawWorld(PlayState* play);                /* After Link: the particles, in the world */
-
-/* Things in the world: the 3D kit (k3.c) */
-#include "chaos_3d.h"
-
-/*
- * What a pack gets through gPackCore->lib: the helpers above, by pointer
- */
-struct ChaosPackLib
-{
-    PackEvents* ev;
-    const u32*  colors;
-    int         (*running)(int effect);
-    ChaosSlot*  (*slot)(int effect);
-    int         (*rand)(int n);
-    f32         (*randF)(f32 min, f32 max);
-    void        (*end)(int effect);
-    void        (*explode)(PlayState* play, const Vec3f* pos);
-    Actor*      (*arrow)(PlayState* play, const Vec3f* pos, s16 pitch, s16 yaw, s16 params);
-    Actor*      (*enemies)(PlayState* play);
-    int         (*liveEnemy)(Actor* actor);
-    int         (*enemyCount)(PlayState* play);
-    int         (*peopleCount)(PlayState* play);
-    int         (*person)(Actor* actor);
-    void        (*trip)(PlayState* play, Player* link);
-    void        (*hurt)(PlayState* play, Player* link, s16 damage, int zap);
-    void        (*heal)(s16 amount);
-    void        (*setHealth)(s16 health);
-    void        (*addRupees)(s16 n);
-    void        (*voice)(Player* link, u16 sfx);
-    int         (*standing)(Player* link);
-    int         (*free)(Player* link);
-    f32         (*floor)(PlayState* play, const Vec3f* pos);
-    void        (*freezeAll)(PlayState* play, u8 frames, int link);
-    void        (*blast)(PlayState* play, const Vec3f* pos);
-    int         (*project)(PlayState* play, const Vec3f* pos, f32* x, f32* y, f32* w);
-    int         (*room)(Gfx** dl, int commands);
-    void        (*color)(Gfx** dl, u32 rgba);
-    void        (*rect)(Gfx** dl, int x0, int y0, int x1, int y1, u32 rgba);
-    void        (*circle)(Gfx** dl, int cx, int cy, int r, u32 rgba);
-    void        (*ring)(Gfx** dl, int cx, int cy, int r, int thick, u32 rgba);
-    void        (*text)(Gfx** dl, int x, int y, const char* str, u32 rgba);
-    void        (*textBig)(Gfx** dl, int x, int y, const char* str, u32 rgba, int scale);
-    void        (*textCentered)(Gfx** dl, int cx, int y, const char* str, u32 rgba);
-    void        (*box)(Gfx** dl, int x0, int y0, int x1, int y1, u32 fill, u32 border);
-    int         (*textWidth)(const char* str);
-    void        (*particle)(const Vec3f* pos, const Vec3f* vel, u8 kind, u8 life, u32 rgba);
-    void        (*confetti)(const Vec3f* pos, int count, f32 speed);
-    void        (*floatText)(const Vec3f* pos, const char* text, u32 rgba, u8 big);
-    int         (*rolling)(Player* link);
-    void        (*hudSetup)(PlayState* play, Gfx** dl);
-    void        (*hudEnd)(Gfx** dl);
-    /* The 3D kit */
-    void        (*k3Begin)(PlayState* play, int xlu);
-    void        (*k3Glow)(int on);
-    void        (*k3Shape)(int shape, u32 rgba);
-    void        (*k3Frame)(MtxF* out, const Vec3f* pos, s16 pitch, s16 yaw, s16 roll, f32 scale);
-    void        (*k3LimbFrame)(MtxF* out, Vec3f* pos, Vec3s* rot);
-    void        (*k3Part)(int shape, const MtxF* f, f32 x, f32 y, f32 z, f32 w, f32 h, f32 d, u32 rgba);
-    void        (*k3PartR)(int shape, const MtxF* f, f32 x, f32 y, f32 z, s16 rx, s16 ry, s16 rz, f32 w, f32 h, f32 d, u32 rgba);
-    void        (*k3Beam)(const Vec3f* a, const Vec3f* b, f32 thick, u32 rgba);
-    void        (*k3At)(int shape, const Vec3f* pos, f32 size, u32 rgba);
-    void        (*k3Cucco)(const MtxF* f, s16 flap, u32 body);
-    void        (*k3Tint)(PlayState* play, u8 r, u8 g, u8 b, s16 far, const Lights1* lights);
-    void        (*k3TintEnd)(PlayState* play);
-    void        (*push)(f32 x, f32 z);
-    /* How things look (art.c) */
-    u32         (*artShade)(u32 rgba, f32 amount);
-    void        (*artFill)(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, u32 rgba);
-    void        (*artGradient)(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, u32 top, u32 bottom);
-    void        (*artCircle)(Gfx** dl, f32 cx, f32 cy, f32 r, u32 rgba);
-    void        (*artRing)(Gfx** dl, f32 cx, f32 cy, f32 r, f32 thick, u32 rgba);
-    void        (*artGlow)(Gfx** dl, f32 cx, f32 cy, f32 r, u32 rgba);
-    void        (*artIcon)(Gfx** dl, int kind, f32 cx, f32 cy, f32 r, u32 rgba);
-    void        (*artPanel)(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, u32 top, u32 bottom, u32 border);
-    void        (*artBar)(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, f32 fill, u32 rgba);
-    void        (*artPicture)(Gfx** dl, const void* tex, int fmt, int siz, int tw, int th, f32 x, f32 y, f32 w, f32 h, u32 rgba);
-    void        (*artText)(Gfx** dl, f32 x, f32 y, const char* str, u32 rgba, f32 size, int style);
-    f32         (*artTextWidth)(const char* str, f32 size);
-    const u8*   (*artTexture)(int kind);
-    void        (*artVignette)(Gfx** dl, f32 reach, u32 rgba);
-    void        (*artBadge)(Gfx** dl, int kind, f32 cx, f32 cy, f32 r, u32 rgba);
-    void        (*artOval)(Gfx** dl, f32 cx, f32 cy, f32 rx, f32 ry, u32 rgba);
-    void        (*artSpot)(Gfx** dl, f32 cx, f32 cy, f32 hw, f32 hh, u32 rgba);
-    void        (*artPieces)(Gfx** dl, const ArtPiece* p, int count, f32 cx, f32 cy, f32 k);
-    void        (*artLine)(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, f32 thick, u32 rgba);
-    void        (*artTriangle)(Gfx** dl, f32 x, f32 y, f32 w, f32 h, u32 rgba);
-    void        (*hideHud)(PlayState* play);
-    void        (*artCenter)(Gfx** dl, f32 y, const char* str, u32 rgba, f32 size, int style);
-    void        (*artBubble)(Gfx** dl, f32 cx, f32 bottom, const char* text, u32 fill, u32 ink);
-    void        (*artBanner)(Gfx** dl, const char* text, u32 rgba, int left);
-    void        (*k3Bomb)(const MtxF* f, int hot);
-    void        (*artGlyph)(Gfx** dl, int glyph, f32 cx, f32 cy, f32 r, u32 rgba);
-    void        (*artFlow)(Gfx** dl, int kind, f32 x0, f32 y0, f32 x1, f32 y1, f32 s, f32 t, f32 zoom, u32 rgba);
-    void        (*k3Halo)(const Vec3f* pos, f32 size, u32 rgba);
-    void        (*k3Model)(int model, const MtxF* f, u32 rgba);
-    void        (*k3ModelR)(int model, const MtxF* f, f32 x, f32 y, f32 z, s16 rx, s16 ry, s16 rz, f32 sx, f32 sy, f32 sz, u32 rgba);
-    void        (*fullScreen)(PlayState* play);
-    /* Signs (signs.c) */
-    void        (*sign)(const Actor* on, int kind, f32 size, s16 yaw, u32 dark, u32 light);
-    void        (*signAir)(int picture, int count, f32 vx, f32 vy, f32 vz, u32 rgba);
-    void        (*signButtons)(u16 buttons);
-    void        (*signTable)(PlayState* play, const SignRow* rows, int count);
-    void        (*signAt)(const Vec3f* pos, int kind, f32 size, s16 yaw, u32 dark, u32 light);
-    void        (*signEnemies)(PlayState* play, int kind, u32 dark, u32 light);
-    void        (*burst)(const Vec3f* pos, int kind, int count, f32 speed, u32 rgba);
-    void        (*camera)(PlayState* play, const Vec3f* at, Vec3f* eye, int swing);
-    void        (*note)(PlayState* play, const char* text, u32 rgba);
-    void        (*mono)(u32 rgba, u8 gain);
-};
-
-extern const ChaosPackLib kChaosPackLib;
+/* k3.c */
+void        K3_ModelsFree(u32 unused);                         /* Gives back the memory of the models not drawn for as many frames */
 
 #endif

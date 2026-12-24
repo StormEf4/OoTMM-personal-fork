@@ -1121,17 +1121,14 @@ static void Foes_NewScene(void)
     sFoes.bowLeft = 0;
 }
 
-const PlusPart kPlusFoes = {
-    Foes_CanPick,
-    Foes_Start,
-    Foes_End,
-    Foes_Fire,
-    Foes_Update,
-    Foes_NewScene,
-    Foes_PreDraw,
-    Foes_PostDraw,
-    Foes_DrawHud,
-    NULL,
-    NULL,
-    NULL,
+const ChaosPart kPlusFoes = {
+    .canPick  = Foes_CanPick,
+    .start    = Foes_Start,
+    .fire     = Foes_Fire,
+    .end      = Foes_End,
+    .update   = Foes_Update,
+    .newScene = Foes_NewScene,
+    .preDraw  = Foes_PreDraw,
+    .postDraw = Foes_PostDraw,
+    .drawHud  = Foes_DrawHud,
 };

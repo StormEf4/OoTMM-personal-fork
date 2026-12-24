@@ -472,7 +472,7 @@ export const CHAOS_EFFECTS = [
   { key: 'jumpAttackOnly', name: 'Jump Attack Only', section: 'custom.chaos.gear', length: 30, hint: '{B} = jump', description: 'Every B press with a sword is a jump attack (pressed for him as Z and A).' },
   { key: 'leakyBombBag', name: 'Leaky Bomb Bag', section: 'custom.chaos.gear', length: 30, description: 'A lit bomb drops out of Link\'s pocket every few seconds. It costs no bombs.' },
   { key: 'arrowRain', name: 'Arrow Rain', section: 'custom.chaos.gear', length: 20, description: 'Arrows fall from the sky all around Link and hit the enemies below.' },
-  { key: 'owlAdvice', name: 'Owl Advice', section: 'custom.chaos.gear', description: 'A wise owl\'s text box gives useless advice, then asks "Do you want to hear what I said again?" Yes repeats it.' },
+  { key: 'owlAdvice', name: 'Owl Advice', section: 'custom.chaos.gear', description: 'A wise owl\'s text box gives useless advice, then asks "Want to hear what I said again?" Yes repeats it.' },
   { key: 'statueLink', name: 'Statue Link', section: 'custom.chaos.gear', length: 8, description: 'Link turns to stone: he can\'t move, but nothing hurts him.' },
   { key: 'stormCloud', name: 'Personal Storm Cloud', section: 'custom.chaos.weather', length: 30, description: 'A little rain cloud follows Link and rains only on him, with the odd lightning zap (a quarter heart).' },
   { key: 'heatWave', name: 'Heat Wave', section: 'custom.chaos.weather', length: 40, description: 'A 15-second hot-room countdown starts wherever Link is; at zero he catches fire, and it starts over. A Goron Tunic or the Goron form keeps him safe, and water cools him off.' },

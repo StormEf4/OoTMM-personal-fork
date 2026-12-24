@@ -701,19 +701,12 @@ static void Cross_DrawWorld(PlayState* play)
 #endif
 }
 
-const DarePart kDareCrossover = {
-    Cross_CanPick,
-    NULL,
-    NULL,
-    Cross_Fire,
-    Cross_Update,
-    Cross_NewScene,
-    NULL,
-    NULL,
-    NULL,
-    Cross_On,
-    NULL,
-    Cross_On,
-    NULL,
-    Cross_DrawWorld,
+const ChaosPart kDareCrossover = {
+    .canPick   = Cross_CanPick,
+    .fire      = Cross_Fire,
+    .busy      = Cross_On,
+    .update    = Cross_Update,
+    .newScene  = Cross_NewScene,
+    .wantsLink = Cross_On,
+    .drawWorld = Cross_DrawWorld,
 };

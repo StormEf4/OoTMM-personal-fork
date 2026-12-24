@@ -155,12 +155,12 @@ static int Chaos_StickIdle(s8 x, s8 y)
     return x > -STICK_DEAD && x < STICK_DEAD && y > -STICK_DEAD && y < STICK_DEAD;
 }
 
-int BasicCtl_CanPick(PlayState* play, int effect)
+static int BasicCtl_CanPick(PlayState* play, int effect)
 {
     return 1;
 }
 
-void BasicCtl_Start(PlayState* play, int effect)
+static void BasicCtl_Start(PlayState* play, int effect)
 {
     int j;
     u8 t;
@@ -219,11 +219,11 @@ void BasicCtl_Start(PlayState* play, int effect)
     }
 }
 
-void BasicCtl_End(PlayState* play, int effect)
+static void BasicCtl_End(PlayState* play, int effect)
 {
 }
 
-void BasicCtl_NewScene(void)
+static void BasicCtl_NewScene(void)
 {
     sCtl.lastFrame = 0;
     sCtl.stickyLeft = 0;
@@ -382,7 +382,7 @@ static void Chaos_Simon(u16 press)
     }
 }
 
-void BasicCtl_DrawHud(PlayState* play, Gfx** dl)
+static void BasicCtl_DrawHud(PlayState* play, Gfx** dl)
 {
     static const char* const kSays = "Simon says: press  ";
     const ChaosSimon* simon;
@@ -503,7 +503,7 @@ static void Chaos_Cruise(Player* link, Input* input)
     input->rel.stick_y = sCtl.cruiseY[1];
 }
 
-void BasicCtl_Update(PlayState* play, Player* link)
+static void BasicCtl_Update(PlayState* play, Player* link)
 {
     static const u16 kPhantom[] = { A_BUTTON, B_BUTTON, R_TRIG, Z_TRIG };
     static const char* const kPhantomIcon[] = { ART_A, ART_B, ART_R, ART_Z };
@@ -694,3 +694,12 @@ void BasicCtl_Update(PlayState* play, Player* link)
         Chaos_Rotate(&input->rel.stick_x, &input->rel.stick_y, angle);
     }
 }
+
+const ChaosPart kBasicCtl = {
+    .canPick  = BasicCtl_CanPick,
+    .start    = BasicCtl_Start,
+    .end      = BasicCtl_End,
+    .update   = BasicCtl_Update,
+    .newScene = BasicCtl_NewScene,
+    .drawHud  = BasicCtl_DrawHud,
+};

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Fork: Chaos Mode's own models (packages/generator/data/static/chaos_models.bin,
-in the ROM at CUSTOM_CHAOS_MODELS_ADDR): what an effect puts in the world when
+in the ROM at CHAOS_MODELS_VROM): what an effect puts in the world when
 the 3D kit's plain shapes (chaos_3d.h) are not enough. Each is one mesh,
 sculpted here with chaos_mesh.py: smooth, with textures (wood, feathers,
 cardboard...) and polished metal. K3_Model draws one by its number (K3M_BOMB...,
@@ -10,8 +10,10 @@ when it is first drawn, and its memory given back once it no longer is.
 
 The file: for each model 24 bytes, where it is and how long, its middle and
 size, and a color (what is drawn in its place with no memory left; 0 or 1: the
-one K3_Model is given, 1 when that is polished); then each one's textures, vertices and display list, that at its end. Addresses in the
-list are offsets in the model until it is loaded.
+one K3_Model is given, 1 when that is polished); then each one's textures,
+vertices and display list, that at its end. Addresses in the list are offsets
+in the model until it is loaded. The generator makes a compressed file in the
+ROM of each model (lib/combo/randomizer/custom-chaos.ts).
 
     python3 scripts/chaos-models.py [preview.png [name...]]
 

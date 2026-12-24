@@ -1,2 +1,3 @@
 add_executable(zovl zovl.c)
-install(TARGETS zovl DESTINATION .)
+add_executable(zovlc zovlc.c) # Fork: Chaos Mode's module and effect packs
+install(TARGETS zovl zovlc DESTINATION .)

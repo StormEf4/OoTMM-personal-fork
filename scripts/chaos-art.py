@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Fork: Chaos Mode's little textures (packages/generator/data/static/chaos_art.bin,
-in the ROM at CUSTOM_CHAOS_ART_ADDR): the soft shapes, the badges and the discs that
+in the ROM at CHAOS_ART_VROM): the soft shapes, the badges and the discs that
 Custom_Chaos/art.c draws with, each loaded from the ROM only when it is drawn.
 
 First ART_FILES pictures of 32x32 texels, 512 bytes each: the soft shapes in

@@ -1,12 +1,10 @@
 /*
  * Fork: Chaos Mode's effect pack "BasicWorld" (CHAOS_PACK_BASIC_WORLD), one of the
  * Basic family (see Custom_Chaos_Basic/basic_local.h): the effects of
- * world.c and combat.c, with the Basic family's entry points and shared helpers
- * (Custom_Chaos_Basic/basic.c).
+ * world.c and combat.c.
  *
  * Notes: docs/custom/chaos-mode.md.
  */
-#define BASIC_PACK      CHAOS_PACK_BASIC_WORLD
-#define BASIC_WORLD     1
-#define BASIC_COMBAT    1
-#include "../Custom_Chaos_Basic/basic.c"
+#include "../Custom_Chaos_Basic/basic_local.h"
+
+CHAOS_PACK(CHAOS_PACK_BASIC_WORLD, &kBasicWorld, &kBasicCombat);

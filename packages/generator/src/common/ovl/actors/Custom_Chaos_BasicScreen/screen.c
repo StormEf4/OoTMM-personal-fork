@@ -617,7 +617,7 @@ static void Chaos_ViewRoll(View* view, s16 angle)
     view->up.z = up.z * c + cross.z * s + kz * dot * (1.f - c);
 }
 
-void BasicScreen_View(PlayState* play)
+static void BasicScreen_View(PlayState* play)
 {
     View* view;
     int camera;
@@ -1142,7 +1142,7 @@ static void Chaos_DrawLids(PlayState* play, Gfx** dl, f32 shut)
 
 
 /* Under the HUD and the chaos bar (Chaos_DrawHud) */
-void BasicScreen_DrawUnder(PlayState* play, Gfx** dl)
+static void BasicScreen_DrawUnder(PlayState* play, Gfx** dl)
 {
     ChaosSlot* slot;
 
@@ -1218,7 +1218,7 @@ static void Chaos_Heat(Actor* a)
 }
 
 /* For the picture only, put back by BasicScreen_PostDraw */
-void BasicScreen_PreDraw(PlayState* play)
+static void BasicScreen_PreDraw(PlayState* play)
 {
     Player* link;
 
@@ -1243,7 +1243,7 @@ void BasicScreen_PreDraw(PlayState* play)
 }
 
 /* Over everything, HUD and text boxes included */
-void BasicScreen_PostDraw(PlayState* play)
+static void BasicScreen_PostDraw(PlayState* play)
 {
     ChaosSlot* slot;
     Gfx* polyOpa;
@@ -1269,7 +1269,7 @@ void BasicScreen_PostDraw(PlayState* play)
         return;
     dl = Gfx_Open(polyOpa);
     gSPDisplayList(OVERLAY_DISP++, dl);
-    Pack_LibHudBegin(play, &dl);
+    PackLib_HudSetup(play, &dl);
 
     slot = ChaosFx_Slot(CHAOS_BLINK);
     if (slot)
@@ -1302,7 +1302,7 @@ void BasicScreen_PostDraw(PlayState* play)
     if (ChaosFx_Running(CHAOS_FAKE_CRASH))
         Chaos_DrawCrash(&dl);
 
-    Pack_LibHudEnd(&dl);
+    PackLib_HudEnd(&dl);
     gDPPipeSync(dl++);
     gSPEndDisplayList(dl++);
     Gfx_Close(polyOpa, dl);
@@ -1372,12 +1372,12 @@ static void Chaos_Fireworks(PlayState* play, Player* link)
 /*
  * The hooks
  */
-int BasicScreen_CanPick(PlayState* play, int effect)
+static int BasicScreen_CanPick(PlayState* play, int effect)
 {
     return 1;
 }
 
-void BasicScreen_Start(PlayState* play, int effect)
+static void BasicScreen_Start(PlayState* play, int effect)
 {
     switch (effect)
     {
@@ -1414,7 +1414,7 @@ void BasicScreen_Start(PlayState* play, int effect)
     }
 }
 
-void BasicScreen_End(PlayState* play, int effect)
+static void BasicScreen_End(PlayState* play, int effect)
 {
     switch (effect)
     {
@@ -1454,12 +1454,12 @@ void BasicScreen_End(PlayState* play, int effect)
     /* The view is put back by BasicScreen_View once nothing changes it */
 }
 
-int BasicScreen_Fire(PlayState* play, Player* link, int effect)
+static int BasicScreen_Fire(PlayState* play, Player* link, int effect)
 {
     return -1;
 }
 
-void BasicScreen_NewScene(void)
+static void BasicScreen_NewScene(void)
 {
     sScr.envSaved = 0;
     sScr.viewSet = 0;
@@ -1473,7 +1473,7 @@ void BasicScreen_NewScene(void)
 
 /* Still putting something back: the view (once nothing changes it), a
  * quake, the rain, the scene's lights */
-int BasicScreen_Busy(void)
+static int BasicScreen_Busy(void)
 {
     return sScr.viewSet || sScr.quakeOn || sScr.rainOn || sScr.envSaved;
 }
@@ -1495,7 +1495,7 @@ static void Chaos_Stumble(PlayState* play, Player* link)
     }
 }
 
-void BasicScreen_Update(PlayState* play, Player* link)
+static void BasicScreen_Update(PlayState* play, Player* link)
 {
     if (ChaosFx_Running(CHAOS_DISCO) || ChaosFx_Running(CHAOS_LIGHTS_OUT) || ChaosFx_Running(CHAOS_FOG) || ChaosFx_Running(CHAOS_BLOOD_MOON)
         || ChaosFx_Running(CHAOS_STORMY_WEATHER) || ChaosFx_Running(CHAOS_DOOMSDAY) || ChaosFx_Running(CHAOS_SNOW)
@@ -1570,3 +1570,17 @@ void BasicScreen_Update(PlayState* play, Player* link)
         }
     }
 }
+
+const ChaosPart kBasicScreen = {
+    .canPick   = BasicScreen_CanPick,
+    .start     = BasicScreen_Start,
+    .fire      = BasicScreen_Fire,
+    .busy      = BasicScreen_Busy,
+    .end       = BasicScreen_End,
+    .update    = BasicScreen_Update,
+    .newScene  = BasicScreen_NewScene,
+    .view      = BasicScreen_View,
+    .preDraw   = BasicScreen_PreDraw,
+    .postDraw  = BasicScreen_PostDraw,
+    .drawUnder = BasicScreen_DrawUnder,
+};

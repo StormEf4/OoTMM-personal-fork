@@ -1,7 +1,7 @@
 /*
  * Fork: Chaos Mode's effect pack "BrawlBody" (CHAOS_PACK_BRAWL_BODY), one of the
  * Brawl family (see Custom_Chaos_Brawl/brawl_local.h): the effects of
- * body.c and dares.c, with the Brawl family's entry points and shared helpers
+ * body.c and dares.c, with the Brawl family's shared helpers
  * (Custom_Chaos_Brawl/brawl.c).
  *
  * Notes: docs/custom/chaos-mode.md.

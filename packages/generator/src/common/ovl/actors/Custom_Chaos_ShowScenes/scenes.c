@@ -274,7 +274,7 @@ static int Scenes_TwistFire(PlayState* play, Player* link)
 {
     sScenes.twistLeft = TWIST_TIME;
     sScenes.twist = Pack_Rand(ARRAY_COUNT(kTwists));
-    gPackCore->flash(6);
+    ChaosBase_Flash(6);
     PlaySound(NA_SE_EV_LIGHTNING);
     Show_Quake(play, 6, 20);
     return 1;
@@ -285,7 +285,7 @@ static void Scenes_Twist(PlayState* play, Player* link)
     sScenes.twistLeft--;
     if (sScenes.twistLeft == TWIST_TIME - 30)
     {
-        gPackCore->flash(4);
+        ChaosBase_Flash(4);
         PlaySound(NA_SE_EV_LIGHTNING);
     }
 }
@@ -640,7 +640,7 @@ static void Scenes_DreamEnd(PlayState* play)
     if (play->sceneId == sScenes.dreamScene && play->roomCtx.curRoom.num == sScenes.dreamRoom && Pack_Free(link))
         Scenes_Place(link, &sScenes.dreamPos, sScenes.dreamYaw);
     Pack_SetHealth(sScenes.dreamHealth);
-    gPackCore->flash(4);
+    ChaosBase_Flash(4);
     PlaySound(SFX_WAKE);
     Show_Banner("...it was all a dream", 0xffc0e0ff, 50);
 }
@@ -1256,18 +1256,17 @@ static void Scenes_DrawWorld(PlayState* play)
     K3_Model(K3M_SHADES, h, 0);
 }
 
-const ShowPart kShowScenes = {
-    Scenes_CanPick,
-    Scenes_Start,
-    Scenes_End,
-    Scenes_Fire,
-    Scenes_Update,
-    Scenes_NewScene,
-    Scenes_PreDraw,
-    NULL,
-    Scenes_DrawHud,
-    Scenes_Busy,
-    Scenes_WantsLink,
-    Scenes_Limb,
-    Scenes_DrawWorld,
+const ChaosPart kShowScenes = {
+    .canPick   = Scenes_CanPick,
+    .start     = Scenes_Start,
+    .fire      = Scenes_Fire,
+    .busy      = Scenes_Busy,
+    .end       = Scenes_End,
+    .update    = Scenes_Update,
+    .newScene  = Scenes_NewScene,
+    .preDraw   = Scenes_PreDraw,
+    .drawHud   = Scenes_DrawHud,
+    .wantsLink = Scenes_WantsLink,
+    .limb      = Scenes_Limb,
+    .drawWorld = Scenes_DrawWorld,
 };

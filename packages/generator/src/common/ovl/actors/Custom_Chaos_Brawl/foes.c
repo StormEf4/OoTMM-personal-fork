@@ -1410,7 +1410,7 @@ static void Foes_HitAndRun(PlayState* play, Player* link)
             return;
         }
         Pack_Hurt(play, link, HALF_HEART, 0);
-        gPackCore->fling(a->yawTowardsPlayer, 8.f, 6);
+        ChaosBase_Fling(a->yawTowardsPlayer, 8.f, 6);
         PlaySound(SFX_STRIKE);
         sFoes.run = RUN_FLEE;
         sFoes.runLeft = 3 * FPS / 2;
@@ -1778,16 +1778,14 @@ static void Foes_LinkMatrix(Actor* link, PlayState* play)
         Foes_DrawTwins(link, play);
 }
 
-const BrawlPart kBrawlFoes = {
-    Foes_CanPick,
-    Foes_Start,
-    Foes_End,
-    Foes_Update,
-    Foes_NewScene,
-    NULL,
-    Foes_DrawHud,
-    Foes_WantsLink,
-    Foes_LinkMatrix,
-    NULL,
-    Foes_DrawWorld,
+const ChaosPart kBrawlFoes = {
+    .canPick    = Foes_CanPick,
+    .start      = Foes_Start,
+    .end        = Foes_End,
+    .update     = Foes_Update,
+    .newScene   = Foes_NewScene,
+    .drawHud    = Foes_DrawHud,
+    .wantsLink  = Foes_WantsLink,
+    .linkMatrix = Foes_LinkMatrix,
+    .drawWorld  = Foes_DrawWorld,
 };

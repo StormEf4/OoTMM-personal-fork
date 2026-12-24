@@ -795,7 +795,7 @@ static void Gags_Timers(void)
     }
 }
 
-void FunGags_Update(PlayState* play, Player* link)
+static void FunGags_Update(PlayState* play, Player* link)
 {
     Gags_Text(play);
     if (!gChaosState.ctrl)
@@ -1046,7 +1046,7 @@ static void Gags_DrawFace(Gfx** dl, int x, int y, int face)
     }
 }
 
-void FunGags_DrawHud(PlayState* play, Gfx** dl)
+static void FunGags_DrawHud(PlayState* play, Gfx** dl)
 {
     Player* link;
     ChaosSlot* slot;
@@ -1219,7 +1219,7 @@ void FunGags_DrawHud(PlayState* play, Gfx** dl)
 /*
  * The hooks
  */
-int FunGags_CanPick(PlayState* play, int effect)
+static int FunGags_CanPick(PlayState* play, int effect)
 {
     Player* link;
 
@@ -1235,7 +1235,7 @@ int FunGags_CanPick(PlayState* play, int effect)
     return 1;
 }
 
-void FunGags_Start(PlayState* play, int effect)
+static void FunGags_Start(PlayState* play, int effect)
 {
     switch (effect)
     {
@@ -1301,7 +1301,7 @@ void FunGags_Start(PlayState* play, int effect)
     }
 }
 
-void FunGags_End(PlayState* play, int effect)
+static void FunGags_End(PlayState* play, int effect)
 {
     Player* link;
 
@@ -1338,10 +1338,19 @@ void FunGags_End(PlayState* play, int effect)
     }
 }
 
-void FunGags_NewScene(void)
+static void FunGags_NewScene(void)
 {
     sGags.garbled = 0;
     sGags.slowPos = 0;
     sGags.rateLeft = 0;
     sGags.emojiLeft = 0;
 }
+
+const ChaosPart kFunGags = {
+    .canPick  = FunGags_CanPick,
+    .start    = FunGags_Start,
+    .end      = FunGags_End,
+    .update   = FunGags_Update,
+    .newScene = FunGags_NewScene,
+    .drawHud  = FunGags_DrawHud,
+};

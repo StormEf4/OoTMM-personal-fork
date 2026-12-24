@@ -28,10 +28,10 @@
 typedef struct
 {
     u8*                 mem;            /* Two of them: the console may still draw the last frame */
-    DisplayListBuffer   opa;            /* What is left of this frame's */
+    DisplayListBuffer   opa;            /* What is left of this frame's. Between Begin and End: the game's own */
     DisplayListBuffer   xlu;
-    DisplayListBuffer   gameOpa;        /* The game's, between Begin and End */
-    DisplayListBuffer   gameXlu;
+    Gfx*                startOpa;       /* Where what is drawn since Begin starts */
+    Gfx*                startXlu;
     u8                  tried;
     u8                  ready;
     u8                  open;
@@ -70,6 +70,23 @@ void Room_EndFrame(void)
     sRoom.ready = 0;
 }
 
+/* The game's list and Chaos Mode's change places */
+static void Room_Swap(DisplayListBuffer* a, DisplayListBuffer* b)
+{
+    u32* pa;
+    u32* pb;
+    u32 v;
+
+    pa = (u32*)a;
+    pb = (u32*)b;
+    for (u32 i = 0; i < sizeof(*a) / 4; ++i)
+    {
+        v = pa[i];
+        pa[i] = pb[i];
+        pb[i] = v;
+    }
+}
+
 void Room_Begin(PlayState* play)
 {
     GraphicsContext* gfx;
@@ -77,26 +94,22 @@ void Room_Begin(PlayState* play)
     if (!sRoom.ready || sRoom.open)
         return;
     gfx = play->state.gfxCtx;
-    sRoom.gameOpa = gfx->polyOpa;
-    sRoom.gameXlu = gfx->polyXlu;
-    gfx->polyOpa = sRoom.opa;
-    gfx->polyXlu = sRoom.xlu;
+    Room_Swap(&gfx->polyOpa, &sRoom.opa);
+    Room_Swap(&gfx->polyXlu, &sRoom.xlu);
+    sRoom.startOpa = gfx->polyOpa.append;
+    sRoom.startXlu = gfx->polyXlu.append;
     sRoom.open = 1;
 }
 
 /* What was drawn since Begin is closed and called from the game's list */
-static void Room_Call(DisplayListBuffer* own, DisplayListBuffer* cur, DisplayListBuffer* game)
+static void Room_Call(DisplayListBuffer* own, DisplayListBuffer* game, Gfx* start)
 {
-    Gfx* start;
-
-    start = own->append;
-    if (cur->append != start)
+    if (own->append != start)
     {
-        gSPEndDisplayList(cur->append++);
+        gSPEndDisplayList(own->append++);
         gSPDisplayList(game->append++, start);
     }
-    *own = *cur;
-    *cur = *game;
+    Room_Swap(own, game);
 }
 
 void Room_End(PlayState* play)
@@ -106,8 +119,8 @@ void Room_End(PlayState* play)
     if (!sRoom.open)
         return;
     gfx = play->state.gfxCtx;
-    Room_Call(&sRoom.opa, &gfx->polyOpa, &sRoom.gameOpa);
-    Room_Call(&sRoom.xlu, &gfx->polyXlu, &sRoom.gameXlu);
+    Room_Call(&gfx->polyOpa, &sRoom.opa, sRoom.startOpa);
+    Room_Call(&gfx->polyXlu, &sRoom.xlu, sRoom.startXlu);
     sRoom.open = 0;
 }
 

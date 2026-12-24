@@ -3,27 +3,48 @@
  * page with a switch and a length for each effect).
  *
  * The effects run in their own module (src/common/ovl/actors/Custom_Chaos/),
- * which the payload loads in seeds with Chaos Mode on: patchChaosModule tells
- * the payload where it is (ChaosInfo in include/combo/chaos.h). The interval,
- * which effects can be picked and how long each one lasts are a file in the
- * ROM (ChaosConfig, at CHAOS_CONFIG_VROM), read by the module.
+ * which the payload loads, and in effect packs that the module loads. They,
+ * and the pictures and models they draw, are files that only a seed with
+ * Chaos Mode has (addChaosModules), where include/combo/chaos.h says. The
+ * interval, which effects can be picked and how long each one lasts are a
+ * file too (ChaosConfig, at CHAOS_CONFIG_VROM), read by the module.
  * See docs/custom/chaos-mode.md.
  */
 import type { Settings } from '@ootmm/core';
 import { CHAOS_EFFECTS, chaosLengthKey, chaosToggleKey } from '@ootmm/core';
-
+import { GAMES } from '@ootmm/data';
 import type { Game } from '@ootmm/data';
+
+import { FileResolver } from '../file-resolver';
 import { Patchfile } from '../patch-build/patchfile';
-import { bufWriteU16BE, bufWriteU32BE } from '../util/buffer';
+import { bufReadU16BE, bufReadU32BE, bufWriteU16BE, bufWriteU32BE } from '../util/buffer';
 
-/* The module's overlay type (__meta in Custom_Chaos/chaos.c) */
-export const OVL_TYPE_CHAOS = 0x11;
+/* The module's type (__meta in Custom_Chaos/chaos.c), its id being where its list of each effect's pack is (kPackOf) */
+const OVL_TYPE_CHAOS = 0x11;
 
-/* The effect packs' overlay type (__meta in Custom_Chaos_<Name>/), their id being their number */
-export const OVL_TYPE_CHAOS_PACK = 0x12;
+/* The effect packs' type (CHAOS_PACK in Custom_Chaos/chaos_pack.h), their id being their number */
+const OVL_TYPE_CHAOS_PACK = 0x12;
 
-/* CHAOS_PACKS in include/combo/chaos.h: room for that many in the payload (gChaosPacks) */
+/* CHAOS_PACKS in include/combo/chaos.h, and CHAOS_PACK_NONE in Custom_Chaos/chaos_local.h: an effect the module does itself */
 const CHAOS_PACKS = 27;
+const CHAOS_PACK_NONE = 0xff;
+
+/* CHAOS_PACK_TEST in include/combo/chaos.h: Chaos Test Mode's picker */
+const CHAOS_PACK_TEST = CHAOS_PACKS;
+
+/* CHAOS_MODULE_VROM in include/combo/chaos.h, and how far from it the packs are (CHAOS_PACK_VROM), each this far from the last */
+const CHAOS_MODULE_VROM: Record<Game, number> = { oot: 0xf1800000, mm: 0xf1a00000 };
+const CHAOS_PACKS_AT = 0x20000;
+const CHAOS_PACK_ROOM = 0x8000;
+
+/* CHAOS_ART_VROM and CHAOS_MODELS_VROM in include/combo/chaos.h, and how far from it the models are (CHAOS_MODEL_VROM) */
+const CHAOS_ART_VROM = 0xf1c00000;
+const CHAOS_MODELS_VROM = 0xf1d00000;
+const CHAOS_MODELS_AT = 0x10000;
+const CHAOS_MODEL_ROOM = 0x8000;
+
+/* K3ModelInfo in Custom_Chaos/chaos_3d.inc */
+const CHAOS_MODEL_INFO_SIZE = 24;
 
 /* CHAOS_CONFIG_VROM in include/combo/chaos.h */
 const CHAOS_CONFIG_VROM = 0xf1600000;
@@ -57,27 +78,67 @@ export function chaosLength(settings: Settings, key: string): number {
   return Math.max(1, Math.min(600, Math.round(value) || effect.length));
 }
 
-/* Where the module is: vromStart, vromEnd, vramStart, vramEnd and its ChaosApi (ChaosInfo) */
-export function patchChaosModule(patchfile: Patchfile, game: Game, addrs: [number, number, number, number, number]) {
-  const info = new Uint8Array(20);
-  addrs.forEach((x, i) => bufWriteU32BE(info, i * 4, x));
-  patchfile.addSymbolPatch(`CHAOS_INFO_${game.toUpperCase()}`, info);
+/* The packs a seed needs, by number: those with an effect that can be picked. Chaos Test Mode runs any effect, and has
+ * its picker in one more. packOf: the pack each effect is in, which is not always the same in both games */
+export function chaosPacks(settings: Settings, packOf: Uint8Array): number[] {
+  const enabled = new Set(chaosEffects(settings));
+  const packs = CHAOS_EFFECTS.map((e, i) => settings.chaosTestMode || enabled.has(e.key) ? packOf[i] : CHAOS_PACK_NONE);
+  if (settings.chaosTestMode)
+    packs.push(CHAOS_PACK_TEST);
+  return [...new Set(packs)].filter(pack => pack !== CHAOS_PACK_NONE).sort((a, b) => a - b);
 }
 
-/* Where the effect packs are (gChaosPacks): for each, vromStart, vromEnd, vramStart, vramEnd and its ChaosPackApi */
-export function patchChaosPacks(patchfile: Patchfile, game: Game, packs: Map<number, [number, number, number, number, number]>) {
-  const info = new Uint8Array(20 * CHAOS_PACKS);
-  for (const [id, addrs] of packs) {
-    if (id >= CHAOS_PACKS)
-      throw new Error(`Chaos effect pack ${id} has no room in gChaosPacks (CHAOS_PACKS)`);
-    addrs.forEach((x, i) => bufWriteU32BE(info, id * 20 + i * 4, x));
+/* A game's module and the effect packs the settings need. The build makes each one a file (packages/tools/src/zovlc.c):
+ * where it was linked, then its type and id, 64 bytes in all, and what goes in the ROM */
+async function addChaosCode(settings: Settings, patchfile: Patchfile, fileResolver: FileResolver, game: Game) {
+  const names = await fileResolver.glob(new RegExp(`^ovl/${game}/.+\\.zovlc$`));
+  const modules = await Promise.all(names.map(async name => {
+    const raw = await fileResolver.fetch(name);
+    return { name, vram: bufReadU32BE(raw, 0x00), type: bufReadU32BE(raw, 0x08), id: bufReadU32BE(raw, 0x0c), data: raw.subarray(64) };
+  }));
+  const add = (file: { name: string, data: Uint8Array } | undefined, what: string, vrom: number, room: number) => {
+    if (!file)
+      throw new Error(`${what} is missing from the ${game} overlays`);
+    if (file.data.length > room)
+      throw new Error(`${file.name} is over the ${room} bytes that include/combo/chaos.h keeps for it`);
+    patchfile.addNewFile({ name: file.name, vrom, data: file.data, compressed: true });
+  };
+
+  const core = modules.find(m => m.type === OVL_TYPE_CHAOS);
+  add(core, 'The Chaos module', CHAOS_MODULE_VROM[game], CHAOS_PACKS_AT);
+  const packOf = core!.data.subarray(core!.id - core!.vram, core!.id - core!.vram + CHAOS_EFFECTS.length);
+  for (const pack of chaosPacks(settings, packOf)) {
+    add(modules.find(m => m.type === OVL_TYPE_CHAOS_PACK && m.id === pack), `Chaos Mode's pack ${pack}`,
+      CHAOS_MODULE_VROM[game] + CHAOS_PACKS_AT + pack * CHAOS_PACK_ROOM, CHAOS_PACK_ROOM);
   }
-  /* A pack missing from the build would leave its effects doing nothing */
-  for (let id = 0; id < CHAOS_PACKS; ++id) {
-    if (!packs.has(id))
-      throw new Error(`Chaos effect pack ${id} is missing from the ${game} overlays`);
+}
+
+/* Everything the effects need in the ROM, in seeds with Chaos Mode on */
+export async function addChaosModules(settings: Settings, patchfile: Patchfile, fileResolver: FileResolver) {
+  if (!settings.chaosMode)
+    return;
+  for (const game of GAMES)
+    await addChaosCode(settings, patchfile, fileResolver, game);
+
+  /* The little textures (scripts/chaos-art.py), which the module reads one at a time */
+  const art = await fileResolver.fetch('chaos_art.bin');
+  patchfile.addNewFile({ name: 'custom/chaos-art', vrom: CHAOS_ART_VROM, data: art, compressed: false });
+
+  /* The models (scripts/chaos-models.py): the list of them, which the module reads a row at a time, and each one on its
+   * own, read whole when it is first drawn. A row starts with where the model is in their file (u32) and its size (u16) */
+  const models = await fileResolver.fetch('chaos_models.bin');
+  const listSize = bufReadU32BE(models, 0);
+  patchfile.addNewFile({ name: 'custom/chaos-models', vrom: CHAOS_MODELS_VROM, data: models.subarray(0, listSize), compressed: false });
+  for (let i = 0; (i + 1) * CHAOS_MODEL_INFO_SIZE <= listSize; ++i) {
+    const offset = bufReadU32BE(models, i * CHAOS_MODEL_INFO_SIZE);
+    const size = bufReadU16BE(models, i * CHAOS_MODEL_INFO_SIZE + 4);
+    if (size > CHAOS_MODEL_ROOM)
+      throw new Error(`Chaos model ${i} is over ${CHAOS_MODEL_ROOM} bytes`);
+    patchfile.addNewFile({
+      name: `custom/chaos-models/${i}`, vrom: CHAOS_MODELS_VROM + CHAOS_MODELS_AT + i * CHAOS_MODEL_ROOM,
+      data: models.subarray(offset, offset + size), compressed: true,
+    });
   }
-  patchfile.addSymbolPatch(`CHAOS_PACKS_${game.toUpperCase()}`, info);
 }
 
 /* ChaosConfig: effects[CHAOS_WORDS], interval, length[CHAOS_MAX], padded to the struct's size */

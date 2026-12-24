@@ -1384,18 +1384,17 @@ static void Sky_NewScene(void)
     sSky.potCount = 0;
 }
 
-const PlusPart kPlusSky = {
-    Sky_CanPick,
-    Sky_Start,
-    Sky_End,
-    Sky_Fire,
-    Sky_Update,
-    Sky_NewScene,
-    Sky_PreDraw,
-    Sky_PostDraw,
-    Sky_DrawHud,
-    Sky_WantsLink,
-    Sky_LinkMatrix,
-    NULL,
-    Sky_DrawWorld,
+const ChaosPart kPlusSky = {
+    .canPick    = Sky_CanPick,
+    .start      = Sky_Start,
+    .fire       = Sky_Fire,
+    .end        = Sky_End,
+    .update     = Sky_Update,
+    .newScene   = Sky_NewScene,
+    .preDraw    = Sky_PreDraw,
+    .postDraw   = Sky_PostDraw,
+    .drawHud    = Sky_DrawHud,
+    .wantsLink  = Sky_WantsLink,
+    .linkMatrix = Sky_LinkMatrix,
+    .drawWorld  = Sky_DrawWorld,
 };
