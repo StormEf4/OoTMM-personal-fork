@@ -164,8 +164,7 @@ static void Items_Toss(PlayState* play, Player* link, Input* input)
     /* B does nothing while the sword is away */
     Dare_Release(input, B_BUTTON);
     sItems.tossSpin += 0x1800;
-    if ((sItems.tossTime % 5) == 0)
-        PlaySound(NA_SE_IT_BOOMERANG_FLY);
+    PlaySound(SFX_LOOP(NA_SE_IT_BOOMERANG_FLY));
     sItems.tossTime++;
     hand = link->actor.focus.pos;
     hand.y -= 10.f;
@@ -601,19 +600,15 @@ static int Items_Busy(void)
     return sItems.tossOn;
 }
 
-const DarePart kDareItems = {
-    Items_CanPick,
-    Items_Start,
-    Items_End,
-    NULL,
-    Items_Update,
-    Items_NewScene,
-    NULL,
-    NULL,
-    Items_DrawHud,
-    Items_WantsLink,
-    NULL,
-    Items_Busy,
-    Items_Limb,
-    Items_DrawWorld,
+const ChaosPart kDareItems = {
+    .canPick   = Items_CanPick,
+    .start     = Items_Start,
+    .busy      = Items_Busy,
+    .end       = Items_End,
+    .update    = Items_Update,
+    .newScene  = Items_NewScene,
+    .drawHud   = Items_DrawHud,
+    .wantsLink = Items_WantsLink,
+    .limb      = Items_Limb,
+    .drawWorld = Items_DrawWorld,
 };

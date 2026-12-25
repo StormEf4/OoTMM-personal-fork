@@ -11,7 +11,8 @@
  */
 #include "../Custom_Chaos_Plus/plus_local.h"
 
-#define SFX_WARP        0x2826          /* NA_SE_EV_LINK_WARP */
+#define SFX_VANISH      0x3874          /* NA_SE_EN_PO_DISAPPEAR */
+#define SFX_DROP_IN     0x3890          /* NA_SE_EN_FALL_AIM: a Wallmaster, about to drop */
 #define MAX_SAVED       32
 #define MAX_PROPS       24
 #define MAX_KUSA        24
@@ -199,7 +200,7 @@ static void Foes_Teleport(PlayState* play, Player* link)
     Foes_MoveTo(a, &pos);
     a->shape.rot.y = a->world.rot.y = Math_Vec3f_Yaw(&pos, &link->actor.world.pos);
     Foes_Smoke(&pos);
-    PlaySound(SFX_WARP);
+    PlaySound(SFX_VANISH);
     pos.y += 70.f;
     Pack_FloatText(&pos, "Nothing personnel, kid", 0xd0a0ffff, 0);
 }
@@ -228,7 +229,7 @@ static void Foes_SwapPlaces(PlayState* play, Player* link)
     link->actor.world.pos = theirs;
     link->actor.prevPos = theirs;
     Foes_MoveTo(a, &mine);
-    PlaySound(SFX_WARP);
+    PlaySound(SFX_VANISH);
 }
 
 static void Foes_Shuffle(PlayState* play, Player* link)
@@ -264,7 +265,7 @@ static void Foes_Shuffle(PlayState* play, Player* link)
         else
             Foes_MoveTo(list[i], &first);
     }
-    PlaySound(SFX_WARP);
+    PlaySound(SFX_VANISH);
 }
 
 /*
@@ -753,7 +754,7 @@ static int Foes_DropIn(PlayState* play, Player* link)
         n++;
     }
     if (n)
-        PlaySound(SFX_WIND);
+        PlaySound(SFX_DROP_IN);
     return 1;
 }
 
@@ -1120,17 +1121,14 @@ static void Foes_NewScene(void)
     sFoes.bowLeft = 0;
 }
 
-const PlusPart kPlusFoes = {
-    Foes_CanPick,
-    Foes_Start,
-    Foes_End,
-    Foes_Fire,
-    Foes_Update,
-    Foes_NewScene,
-    Foes_PreDraw,
-    Foes_PostDraw,
-    Foes_DrawHud,
-    NULL,
-    NULL,
-    NULL,
+const ChaosPart kPlusFoes = {
+    .canPick  = Foes_CanPick,
+    .start    = Foes_Start,
+    .fire     = Foes_Fire,
+    .end      = Foes_End,
+    .update   = Foes_Update,
+    .newScene = Foes_NewScene,
+    .preDraw  = Foes_PreDraw,
+    .postDraw = Foes_PostDraw,
+    .drawHud  = Foes_DrawHud,
 };

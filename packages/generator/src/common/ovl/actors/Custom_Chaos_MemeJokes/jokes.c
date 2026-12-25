@@ -326,9 +326,10 @@ static void Joke_Meet(PlayState* play, Player* link, Input* input)
             sJoke.votes[who]++;
         PlaySound(SFX_CURSOR);
     }
+    if (sJoke.meetStep >= MEET_VOTE)
+        PlaySound(SFX_HEAVEN);
     if (sJoke.meetStep == MEET_VOTE)
     {
-        PlaySound(SFX_HEAVEN);
         if (sJoke.victim < 0)
         {
             /* Link is out: into the sky he goes */
@@ -400,20 +401,25 @@ static void Joke_MeetPostDraw(PlayState* play)
     }
 }
 
-/* A little crewmate at (x, y), k times its size (about 20 high) */
-static void Joke_Crew(Gfx** dl, f32 x, f32 y, f32 k, u32 color)
+/* A villager in a hood and a wooden mask, at (x, y), k times its size (about 20 high) */
+static void Joke_Masked(Gfx** dl, f32 x, f32 y, f32 k, u32 color)
 {
+    static const ArtPiece kMask[] = {
+        { ART_OVAL, 0.f, -3.f, 4.6f, 5.2f, { 0x4c2c14ff } },
+        { ART_OVAL, 0.f, -3.3f, 3.9f, 4.5f, { 0xd8a868ff } },
+        { ART_OVAL | ART_MIRROR, 1.7f, -4.f, 1.1f, 1.5f, { 0x201008ff } },
+        { ART_OVAL | ART_MIRROR, 2.8f, -1.6f, 0.8f, 0.6f, { 0xc04030ff } },
+        { ART_FILL, -0.9f, -0.9f, 0.9f, -0.2f, { 0x201008ff } },
+    };
     u32 dark;
 
-    dark = Art_Shade(color, -0.45f);
-    Art_Oval(dl, x - 7.f * k, y + 1.f * k, 3.5f * k, 6.f * k, dark);                /* His pack */
-    Art_Fill(dl, x - 5.5f * k, y + 4.f * k, x - 0.8f * k, y + 11.f * k, dark);      /* Legs */
-    Art_Fill(dl, x + 1.2f * k, y + 4.f * k, x + 5.8f * k, y + 11.f * k, dark);
-    Art_Oval(dl, x, y - 1.f * k, 6.6f * k, 9.6f * k, dark);
-    Art_Oval(dl, x + 0.4f * k, y - 1.8f * k, 5.8f * k, 8.6f * k, color);
-    Art_Oval(dl, x + 3.f * k, y - 4.f * k, 5.2f * k, 3.2f * k, 0x203848ff);         /* His visor */
-    Art_Oval(dl, x + 3.4f * k, y - 4.4f * k, 4.f * k, 2.1f * k, 0x90d0e8ff);
-    Art_Oval(dl, x + 4.4f * k, y - 5.f * k, 1.8f * k, 0.8f * k, 0xffffffff);
+    dark = Art_Shade(color, -0.5f);
+    /* The cloak, wide at the ground, its hood coming to a point */
+    Art_Triangle(dl, x, y - 14.f * k, 8.2f * k, 25.f * k, dark);
+    Art_Oval(dl, x, y - 3.f * k, 6.6f * k, 7.4f * k, dark);
+    Art_Triangle(dl, x, y - 12.f * k, 6.8f * k, 22.f * k, color);
+    Art_Oval(dl, x, y - 3.4f * k, 5.7f * k, 6.6f * k, color);
+    Art_Pieces(dl, kMask, ARRAY_COUNT(kMask), x, y, k);
 }
 
 static void Joke_DrawMeet(Gfx** dl)
@@ -437,7 +443,7 @@ static void Joke_DrawMeet(Gfx** dl)
         for (int i = -1; i <= 1; i += 2)
         {
             Art_Glow(dl, SCREEN_W / 2 + i * 132 + x, 118, 44, 0xff202000 | (int)(pulse * 200));
-            Joke_Crew(dl, SCREEN_W / 2 + i * 132 + x, 118, 1.9f, (i < 0) ? 0xe03030ff : 0x3070e0ff);
+            Joke_Masked(dl, SCREEN_W / 2 + i * 132 + x, 118, 1.9f, (i < 0) ? 0xe03030ff : 0x3070e0ff);
         }
         Art_Text(dl, (SCREEN_W - Art_TextWidth("EMERGENCY", 34.f)) * 0.5f - x, 80, "EMERGENCY", 0xff4848ff, 34.f, ART_TITLE);
         Art_Text(dl, (SCREEN_W - Art_TextWidth("MEETING", 34.f)) * 0.5f + x, 118, "MEETING", 0xffffffff, 34.f, ART_TITLE);
@@ -445,7 +451,7 @@ static void Joke_DrawMeet(Gfx** dl)
     }
     if (sJoke.meetStep < MEET_VOTE)
     {
-        /* The tablet: a row for everyone, the votes as little crewmates */
+        /* The tablet: a row for everyone, the votes as little masks */
         n = 54 + 17 * (sJoke.memberCount + 1);
         Art_Panel(dl, 176, 50, 316, n + 24, 0x606870ff, 0x30363cff, 0x101418ff);
         Art_Panel(dl, 181, 55, 311, n + 19, 0xd0e4f4f8, 0xa0bcd4f8, 0x182028ff);
@@ -468,10 +474,10 @@ static void Joke_DrawMeet(Gfx** dl)
                 Meme_Number(buf + 7, ++n);
             }
             Art_Panel(dl, 185, y, 307, y + 15, 0xffffffff, 0xe0e8f0ff, 0x60788cff);
-            Joke_Crew(dl, 194, y + 7, 0.55f, (i < 0) ? 0x40b040ff : kPackColors[i & 7]);
+            Joke_Masked(dl, 194, y + 7, 0.55f, (i < 0) ? 0x40b040ff : kPackColors[i & 7]);
             Art_Text(dl, 203, y + 1, buf, 0x202830ff, 12.f, 0);
             for (int v = 0; v < sJoke.votes[i + 1]; ++v)
-                Joke_Crew(dl, 302 - (sJoke.votes[i + 1] - 1 - v) * 6, y + 8, 0.45f, kPackColors[(i + v + 3) & 7]);
+                Joke_Masked(dl, 302 - (sJoke.votes[i + 1] - 1 - v) * 6, y + 8, 0.45f, kPackColors[(i + v + 3) & 7]);
             y += 17;
         }
         return;
@@ -486,7 +492,7 @@ static void Joke_DrawMeet(Gfx** dl)
         x = (i * 67 + n * (1 + i % 3)) % (SCREEN_W + 8) - 4;
         Art_Icon(dl, ART_SPARK, x, 76 + (i * 37) % 88, 1.5f + i % 3, 0xffffffd0);
     }
-    Joke_Crew(dl, -20 + n * 6, 106 + Math_SinS(n * 0x500) * 8.f, 1.7f, (sJoke.victim < 0) ? 0x40b040ff : 0xe03030ff);
+    Joke_Masked(dl, -20 + n * 6, 106 + Math_SinS(n * 0x500) * 8.f, 1.7f, (sJoke.victim < 0) ? 0x40b040ff : 0xe03030ff);
     if (sJoke.victim < 0)
     {
         Art_Text(dl, (SCREEN_W - Art_TextWidth("Link was ejected.", 18.f)) * 0.5f, 104, "Link was ejected.", 0xffffffff, 18.f, ART_OUTLINE);
@@ -1335,7 +1341,7 @@ static void Joke_PreDraw(PlayState* play)
     if (sJoke.tbcLeft || sJoke.dirStep || sJoke.cutStep || sJoke.meetStep)
         Pack_FullScreen(play);
     if (sJoke.tbcLeft)
-        Meme_Mono(255, 214, 150, 255);
+        Pack_Mono(0xffd696ff, 0x30);
     if (sJoke.dirStep && !(link->stateFlags1 & P1_FIRST_PERSON))
         Joke_DirectedView(play, link);
     if (sJoke.cutStep)
@@ -1553,17 +1559,17 @@ static int Joke_Busy(void)
     return sJoke.meetStep || sJoke.dirStep || sJoke.cutStep || sJoke.stonkShow || sJoke.launchStep;
 }
 
-const MemePart kMemeJokes = {
-    Joke_CanPick,
-    Joke_Start,
-    Joke_End,
-    Joke_Fire,
-    Joke_Update,
-    Joke_NewScene,
-    Joke_PreDraw,
-    Joke_PostDraw,
-    Joke_DrawHud,
-    Joke_WantsLink,
-    Joke_LinkMatrix,
-    Joke_Busy,
+const ChaosPart kMemeJokes = {
+    .canPick    = Joke_CanPick,
+    .start      = Joke_Start,
+    .fire       = Joke_Fire,
+    .busy       = Joke_Busy,
+    .end        = Joke_End,
+    .update     = Joke_Update,
+    .newScene   = Joke_NewScene,
+    .preDraw    = Joke_PreDraw,
+    .postDraw   = Joke_PostDraw,
+    .drawHud    = Joke_DrawHud,
+    .wantsLink  = Joke_WantsLink,
+    .linkMatrix = Joke_LinkMatrix,
 };

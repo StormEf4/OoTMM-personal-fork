@@ -439,13 +439,15 @@ static void Props_RupeeSplash(PlayState* play, Player* link)
     PlaySound(SFX_FIVE);
 }
 
-void FunProps_Update(PlayState* play, Player* link)
+static void FunProps_Update(PlayState* play, Player* link)
 {
     Vec3f pos;
 
     if (!gChaosState.ctrl)
         return;
 
+    if (Pack_Running(CHAOS_TICKING_HEAD))
+        PlaySound(SFX_FUSE);
     if (sProps.rocketWait)
         sProps.rocketWait--;
     if (sProps.rupeeWait)
@@ -585,7 +587,7 @@ static int Props_EnemyLook(void)
         || Pack_Running(CHAOS_NOODLE_ENEMIES) || Pack_Running(CHAOS_JELLY_ENEMIES) || Pack_Running(CHAOS_PANCAKE_ENEMIES);
 }
 
-void FunProps_PreDraw(PlayState* play)
+static void FunProps_PreDraw(PlayState* play)
 {
     PropSaved* s;
     PropTimer* t;
@@ -709,7 +711,7 @@ void FunProps_PreDraw(PlayState* play)
     }
 }
 
-void FunProps_PostDraw(PlayState* play)
+static void FunProps_PostDraw(PlayState* play)
 {
     PropSaved* s;
 
@@ -723,7 +725,7 @@ void FunProps_PostDraw(PlayState* play)
     sProps.savedCount = 0;
 }
 
-int FunProps_WantsLink(void)
+static int FunProps_WantsLink(void)
 {
     return Pack_Running(CHAOS_TINY_SWORD) || Pack_Running(CHAOS_GIANT_SWORD) || Pack_Running(CHAOS_MUSTACHE_DAY)
         || Pack_Running(CHAOS_GOOGLY_EYES) || Pack_Running(CHAOS_PARTY_HATS) || Pack_Running(CHAOS_BALLOON_BOMBS)
@@ -733,7 +735,7 @@ int FunProps_WantsLink(void)
 /* Tiny and Giant Sword: the hand holding it, drawn at another size where it
  * is, without changing the matrix (the game works out where the sword hits
  * from it, after this) */
-void FunProps_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot)
+static void FunProps_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot)
 {
     Player* link;
     f32 s;
@@ -960,13 +962,7 @@ static void Props_WorldHat(PlayState* play, Actor* a, int i)
     k = a->colChkInfo.cylRadius > 30 ? 1.7f : 1.15f;
     color = kPackColors[i % 7];
     K3_Frame(&f, &pos, 0, a->shape.rot.y, (s16)(0x500 + Math_SinS((s16)(gChaosState.ticks * 0x400 + i * 0x3000)) * 0x200), k);
-    K3_Part(K3_CONE, &f, 0.f, 11.f, 0.f, 15.f, 24.f, 15.f, color);
-    K3_Part(K3_CYL, &f, 0.f, 3.f, 0.f, 13.6f, 2.2f, 13.6f, 0xffffffff);
-    K3_Part(K3_CYL, &f, 0.f, 9.f, 0.f, 9.8f, 2.2f, 9.8f, 0xffffffff);
-    K3_Part(K3_CYL, &f, 0.f, 15.f, 0.f, 6.f, 2.2f, 6.f, 0xffffffff);
-    K3_Part(K3_BALL, &f, 0.f, 23.5f, 0.f, 6.f, 6.f, 6.f, 0xffe040ff);
-    for (int e = 0; e < 6; ++e)
-        K3_Part(K3_BALL, &f, Math_SinS(e * 0x2aaa) * 7.f, -0.5f, Math_CosS(e * 0x2aaa) * 7.f, 3.5f, 3.f, 3.5f, 0xffe040ff);
+    K3_Model(K3M_PARTY_HAT, &f, color);
 }
 
 static void Props_WorldHats(PlayState* play)
@@ -1010,10 +1006,7 @@ static void Props_WorldBalloons(PlayState* play, Player* link)
         to.y += 52.f;
         K3_Beam(&from, &to, 0.7f, 0xe8e8e8ff);
         K3_Frame(&f, &to, 0, 0, (s16)(Math_SinS((s16)(gChaosState.ticks * 0x500 + i * 0x4000)) * 0x500), 1.f);
-        K3_Part(K3_CONE, &f, 0.f, 1.f, 0.f, 4.f, 4.f, 4.f, color);
-        K3_Part(K3_BALL, &f, 0.f, 19.f, 0.f, 28.f, 34.f, 28.f, color);
-        K3_Part(K3_CONE, &f, 0.f, 4.f, 0.f, 17.f, -9.f, 17.f, color);
-        K3_Part(K3_BALL, &f, -6.f, 27.f, 9.f, 6.f, 8.f, 5.f, 0xffffffff);
+        K3_Model(K3M_BALLOON, &f, color);
         i++;
     }
 }
@@ -1027,16 +1020,10 @@ static void Props_WorldMustache(PlayState* play)
         return;
     sProps.headSet = 0;
     K3_Begin(play, 0);
-    for (int e = -1; e <= 1; e += 2)
-    {
-        K3_Part(K3_BALL, &sProps.head, 770.f, -58.f, e * 95.f, 150.f, 110.f, 230.f, 0x3a2414ff);
-        K3_Part(K3_BALL, &sProps.head, 730.f, -72.f, e * 220.f, 130.f, 95.f, 170.f, 0x3a2414ff);
-        K3_Part(K3_BALL, &sProps.head, 690.f, -125.f, e * 305.f, 95.f, 110.f, 90.f, 0x3a2414ff);
-        K3_Part(K3_BALL, &sProps.head, 680.f, -190.f, e * 295.f, 65.f, 80.f, 65.f, 0x3a2414ff);
-    }
+    K3_Model(K3M_MUSTACHE, &sProps.head, 0);
 }
 
-void FunProps_DrawWorld(PlayState* play)
+static void FunProps_DrawWorld(PlayState* play)
 {
     Player* link;
     Vec3f pos;
@@ -1067,7 +1054,7 @@ void FunProps_DrawWorld(PlayState* play)
 /*
  * The hooks
  */
-int FunProps_CanPick(PlayState* play, int effect)
+static int FunProps_CanPick(PlayState* play, int effect)
 {
     switch (effect)
     {
@@ -1097,7 +1084,7 @@ int FunProps_CanPick(PlayState* play, int effect)
     return 1;
 }
 
-void FunProps_Start(PlayState* play, int effect)
+static void FunProps_Start(PlayState* play, int effect)
 {
     switch (effect)
     {
@@ -1109,13 +1096,10 @@ void FunProps_Start(PlayState* play, int effect)
         for (int i = 0; i < MAX_SQUASHED; ++i)
             sProps.squashed[i].left = 0;
         break;
-    case CHAOS_TICKING_HEAD:
-        PlaySound(SFX_FUSE);
-        break;
     }
 }
 
-void FunProps_End(PlayState* play, int effect)
+static void FunProps_End(PlayState* play, int effect)
 {
     Player* link;
     Vec3f pos;
@@ -1138,12 +1122,7 @@ void FunProps_End(PlayState* play, int effect)
     }
 }
 
-void FunProps_Paused(PlayState* play)
-{
-    /* Ticking Head ticks on, quietly: nothing to do */
-}
-
-void FunProps_NewScene(void)
+static void FunProps_NewScene(void)
 {
     for (int i = 0; i < MAX_FLIGHTS; ++i)
         sProps.flights[i].actor = NULL;
@@ -1158,3 +1137,16 @@ void FunProps_NewScene(void)
     sProps.savedCount = 0;
     sProps.hammerWait = 0;
 }
+
+const ChaosPart kFunProps = {
+    .canPick   = FunProps_CanPick,
+    .start     = FunProps_Start,
+    .end       = FunProps_End,
+    .update    = FunProps_Update,
+    .newScene  = FunProps_NewScene,
+    .preDraw   = FunProps_PreDraw,
+    .postDraw  = FunProps_PostDraw,
+    .wantsLink = FunProps_WantsLink,
+    .limb      = FunProps_Limb,
+    .drawWorld = FunProps_DrawWorld,
+};

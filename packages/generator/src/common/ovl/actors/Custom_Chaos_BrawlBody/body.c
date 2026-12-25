@@ -165,10 +165,7 @@ static void Body_DrawPuppet(PlayState* play, Player* link)
     tilt = (s16)(Math_SinS((s16)(sBody.frames * 0x0c00)) * 0x300);
     K3_Frame(&cross, &top, tilt, yaw, -tilt, 1.f);
     K3_Begin(play, 0);
-    K3_Part(K3_CUBE, &cross, 0.f, 0.f, 0.f, 76.f, 4.f, 4.f, 0x8a5a2aff);
-    K3_Part(K3_CUBE, &cross, 0.f, 0.f, -8.f, 4.f, 4.f, 52.f, 0x6a4020ff);
-    K3_Part(K3_CUBE, &cross, 0.f, 0.f, -22.f, 34.f, 3.5f, 3.5f, 0x7a4c24ff);
-    K3_Part(K3_CUBE, &cross, 0.f, 4.f, 0.f, 6.f, 4.f, 6.f, 0x5a3818ff);
+    K3_Model(K3M_PUPPET_CROSS, &cross, 0);
     c = Math_CosS(yaw);
     sn = Math_SinS(yaw);
     for (int i = 0; i < 5; ++i)
@@ -201,37 +198,16 @@ static void Body_Cucco(PlayState* play, Player* link)
  * frame, Pack_HeadFrame: +x forward, -y up) */
 static void Body_DrawCucco(PlayState* play, const MtxF* h)
 {
-    s16 peck;
-
-    /* Its beak bobs down when it clucks */
-    peck = (sBody.peck & 2) ? 0x900 : 0;
+    /* It bobs down when it clucks */
     K3_Begin(play, 0);
-    K3_Part(K3_BALL, h, 300.f, -600.f, 0.f, 1280.f, 1280.f, 1160.f, 0xffffffff);
-    K3_Part(K3_BALL, h, 180.f, -60.f, 0.f, 1050.f, 640.f, 1000.f, 0xf0f0ecff);
-    /* Its comb, three lobes */
-    for (int i = 0; i < 3; ++i)
-        K3_Part(K3_BALL, h, 560.f - i * 270.f, i == 1 ? -1330.f : -1240.f, 0.f, 330.f, 460.f, 170.f, 0xe02828ff);
-    K3_PartR(K3_CONE, h, 1040.f, -560.f, 0.f, 0, 0, (s16)(-0x4000 + peck), 420.f, 560.f, 380.f, 0xf8b828ff);
-    for (int e = -1; e <= 1; e += 2)
-    {
-        /* Its wattles, and its beady eyes */
-        K3_Part(K3_BALL, h, 860.f, -230.f, e * 90.f, 200.f, 400.f, 170.f, 0xe02828ff);
-        K3_Part(K3_BALL, h, 740.f, -760.f, e * 390.f, 170.f, 210.f, 150.f, 0x14100cff);
-        K3_Part(K3_BALL, h, 815.f, -815.f, e * 410.f, 55.f, 60.f, 55.f, 0xffffffff);
-    }
+    K3_ModelR(K3M_HEN_HEAD, h, 0.f, 0.f, 0.f, 0, 0, (sBody.peck & 2) ? 0x500 : 0, 1.f, 1.f, 1.f, 0);
 }
 
-/* Gigachad: a big square jaw under his nose, its chin out in front with a
- * cleft (in his head's frame, Pack_HeadFrame: +x forward, -y up) */
+/* Gigachad: a big square jaw under his nose, a cleft in its chin (in his head's frame, Pack_HeadFrame: +x forward, -y up) */
 static void Body_DrawJaw(PlayState* play, const MtxF* h)
 {
     K3_Begin(play, 0);
-    K3_Part(K3_CUBE, h, 500.f, 55.f, 0.f, 640.f, 230.f, 680.f, 0xf0c8a0ff);
-    K3_Part(K3_CUBE, h, 830.f, 90.f, 0.f, 150.f, 190.f, 380.f, 0xf0c8a0ff);
-    K3_Part(K3_CUBE, h, 906.f, 95.f, 0.f, 10.f, 130.f, 30.f, 0x9a6048ff);
-    K3_Part(K3_CUBE, h, 822.f, -25.f, 0.f, 12.f, 22.f, 230.f, 0x8a4038ff);
-    for (int e = -1; e <= 1; e += 2)
-        K3_PartR(K3_CUBE, h, 700.f, 90.f, e * 270.f, 0, (s16)(e * 0x1000), 0, 260.f, 170.f, 160.f, 0xe8bc94ff);
+    K3_Model(K3M_JAW, h, 0);
 }
 
 /*
@@ -375,7 +351,7 @@ static void Body_Update(PlayState* play, Player* link)
 static void Body_PreDraw(PlayState* play)
 {
     if (Pack_Running(CHAOS_GIGACHAD))
-        Brawl_Mono(255, 255, 255, 255);
+        Pack_Mono(0xffffffff, 0x30);
 }
 
 static void Body_DrawWorld(PlayState* play)
@@ -493,16 +469,13 @@ static void Body_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, V
     }
 }
 
-const BrawlPart kBrawlBody = {
-    NULL,
-    Body_Start,
-    Body_End,
-    Body_Update,
-    NULL,
-    Body_PreDraw,
-    NULL,
-    Body_WantsLink,
-    Body_LinkMatrix,
-    Body_Limb,
-    Body_DrawWorld,
+const ChaosPart kBrawlBody = {
+    .start      = Body_Start,
+    .end        = Body_End,
+    .update     = Body_Update,
+    .preDraw    = Body_PreDraw,
+    .wantsLink  = Body_WantsLink,
+    .linkMatrix = Body_LinkMatrix,
+    .limb       = Body_Limb,
+    .drawWorld  = Body_DrawWorld,
 };

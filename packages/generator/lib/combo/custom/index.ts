@@ -1442,9 +1442,6 @@ class CustomAssetsBuilder {
     await this.addFile('MQ_SCENES', 'mq_scenes.bin', false, 'custom/mq_scenes');
     await this.addFile('MQ_MAPS', 'mq_maps.bin', true);
 
-    /* Fork: Chaos Mode's little textures (scripts/chaos-art.py), read one at a time by its module (Custom_Chaos/art.c) */
-    await this.addFile('CHAOS_ART', 'chaos_art.bin', false, 'custom/chaos-art');
-
     /* Load custom objects */
     await this.addObjectFile('TRIFORCE', 'triforce.zobj', [0x06000a30]);
     await this.addObjectFile('SKELETON_KEY', 'skeleton_key.zobj', [0x06001f70]);

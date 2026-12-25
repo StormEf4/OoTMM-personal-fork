@@ -528,7 +528,7 @@ static void Body_Breakdance(PlayState* play, Player* link)
         sBody.still = 0;
 }
 
-void FunBody_Update(PlayState* play, Player* link)
+static void FunBody_Update(PlayState* play, Player* link)
 {
     if (Pack_Running(CHAOS_OCARINA_SOLO) && gChaosState.ctrl)
         Body_Solo(play, link);
@@ -642,7 +642,7 @@ void FunBody_Update(PlayState* play, Player* link)
 /*
  * Drawing
  */
-int FunBody_WantsLink(void)
+static int FunBody_WantsLink(void)
 {
     return Pack_Running(CHAOS_T_POSE) || Pack_Running(CHAOS_TINY_LEGS) || Pack_Running(CHAOS_NOODLE_ARMS)
         || Pack_Running(CHAOS_BOBBLEHEAD) || Pack_Running(CHAOS_OWL_HEAD) || Pack_Running(CHAOS_LONG_NECK)
@@ -652,7 +652,7 @@ int FunBody_WantsLink(void)
 }
 
 /* The matrix Link is drawn with: his position, rotation and size (model units) */
-void FunBody_LinkMatrix(Actor* link, PlayState* play)
+static void FunBody_LinkMatrix(Actor* link, PlayState* play)
 {
     f32 height;
     f32 t;
@@ -723,7 +723,7 @@ static void Body_NoodleArm(int limbIndex, Vec3f* pos, Vec3s* rot)
         Body_LimbScale(pos, rot, 1.f / NOODLE_X, 1.f / NOODLE_YZ, 1.f / NOODLE_YZ);
 }
 
-void FunBody_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot)
+static void FunBody_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot)
 {
     f32 s;
 
@@ -789,7 +789,7 @@ void FunBody_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s
 }
 
 /* Over the picture: Breakdance's warning, Dizzy Rolls' stars, Cartoon Ledge's "!" */
-void FunBody_DrawHud(PlayState* play, Gfx** dl)
+static void FunBody_DrawHud(PlayState* play, Gfx** dl)
 {
     Player* link;
     f32 x;
@@ -844,7 +844,7 @@ void FunBody_DrawHud(PlayState* play, Gfx** dl)
 /*
  * The hooks
  */
-int FunBody_CanPick(PlayState* play, int effect)
+static int FunBody_CanPick(PlayState* play, int effect)
 {
     switch (effect)
     {
@@ -854,7 +854,7 @@ int FunBody_CanPick(PlayState* play, int effect)
     return 1;
 }
 
-void FunBody_Start(PlayState* play, int effect)
+static void FunBody_Start(PlayState* play, int effect)
 {
     switch (effect)
     {
@@ -908,7 +908,7 @@ void FunBody_Start(PlayState* play, int effect)
     }
 }
 
-void FunBody_End(PlayState* play, int effect)
+static void FunBody_End(PlayState* play, int effect)
 {
     Player* link;
 
@@ -933,7 +933,7 @@ void FunBody_End(PlayState* play, int effect)
     }
 }
 
-void FunBody_NewScene(void)
+static void FunBody_NewScene(void)
 {
     Body_SoloRestore();
     sBody.solo = SOLO_WAIT;
@@ -947,3 +947,15 @@ void FunBody_NewScene(void)
     sBody.dizzy = sBody.dizzyDelay = 0;
     sBody.still = 0;
 }
+
+const ChaosPart kFunBody = {
+    .canPick    = FunBody_CanPick,
+    .start      = FunBody_Start,
+    .end        = FunBody_End,
+    .update     = FunBody_Update,
+    .newScene   = FunBody_NewScene,
+    .drawHud    = FunBody_DrawHud,
+    .wantsLink  = FunBody_WantsLink,
+    .linkMatrix = FunBody_LinkMatrix,
+    .limb       = FunBody_Limb,
+};

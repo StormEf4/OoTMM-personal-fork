@@ -2,28 +2,27 @@
 #define CUSTOM_CHAOS_PACK_H
 
 /*
- * Fork: Chaos Mode's effect packs (gChaosPacks in combo/chaos.h): what every
- * pack includes. Being loaded anywhere there's room, a pack can't use the
- * Chaos module's functions or data by name: what it needs comes through
- * gPackCore (ChaosCore), set by its init entry point (Pack_LibInit). The
- * helpers every pack shares (chaos_lib.h) are in the module, once: a pack
- * calls them by their usual names (Pack_Rect, Art_Panel, K3_Part...), which
- * are jumps through gPackCore->lib (chaos_pack.inc; only those it uses stay
- * in it). The module's names a pack must not use point nowhere, so using one
+ * Fork: Chaos Mode's effect packs (CHAOS_PACKS in combo/chaos.h): what every
+ * pack includes. A pack is loaded anywhere there's room, and uses what the
+ * Chaos module exports by name: the helpers of chaos_lib.h and chaos_3d.h, and
+ * gChaosState (loading it puts in where they are: Chaos_LoadModule in
+ * src/common/chaos.c). The rest of the module is its own: a pack that uses it
  * by mistake doesn't link.
- *
- * A pack's main file includes chaos_pack.inc (where gPackCore is) once.
  *
  * Notes: docs/custom/chaos-mode.md.
  */
 #include "chaos_lib.h"
 
-extern const ChaosCore* gPackCore;
+/*
+ * What makes a pack, once, in its entry file: its number (CHAOS_PACK_...) and
+ * its parts, in order (ChaosPart in chaos_local.h). Type 0x12: not an actor
+ * (lib/combo/randomizer/custom-chaos.ts adds it to the ROM)
+ */
+#define CHAOS_PACK(pack, ...) \
+    static const ChaosPart* const kParts[] = { __VA_ARGS__, NULL }; \
+    __attribute__((section(".meta"), used)) static OvlInfoMetaActor __meta = { { 0x12 }, (pack), (void*)kParts }
 
-#define PACK_LIB            (gPackCore->lib)
-
-#define gChaosState         (*gPackCore->state)
-#define kChaosEffects       kChaosEffects_is_not_in_the_pack
+/* What the first lists' effects call the module's helpers */
 #define ChaosFx_Slot        Pack_Slot
 #define ChaosFx_Running     Pack_Running
 #define ChaosFx_Rand        Pack_Rand
@@ -35,25 +34,10 @@ extern const ChaosCore* gPackCore;
 #define ChaosFx_Enemies     Pack_Enemies
 #define ChaosFx_SetHealth   Pack_SetHealth
 #define ChaosFx_EnemyCount  Pack_EnemyCount
-#define ChaosFx_Pack        ChaosFx_Pack_is_not_in_the_pack
 #define ChaosLink_Trip      Pack_Trip
-#define ChaosLink_Fling     gPackCore->fling
-#define ChaosLink_SafeFall  gPackCore->safeFall
-#define ChaosScreen_Flash   gPackCore->flash
-
-/* The pack library, through gPackCore->lib */
-#define gPackEv             (*PACK_LIB->ev)
-#define kPackColors         (PACK_LIB->colors)
-
-/* A pack's entry points: init keeps the module's ChaosCore; the module itself
- * works out what happened each frame, before the packs' update, and draws the
- * particles before their drawHud, which sets up drawing and ends with
- * Pack_LibHudEnd */
-#define Pack_LibInit(core)          ((void)(gPackCore = (core)))
-#define Pack_LibUpdate(play, link)  ((void)0)
-#define Pack_LibNewScene()          ((void)0)
-#define Pack_LibHudBegin(play, dl)  (PACK_LIB->hudSetup(play, dl))
-#define Pack_LibHudEnd(dl)          (PACK_LIB->hudEnd(dl))
+#define ChaosLink_Fling     ChaosBase_Fling
+#define ChaosLink_SafeFall  ChaosBase_SafeFall
+#define ChaosScreen_Flash   ChaosBase_Flash
 
 /* In Link's head limb hook: his head's frame, for 3D parts put on it: +x the
  * way his face looks, -y up from his neck, z across. Read from the head's

@@ -8,7 +8,7 @@
  * module (src/common/ovl/actors/Custom_Chaos/) loads this pack only while one
  * of them is on, and frees it a little after the last one ends.
  *
- * show.c    the pack's entry points (kShowApi), what its files share (the
+ * show.c    what the packs' files share (the
  *           view and the black and white filter changed for one frame, the
  *           stick and buttons, enemies held still, a banner, drawing), and
  *           the helpers every pack shares (in the module: Custom_Chaos/chaos_lib.h)
@@ -34,28 +34,10 @@
  */
 #include "../Custom_Chaos/chaos_pack.h"
 
-typedef struct
-{
-    int  (*canPick)(PlayState* play, int effect);
-    void (*start)(PlayState* play, int effect);
-    void (*end)(PlayState* play, int effect);
-    int  (*fire)(PlayState* play, Player* link, int effect);   /* 1 done, 0 try again, -1 not mine */
-    void (*update)(PlayState* play, Player* link);             /* Every frame, control or not */
-    void (*newScene)(void);
-    void (*preDraw)(PlayState* play);
-    void (*postDraw)(PlayState* play);
-    void (*drawHud)(PlayState* play, Gfx** dl);
-    int  (*busy)(void);
-    int  (*wantsLink)(void);                                   /* Link is drawn through the hooks below */
-    void (*limb)(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot);
-    void (*drawWorld)(PlayState* play);                        /* Things in the world (chaos_3d.h), while wantsLink */
-}
-ShowPart;
-
-extern const ShowPart kShowMemes;
-extern const ShowPart kShowGames;
-extern const ShowPart kShowScenes;
-extern const ShowPart kShowScreen;
+extern const ChaosPart kShowMemes;
+extern const ChaosPart kShowGames;
+extern const ChaosPart kShowScenes;
+extern const ChaosPart kShowScreen;
 
 #define QUARTER_HEART   0x04
 #define HALF_HEART      0x08
@@ -74,7 +56,7 @@ extern const ShowPart kShowScreen;
 #define SFX_RUPEE_COUNT 0x482f          /* NA_SE_SY_RUPY_COUNT */
 #define SFX_LAUGH       0x386a          /* NA_SE_EN_STALTU_LAUGH */
 #define SFX_GHOST       0x38ec          /* NA_SE_EN_PO_LAUGH */
-#define SFX_HEAVEN      0x2886          /* NA_SE_EV_GOTO_HEAVEN */
+#define SFX_HEAVEN      SFX_LOOP(0x2886) /* NA_SE_EV_GOTO_HEAVEN */
 #define SFX_HEART_PIECE 0x4823          /* NA_SE_SY_PIECE_OF_HEART */
 #define VOICE_ATTACK    0x6800          /* NA_SE_VO_LI_SWORD_N (Pack_Voice) */
 
@@ -138,6 +120,5 @@ enum
  * after Show_View; it goes back right after the frame is drawn */
 View*   Show_View(PlayState* play);
 /* The black and white filter's color for this frame (alpha 0: off) */
-void    Show_Mono(u8 r, u8 g, u8 b, u8 a);
 
 #endif

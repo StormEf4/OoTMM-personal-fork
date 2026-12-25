@@ -319,8 +319,8 @@ static void Mobs_DrawWorld(PlayState* play)
         k = 1.f + 0.15f * Math_SinS((s16)(gChaosState.ticks * 0x2000 + i * 0x1000));
         if (o->life < 8)
             k *= o->life / 8.f;
-        K3_At(K3_BALL, &o->pos, 22.f * k, 0xff108848);
-        K3_At(K3_BALL, &o->pos, 14.f * k, 0xff40c8b0);
+        K3_Halo(&o->pos, 40.f * k, 0xff1088c0);
+        K3_Halo(&o->pos, 24.f * k, 0xff60d0e0);
         K3_At(K3_BALL, &o->pos, 7.f * k, 0xfff0ffff);
     }
 }
@@ -1093,19 +1093,17 @@ static int Mobs_Busy(void)
     return 0;
 }
 
-const DarePart kDareMobs = {
-    Mobs_CanPick,
-    Mobs_Start,
-    Mobs_End,
-    Mobs_Fire,
-    Mobs_Update,
-    Mobs_NewScene,
-    Mobs_PreDraw,
-    Mobs_PostDraw,
-    Mobs_DrawHud,
-    Mobs_Busy,
-    NULL,
-    Mobs_Busy,
-    NULL,
-    Mobs_DrawWorld,
+const ChaosPart kDareMobs = {
+    .canPick   = Mobs_CanPick,
+    .start     = Mobs_Start,
+    .fire      = Mobs_Fire,
+    .busy      = Mobs_Busy,
+    .end       = Mobs_End,
+    .update    = Mobs_Update,
+    .newScene  = Mobs_NewScene,
+    .preDraw   = Mobs_PreDraw,
+    .postDraw  = Mobs_PostDraw,
+    .drawHud   = Mobs_DrawHud,
+    .wantsLink = Mobs_Busy,
+    .drawWorld = Mobs_DrawWorld,
 };

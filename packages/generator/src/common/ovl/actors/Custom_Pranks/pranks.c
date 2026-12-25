@@ -81,7 +81,7 @@ void Environment_DrawSkyboxFilters(PlayState* play);
 # define SKYBOX_EMPTY       0x1d        /* No sky: the game fills the screen with the fog's color and draws the scene over it */
 # define OWN_SKY_RESERVE    0x20000     /* What the fork's heap must still have in one piece once a sky was taken from it, for the item models it loads */
 # define SFX_HEY            0x6843      /* NA_SE_VO_NAVY_CALL, "Hey!" */
-# define SFX_LISTEN         0x6842      /* NA_SE_VO_NAVY_HEAR, "Listen!" */
+# define SFX_LISTEN         0x6873      /* NA_SE_VO_NA_LISTEN, "Listen!" (NA_SE_VO_NAVY_HEAR, 0x6842, is silent) */
 # define VOICE_GAP(word)    ((word) ? 14 : 9) /* Frames from the start of "Hey!" (0) or "Listen!" (1) to the next sound: a little more than they last */
 #else
 # define FAIRY_TEXT_LABEL   "Tatl Message"

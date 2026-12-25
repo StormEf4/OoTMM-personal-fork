@@ -522,7 +522,7 @@ static void Chaos_Smoke(PlayState* play, Player* link)
 /*
  * Drawing (through the Chaos module's draw function of Link: base.c)
  */
-int BasicLink_WantsLink(void)
+static int BasicLink_WantsLink(void)
 {
     return sLink.sit || ChaosFx_Running(CHAOS_BIG_HEAD) || ChaosFx_Running(CHAOS_HEADSTAND) || ChaosFx_Running(CHAOS_MOONWALK)
         || ChaosFx_Running(CHAOS_SHADOW_LINK) || ChaosFx_Running(CHAOS_JELLY_LINK)
@@ -573,7 +573,7 @@ static void Chaos_Sit(int limbIndex, Vec3f* pos, Vec3s* rot)
 }
 
 /* A limb of Link, after the game's own changes */
-void BasicLink_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot)
+static void BasicLink_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot)
 {
     if (limbIndex == PLAYER_LIMB_HEAD && ChaosFx_Running(CHAOS_BIG_HEAD))
         Chaos_BigHead(pos);
@@ -585,11 +585,10 @@ void BasicLink_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec
  * Things he wears or rides, in the world: a pogo stick, springs under his
  * shoes, loose laces, an antenna
  */
-/* Rings one above the other, from y0 up to y1 */
+/* A coil from y0 up to y1 */
 static void Chaos_Spring(const MtxF* f, f32 x, f32 z, f32 y0, f32 y1, f32 wide)
 {
-    for (int i = 0; i < 4; ++i)
-        K3_Part(K3_CYL, f, x, y0 + (y1 - y0) * (i + 0.5f) * 0.25f, z, wide, 0.9f, wide, (i & 1) ? 0x8890a0ff : 0xd8e0f0ff);
+    K3_ModelR(K3M_COIL, f, x, y0, z, 0, 0, 0, wide * 0.2f, (y1 - y0) * 0.1f, wide * 0.2f, 0);
 }
 
 static void Chaos_DrawPogo(Player* link, int ground)
@@ -603,16 +602,12 @@ static void Chaos_DrawPogo(Player* link, int ground)
     k = (k < 0.5f) ? 0.5f : (k > 2.f) ? 2.f : k;
     low = ground ? 4.f : 9.f;       /* The spring's length: pressed on the ground */
     K3_Frame(&f, &link->actor.world.pos, 0, link->actor.shape.rot.y, 0, k);
-    K3_Part(K3_CYL, &f, 0.f, 3.f - (low - 4.f), 8.f, 5.f, 2.f, 5.f, 0x303038ff);
-    Chaos_Spring(&f, 0.f, 8.f, 4.f - (low - 4.f), 9.f, 5.f);
-    K3_Part(K3_CYL, &f, 0.f, 24.f, 8.f, 2.8f, 32.f, 2.8f, 0xe03028ff);
-    K3_PartR(K3_CYL, &f, 0.f, 9.f, 6.f, 0, 0, 0x4000, 2.4f, 18.f, 2.4f, 0x505868ff);
-    K3_PartR(K3_CYL, &f, 0.f, 39.f, 8.f, 0, 0, 0x4000, 2.4f, 18.f, 2.4f, 0x505868ff);
-    for (int i = -1; i <= 1; i += 2)
-        K3_PartR(K3_CYL, &f, i * 8.f, 39.f, 8.f, 0, 0, 0x4000, 3.6f, 6.f, 3.6f, 0x2060e0ff);
+    K3_ModelR(K3M_RUBBER_FOOT, &f, 0.f, 6.f - low, 8.f, 0, 0, 0, 1.f, 1.f, 1.f, 0);
+    Chaos_Spring(&f, 0.f, 8.f, 8.f - low, 9.f, 5.f);
+    K3_Model(K3M_POGO, &f, 0);
 }
 
-void BasicLink_DrawWorld(PlayState* play)
+static void BasicLink_DrawWorld(PlayState* play)
 {
     static const u8 kFeet[2] = { BP_L_FOOT, BP_R_FOOT };
     Player* link;
@@ -637,6 +632,7 @@ void BasicLink_DrawWorld(PlayState* play)
         {
             K3_Frame(&f, &link->bodyPartsPos[kFeet[i]], 0, link->actor.shape.rot.y, 0, 1.f);
             Chaos_Spring(&f, 0.f, 2.f, ground ? -3.f : -13.f, -1.f, 7.f);
+            K3_ModelR(K3M_RUBBER_FOOT, &f, 0.f, ground ? -4.f : -14.f, 2.f, 0, 0, 0, 1.4f, 0.7f, 1.4f, 0);
         }
     }
     if (ChaosFx_Running(CHAOS_UNTIED_SHOES))
@@ -661,20 +657,24 @@ void BasicLink_DrawWorld(PlayState* play)
     {
         /* On his head, a dish turning and a light blinking */
         a = link->bodyPartsPos[BP_HEAD];
-        a.y += 12.f;
+        a.y += 10.5f;
         b = a;
-        b.y += 14.f;
-        K3_Beam(&a, &b, 1.f, 0x9098a8ff);
-        K3_Frame(&f, &b, 0, (s16)(gChaosState.ticks * 0x700), 0, 1.f);
-        K3_PartR(K3_CONE, &f, 0.f, -3.f, 3.f, -0x4000, 0, 0, 9.f, 4.f, 9.f, 0xd8dce8ff);
+        b.y += 14.5f;
+        K3_Frame(&f, &a, 0, (s16)(gChaosState.ticks * 0x700), 0, 0.72f);
+        K3_Model(K3M_ANTENNA, &f, 0);
         K3_Glow(1);
-        K3_At(K3_BALL, &b, 3.6f, (gChaosState.ticks & 8) ? 0xff3020ff : 0x601010ff);
+        K3_At(K3_BALL, &b, 2.4f, (gChaosState.ticks & 8) ? 0xff5040ff : 0x601010ff);
+        if (gChaosState.ticks & 8)
+        {
+            K3_Begin(play, 1);
+            K3_Halo(&b, 22.f, 0xff3020e0);
+        }
     }
 }
 
 /* Right before Link is drawn: the matrix is the actor's (its position, its
  * rotation and its size) */
-void BasicLink_LinkMatrix(Actor* actor, PlayState* play)
+static void BasicLink_LinkMatrix(Actor* actor, PlayState* play)
 {
     f32 height;
     f32 wobble;
@@ -705,12 +705,12 @@ void BasicLink_LinkMatrix(Actor* actor, PlayState* play)
 }
 
 /* AFK: he gets up again after it ends */
-int BasicLink_Busy(void)
+static int BasicLink_Busy(void)
 {
     return sLink.sit != 0;
 }
 
-void BasicLink_PreDraw(PlayState* play)
+static void BasicLink_PreDraw(PlayState* play)
 {
     u8 r;
     u8 g;
@@ -738,7 +738,7 @@ void BasicLink_PreDraw(PlayState* play)
     }
 }
 
-void BasicLink_PostDraw(PlayState* play)
+static void BasicLink_PostDraw(PlayState* play)
 {
     if (sLink.tunicSaved)
     {
@@ -750,7 +750,7 @@ void BasicLink_PostDraw(PlayState* play)
 /*
  * The hooks
  */
-int BasicLink_CanPick(PlayState* play, int effect)
+static int BasicLink_CanPick(PlayState* play, int effect)
 {
     switch (effect)
     {
@@ -767,7 +767,7 @@ static int Chaos_Standing(Player* link)
     return (link->actor.bgCheckFlags & BGCHECKFLAG_GROUND) && !(link->stateFlags1 & (P1_NOT_FREE | P1_WATER));
 }
 
-void BasicLink_Start(PlayState* play, int effect)
+static void BasicLink_Start(PlayState* play, int effect)
 {
     switch (effect)
     {
@@ -808,7 +808,7 @@ void BasicLink_Start(PlayState* play, int effect)
     }
 }
 
-void BasicLink_End(PlayState* play, int effect)
+static void BasicLink_End(PlayState* play, int effect)
 {
     Player* link;
 
@@ -826,7 +826,7 @@ void BasicLink_End(PlayState* play, int effect)
         Chaos_HyperEnd(link);
 }
 
-int BasicLink_Fire(PlayState* play, Player* link, int effect)
+static int BasicLink_Fire(PlayState* play, Player* link, int effect)
 {
     switch (effect)
     {
@@ -875,7 +875,7 @@ int BasicLink_Fire(PlayState* play, Player* link, int effect)
     return -1;
 }
 
-void BasicLink_NewScene(void)
+static void BasicLink_NewScene(void)
 {
     sLink.sizeSet = 0;
     sLink.iceOn = 0;
@@ -884,7 +884,7 @@ void BasicLink_NewScene(void)
     sLink.sit = 0;
 }
 
-void BasicLink_Update(PlayState* play, Player* link)
+static void BasicLink_Update(PlayState* play, Player* link)
 {
     int ground;
     int i;
@@ -1131,3 +1131,19 @@ void BasicLink_Update(PlayState* play, Player* link)
     sLink.wasGround = ground;
     sLink.lastInvincibility = link->invincibilityTimer;
 }
+
+const ChaosPart kBasicLink = {
+    .canPick    = BasicLink_CanPick,
+    .start      = BasicLink_Start,
+    .fire       = BasicLink_Fire,
+    .busy       = BasicLink_Busy,
+    .end        = BasicLink_End,
+    .update     = BasicLink_Update,
+    .newScene   = BasicLink_NewScene,
+    .preDraw    = BasicLink_PreDraw,
+    .postDraw   = BasicLink_PostDraw,
+    .wantsLink  = BasicLink_WantsLink,
+    .linkMatrix = BasicLink_LinkMatrix,
+    .limb       = BasicLink_Limb,
+    .drawWorld  = BasicLink_DrawWorld,
+};

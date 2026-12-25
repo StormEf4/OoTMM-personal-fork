@@ -19,8 +19,8 @@
 #include <combo/config.h>
 #include <combo/pranks.h>
 
-/* chaos.c: loads one of the fork's modules */
-void Overlay_LoadTrim(u32 vromStart, u32 vromEnd, u32 vramStart, u32 vramEnd, void* dst);
+/* Vanilla: loads an overlay file and relocates it for where it was loaded */
+u32 Overlay_Load(u32 vromStart, u32 vromEnd, u32 vramStart, u32 vramEnd, void* dst);
 
 /* Set by the generator */
 PranksInfo gPranksInfo;
@@ -41,13 +41,20 @@ void (*gPranksSkyFilters)(PlayState* play) = Environment_DrawSkyboxFilters;
 const PranksApi* Pranks_Load(void)
 {
     void* dst;
+    u32 size;
 
     if (!gPranks && gPranksInfo.vramStart)
     {
         dst = malloc(gPranksInfo.vramEnd - gPranksInfo.vramStart);
         if (!dst)
             return NULL;
-        Overlay_LoadTrim(gPranksInfo.vromStart, gPranksInfo.vromEnd, gPranksInfo.vramStart, gPranksInfo.vramEnd, dst);
+        Overlay_Load(gPranksInfo.vromStart, gPranksInfo.vromEnd, gPranksInfo.vramStart, gPranksInfo.vramEnd, dst);
+        /* What its relocations took, a sixth or so, goes back: they are the
+         * end of the file (its last word says how far back they start), and of
+         * no use once the module is where it stays */
+        size = gPranksInfo.vromEnd - gPranksInfo.vromStart;
+        if (size == gPranksInfo.vramEnd - gPranksInfo.vramStart)
+            mallocTrim(dst, size - ((u32*)((u32)dst + size))[-1]);
         gPranks = (const PranksApi*)((u32)dst + (gPranksInfo.api - gPranksInfo.vramStart));
     }
     return gPranks;

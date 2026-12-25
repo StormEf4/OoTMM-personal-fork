@@ -288,17 +288,18 @@ static void Trivia_NewScene(void)
     sTrivia.state = TRIVIA_IDLE;
 }
 
-int BrawlTrivia_Busy(void)
+static int Trivia_Busy(void)
 {
     return sTrivia.state != TRIVIA_IDLE;
 }
 
-const BrawlPart kBrawlTrivia = {
-    Trivia_CanPick,
-    Trivia_Start,
-    Trivia_End,
-    Trivia_Update,
-    Trivia_NewScene,
-    Trivia_PreDraw,
-    Trivia_DrawHud,
+const ChaosPart kBrawlTrivia = {
+    .canPick  = Trivia_CanPick,
+    .start    = Trivia_Start,
+    .busy     = Trivia_Busy,
+    .end      = Trivia_End,
+    .update   = Trivia_Update,
+    .newScene = Trivia_NewScene,
+    .preDraw  = Trivia_PreDraw,
+    .drawHud  = Trivia_DrawHud,
 };

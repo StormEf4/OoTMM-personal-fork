@@ -238,23 +238,15 @@ static void Game_Shell(PlayState* play, Player* link)
 static void Game_DrawShell(PlayState* play)
 {
     MtxF f;
-    s16 flap;
-    s16 a;
+    s16 t;
 
-    K3_Frame(&f, &sGame.shellPos, 0, (s16)(gChaosState.ticks * 0x1800), 0, 1.2f);
-    flap = (s16)(Math_SinS((s16)(gChaosState.ticks * 0x3000)) * 0x2000);
-    K3_Part(K3_BALL, &f, 0.f, 2.f, 0.f, 26.f, 20.f, 26.f, 0x1848d8ff);
-    K3_Part(K3_CYL, &f, 0.f, -3.f, 0.f, 29.f, 4.f, 29.f, 0xf4f4ffff);
-    K3_Part(K3_BALL, &f, 0.f, -5.f, 0.f, 25.f, 7.f, 25.f, 0xf0e8c0ff);
-    K3_Part(K3_CONE, &f, 0.f, 13.f, 0.f, 5.f, 6.f, 5.f, 0xffffffff);
-    for (int k = 0; k < 5; ++k)
-    {
-        a = (s16)(k * 0x3333);
-        K3_PartR(K3_CONE, &f, Math_SinS(a) * 8.f, 9.f, Math_CosS(a) * 8.f, (s16)(Math_CosS(a) * 0x1c00), 0, (s16)(-Math_SinS(a) * 0x1c00),
-            4.5f, 6.f, 4.5f, 0xffffffff);
-    }
-    K3_PartR(K3_BALL, &f, -15.f, 4.f, 0.f, 0, 0, flap, 13.f, 3.f, 8.f, 0xffffffff);
-    K3_PartR(K3_BALL, &f, 15.f, 4.f, 0.f, 0, 0, (s16)-flap, 13.f, 3.f, 8.f, 0xffffffff);
+    /* The Comet Conch: spinning, tipping as it goes, light around it */
+    t = (s16)(gChaosState.ticks * 0x900);
+    K3_Frame(&f, &sGame.shellPos, (s16)(Math_SinS(t) * 0x500), (s16)(gChaosState.ticks * 0x1800), (s16)(Math_CosS(t) * 0x500), 1.f);
+    K3_ModelR(K3M_CONCH, &f, 0.f, -5.f, 0.f, 0, 0, 0, 1.f, 1.f, 1.f, 0);
+    K3_Begin(play, 1);
+    K3_Halo(&sGame.shellPos, 84.f, 0x3878ffb0);
+    K3_Begin(play, 0);
 }
 
 /*
@@ -326,7 +318,7 @@ static void Game_Peels(PlayState* play, Player* link, Input* input)
         p->on = 0;
         sGame.slipLeft = SLIP_TIME;
         ChaosLink_Fling(link->actor.shape.rot.y, 9.f, SLIP_TIME - 4);
-        Actor_PlaySfx(&link->actor, NA_SE_PL_SLIP);
+        Actor_PlaySfx(&link->actor, NA_SE_PL_SLIPDOWN);
         Pack_Voice(link, VOICE_SURPRISE);
         break;
     }
@@ -337,7 +329,6 @@ static void Game_DrawPeels(PlayState* play)
 {
     GamePeel* p;
     MtxF f;
-    s16 a;
 
     for (int i = 0; i < MAX_PEELS; ++i)
     {
@@ -345,14 +336,7 @@ static void Game_DrawPeels(PlayState* play)
         if (!p->on)
             continue;
         K3_Frame(&f, &p->pos, 0, (s16)(i * 0x3a00), 0, 1.f);
-        K3_Part(K3_BALL, &f, 0.f, 2.5f, 0.f, 6.f, 5.f, 6.f, 0xf0d830ff);
-        K3_Part(K3_CUBE, &f, 0.f, 5.5f, 0.f, 1.5f, 2.5f, 1.5f, 0x604010ff);
-        for (int k = 0; k < 3; ++k)
-        {
-            a = (s16)(k * 0x5555);
-            K3_PartR(K3_BALL, &f, Math_SinS(a) * 5.f, 1.f, Math_CosS(a) * 5.f, 0x0600, a, 0, 4.f, 1.5f, 10.f, 0xe8c828ff);
-            K3_Part(K3_CUBE, &f, Math_SinS(a) * 9.5f, 0.6f, Math_CosS(a) * 9.5f, 1.5f, 1.f, 1.5f, 0x7a5a20ff);
-        }
+        K3_Model(K3M_BANANA, &f, 0);
     }
 }
 
@@ -409,27 +393,24 @@ static void Game_Bill(PlayState* play, Player* link)
     PlaySound(SFX_EXPLOSION);
 }
 
-/* A Bullet Bill: a black bullet with a round nose, a dark back plate and
- * fins, angry white eyes and white gloves */
+/* Big Brass: a giant cannon round */
 static void Game_DrawBill(PlayState* play)
 {
     MtxF f;
+    Vec3f back;
+    f32 burn;
 
-    K3_Frame(&f, &sGame.billPos, 0, sGame.billYaw, 0, 1.f);
-    K3_PartR(K3_CYL, &f, 0.f, 0.f, -2.f, 0x4000, 0, 0, 30.f, 34.f, 30.f, 0x1a1a1aff);
-    K3_Part(K3_BALL, &f, 0.f, 0.f, 15.f, 30.f, 30.f, 26.f, 0x1a1a1aff);
-    K3_PartR(K3_CYL, &f, 0.f, 0.f, -20.f, 0x4000, 0, 0, 33.f, 4.f, 33.f, 0x484848ff);
-    K3_Part(K3_CUBE, &f, 0.f, 13.f, -15.f, 2.f, 10.f, 9.f, 0x303030ff);
-    K3_Part(K3_CUBE, &f, 0.f, -13.f, -15.f, 2.f, 10.f, 9.f, 0x303030ff);
-    K3_Part(K3_CUBE, &f, 13.f, 0.f, -15.f, 10.f, 2.f, 9.f, 0x303030ff);
-    K3_Part(K3_CUBE, &f, -13.f, 0.f, -15.f, 10.f, 2.f, 9.f, 0x303030ff);
-    for (int side = -1; side <= 1; side += 2)
-    {
-        K3_PartR(K3_BALL, &f, side * 9.f, 5.f, 18.f, 0, (s16)(side * 0x1800), 0, 6.f, 9.f, 4.f, 0xffffffff);
-        K3_Part(K3_CUBE, &f, side * 9.5f, 4.f, 20.5f, 2.5f, 4.f, 1.f, 0x000000ff);
-        K3_PartR(K3_CUBE, &f, side * 8.5f, 10.5f, 18.5f, 0, 0, (s16)(side * -0x0c00), 8.f, 1.5f, 2.f, 0xffffffff);
-        K3_Part(K3_BALL, &f, side * 16.f, -4.f, 2.f, 6.f, 6.f, 6.f, 0xffffffff);
-    }
+    /* A great brass round, turning as it flies, fire behind it */
+    K3_Frame(&f, &sGame.billPos, 0, sGame.billYaw, (s16)(gChaosState.ticks * 0x300), 1.f);
+    K3_Model(K3M_HOWITZER, &f, 0);
+    burn = 1.f + 0.25f * Math_SinS((s16)(gChaosState.ticks * 0x4700));
+    K3_ModelR(K3M_FLAME, &f, 0.f, 0.f, -21.f, 0, 0, (s16)(gChaosState.ticks * -0x1500), 1.9f, 1.9f, 1.5f * burn, 0xff6a14ff);
+    back = sGame.billPos;
+    back.x -= Math_SinS(sGame.billYaw) * 34.f;
+    back.z -= Math_CosS(sGame.billYaw) * 34.f;
+    K3_Begin(play, 1);
+    K3_Halo(&back, 70.f * burn, 0xff8030a0);
+    K3_Begin(play, 0);
 }
 
 /*
@@ -1023,12 +1004,14 @@ static void Game_SpinDash(PlayState* play, Player* link, Input* input)
     }
     if (input->cur.button & R_TRIG)
     {
+        if (sGame.rev)
+            Actor_PlaySfx(&link->actor, SFX_LOOP(NA_SE_IT_BOMBCHU_MOVE));
         if (input->press.button & A_BUTTON)
         {
             Meme_Release(input, A_BUTTON);
             if (sGame.rev < 6)
                 sGame.rev++;
-            Actor_PlaySfx(&link->actor, NA_SE_IT_BOMBCHU_MOVE);
+            Actor_PlaySfx(&link->actor, NA_SE_IT_SWORD_SWING_HARD);
             for (int i = 0; i < 4; ++i)
             {
                 pos = link->actor.world.pos;
@@ -1103,12 +1086,7 @@ static void Game_DrawBox(PlayState* play)
     if (!link)
         return;
     K3_Frame(&f, &link->actor.world.pos, 0, link->actor.shape.rot.y, 0, 1.f);
-    K3_Part(K3_CUBE, &f, 0.f, 22.f, 0.f, 44.f, 44.f, 44.f, 0xb48a52ff);
-    K3_PartR(K3_CUBE, &f, -13.f, 44.5f, 0.f, 0, 0, 0x0300, 18.f, 1.f, 44.f, 0xc8a066ff);
-    K3_PartR(K3_CUBE, &f, 13.f, 44.5f, 0.f, 0, 0, -0x0300, 18.f, 1.f, 44.f, 0xc8a066ff);
-    K3_Part(K3_CUBE, &f, 0.f, 22.f, 0.f, 7.f, 45.f, 45.f, 0xd8c090ff);
-    K3_Part(K3_CUBE, &f, 0.f, 16.f, 22.3f, 20.f, 8.f, 0.6f, 0xb02018ff);
-    K3_Part(K3_CUBE, &f, 0.f, 16.f, 22.6f, 16.f, 2.f, 0.4f, 0xf0e0d0ff);
+    K3_Model(K3M_CARTON, &f, 0);
 }
 
 /*
@@ -1830,18 +1808,18 @@ static int Game_Busy(void)
     return sGame.shellStep || sGame.finishStep || sGame.bannerLeft || sGame.billLeft || sGame.encounterFlash;
 }
 
-const MemePart kMemeGames = {
-    Game_CanPick,
-    Game_Start,
-    Game_End,
-    Game_Fire,
-    Game_Update,
-    Game_NewScene,
-    Game_PreDraw,
-    Game_PostDraw,
-    Game_DrawHud,
-    Game_WantsLink,
-    Game_LinkMatrix,
-    Game_Busy,
-    Game_DrawWorld,
+const ChaosPart kMemeGames = {
+    .canPick    = Game_CanPick,
+    .start      = Game_Start,
+    .fire       = Game_Fire,
+    .busy       = Game_Busy,
+    .end        = Game_End,
+    .update     = Game_Update,
+    .newScene   = Game_NewScene,
+    .preDraw    = Game_PreDraw,
+    .postDraw   = Game_PostDraw,
+    .drawHud    = Game_DrawHud,
+    .wantsLink  = Game_WantsLink,
+    .linkMatrix = Game_LinkMatrix,
+    .drawWorld  = Game_DrawWorld,
 };

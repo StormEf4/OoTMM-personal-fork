@@ -749,6 +749,13 @@ static Vtx* vtxAlloc(PlayState* play, int count)
 {
     Vtx* v;
 
+#if defined(GAME_MM)
+    /* Fork: the effects of Chaos Mode can leave the heap without room for the
+     * buffer. The page is then in this frame's own memory. */
+    if (!gMenuVtx)
+        return GRAPH_ALLOC(play->state.gfxCtx, count * sizeof(Vtx));
+#endif
+
     v = &gMenuVtx[gVtxBufferIndex];
     gVtxBufferIndex = (gVtxBufferIndex + count) % VTX_COUNT;
 
@@ -1597,8 +1604,10 @@ void comboMenuDraw(PlayState* play)
     if (!gMenuVtx)
     {
         gMenuVtx = malloc(sizeof(Vtx) * VTX_COUNT);
+#if defined(GAME_OOT)
         if (!gMenuVtx)
             return;
+#endif
         gMenuVtxTTL = 3;
     }
 

@@ -325,6 +325,7 @@ static void Gear_DrawShots(PlayState* play)
     GearShot* s;
     MtxF frame;
     Vec3f tail;
+    Vec3f spark;
     Vec3f ahead;
     s16 pitch;
     s16 yaw;
@@ -349,12 +350,15 @@ static void Gear_DrawShots(PlayState* play)
                 tail.z = s->pos.z - s->dir.z * BOLT_LENGTH;
                 K3_Glow(1);
                 if (pass)
+                {
                     K3_Beam(&tail, &s->pos, 9.f, 0xfff06070);
+                    K3_Halo(&s->pos, 44.f, 0xffe060c0);
+                }
                 else
                 {
                     K3_Beam(&tail, &s->pos, 3.f, 0xffffffff);
                     K3_Frame(&frame, &s->pos, pitch, yaw, (s16)(gChaosState.ticks * 0x2000), 1.f);
-                    K3_PartR(K3_CONE, &frame, 0.f, 0.f, 4.f, 0x4000, 0, 0, 7.f, 12.f, 7.f, 0xfff8c0ff);
+                    K3_Part(K3_BALL, &frame, 0.f, 0.f, 2.f, 5.f, 5.f, 16.f, 0xfff8c0ff);
                 }
                 continue;
             }
@@ -362,9 +366,9 @@ static void Gear_DrawShots(PlayState* play)
             {
                 if (s->kind == SHOT_BOMB)
                 {
-                    K3_Glow(1);
-                    K3_Frame(&frame, &s->pos, 0, 0, 0, 1.f);
-                    K3_Part(K3_BALL, &frame, 0.f, 12.f, 0.f, 6.f, 6.f, 6.f, (gChaosState.ticks & 2) ? 0xff8020c0 : 0xffff80c0);
+                    spark = s->pos;
+                    spark.y += 12.f;
+                    K3_Halo(&spark, 26.f, (gChaosState.ticks & 2) ? 0xff8020e0 : 0xffe070e0);
                 }
                 continue;
             }
@@ -373,9 +377,7 @@ static void Gear_DrawShots(PlayState* play)
             {
                 /* Tumbling over as it flies */
                 K3_Frame(&frame, &s->pos, (s16)(s->life * 0x1800), yaw, 0, 1.f);
-                K3_Part(K3_BALL, &frame, 0.f, 0.f, 0.f, 16.f, 16.f, 16.f, 0x283058ff);
-                K3_Part(K3_CYL, &frame, 0.f, 8.5f, 0.f, 5.f, 3.f, 5.f, 0x7880a0ff);
-                K3_Part(K3_CYL, &frame, 0.f, 11.f, 0.f, 1.2f, 4.f, 1.2f, 0xd0c8a0ff);
+                K3_ModelR(K3M_BOMB, &frame, 0.f, 0.f, 0.f, 0, 0, 0, 0.8f, 0.8f, 0.8f, 0x2c3670ff);
             }
             else
             {
@@ -1205,16 +1207,13 @@ static void Gear_DrawHud(PlayState* play, Gfx** dl)
         Gear_DrawDlc(play, dl);
 }
 
-const BrawlPart kBrawlGear = {
-    Gear_CanPick,
-    Gear_Start,
-    Gear_End,
-    Gear_Update,
-    Gear_NewScene,
-    NULL,
-    Gear_DrawHud,
-    Gear_WantsLink,
-    NULL,
-    NULL,
-    Gear_DrawShots,
+const ChaosPart kBrawlGear = {
+    .canPick   = Gear_CanPick,
+    .start     = Gear_Start,
+    .end       = Gear_End,
+    .update    = Gear_Update,
+    .newScene  = Gear_NewScene,
+    .drawHud   = Gear_DrawHud,
+    .wantsLink = Gear_WantsLink,
+    .drawWorld = Gear_DrawShots,
 };

@@ -29,6 +29,7 @@
 #define BOOM_COOLDOWN   (3 * FPS / 2)   /* Explosive Combat: one explosion per enemy every 1.5 seconds */
 #define RELOAD_FRAMES   (3 * FPS / 2)   /* One Bullet: the next one is ready 1.5 seconds after a shot */
 #define FORCE_RANGE     400.f
+#define STRIKE_MARKS    4               /* Airstrike: explosions marked on the ground ahead */
 #define AIM_TURN        0x0c00          /* Auto-Aim: how fast an arrow turns, each frame */
 #define AIMBOT_TURN     0x0300
 
@@ -114,11 +115,14 @@ static struct
     u8          blureSaved;
     u8          blureColors[3][24];
 
-    /* Airstrike: explosions left, frames to the next, where */
+    /* Airstrike: explosions left, frames to the next, where, and the ground
+     * under the next few (how many of them are looked up) */
     u8          strikeLeft;
     u8          strikeWait;
-    Vec3f       strikePos;
+    u8          strikeSeen;
     s16         strikeYaw;
+    Vec3f       strikePos;
+    f32         strikeFloor[STRIKE_MARKS];
 
     CombatCucco cuccos[MAX_CUCCOS];
 
@@ -850,24 +854,31 @@ static void Combat_Airstrike(PlayState* play)
 {
     CollisionPoly* poly;
     Vec3f probe;
+    Vec3f mark;
     s32 bgId;
     f32 floor;
 
     if (!sCombat.strikeLeft)
         return;
-    /* Where the next ones hit, marked on the ground */
+    /* Where the next ones hit, marked on the ground. Finding the ground is
+     * most of the work: each mark's once, then one of them a frame (it could
+     * be something that moves) */
     probe = sCombat.strikePos;
-    for (int i = 0; i < 4 && i < sCombat.strikeLeft; ++i)
+    for (int i = 0; i < STRIKE_MARKS && i < sCombat.strikeLeft; ++i)
     {
-        Vec3f mark = probe;
-
-        mark.y += 150.f;
-        mark.y = Pack_Floor(play, &mark);
+        mark = probe;
+        if (i >= sCombat.strikeSeen || i == sCombat.strikeWait % STRIKE_MARKS)
+        {
+            mark.y += 150.f;
+            sCombat.strikeFloor[i] = Pack_Floor(play, &mark);
+        }
+        mark.y = sCombat.strikeFloor[i];
         if (mark.y > -30000.f)
             Pack_SignAt(&mark, SIGN_WAVE, -46.f, i * -0x2000, 0x500000ff, 0xff4028f0);
         probe.x += 70.f * Math_SinS(sCombat.strikeYaw);
         probe.z += 70.f * Math_CosS(sCombat.strikeYaw);
     }
+    sCombat.strikeSeen = STRIKE_MARKS;
     if (sCombat.strikeWait)
     {
         sCombat.strikeWait--;
@@ -885,12 +896,16 @@ static void Combat_Airstrike(PlayState* play)
     sCombat.strikePos.z += 70.f * Math_CosS(sCombat.strikeYaw);
     sCombat.strikeLeft--;
     sCombat.strikeWait = 5;
+    /* The next one is the first now */
+    for (int i = 1; i < STRIKE_MARKS; ++i)
+        sCombat.strikeFloor[i - 1] = sCombat.strikeFloor[i];
+    sCombat.strikeSeen = STRIKE_MARKS - 1;
 }
 
 /*
  * The hooks
  */
-int BasicCombat_CanPick(PlayState* play, int effect)
+static int BasicCombat_CanPick(PlayState* play, int effect)
 {
     switch (effect)
     {
@@ -917,7 +932,7 @@ int BasicCombat_CanPick(PlayState* play, int effect)
     return 1;
 }
 
-void BasicCombat_Start(PlayState* play, int effect)
+static void BasicCombat_Start(PlayState* play, int effect)
 {
     u8* ammo;
 
@@ -943,7 +958,7 @@ void BasicCombat_Start(PlayState* play, int effect)
     }
 }
 
-void BasicCombat_End(PlayState* play, int effect)
+static void BasicCombat_End(PlayState* play, int effect)
 {
     switch (effect)
     {
@@ -959,7 +974,7 @@ void BasicCombat_End(PlayState* play, int effect)
     }
 }
 
-int BasicCombat_Fire(PlayState* play, Player* link, int effect)
+static int BasicCombat_Fire(PlayState* play, Player* link, int effect)
 {
     int count;
     s16 yaw;
@@ -990,13 +1005,14 @@ int BasicCombat_Fire(PlayState* play, Player* link, int effect)
         sCombat.strikeYaw = yaw;
         sCombat.strikeLeft = 11;
         sCombat.strikeWait = FPS;
+        sCombat.strikeSeen = 0;
         PlaySound(SFX_ALARM);
         return 1;
     }
     return -1;
 }
 
-void BasicCombat_Update(PlayState* play, Player* link)
+static void BasicCombat_Update(PlayState* play, Player* link)
 {
     if (Combat_FoeEffects())
         Combat_UpdateFoes(play);
@@ -1044,7 +1060,7 @@ void BasicCombat_Update(PlayState* play, Player* link)
 
 /* Still putting something back (One Bullet's ammo, the sword's trails), or
  * an Airstrike or a Cucco Cannon shot on its way */
-int BasicCombat_Busy(void)
+static int BasicCombat_Busy(void)
 {
     if (sCombat.reserveOn || sCombat.strikeLeft || sCombat.blureSaved)
         return 1;
@@ -1056,12 +1072,12 @@ int BasicCombat_Busy(void)
     return 0;
 }
 
-void BasicCombat_Paused(PlayState* play)
+static void BasicCombat_Paused(PlayState* play)
 {
     Combat_ReserveRestore();
 }
 
-void BasicCombat_NewScene(void)
+static void BasicCombat_NewScene(void)
 {
     sCombat.shotCount = 0;
     sCombat.foeCount = 0;
@@ -1075,7 +1091,7 @@ void BasicCombat_NewScene(void)
 }
 
 /* Gold or iron, for the picture only: put back by BasicCombat_PostDraw */
-void BasicCombat_PreDraw(PlayState* play)
+static void BasicCombat_PreDraw(PlayState* play)
 {
     CombatMetal* m;
     int iron;
@@ -1099,7 +1115,7 @@ void BasicCombat_PreDraw(PlayState* play)
     }
 }
 
-void BasicCombat_PostDraw(PlayState* play)
+static void BasicCombat_PostDraw(PlayState* play)
 {
     for (int i = 0; i < sCombat.metalCount; ++i)
         sCombat.metal[i].actor->draw = (void*)sCombat.metal[i].draw;
@@ -1107,7 +1123,7 @@ void BasicCombat_PostDraw(PlayState* play)
 }
 
 /* Auto-Aim: corners closing on the enemy the next shot goes for */
-void BasicCombat_DrawHud(PlayState* play, Gfx** dl)
+static void BasicCombat_DrawHud(PlayState* play, Gfx** dl)
 {
     f32 x;
     f32 y;
@@ -1128,3 +1144,17 @@ void BasicCombat_DrawHud(PlayState* play, Gfx** dl)
     }
     Art_Circle(dl, x, y, 1.8f, 0xff4030ff);
 }
+
+const ChaosPart kBasicCombat = {
+    .canPick  = BasicCombat_CanPick,
+    .start    = BasicCombat_Start,
+    .fire     = BasicCombat_Fire,
+    .busy     = BasicCombat_Busy,
+    .end      = BasicCombat_End,
+    .update   = BasicCombat_Update,
+    .paused   = BasicCombat_Paused,
+    .newScene = BasicCombat_NewScene,
+    .preDraw  = BasicCombat_PreDraw,
+    .postDraw = BasicCombat_PostDraw,
+    .drawHud  = BasicCombat_DrawHud,
+};

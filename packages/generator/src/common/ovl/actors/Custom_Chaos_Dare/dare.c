@@ -1,23 +1,22 @@
 /*
- * Fork: Chaos Mode's "Dare" packs (see dare_local.h): its entry points,
- * what its files share, and its gPackCore (the helpers every pack shares are
- * in the module: Custom_Chaos/chaos_lib.h).
+ * Fork: Chaos Mode's "Dare" packs (see dare_local.h): what their files share,
+ * and the list of the pack's parts (the helpers every pack shares are in the
+ * module: Custom_Chaos/chaos_lib.h).
  *
  * Notes: docs/custom/chaos-mode.md.
  */
 #include "dare_local.h"
 
 /*
- * The files of this pack (kParts), and its number: Custom_Chaos_Dare's own,
- * unless another pack of the Dare family includes this file with its own
- * (the Dare effects are split in packs small enough for MM to run a few
- * at once, each pack with a copy of what the files share)
+ * The parts of this pack, and its number: Custom_Chaos_Dare's own, unless
+ * another pack of the Dare family includes this file with its own (the Dare
+ * effects are split in packs small enough for MM to run a few at once, each
+ * pack with a copy of what the files share)
  */
 #if !defined(DARE_PACK)
 # define DARE_PACK      CHAOS_PACK_DARE
 # define DARE_PARTS     &kDareDares
 #endif
-#include "../Custom_Chaos/chaos_pack.inc"
 
 #define HURT_WAIT       FPS             /* Dare_Hurt: at most once a second */
 
@@ -30,12 +29,6 @@ static struct
     u8          bannerLeft;
 }
 sDare;
-
-static const DarePart* const kParts[] = {
-    DARE_PARTS
-};
-
-#define PART_COUNT  ((int)ARRAY_COUNT(kParts))
 
 /* Enemies the game can copy: ones whose copies stand on their own (the
  * Chaos module's Wanted list) */
@@ -382,184 +375,35 @@ int Dare_HurtTaken(void)
 }
 
 /*
- * The pack's entry points (ChaosPackApi)
+ * What the family does before and after the pack's own files: the banner goes
+ * over what they draw
  */
-static void Dare_Init(const ChaosCore* core)
-{
-    Pack_LibInit(core);
-    sDare.hurtWait = 0;
-    sDare.bannerLeft = 0;
-}
-
-static int Dare_CanPick(PlayState* play, int effect)
-{
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->canPick && !kParts[i]->canPick(play, effect))
-            return 0;
-    }
-    return 1;
-}
-
-static void Dare_Start(PlayState* play, int effect)
-{
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->start)
-            kParts[i]->start(play, effect);
-    }
-}
-
-static void Dare_EndEffect(PlayState* play, int effect)
-{
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->end)
-            kParts[i]->end(play, effect);
-    }
-}
-
-static int Dare_Fire(PlayState* play, Player* link, int effect)
-{
-    int ret;
-
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (!kParts[i]->fire)
-            continue;
-        ret = kParts[i]->fire(play, link, effect);
-        if (ret >= 0)
-            return ret;
-    }
-    return -1;
-}
-
 static int Dare_Busy(void)
 {
-    if (sDare.bannerLeft)
-        return 1;
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->busy && kParts[i]->busy())
-            return 1;
-    }
-    return 0;
+    return sDare.bannerLeft != 0;
 }
 
 static void Dare_Update(PlayState* play, Player* link)
 {
-    Pack_LibUpdate(play, link);
     if (sDare.hurtWait && gChaosState.ctrl)
         sDare.hurtWait--;
     if (sDare.bannerLeft)
         sDare.bannerLeft--;
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->update)
-            kParts[i]->update(play, link);
-    }
 }
 
-static void Dare_Paused(PlayState* play)
-{
-}
-
-static void Dare_NewScene(void)
-{
-    Pack_LibNewScene();
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->newScene)
-            kParts[i]->newScene();
-    }
-}
-
-static void Dare_PreDraw(PlayState* play)
-{
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->preDraw)
-            kParts[i]->preDraw(play);
-    }
-}
-
-static void Dare_PostDraw(PlayState* play)
-{
-    for (int i = PART_COUNT - 1; i >= 0; --i)
-    {
-        if (kParts[i]->postDraw)
-            kParts[i]->postDraw(play);
-    }
-}
+static const ChaosPart kDareFirst = {
+    .busy       = Dare_Busy,
+    .update     = Dare_Update,
+};
 
 static void Dare_DrawHud(PlayState* play, Gfx** dl)
 {
-    Pack_LibHudBegin(play, dl);
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->drawHud)
-            kParts[i]->drawHud(play, dl);
-    }
     if (sDare.bannerLeft)
         Art_Banner(dl, sDare.banner, sDare.bannerColor, sDare.bannerLeft);
-    Pack_LibHudEnd(dl);
 }
 
-static int Dare_WantsLink(void)
-{
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->wantsLink && kParts[i]->wantsLink())
-            return 1;
-    }
-    return 0;
-}
-
-static void Dare_LinkMatrix(Actor* link, PlayState* play)
-{
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->linkMatrix && kParts[i]->wantsLink && kParts[i]->wantsLink())
-            kParts[i]->linkMatrix(link, play);
-    }
-}
-
-static void Dare_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot)
-{
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->limb && kParts[i]->wantsLink && kParts[i]->wantsLink())
-            kParts[i]->limb(play, limbIndex, dList, pos, rot);
-    }
-}
-
-static void Dare_DrawWorld(PlayState* play)
-{
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->drawWorld && kParts[i]->wantsLink && kParts[i]->wantsLink())
-            kParts[i]->drawWorld(play);
-    }
-}
-
-static const ChaosPackApi kDareApi = {
-    Dare_Init,
-    Dare_CanPick,
-    Dare_Start,
-    Dare_EndEffect,
-    Dare_Fire,
-    Dare_Busy,
-    Dare_Update,
-    Dare_Paused,
-    Dare_NewScene,
-    Dare_PreDraw,
-    Dare_PostDraw,
-    Dare_DrawHud,
-    Dare_WantsLink,
-    Dare_LinkMatrix,
-    Dare_Limb,
-    Dare_DrawWorld,
+static const ChaosPart kDareLast = {
+    .drawHud    = Dare_DrawHud,
 };
 
-/* Type 0x12: a Chaos Mode effect pack, its id its number (DARE_PACK), not an actor (lib/combo/patch-build/index.ts) */
-__attribute__((section(".meta"), used)) static OvlInfoMetaActor __meta = { { 0x12 }, DARE_PACK, (void*)&kDareApi };
+CHAOS_PACK(DARE_PACK, &kDareFirst, DARE_PARTS, &kDareLast);

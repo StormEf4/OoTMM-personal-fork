@@ -550,18 +550,14 @@ static void Motion_NewScene(void)
     sMotion.gripFrames = 0;
 }
 
-const PlusPart kPlusMotion = {
-    Motion_CanPick,
-    Motion_Start,
-    Motion_End,
-    NULL,
-    Motion_Update,
-    Motion_NewScene,
-    Motion_PreDraw,
-    Motion_PostDraw,
-    NULL,
-    Motion_WantsLink,
-    NULL,
-    NULL,
-    Motion_DrawWorld,
+const ChaosPart kPlusMotion = {
+    .canPick   = Motion_CanPick,
+    .start     = Motion_Start,
+    .end       = Motion_End,
+    .update    = Motion_Update,
+    .newScene  = Motion_NewScene,
+    .preDraw   = Motion_PreDraw,
+    .postDraw  = Motion_PostDraw,
+    .wantsLink = Motion_WantsLink,
+    .drawWorld = Motion_DrawWorld,
 };

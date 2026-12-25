@@ -240,12 +240,13 @@ static void Games_Creeper(PlayState* play, Player* link)
             sGames.creeperOn = 0;
             sGames.creeperWait = CREEPER_WAIT;
         }
+        else
+            PlaySound(SFX_FUSE);
         return;
     }
     if (d < 70.f)
     {
         sGames.fuse = 1;
-        PlaySound(SFX_FUSE);
         return;
     }
     if (Games_StepPos(play, &sGames.creeper, &link->actor.world.pos, CREEPER_SPEED))
@@ -254,52 +255,53 @@ static void Games_Creeper(PlayState* play, Player* link)
         Games_CreeperPlace(play, link, 250.f);
 }
 
-/* A blocky 3D creeper (one of its pixels CREEPER_PX units), walking at
+/* The Hiss Bulb, a plant that walks (its model CREEPER_PX times its size), coming at
  * Link; it swells and flashes white as its fuse burns */
 #define CREEPER_PX      2.2f
 
 static void Games_DrawCreeper(PlayState* play)
 {
-    static const s8 kFace[6][4] = {
-        /* x0, x1, y0, y1 in pixels on its face, the head's top at 26 */
-        { -3, -1, 22, 24 }, { 1, 3, 22, 24 }, { -1, 1, 21, 22 }, { -2, 2, 19, 21 }, { -2, -1, 18, 19 }, { 1, 2, 18, 19 },
+    /* Its roots: where each comes out of it, and which way it points */
+    static const struct { f32 x, z; s16 yaw; } kRoots[] = {
+        { 3.6f, 3.4f, 0x1c00 }, { -3.6f, 3.4f, -0x1c00 }, { 3.6f, -3.2f, 0x6400 }, { -3.6f, -3.2f, -0x6400 },
     };
     Player* link;
     MtxF f;
+    Vec3f fire;
     f32 swell;
-    s16 swing;
-    u32 green;
-    u32 light;
-    u32 dark;
+    f32 fuse;
+    s16 step;
+    u32 color;
 
     if (!sGames.creeperOn)
         return;
     link = GET_PLAYER(play);
     if (!link)
         return;
-    swell = 1.f + 0.25f * sGames.fuse / CREEPER_FUSE;
-    K3_Frame(&f, &sGames.creeper, 0, Math_Vec3f_Yaw(&sGames.creeper, &link->actor.world.pos), 0, CREEPER_PX * swell);
-    green = 0x4cb043ff;
-    light = 0x6cc860ff;
-    dark = 0x2e7a2aff;
-    if (sGames.fuse && ((sGames.fuse >> 2) & 1))
-        green = light = dark = 0xf8f8f8ff;
-    /* Its four legs swing as it walks, front and back in turn */
-    swing = sGames.fuse ? 0 : (s16)(Math_SinS((s16)(gChaosState.ticks * 0x1400)) * 0x1800);
-    K3_PartR(K3_CUBE, &f, -2.f, 3.f, 4.f, swing, 0, 0, 4.f, 6.f, 4.f, dark);
-    K3_PartR(K3_CUBE, &f, 2.f, 3.f, 4.f, -swing, 0, 0, 4.f, 6.f, 4.f, green);
-    K3_PartR(K3_CUBE, &f, -2.f, 3.f, -4.f, -swing, 0, 0, 4.f, 6.f, 4.f, green);
-    K3_PartR(K3_CUBE, &f, 2.f, 3.f, -4.f, swing, 0, 0, 4.f, 6.f, 4.f, dark);
-    K3_Part(K3_CUBE, &f, 0.f, 12.f, 0.f, 8.f, 12.f, 4.f, green);
-    K3_Part(K3_CUBE, &f, -1.5f, 9.f, 2.05f, 3.f, 4.f, 0.1f, light);
-    K3_Part(K3_CUBE, &f, 2.f, 15.f, -2.05f, 3.f, 3.f, 0.1f, light);
-    K3_Part(K3_CUBE, &f, 0.f, 22.f, 0.f, 8.f, 8.f, 8.f, green);
-    K3_Part(K3_CUBE, &f, 2.5f, 25.f, 0.f, 3.f, 2.f, 8.1f, light);
-    K3_Part(K3_CUBE, &f, -2.5f, 20.f, 1.f, 3.f, 2.f, 6.1f, dark);
-    for (int i = 0; i < 6; ++i)
+    fuse = (f32)sGames.fuse / CREEPER_FUSE;
+    /* It swells and trembles before it bursts; it rocks as it walks */
+    step = (s16)(gChaosState.ticks * 0x1400);
+    swell = 1.f + 0.3f * fuse + (sGames.fuse ? 0.03f * Math_SinS((s16)(gChaosState.ticks * 0x5000)) : 0.f);
+    K3_Frame(&f, &sGames.creeper, 0, Math_Vec3f_Yaw(&sGames.creeper, &link->actor.world.pos),
+        sGames.fuse ? 0 : (s16)(Math_SinS(step) * 0x300), CREEPER_PX * swell);
+    color = (sGames.fuse && ((sGames.fuse >> 2) & 1)) ? 0xfff0e0ff : 0xb04890ff;
+    K3_Model(K3M_HISSBULB, &f, color);
+    for (int i = 0; i < ARRAY_COUNT(kRoots); ++i)
     {
-        K3_Part(K3_CUBE, &f, (kFace[i][0] + kFace[i][1]) * 0.5f, (kFace[i][2] + kFace[i][3]) * 0.5f, 4.05f,
-            (f32)(kFace[i][1] - kFace[i][0]), (f32)(kFace[i][3] - kFace[i][2]), 0.2f, 0x101010ff);
+        /* In turn: across from each other together */
+        K3_ModelR(K3M_HISS_ROOT, &f, kRoots[i].x, 5.4f, kRoots[i].z,
+            sGames.fuse ? 0 : (s16)(Math_SinS((s16)(step + ((i == 1 || i == 2) ? 0x8000 : 0))) * 0x1000), kRoots[i].yaw, 0, 1.f, 1.f, 1.f, 0);
+    }
+    if (sGames.fuse)
+    {
+        /* What burns in its mouth */
+        K3_Glow(1);
+        K3_Part(K3_BALL, &f, 0.f, 23.f, 0.f, 3.f + 4.f * fuse, 4.f + 6.f * fuse, 3.f + 4.f * fuse, (gChaosState.ticks & 2) ? 0xffe060ff : 0xff8020ff);
+        fire = sGames.creeper;
+        fire.y += 25.f;
+        K3_Begin(play, 1);
+        K3_Halo(&fire, 24.f + 50.f * fuse, (gChaosState.ticks & 2) ? 0xffc040c0 : 0xff7020c0);
+        K3_Begin(play, 0);
     }
 }
 
@@ -641,7 +643,7 @@ static void Games_HotlinePreDraw(PlayState* play)
     f32 len;
     f32 a;
 
-    Show_Mono(255, 50, 190, 120);
+    Pack_Mono(0xff32be78, 0);
     /* The camera rocks: its up turns around the way it looks */
     view = Show_View(play);
     f.x = view->at.x - view->eye.x;
@@ -723,8 +725,7 @@ static void Games_Kirby(PlayState* play, Player* link)
     else if (input->cur.button & B_BUTTON)
     {
         sGames.inhaling = 1;
-        if ((gChaosState.ticks & 7) == 0)
-            Actor_PlaySfx(&link->actor, NA_SE_EV_WIND_TRAP);
+        Actor_PlaySfx(&link->actor, SFX_LOOP(NA_SE_EV_WIND_TRAP));
         for (int c = 0; c < (int)ARRAY_COUNT(kCats) && !sGames.mouthful; ++c)
         {
             for (Actor* a = play->actorCtx.actors[kCats[c]].first; a; a = a->next)
@@ -788,14 +789,15 @@ static void Games_DrawStar(PlayState* play)
     spin = (s16)(sGames.starLife * 0x1c00);
     K3_Begin(play, 0);
     K3_Frame(&f, &sGames.star, 0, sGames.starYaw, spin, 1.f);
-    K3_Part(K3_STAR, &f, 0.f, 0.f, 0.f, 30.f, 30.f, 30.f, ((gChaosState.ticks >> 1) & 1) ? 0xfff060ff : 0xfff8b0ff);
+    K3_Model(K3M_WISH_STAR, &f, 0xffd028ff);
     K3_Begin(play, 1);
     K3_Glow(1);
     trail = sGames.star;
     trail.x -= 18.f * Math_SinS(sGames.starYaw);
     trail.z -= 18.f * Math_CosS(sGames.starYaw);
     K3_Frame(&f, &trail, 0, sGames.starYaw, (s16)(spin - 0x1800), 1.f);
-    K3_Part(K3_STAR, &f, 0.f, 0.f, 0.f, 20.f, 20.f, 20.f, 0xfff08070);
+    K3_ModelR(K3M_WISH_STAR, &f, 0.f, 0.f, 0.f, 0, 0, 0, 0.66f, 0.66f, 0.66f, 0xffd02870);
+    K3_Halo(&sGames.star, 70.f, 0xffe060a0);
 }
 
 static void Games_DrawKirby(PlayState* play, Gfx** dl)
@@ -846,7 +848,7 @@ static void Games_Battle(PlayState* play, Player* link)
         sGames.foeDown = 0;
         sGames.battleTimer = 50;
         sGames.cursor = 0;
-        gPackCore->flash(8);
+        ChaosBase_Flash(8);
         PlaySound(NA_SE_SY_TRE_BOX_APPEAR);
     }
     if (!Show_EnemyOk(play, sGames.foe))
@@ -1082,7 +1084,7 @@ static void Games_SmashBall(PlayState* play, Player* link)
     if (sGames.ballHits < 3)
         return;
     /* The Final Smash: every enemy in sight */
-    gPackCore->flash(10);
+    ChaosBase_Flash(10);
     Show_Quake(play, 6, 20);
     Show_Banner("FINAL SMASH!", 0xffe020ff, 2 * FPS);
     PlaySound(NA_SE_SY_TRE_BOX_APPEAR);
@@ -1095,26 +1097,23 @@ static void Games_SmashBall(PlayState* play, Player* link)
     Pack_End(CHAOS_SMASH_BALL);
 }
 
-/* The Smash Ball: a glowing ball with the two red bands of its logo,
- * spinning, in a rainbow glow */
+/* The Rift Orb, in a glow of its color */
 static void Games_DrawSmashBall(PlayState* play)
 {
     MtxF f;
+    f32 beat;
     s16 spin;
 
     if (!sGames.ballSet)
         return;
-    spin = (s16)(gChaosState.ticks * 0x700);
+    spin = (s16)(gChaosState.ticks * 0x400);
+    beat = 1.f + 0.08f * Math_SinS((s16)(gChaosState.ticks * 0xc00));
+    /* A crystal in two brass rings, turning; its color drifts */
     K3_Begin(play, 0);
-    K3_Frame(&f, &sGames.ball, (s16)(spin / 3), spin, 0x1000, 1.f);
-    K3_Glow(1);
-    K3_Part(K3_BALL, &f, 0.f, 0.f, 0.f, 22.f, 22.f, 22.f, 0xffd848ff);
-    K3_Glow(0);
-    K3_Part(K3_BALL, &f, 0.f, 0.f, 0.f, 22.8f, 22.8f, 2.4f, 0xe83020ff);
-    K3_Part(K3_BALL, &f, 3.f, 0.f, 0.f, 2.4f, 22.8f, 21.f, 0xe83020ff);
+    K3_Frame(&f, &sGames.ball, (s16)(spin / 3), spin, 0x1000, 1.1f);
+    K3_Model(K3M_RIFT_ORB, &f, kPackColors[(gChaosState.ticks >> 4) & 7]);
     K3_Begin(play, 1);
-    K3_Glow(1);
-    K3_Part(K3_BALL, &f, 0.f, 0.f, 0.f, 31.f, 31.f, 31.f, (kPackColors[(gChaosState.ticks >> 2) & 7] & 0xffffff00) | 0x58);
+    K3_Halo(&sGames.ball, 84.f * beat, (kPackColors[(gChaosState.ticks >> 4) & 7] & 0xffffff00) | 0xa0);
 }
 
 /*
@@ -1189,7 +1188,7 @@ static void Games_GettingOverIt(PlayState* play, Player* link)
     input = Games_Input(play);
     Games_TurnOnly(play, link, input);
     if (gPackEv.swung)
-        gPackCore->fling(link->actor.shape.rot.y, 9.f, 6);
+        ChaosBase_Fling(link->actor.shape.rot.y, 9.f, 6);
 }
 
 static void Games_Qwop(PlayState* play, Player* link)
@@ -1247,7 +1246,7 @@ static void Games_Qwop(PlayState* play, Player* link)
         return;
     }
     sGames.lastLeg = leg;
-    gPackCore->fling(link->actor.shape.rot.y, 7.f, 7);
+    ChaosBase_Fling(link->actor.shape.rot.y, 7.f, 7);
     Actor_PlaySfx(&link->actor, SFX_SKIP);
 }
 
@@ -1450,18 +1449,14 @@ static void Games_DrawWorld(PlayState* play)
         Games_DrawStar(play);
 }
 
-const ShowPart kShowGames = {
-    Games_CanPick,
-    Games_Start,
-    Games_End,
-    NULL,
-    Games_Update,
-    Games_NewScene,
-    Games_PreDraw,
-    NULL,
-    Games_DrawHud,
-    NULL,
-    Games_WantsLink,
-    NULL,
-    Games_DrawWorld,
+const ChaosPart kShowGames = {
+    .canPick   = Games_CanPick,
+    .start     = Games_Start,
+    .end       = Games_End,
+    .update    = Games_Update,
+    .newScene  = Games_NewScene,
+    .preDraw   = Games_PreDraw,
+    .drawHud   = Games_DrawHud,
+    .wantsLink = Games_WantsLink,
+    .drawWorld = Games_DrawWorld,
 };

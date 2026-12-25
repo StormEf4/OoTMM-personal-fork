@@ -1,29 +1,21 @@
 /*
- * Fork: Chaos Mode's "Brawl" packs (see brawl_local.h): its entry
- * points, what its files share, and its gPackCore (the helpers every pack
- * shares are in the module: Custom_Chaos/chaos_lib.h).
+ * Fork: Chaos Mode's "Brawl" packs (see brawl_local.h): what their files share,
+ * and the list of the pack's parts (the helpers every pack shares are in the
+ * module: Custom_Chaos/chaos_lib.h).
  *
  * Notes: docs/custom/chaos-mode.md.
  */
 #include "brawl_local.h"
 
 /*
- * The files of this pack (kParts), and its number: Custom_Chaos_Brawl's own,
- * unless another pack of the Brawl family includes this file with its own
- * (the Brawl effects are split in packs small enough for MM to run a few
- * at once, each pack with a copy of what the files share)
+ * The parts of this pack, and its number: Custom_Chaos_Brawl's own, unless
+ * another pack of the Brawl family includes this file with its own (the Brawl
+ * effects are split in packs small enough for MM to run a few at once, each
+ * pack with a copy of what the files share)
  */
 #if !defined(BRAWL_PACK)
 # define BRAWL_PACK      CHAOS_PACK_BRAWL
 # define BRAWL_PARTS     &kBrawlFoes
-#endif
-#include "../Custom_Chaos/chaos_pack.inc"
-
-/* Vanilla: the color of the black and white filter, see-through when its alpha is 0 */
-#if defined(GAME_OOT)
-# define VIS_MONO_COLOR ((u8*)0x8011d160)   /* gVisMonoColor */
-#else
-# define VIS_MONO_COLOR ((u8*)0x801f6d30)   /* gPlayVisMonoColor */
 #endif
 
 #if defined(GAME_OOT)
@@ -48,9 +40,6 @@ BrawlKnock;
 
 static struct
 {
-    /* The black and white filter */
-    u8          monoSet;
-    u8          mono[4];
     /* A line across the middle of the screen */
     char        banner[40];
     u32         bannerColor;
@@ -62,12 +51,6 @@ static struct
     u8          mineNext;
 }
 sBrawl;
-
-static const BrawlPart* const kParts[] = {
-    BRAWL_PARTS
-};
-
-#define PART_COUNT  ((int)ARRAY_COUNT(kParts))
 
 /*
  * What the files share
@@ -401,17 +384,6 @@ void Brawl_VoidOut(PlayState* play)
 }
 
 
-void Brawl_Mono(u8 r, u8 g, u8 b, u8 a)
-{
-    if (!sBrawl.monoSet)
-        memcpy(sBrawl.mono, VIS_MONO_COLOR, 4);
-    sBrawl.monoSet = 1;
-    VIS_MONO_COLOR[0] = r;
-    VIS_MONO_COLOR[1] = g;
-    VIS_MONO_COLOR[2] = b;
-    VIS_MONO_COLOR[3] = a;
-}
-
 void Brawl_Knock(Actor* a, s16 yaw, f32 dist)
 {
     BrawlKnock* k;
@@ -508,180 +480,43 @@ u8 Brawl_CItem(int c)
 }
 
 /*
- * The pack's entry points (ChaosPackApi)
+ * What the family does before and after the pack's own files: the banner goes
+ * over what they draw
  */
-static void Brawl_Init(const ChaosCore* core)
-{
-    Pack_LibInit(core);
-    sBrawl.monoSet = 0;
-    sBrawl.bannerLeft = 0;
-    for (int i = 0; i < MAX_KNOCKS; ++i)
-        sBrawl.knocks[i].frames = 0;
-    for (int i = 0; i < MAX_MINE; ++i)
-        sBrawl.mine[i] = NULL;
-}
-
-static int Brawl_CanPick(PlayState* play, int effect)
-{
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->canPick && !kParts[i]->canPick(play, effect))
-            return 0;
-    }
-    return 1;
-}
-
-static void Brawl_Start(PlayState* play, int effect)
-{
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->start)
-            kParts[i]->start(play, effect);
-    }
-}
-
-static void Brawl_EndEffect(PlayState* play, int effect)
-{
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->end)
-            kParts[i]->end(play, effect);
-    }
-}
-
-static int Brawl_Fire(PlayState* play, Player* link, int effect)
-{
-    return -1;
-}
-
 static int Brawl_Busy(void)
 {
-#if defined(BRAWL_TRIVIA)
-    if (BrawlTrivia_Busy())
-        return 1;
-#endif
     return sBrawl.bannerLeft != 0;
 }
 
 static void Brawl_Update(PlayState* play, Player* link)
 {
-    Pack_LibUpdate(play, link);
     if (sBrawl.bannerLeft)
         sBrawl.bannerLeft--;
     Brawl_KnockUpdate(play);
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->update)
-            kParts[i]->update(play, link);
-    }
-}
-
-static void Brawl_Paused(PlayState* play)
-{
 }
 
 static void Brawl_NewScene(void)
 {
-    Pack_LibNewScene();
     for (int i = 0; i < MAX_KNOCKS; ++i)
         sBrawl.knocks[i].frames = 0;
     for (int i = 0; i < MAX_MINE; ++i)
         sBrawl.mine[i] = NULL;
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->newScene)
-            kParts[i]->newScene();
-    }
 }
 
-static void Brawl_PreDraw(PlayState* play)
-{
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->preDraw)
-            kParts[i]->preDraw(play);
-    }
-}
-
-static void Brawl_PostDraw(PlayState* play)
-{
-    if (sBrawl.monoSet)
-    {
-        memcpy(VIS_MONO_COLOR, sBrawl.mono, 4);
-        sBrawl.monoSet = 0;
-    }
-}
+static const ChaosPart kBrawlFirst = {
+    .busy       = Brawl_Busy,
+    .update     = Brawl_Update,
+    .newScene   = Brawl_NewScene,
+};
 
 static void Brawl_DrawHud(PlayState* play, Gfx** dl)
 {
-    Pack_LibHudBegin(play, dl);
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->drawHud)
-            kParts[i]->drawHud(play, dl);
-    }
     if (sBrawl.bannerLeft)
         Art_Banner(dl, sBrawl.banner, sBrawl.bannerColor, sBrawl.bannerLeft);
-    Pack_LibHudEnd(dl);
 }
 
-static int Brawl_WantsLink(void)
-{
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->wantsLink && kParts[i]->wantsLink())
-            return 1;
-    }
-    return 0;
-}
-
-static void Brawl_LinkMatrix(Actor* link, PlayState* play)
-{
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->linkMatrix)
-            kParts[i]->linkMatrix(link, play);
-    }
-}
-
-static void Brawl_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot)
-{
-    if (limbIndex <= 0 || limbIndex >= LIMB_MAX)
-        return;
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->limb)
-            kParts[i]->limb(play, limbIndex, dList, pos, rot);
-    }
-}
-
-static void Brawl_DrawWorld(PlayState* play)
-{
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->drawWorld && kParts[i]->wantsLink && kParts[i]->wantsLink())
-            kParts[i]->drawWorld(play);
-    }
-}
-
-static const ChaosPackApi kBrawlApi = {
-    Brawl_Init,
-    Brawl_CanPick,
-    Brawl_Start,
-    Brawl_EndEffect,
-    Brawl_Fire,
-    Brawl_Busy,
-    Brawl_Update,
-    Brawl_Paused,
-    Brawl_NewScene,
-    Brawl_PreDraw,
-    Brawl_PostDraw,
-    Brawl_DrawHud,
-    Brawl_WantsLink,
-    Brawl_LinkMatrix,
-    Brawl_Limb,
-    Brawl_DrawWorld,
+static const ChaosPart kBrawlLast = {
+    .drawHud    = Brawl_DrawHud,
 };
 
-/* Type 0x12: a Chaos Mode effect pack, its id its number (BRAWL_PACK), not an actor (lib/combo/patch-build/index.ts) */
-__attribute__((section(".meta"), used)) static OvlInfoMetaActor __meta = { { 0x12 }, BRAWL_PACK, (void*)&kBrawlApi };
+CHAOS_PACK(BRAWL_PACK, &kBrawlFirst, BRAWL_PARTS, &kBrawlLast);

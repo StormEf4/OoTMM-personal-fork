@@ -139,7 +139,6 @@ static void Dares_Potato(PlayState* play, Player* link)
         {
             sDares.potatoOn = NULL;
             sDares.potatoFuse = POTATO_FUSE;
-            PlaySound(SFX_FUSE);
         }
         return;
     }
@@ -161,6 +160,7 @@ static void Dares_Potato(PlayState* play, Player* link)
         sDares.potatoOn = NULL;
         PlaySound(SFX_SKIP);
     }
+    PlaySound(SFX_FUSE);
     if ((sDares.potatoFuse % FPS) == 0)
         PlaySound(sDares.potatoFuse <= 3 * FPS ? SFX_TICK_END : SFX_TICK);
     if (sDares.potatoFuse)
@@ -548,9 +548,9 @@ static void Dares_DrawHold(PlayState* play, Gfx** dl)
     bob = held ? 1.f : -1.5f - 1.5f * Math_SinS((s16)(gChaosState.ticks * 0x1000));
     if (!held)
         Art_Glow(dl, 160, 82, 66, 0xff302090);
-    Art_Panel(dl, 118, 67, 202, 97, held ? 0x3c9048ff : 0xb03838ff, held ? 0x184c24ff : 0x581414ff, 0xffffffff);
-    Art_Text(dl, 126, 73, "HOLD", 0xffffffff, 18.f, ART_OUTLINE);
-    Art_Text(dl, 173, 68 + bob, kHoldNames[sDares.holdButton], 0xffffffff, 26.f, 0);
+    Art_Panel(dl, 114, 67, 206, 97, held ? 0x3c9048ff : 0xb03838ff, held ? 0x184c24ff : 0x581414ff, 0xffffffff);
+    Art_Text(dl, 122, 73, "HOLD", 0xffffffff, 18.f, ART_OUTLINE);
+    Art_Text(dl, 174, 70.5f + bob, kHoldNames[sDares.holdButton], 0xffffffff, 26.f, 0);
 }
 
 /*
@@ -666,17 +666,21 @@ static void Dares_WorldMines(PlayState* play)
         pos = m->pos;
         pos.y += up > 6.f ? 6.f : up;
         K3_Frame(&f, &pos, 0, (s16)(i * 0x1700), 0, 1.f);
-        K3_Part(K3_CYL, &f, 0.f, -2.f, 0.f, 32.f, 7.f, 32.f, 0x4c5444ff);
-        K3_Part(K3_CYL, &f, 0.f, 2.5f, 0.f, 26.f, 3.f, 26.f, 0x6a7460ff);
-        for (int s = 0; s < 6; ++s)
-            K3_Part(K3_BALL, &f, Math_SinS(s * 0x2aaa) * 14.5f, 2.f, Math_CosS(s * 0x2aaa) * 14.5f, 4.f, 4.f, 4.f, 0x9aa090ff);
+        K3_Model(K3M_MINE, &f, 0);
         K3_Glow(1);
-        K3_Part(K3_BALL, &f, 0.f, 5.f, 0.f, 9.f, 6.f, 9.f, on ? 0xff3020ff : 0x601008ff);
+        K3_Part(K3_BALL, &f, 0.f, 4.8f, 0.f, 8.f, 7.f, 8.f, on ? 0xff3020ff : 0x601008ff);
         K3_Glow(0);
+        if (on)
+        {
+            pos.y += 8.f;
+            K3_Begin(play, 1);
+            K3_Halo(&pos, 56.f, 0xff3018c0);
+            K3_Begin(play, 0);
+        }
     }
 }
 
-/* A bedsheet of a ghost, its hem and arms waving, always looking at Link */
+/* The Stalker, always looking at Link */
 static void Dares_WorldGhost(PlayState* play)
 {
     Player* link;
@@ -684,6 +688,7 @@ static void Dares_WorldGhost(PlayState* play)
     MtxF f;
     f32 wave;
     s16 t;
+    s16 yaw;
 
     link = GET_PLAYER(play);
     if (!link || !sDares.ghostSet)
@@ -691,31 +696,30 @@ static void Dares_WorldGhost(PlayState* play)
     t = (s16)(gChaosState.ticks * 0x600);
     pos = sDares.ghost;
     pos.y += 8.f * Math_SinS(t);
-    K3_Frame(&f, &pos, 0, Math_Vec3f_Yaw(&pos, &link->actor.world.pos), (s16)(Math_SinS((s16)(t / 2)) * 0x500), 1.f);
+    yaw = Math_Vec3f_Yaw(&pos, &link->actor.world.pos);
+    /* The Hollow: a cloak with nobody in it, leaning at him, its sleeves reaching out */
+    K3_Frame(&f, &pos, (s16)(0x300 + Math_SinS(t) * 0x200), yaw, (s16)(Math_SinS((s16)(t / 2)) * 0x500), 1.f);
     K3_Begin(play, 0);
-    K3_Part(K3_BALL, &f, 0.f, 10.f, 0.f, 42.f, 44.f, 40.f, 0xf0f2ffff);
-    K3_Part(K3_CYL, &f, 0.f, -8.f, 0.f, 42.f, 34.f, 40.f, 0xf0f2ffff);
-    for (int i = 0; i < 9; ++i)
-    {
-        s16 a = (s16)(i * 0x1c72);
-
-        wave = Math_SinS((s16)(t * 2 + i * 0x4000)) * 4.f;
-        K3_Part(K3_CONE, &f, Math_SinS(a) * 15.f, -29.f + wave * 0.5f, Math_CosS(a) * 14.f, 14.f, -14.f - wave, 14.f, 0xe0e4f8ff);
-    }
+    K3_Model(K3M_WRAITH, &f, 0);
     for (int side = -1; side <= 1; side += 2)
     {
-        wave = Math_SinS((s16)(t + side * 0x3000)) * 4.f;
-        /* Arms out, big dark eyes with a spark in them, blush */
-        K3_PartR(K3_BALL, &f, side * 23.f, -1.f + wave, 13.f, -0x0c00, side * 0x0800, 0, 12.f, 12.f, 27.f, 0xe8ecffff);
-        K3_Part(K3_BALL, &f, side * 8.f, 13.f, 18.f, 9.f, 14.f, 6.f, 0x101024ff);
-        K3_Part(K3_BALL, &f, side * 8.f - 1.5f, 16.f, 21.f, 2.5f, 3.5f, 1.5f, 0xff3030ff);
-        K3_Part(K3_BALL, &f, side * 15.f, 5.f, 15.f, 6.f, 4.f, 4.f, 0xf0b0c8ff);
+        wave = Math_SinS((s16)(t + side * 0x3000));
+        K3_ModelR(K3M_WRAITH_ARM, &f, side * 15.f, 6.f, 5.f, (s16)(-0x0800 + wave * 0x0700), (s16)(side * -0x0500), 0, side, 1.f, 1.f, 0);
     }
-    K3_Part(K3_BALL, &f, 0.f, 1.f, 19.f, 9.f, 9.f + 4.f * Math_SinS(t), 5.f, 0x201028ff);
-    /* A cold light around it */
+    /* Two cold lights where its face should be */
+    K3_Glow(1);
+    for (int side = -1; side <= 1; side += 2)
+    {
+        K3_Part(K3_BALL, &f, side * 4.2f, 21.5f, 9.5f, 3.4f, 2.6f, 2.f, 0x70e8ffff);
+        K3_Part(K3_BALL, &f, side * 4.2f, 21.5f, 10.4f, 1.6f, 1.4f, 1.4f, 0xffffffff);
+    }
     K3_Begin(play, 1);
     K3_Glow(1);
-    K3_Part(K3_BALL, &f, 0.f, -2.f, 0.f, 74.f, 88.f, 74.f, 0x80a0ff28);
+    K3_Halo(&pos, 150.f, 0x3048c060);
+    pos.x += Math_SinS(yaw) * 14.f;
+    pos.y += 21.f;
+    pos.z += Math_CosS(yaw) * 14.f;
+    K3_Halo(&pos, 34.f, 0x40b0ffb0);
 }
 
 static int Dares_InWorld(void)
@@ -1129,19 +1133,14 @@ static int Dares_Busy(void)
     return sDares.stone != 0;
 }
 
-const DarePart kDareDares = {
-    Dares_CanPick,
-    Dares_Start,
-    NULL,
-    NULL,
-    Dares_Update,
-    Dares_NewScene,
-    NULL,
-    NULL,
-    Dares_DrawHud,
-    Dares_WantsLink,
-    Dares_LinkMatrix,
-    Dares_Busy,
-    NULL,
-    Dares_DrawWorld,
+const ChaosPart kDareDares = {
+    .canPick    = Dares_CanPick,
+    .start      = Dares_Start,
+    .busy       = Dares_Busy,
+    .update     = Dares_Update,
+    .newScene   = Dares_NewScene,
+    .drawHud    = Dares_DrawHud,
+    .wantsLink  = Dares_WantsLink,
+    .linkMatrix = Dares_LinkMatrix,
+    .drawWorld  = Dares_DrawWorld,
 };

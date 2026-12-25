@@ -297,17 +297,11 @@ static void Luck_DrawHud(PlayState* play, Gfx** dl)
         Luck_DrawShield(play, dl);
 }
 
-const DarePart kDareLuck = {
-    Luck_CanPick,
-    Luck_Start,
-    Luck_End,
-    NULL,
-    Luck_Update,
-    Luck_NewScene,
-    NULL,
-    NULL,
-    Luck_DrawHud,
-    NULL,
-    NULL,
-    NULL,
+const ChaosPart kDareLuck = {
+    .canPick  = Luck_CanPick,
+    .start    = Luck_Start,
+    .end      = Luck_End,
+    .update   = Luck_Update,
+    .newScene = Luck_NewScene,
+    .drawHud  = Luck_DrawHud,
 };

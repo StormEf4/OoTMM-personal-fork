@@ -120,7 +120,7 @@ void Pack_SignButtons(u16 buttons)
 }
 
 /* The enemies near Link, a few of them, each as big as it is */
-void Pack_SignEnemies(PlayState* play, int kind, u32 dark, u32 light)
+static void Signs_Enemies(PlayState* play, int kind, u32 dark, u32 light)
 {
     f32 size;
     int n;
@@ -154,7 +154,7 @@ void Pack_SignTable(PlayState* play, const SignRow* rows, int count)
         if (r->kind == SIGN_BUTTONS)
             Pack_SignButtons(r->dark);
         else if (r->kind & SIGN_ENEMIES)
-            Pack_SignEnemies(play, r->kind & ~SIGN_ENEMIES, r->dark, r->light);
+            Signs_Enemies(play, r->kind & ~SIGN_ENEMIES, r->dark, r->light);
         else if (r->kind >= SIGN_AIR)
             Pack_SignAir(r->kind - SIGN_AIR, r->size, r->vel[0] * 0.125f, r->vel[1] * 0.125f, r->vel[2] * 0.125f, r->light);
         else

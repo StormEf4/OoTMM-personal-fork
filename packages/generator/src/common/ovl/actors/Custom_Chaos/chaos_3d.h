@@ -16,25 +16,26 @@
  * it is turned and sized (K3_Frame), or a limb of Link's (his head...); its
  * parts are placed in it.
  *
+ * What deserves better than shapes has a model (chaos_models.h, sculpted by
+ * scripts/chaos-models.py): one smooth mesh with textures and polished metal,
+ * K3_Model instead of the parts. It is in memory only while it is drawn.
+ *
  * Their code is in the Chaos module, once (k3.c, which includes
- * chaos_3d.inc): a pack calls them through gPackCore->lib (chaos_pack.h).
+ * chaos_3d.inc).
  */
+#include "chaos_models.h"
 
 enum
 {
     K3_CUBE,
     K3_BALL,
     K3_STAR,        /* Five points, flat, facing +z */
-    K3_CONE,        /* Its point up (+y) */
-    K3_CYL,         /* Standing on its end (+y up) */
-    K3_POT,         /* Its bottom at -50, its open neck at +50 */
     K3_SHAPES,
 };
 
 /* Colors are 0xRRGGBBAA; an alpha under 255 needs K3_Begin(play, 1) */
 void K3_Begin(PlayState* play, int xlu);        /* Before drawing: the opaque list (0) or the see-through one (1) */
 void K3_Glow(int on);                           /* The color alone, no shading: beams, sparks (until K3_Begin) */
-void K3_Shape(int shape, u32 rgba);             /* One shape at the current matrix */
 void K3_Frame(MtxF* out, const Vec3f* pos, s16 pitch, s16 yaw, s16 roll, f32 scale);
 void K3_LimbFrame(MtxF* out, Vec3f* pos, Vec3s* rot);  /* In a limb hook of Link's: the limb's own frame */
 /* A part: its middle at (x, y, z) in the frame, w by h by d units (along x, y, z) */
@@ -43,6 +44,12 @@ void K3_Part(int shape, const MtxF* f, f32 x, f32 y, f32 z, f32 w, f32 h, f32 d,
 void K3_PartR(int shape, const MtxF* f, f32 x, f32 y, f32 z, s16 rx, s16 ry, s16 rz, f32 w, f32 h, f32 d, u32 rgba);
 void K3_Beam(const Vec3f* a, const Vec3f* b, f32 thick, u32 rgba);     /* A box from a to b */
 void K3_At(int shape, const Vec3f* pos, f32 size, u32 rgba);           /* Upright, its middle at pos */
+/* A soft light facing the camera, `size` across, around what is at pos, in the see-through list (after K3_Begin(play, 1)); K3_Glow's colors after it */
+void K3_Halo(const Vec3f* pos, f32 size, u32 rgba);
+/* A model (K3M_...), its own origin at the frame's; rgba: the color it leaves open (see its comment) */
+void K3_Model(int model, const MtxF* f, u32 rgba);
+/* The same, placed, turned and sized (1: as it is; a size under 0: mirrored) in the frame */
+void K3_ModelR(int model, const MtxF* f, f32 x, f32 y, f32 z, s16 rx, s16 ry, s16 rz, f32 sx, f32 sy, f32 sz, u32 rgba);
 void K3_Bomb(const MtxF* f, int hot);              /* A lit bomb 20 units wide, its middle at the frame's; hot: red, about to blow */
 void K3_Cucco(const MtxF* f, s16 flap, u32 body);   /* A cucco 30 units tall, its feet at the frame's middle, facing +z */
 

@@ -1,33 +1,25 @@
 /*
- * Fork: Chaos Mode's "Meme" packs (see meme_local.h): its entry points,
- * what its files share, and its gPackCore (the helpers every pack shares are
- * in the module: Custom_Chaos/chaos_lib.h).
+ * Fork: Chaos Mode's "Meme" packs (see meme_local.h): what their files share,
+ * and the list of the pack's parts (the helpers every pack shares are in the
+ * module: Custom_Chaos/chaos_lib.h).
  *
  * Notes: docs/custom/chaos-mode.md.
  */
 #include "meme_local.h"
 
 /*
- * The files of this pack (kParts), and its number: Custom_Chaos_Meme's own,
- * unless another pack of the Meme family includes this file with its own
- * (the Meme effects are split in packs small enough for MM to run a few
- * at once, each pack with a copy of what the files share)
+ * The parts of this pack, and its number: Custom_Chaos_Meme's own, unless
+ * another pack of the Meme family includes this file with its own (the Meme
+ * effects are split in packs small enough for MM to run a few at once, each
+ * pack with a copy of what the files share)
  */
 #if !defined(MEME_PACK)
 # define MEME_PACK      CHAOS_PACK_MEME
 # define MEME_PARTS     &kMemeGames
 #endif
-#include "../Custom_Chaos/chaos_pack.inc"
 
 #if defined(GAME_OOT)
 u32 SurfaceType_GetMaterial(CollisionContext* colCtx, CollisionPoly* poly, s32 bgId);
-#endif
-
-/* Vanilla: the color of the black and white filter, see-through when its alpha is 0 */
-#if defined(GAME_OOT)
-# define VIS_MONO_COLOR ((u8*)0x8011d160)   /* gVisMonoColor */
-#else
-# define VIS_MONO_COLOR ((u8*)0x801f6d30)   /* gPlayVisMonoColor */
 #endif
 
 static struct
@@ -43,20 +35,11 @@ static struct
     Vec3f       setAt;
     Vec3f       setUp;
     f32         setFovy;
-    /* The black and white filter */
-    u8          monoSet;
-    u8          mono[4];
     /* The picture's box */
     u8          portSet;
     Viewport    port;
 }
 sMeme;
-
-static const MemePart* const kParts[] = {
-    MEME_PARTS
-};
-
-#define PART_COUNT  ((int)ARRAY_COUNT(kParts))
 
 /* Enemies the game can copy: ones whose copies stand on their own (the
  * Chaos module's Wanted list) */
@@ -396,17 +379,6 @@ View* Meme_View(PlayState* play)
     return view;
 }
 
-void Meme_Mono(u8 r, u8 g, u8 b, u8 a)
-{
-    if (!sMeme.monoSet)
-        memcpy(sMeme.mono, VIS_MONO_COLOR, 4);
-    sMeme.monoSet = 1;
-    VIS_MONO_COLOR[0] = r;
-    VIS_MONO_COLOR[1] = g;
-    VIS_MONO_COLOR[2] = b;
-    VIS_MONO_COLOR[3] = a;
-}
-
 void Meme_Viewport(PlayState* play, int x0, int y0, int x1, int y1)
 {
     Viewport* port;
@@ -422,134 +394,23 @@ void Meme_Viewport(PlayState* play, int x0, int y0, int x1, int y1)
 }
 
 /*
- * The pack's entry points (ChaosPackApi)
+ * What the family does before and after the pack's own files: the view they
+ * change (Meme_ViewBegin) goes back before they change it again, and after the
+ * drawing
  */
-static void Meme_Init(const ChaosCore* core)
-{
-    Pack_LibInit(core);
-    sMeme.viewBegun = 0;
-    sMeme.viewSet = 0;
-    sMeme.monoSet = 0;
-    sMeme.portSet = 0;
-}
-
-static int Meme_CanPick(PlayState* play, int effect)
-{
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->canPick && !kParts[i]->canPick(play, effect))
-            return 0;
-    }
-    return 1;
-}
-
-static void Meme_Start(PlayState* play, int effect)
-{
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->start)
-            kParts[i]->start(play, effect);
-    }
-}
-
-static void Meme_EndEffect(PlayState* play, int effect)
-{
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->end)
-            kParts[i]->end(play, effect);
-    }
-}
-
-static int Meme_Fire(PlayState* play, Player* link, int effect)
-{
-    int ret;
-
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (!kParts[i]->fire)
-            continue;
-        ret = kParts[i]->fire(play, link, effect);
-        if (ret >= 0)
-            return ret;
-    }
-    return -1;
-}
-
-static int Meme_Busy(void)
-{
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->busy && kParts[i]->busy())
-            return 1;
-    }
-    return 0;
-}
-
-static void Meme_Update(PlayState* play, Player* link)
-{
-    Pack_LibUpdate(play, link);
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->update)
-            kParts[i]->update(play, link);
-    }
-}
-
-static void Meme_Paused(PlayState* play)
-{
-}
-
 static void Meme_NewScene(void)
 {
-    Pack_LibNewScene();
     sMeme.viewSet = 0;
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->newScene)
-            kParts[i]->newScene();
-    }
 }
 
-static void Meme_PreDraw(PlayState* play)
+static void Meme_FirstPreDraw(PlayState* play)
 {
-    View* view;
-
     Meme_ViewRestore(play);
     sMeme.viewBegun = 0;
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->preDraw)
-            kParts[i]->preDraw(play);
-    }
-    if (sMeme.viewBegun)
-    {
-        view = &play->view;
-        if (view->fovy < 10.f)
-            view->fovy = 10.f;
-        if (view->fovy > 150.f)
-            view->fovy = 150.f;
-        sMeme.setEye = view->eye;
-        sMeme.setAt = view->at;
-        sMeme.setUp = view->up;
-        sMeme.setFovy = view->fovy;
-        sMeme.viewSet = 1;
-        sMeme.viewBegun = 0;
-    }
 }
 
 static void Meme_PostDraw(PlayState* play)
 {
-    for (int i = PART_COUNT - 1; i >= 0; --i)
-    {
-        if (kParts[i]->postDraw)
-            kParts[i]->postDraw(play);
-    }
-    if (sMeme.monoSet)
-    {
-        memcpy(VIS_MONO_COLOR, sMeme.mono, 4);
-        sMeme.monoSet = 0;
-    }
     if (sMeme.portSet)
     {
         play->view.viewport = sMeme.port;
@@ -558,67 +419,33 @@ static void Meme_PostDraw(PlayState* play)
     Meme_ViewRestore(play);
 }
 
-static void Meme_DrawHud(PlayState* play, Gfx** dl)
-{
-    Pack_LibHudBegin(play, dl);
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->drawHud)
-            kParts[i]->drawHud(play, dl);
-    }
-    Pack_LibHudEnd(dl);
-}
-
-static int Meme_WantsLink(void)
-{
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->wantsLink && kParts[i]->wantsLink())
-            return 1;
-    }
-    return 0;
-}
-
-static void Meme_LinkMatrix(Actor* link, PlayState* play)
-{
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->linkMatrix && kParts[i]->wantsLink && kParts[i]->wantsLink())
-            kParts[i]->linkMatrix(link, play);
-    }
-}
-
-static void Meme_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot)
-{
-}
-
-static void Meme_DrawWorld(PlayState* play)
-{
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->drawWorld && kParts[i]->wantsLink && kParts[i]->wantsLink())
-            kParts[i]->drawWorld(play);
-    }
-}
-
-static const ChaosPackApi kMemeApi = {
-    Meme_Init,
-    Meme_CanPick,
-    Meme_Start,
-    Meme_EndEffect,
-    Meme_Fire,
-    Meme_Busy,
-    Meme_Update,
-    Meme_Paused,
-    Meme_NewScene,
-    Meme_PreDraw,
-    Meme_PostDraw,
-    Meme_DrawHud,
-    Meme_WantsLink,
-    Meme_LinkMatrix,
-    Meme_Limb,
-    Meme_DrawWorld,
+static const ChaosPart kMemeFirst = {
+    .newScene   = Meme_NewScene,
+    .preDraw    = Meme_FirstPreDraw,
+    .postDraw   = Meme_PostDraw,
 };
 
-/* Type 0x12: a Chaos Mode effect pack, its id its number (MEME_PACK), not an actor (lib/combo/patch-build/index.ts) */
-__attribute__((section(".meta"), used)) static OvlInfoMetaActor __meta = { { 0x12 }, MEME_PACK, (void*)&kMemeApi };
+static void Meme_LastPreDraw(PlayState* play)
+{
+    View* view;
+
+    if (!sMeme.viewBegun)
+        return;
+    view = &play->view;
+    if (view->fovy < 10.f)
+        view->fovy = 10.f;
+    if (view->fovy > 150.f)
+        view->fovy = 150.f;
+    sMeme.setEye = view->eye;
+    sMeme.setAt = view->at;
+    sMeme.setUp = view->up;
+    sMeme.setFovy = view->fovy;
+    sMeme.viewSet = 1;
+    sMeme.viewBegun = 0;
+}
+
+static const ChaosPart kMemeLast = {
+    .preDraw    = Meme_LastPreDraw,
+};
+
+CHAOS_PACK(MEME_PACK, &kMemeFirst, MEME_PARTS, &kMemeLast);

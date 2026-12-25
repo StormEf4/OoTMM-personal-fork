@@ -639,6 +639,7 @@ void hookPlay_Init(PlayState* play)
     g.prevRoom = -1;
     gIsEntranceOverride = 0;
     g.decoysCount = 0;
+    g.blockingMessage = 0; /* Fork: a text box still open when the scene changed doesn't hold Link here */
     g.bronzeScaleSolidGround = 0;
     g.bronzeScaleTimer = 0;
     isEndOfGame = 0;

@@ -719,8 +719,9 @@ static void Crowd_WorldHole(PlayState* play)
         return;
 
     K3_Begin(play, 0);
-    K3_Glow(1);
-    K3_At(K3_BALL, &sCrowd.hole, 64.f * size, 0x000000ff);
+    K3_Frame(&f, &sCrowd.hole, Math_Vec3f_Pitch(&sCrowd.hole, &play->view.eye), Math_Vec3f_Yaw(&sCrowd.hole, &play->view.eye), 0, 3.2f * size);
+    /* (A little toward the camera: the ring's own flat glow is around its middle) */
+    K3_ModelR(K3M_DISC, &f, 0.f, 0.f, 1.5f, 0, 0, 0, 1.f, 1.f, 1.f, 0x000000ff);
     /* From it to the camera: how far across the ground, and to the side */
     n.x = play->view.eye.x - sCrowd.hole.x;
     n.y = play->view.eye.y - sCrowd.hole.y;
@@ -753,7 +754,8 @@ static void Crowd_WorldHole(PlayState* play)
         pos.z = sCrowd.hole.z + (u.z * Math_CosS(angle) + v.z * Math_SinS(angle)) * r;
         K3_Frame(&f, &pos, (s16)(gChaosState.ticks * 0x700 + i * 0x1000), (s16)(gChaosState.ticks * 0x500), 0, 1.f);
         len = (4.5f + (i & 1) * 2.f) * (1.f - 0.7f * t) * size;
-        K3_Part((i % 3) ? K3_CUBE : K3_CONE, &f, 0.f, 0.f, 0.f, len, len, len, (i & 1) ? 0x705848ff : 0x606880ff);
+        len *= 0.055f;
+        K3_ModelR(K3M_BOULDER, &f, 0.f, 0.f, 0.f, 0, 0, 0, len, len * (1.f + (i % 3) * 0.4f), len, 0);
     }
 
     dl = Mesh_Begin(play);
@@ -770,7 +772,7 @@ static void Crowd_WorldHole(PlayState* play)
     Mesh_End(play, dl);
 }
 
-void BasicCrowd_DrawWorld(PlayState* play)
+static void BasicCrowd_DrawWorld(PlayState* play)
 {
     if (ChaosFx_Running(CHAOS_BLACK_HOLE))
         Crowd_WorldHole(play);
@@ -790,7 +792,7 @@ static void Crowd_PotDraw(Actor* actor, PlayState* play)
     {
         K3_Frame(&f, &actor->world.pos, 0, actor->shape.rot.y, 0, 1.f);
         K3_Begin(play, 0);
-        K3_Part(K3_POT, &f, 0.f, 16.f, 0.f, 28.f, 32.f, 28.f, 0xc8784cff);
+        K3_Model(K3M_CLAY_POT, &f, 0);
         return;
     }
     OPEN_DISPS(play->state.gfxCtx);
@@ -819,7 +821,7 @@ static int Crowd_FindPot(PlayState* play)
 /*
  * The hooks
  */
-int BasicCrowd_CanPick(PlayState* play, int effect)
+static int BasicCrowd_CanPick(PlayState* play, int effect)
 {
     switch (effect)
     {
@@ -848,7 +850,7 @@ int BasicCrowd_CanPick(PlayState* play, int effect)
     return 1;
 }
 
-void BasicCrowd_Start(PlayState* play, int effect)
+static void BasicCrowd_Start(PlayState* play, int effect)
 {
     Player* link;
     s16 angle;
@@ -909,7 +911,7 @@ void BasicCrowd_Start(PlayState* play, int effect)
     }
 }
 
-void BasicCrowd_End(PlayState* play, int effect)
+static void BasicCrowd_End(PlayState* play, int effect)
 {
     switch (effect)
     {
@@ -925,7 +927,7 @@ void BasicCrowd_End(PlayState* play, int effect)
     }
 }
 
-int BasicCrowd_Fire(PlayState* play, Player* link, int effect)
+static int BasicCrowd_Fire(PlayState* play, Player* link, int effect)
 {
     Vec3f pos;
     s16 angle;
@@ -962,7 +964,7 @@ int BasicCrowd_Fire(PlayState* play, Player* link, int effect)
     return -1;
 }
 
-void BasicCrowd_Update(PlayState* play, Player* link)
+static void BasicCrowd_Update(PlayState* play, Player* link)
 {
     if (!gChaosState.ctrl)
         return;
@@ -997,7 +999,7 @@ void BasicCrowd_Update(PlayState* play, Player* link)
         sCrowd.potsAge++;
 }
 
-void BasicCrowd_NewScene(void)
+static void BasicCrowd_NewScene(void)
 {
     sCrowd.savedCount = 0;
     sCrowd.peopleCount = 0;
@@ -1010,7 +1012,7 @@ void BasicCrowd_NewScene(void)
 }
 
 /* For the picture only, put back by BasicCrowd_PostDraw */
-void BasicCrowd_PreDraw(PlayState* play)
+static void BasicCrowd_PreDraw(PlayState* play)
 {
     CrowdSaved* s;
     Player* link;
@@ -1107,7 +1109,7 @@ void BasicCrowd_PreDraw(PlayState* play)
     }
 }
 
-void BasicCrowd_PostDraw(PlayState* play)
+static void BasicCrowd_PostDraw(PlayState* play)
 {
     CrowdSaved* s;
 
@@ -1122,7 +1124,7 @@ void BasicCrowd_PostDraw(PlayState* play)
 }
 
 /* Wanted's stars, the newest one flashing */
-void BasicCrowd_DrawHud(PlayState* play, Gfx** dl)
+static void BasicCrowd_DrawHud(PlayState* play, Gfx** dl)
 {
     int stars;
     f32 x;
@@ -1148,3 +1150,23 @@ void BasicCrowd_DrawHud(PlayState* play, Gfx** dl)
             Art_Badge(dl, ART_STAR, x, 59, 8, 0x40485ca0);
     }
 }
+
+/* What it puts in the world after him: the Black Hole */
+static int BasicCrowd_WantsLink(void)
+{
+    return ChaosFx_Running(CHAOS_BLACK_HOLE);
+}
+
+const ChaosPart kBasicCrowd = {
+    .canPick   = BasicCrowd_CanPick,
+    .start     = BasicCrowd_Start,
+    .fire      = BasicCrowd_Fire,
+    .end       = BasicCrowd_End,
+    .update    = BasicCrowd_Update,
+    .newScene  = BasicCrowd_NewScene,
+    .preDraw   = BasicCrowd_PreDraw,
+    .postDraw  = BasicCrowd_PostDraw,
+    .drawHud   = BasicCrowd_DrawHud,
+    .wantsLink = BasicCrowd_WantsLink,
+    .drawWorld = BasicCrowd_DrawWorld,
+};

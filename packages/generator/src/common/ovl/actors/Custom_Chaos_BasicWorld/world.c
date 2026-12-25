@@ -708,7 +708,7 @@ static int World_Night(void)
 /*
  * Hooks (basic_local.h)
  */
-int BasicWorld_CanPick(PlayState* play, int effect)
+static int BasicWorld_CanPick(PlayState* play, int effect)
 {
     s16 health;
 
@@ -779,7 +779,7 @@ int BasicWorld_CanPick(PlayState* play, int effect)
     return 1;
 }
 
-void BasicWorld_Start(PlayState* play, int effect)
+static void BasicWorld_Start(PlayState* play, int effect)
 {
     s16 health;
 
@@ -806,7 +806,7 @@ void BasicWorld_Start(PlayState* play, int effect)
     }
 }
 
-void BasicWorld_End(PlayState* play, int effect)
+static void BasicWorld_End(PlayState* play, int effect)
 {
     s16 health;
 
@@ -829,7 +829,7 @@ void BasicWorld_End(PlayState* play, int effect)
     }
 }
 
-int BasicWorld_Fire(PlayState* play, Player* link, int effect)
+static int BasicWorld_Fire(PlayState* play, Player* link, int effect)
 {
     Actor* niw;
     Actor* a;
@@ -1008,7 +1008,7 @@ int BasicWorld_Fire(PlayState* play, Player* link, int effect)
     return -1;
 }
 
-void BasicWorld_Update(PlayState* play, Player* link)
+static void BasicWorld_Update(PlayState* play, Player* link)
 {
     World_UpdateText(play, link);
     World_UpdateClock();
@@ -1040,13 +1040,13 @@ void BasicWorld_Update(PlayState* play, Player* link)
     }
 }
 
-void BasicWorld_Paused(PlayState* play)
+static void BasicWorld_Paused(PlayState* play)
 {
     /* The pause menu shows the C buttons and can save */
     World_RestoreC(play);
 }
 
-void BasicWorld_NewScene(void)
+static void BasicWorld_NewScene(void)
 {
     /* The actors are gone, with the tables they were given */
     sWorld.ironCount = 0;
@@ -1109,7 +1109,7 @@ static void World_Block(Input* input)
  * under the D-pad, its hands on the time of day. Racing, frozen, or for a
  * moment after a jump
  */
-void BasicWorld_DrawHud(PlayState* play, Gfx** dl)
+static void BasicWorld_DrawHud(PlayState* play, Gfx** dl)
 {
 #if defined(GAME_OOT)
     u32 rim;
@@ -1146,12 +1146,12 @@ void BasicWorld_DrawHud(PlayState* play, Gfx** dl)
 
 /* Still putting something back: the C buttons, the enemies' damage tables,
  * texts waiting for the fairy */
-int BasicWorld_Busy(void)
+static int BasicWorld_Busy(void)
 {
     return sWorld.applied || sWorld.ironCount || sWorld.textCount;
 }
 
-void BasicWorld_PreDraw(PlayState* play)
+static void BasicWorld_PreDraw(PlayState* play)
 {
     f32 scale;
 
@@ -1180,9 +1180,23 @@ void BasicWorld_PreDraw(PlayState* play)
     }
 }
 
-void BasicWorld_PostDraw(PlayState* play)
+static void BasicWorld_PostDraw(PlayState* play)
 {
     for (int i = 0; i < sWorld.sizedCount; ++i)
         sWorld.sized[i]->scale = sWorld.sizedScale[i];
     sWorld.sizedCount = 0;
 }
+
+const ChaosPart kBasicWorld = {
+    .canPick  = BasicWorld_CanPick,
+    .start    = BasicWorld_Start,
+    .fire     = BasicWorld_Fire,
+    .busy     = BasicWorld_Busy,
+    .end      = BasicWorld_End,
+    .update   = BasicWorld_Update,
+    .paused   = BasicWorld_Paused,
+    .newScene = BasicWorld_NewScene,
+    .preDraw  = BasicWorld_PreDraw,
+    .postDraw = BasicWorld_PostDraw,
+    .drawHud  = BasicWorld_DrawHud,
+};

@@ -1,23 +1,22 @@
 /*
- * Fork: Chaos Mode's "Plus" packs (see plus_local.h): its entry points,
- * what its files share, and its gPackCore (the helpers every pack shares are
- * in the module: Custom_Chaos/chaos_lib.h).
+ * Fork: Chaos Mode's "Plus" packs (see plus_local.h): what their files share,
+ * and the list of the pack's parts (the helpers every pack shares are in the
+ * module: Custom_Chaos/chaos_lib.h).
  *
  * Notes: docs/custom/chaos-mode.md.
  */
 #include "plus_local.h"
 
 /*
- * The files of this pack (kParts), and its number: Custom_Chaos_Plus's own,
- * unless another pack of the Plus family includes this file with its own
- * (the Plus effects are split in packs small enough for MM to run a few
- * at once, each pack with a copy of what the files share)
+ * The parts of this pack, and its number: Custom_Chaos_Plus's own, unless
+ * another pack of the Plus family includes this file with its own (the Plus
+ * effects are split in packs small enough for MM to run a few at once, each
+ * pack with a copy of what the files share)
  */
 #if !defined(PLUS_PACK)
 # define PLUS_PACK      CHAOS_PACK_PLUS
 # define PLUS_PARTS     &kPlusView
 #endif
-#include "../Custom_Chaos/chaos_pack.inc"
 
 #define MAX_STUNS       16
 #define MAX_BYTES       32
@@ -49,12 +48,6 @@ static struct
     u8          byteCount;
 }
 sPlus;
-
-static const PlusPart* const kParts[] = {
-    PLUS_PARTS
-};
-
-#define PART_COUNT  ((int)ARRAY_COUNT(kParts))
 
 /*
  * What the files share
@@ -452,181 +445,32 @@ void Plus_BigCentered(Gfx** dl, int y, const char* str, u32 rgba, int scale)
 }
 
 /*
- * The pack's entry points (ChaosPackApi)
+ * What the family does before and after the pack's own files
  */
-static void Plus_Init(const ChaosCore* core)
+static void Plus_FirstUpdate(PlayState* play, Player* link)
 {
-    Pack_LibInit(core);
-    sPlus.stunCount = 0;
-    sPlus.byteCount = 0;
-}
-
-static int Plus_CanPick(PlayState* play, int effect)
-{
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->canPick && !kParts[i]->canPick(play, effect))
-            return 0;
-    }
-    return 1;
-}
-
-static void Plus_Start(PlayState* play, int effect)
-{
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->start)
-            kParts[i]->start(play, effect);
-    }
-}
-
-static void Plus_EndEffect(PlayState* play, int effect)
-{
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->end)
-            kParts[i]->end(play, effect);
-    }
-}
-
-static int Plus_Fire(PlayState* play, Player* link, int effect)
-{
-    int ret;
-
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (!kParts[i]->fire)
-            continue;
-        ret = kParts[i]->fire(play, link, effect);
-        if (ret >= 0)
-            return ret;
-    }
-    return -1;
-}
-
-static int Plus_Busy(void)
-{
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->busy && kParts[i]->busy())
-            return 1;
-    }
-    return 0;
-}
-
-static void Plus_Update(PlayState* play, Player* link)
-{
-    Pack_LibUpdate(play, link);
     Plus_UpdateBytes(play);
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->update)
-            kParts[i]->update(play, link);
-    }
-    Plus_UpdateStuns(play);
-}
-
-static void Plus_Paused(PlayState* play)
-{
 }
 
 static void Plus_NewScene(void)
 {
-    Pack_LibNewScene();
     sPlus.stunCount = 0;
     sPlus.byteCount = 0;
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->newScene)
-            kParts[i]->newScene();
-    }
 }
 
-static void Plus_PreDraw(PlayState* play)
-{
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->preDraw)
-            kParts[i]->preDraw(play);
-    }
-}
-
-static void Plus_PostDraw(PlayState* play)
-{
-    for (int i = PART_COUNT - 1; i >= 0; --i)
-    {
-        if (kParts[i]->postDraw)
-            kParts[i]->postDraw(play);
-    }
-}
-
-static void Plus_DrawHud(PlayState* play, Gfx** dl)
-{
-    Pack_LibHudBegin(play, dl);
-    Plus_DrawIce(play, dl);
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->drawHud)
-            kParts[i]->drawHud(play, dl);
-    }
-    Pack_LibHudEnd(dl);
-}
-
-static int Plus_WantsLink(void)
-{
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->wantsLink && kParts[i]->wantsLink())
-            return 1;
-    }
-    return 0;
-}
-
-static void Plus_LinkMatrix(Actor* link, PlayState* play)
-{
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->linkMatrix && kParts[i]->wantsLink && kParts[i]->wantsLink())
-            kParts[i]->linkMatrix(link, play);
-    }
-}
-
-static void Plus_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot)
-{
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->limb && kParts[i]->wantsLink && kParts[i]->wantsLink())
-            kParts[i]->limb(play, limbIndex, dList, pos, rot);
-    }
-}
-
-static void Plus_DrawWorld(PlayState* play)
-{
-    for (int i = 0; i < PART_COUNT; ++i)
-    {
-        if (kParts[i]->drawWorld && kParts[i]->wantsLink && kParts[i]->wantsLink())
-            kParts[i]->drawWorld(play);
-    }
-}
-
-static const ChaosPackApi kPlusApi = {
-    Plus_Init,
-    Plus_CanPick,
-    Plus_Start,
-    Plus_EndEffect,
-    Plus_Fire,
-    Plus_Busy,
-    Plus_Update,
-    Plus_Paused,
-    Plus_NewScene,
-    Plus_PreDraw,
-    Plus_PostDraw,
-    Plus_DrawHud,
-    Plus_WantsLink,
-    Plus_LinkMatrix,
-    Plus_Limb,
-    Plus_DrawWorld,
+static const ChaosPart kPlusFirst = {
+    .update     = Plus_FirstUpdate,
+    .newScene   = Plus_NewScene,
+    .drawHud    = Plus_DrawIce,
 };
 
-/* Type 0x12: a Chaos Mode effect pack, its id its number (PLUS_PACK), not an actor (lib/combo/patch-build/index.ts) */
-__attribute__((section(".meta"), used)) static OvlInfoMetaActor __meta = { { 0x12 }, PLUS_PACK, (void*)&kPlusApi };
+static void Plus_LastUpdate(PlayState* play, Player* link)
+{
+    Plus_UpdateStuns(play);
+}
+
+static const ChaosPart kPlusLast = {
+    .update     = Plus_LastUpdate,
+};
+
+CHAOS_PACK(PLUS_PACK, &kPlusFirst, PLUS_PARTS, &kPlusLast);

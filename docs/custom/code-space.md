@@ -81,6 +81,60 @@ Tried and left out (sizes with the four options above, or alone): `-flto` (does 
 The next big step, if MM needs more: MM's Giant's Mask (about 7.4 KB with its hooks) is the largest fork block left in
 the payload (see "The Versus module" above for why it was not moved).
 
+## Chaos Mode's files (2026-12-24)
+
+Elijah asked (2026-12-24) to "optimize the efficiency of the chaos mode effects code and memory to the rom without
+changing any behavior or looks". Chaos Mode is by far the fork's biggest code: a module that stays in memory while the
+mode is on, and 27 effect packs that come and go (`chaos-mode.md`). In bytes:
+
+| | Before | After |
+|---|---|---|
+| The module, in memory: OoT / MM | 102,492 / 101,920 | 95,856 / 95,408 |
+| The 27 packs, in memory, added up: OoT / MM | 511,784 / 513,812 | 452,496 / 454,432 |
+| The biggest pack (MemeJokes) | 27,668 | 24,400 |
+| Room in the ROM, every effect on (both games, textures and models) | 1,241,808 | 920,768 |
+| Room in the ROM, Chaos Mode off | 1,241,808 | 0 |
+| Instructions a frame with an effect on, the middle one of those measured in both builds (OoT 518, MM 294) | 52,900 / 54,000 | 28,300 / 28,100 |
+
+What made the difference:
+
+- **A file format of their own** (`.zovlc`, `packages/tools/src/zovlc.c`, loaded by `Chaos_LoadModule` in
+  `src/common/chaos.c`). A relocation (a place in the code that has to know where it was loaded) takes 2 bytes instead of
+  4, counted from the one before it; what starts as zeros isn't in the file; and the compiler may use one high half of an
+  address for several places (`-mexplicit-relocs`, its default, and `-fsection-anchors`), which the game's own overlay
+  loader can't follow. After loading, the relocations' room becomes the zeros or goes back to the heap.
+- **Packs use the module by name.** The file says which addresses are the module's, so a pack calls `Pack_Sign` or reads
+  `gChaosState` as if they were its own. It was a table of about 100 pointers in the module, and in every pack five
+  instructions for each function it used, to get to it.
+- **One way to call an effect's code**: each source file of a pack is a `ChaosPart`, a constant table with the hooks it
+  has, and the module calls down a list of them. Before, every pack had a function for each hook that only called its
+  files' own.
+- **Drawing** (`Custom_Chaos/art.c`): every effect pays for the timer bar and the list. What the rectangles of a line of
+  text or of a box have in common is worked out once, and each rectangle is then six words put together. The bar alone
+  takes 11,300 instructions a frame in OoT instead of 15,100, a full screen of text or lines (Trivia Time, Touch Grass)
+  40% less.
+- **What isn't needed isn't there**: Chaos Test Mode's picker is a file of its own, only in the ROM and in memory with
+  Test Mode on (3.4 KB). A seed without Chaos Mode has none of the files, and one with it only the packs of the effects
+  that can be picked. The 40 models are a compressed file each (179 KB together, was 340).
+- **Work once instead of each frame**: the particles and floating words are gone through only while there are any; the
+  drawing buffers' bookkeeping swaps two lists instead of copying them; Airstrike looks up the ground under each of its
+  marks once, and then one of them a frame, instead of four times a frame (it was the costliest effect of its own doing:
+  139,000 instructions a frame, now 33,000).
+
+What is left in the module: the art kit (15.3 KB of code, 18.5 KB of letters and pictures it keeps), the signs (13.6
+KB), the picking, bar and list (12 KB), the 3D kit with its shapes (11.2 KB), the packs' library (9.1 KB), what has to
+watch the game all the time (4.2 KB), and 8 KB of variables. Looked at and left: fewer letters kept (more reads from the
+ROM while drawing), the signs in a file of their own (most packs use them), smaller packs (each has its own parts to
+call), and the cameras' wall checks (the game's own code: Previously On, Far Camera and Side-Scroller take 120,000 to
+300,000 instructions a frame there, 3 to 6% of a frame).
+
+Measuring: `python3 scripts/chaos-size.py mm` (memory, code and data, file, for the module and each pack). The
+instructions were counted in an emulator, around the module's three calls a frame, 16 frames an effect. When the sound's
+thread cuts in just there it is counted too (about 110,000), so a single effect can look three times as costly as it is:
+compare the middle ones, or run a memory dump's code on its own.
+
+Checked: see the check notes at the end of `chaos-mode.md`.
+
 ## Item names (2026-12-01; upstream's own version since 2026-12-17)
 
 Since the 2026-12-17 re-merge, upstream keeps the names in the ROM too (`ItemNameBank`: an offset table and each
@@ -122,5 +176,7 @@ names byte for byte. Printing a name now uses about 544 bytes of the game thread
 - Compiler flags: the payload is `-Os` with `--gc-sections`, and since 2026-12-18 four size options ("Compiler size
   options" above). `-mno-check-zero-division` would change what a division by zero does, so it is not used.
 - New fork features should stay out of the payload when they can: the Versus module, loaded on demand (Host Pranks,
-  Sabotage Shop, Fairy Companion: `pranks.md`; Chaos Mode has a module of its own, `Custom_Chaos`, about 39 KB, with about 600 bytes of payload: `chaos-mode.md`; a new feature there checks its own setting), an overlay actor (Elegy Statue Hints), textures in the custom keep (`fairy-cosmetics.md`), or a ROM
-  file read by offset (the item names above, the Elegy hint table).
+  Sabotage Shop, Fairy Companion: `pranks.md`; Chaos Mode has a module of its own, `Custom_Chaos`, about 93 KB, with 860
+  bytes of payload: `chaos-mode.md`; a new feature there checks its own setting), an overlay actor (Elegy Statue Hints),
+  textures in the custom keep (`fairy-cosmetics.md`), or a ROM file read by offset (the item names above, the Elegy hint
+  table).

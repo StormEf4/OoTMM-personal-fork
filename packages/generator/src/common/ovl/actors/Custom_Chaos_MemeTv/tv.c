@@ -28,7 +28,6 @@
 #define NEWS_Y          216
 #define NEWS_SIZE       13.f
 #define SHRINK_MIN      0.4f
-#define BLUR_ALPHA      180
 
 /* The Game Boy's screen: 160 by 144, like the real one */
 #define GB_X0           80
@@ -1331,10 +1330,6 @@ static void Tv_Start(PlayState* play, int effect)
 
 static void Tv_End(PlayState* play, int effect)
 {
-#if defined(GAME_MM)
-    if (effect == CHAOS_MOTION_BLUR)
-        Play_DisableMotionBlur();
-#endif
 }
 
 static int Tv_Fire(PlayState* play, Player* link, int effect)
@@ -1365,12 +1360,6 @@ static void Tv_Update(PlayState* play, Player* link)
         Tv_Rain();
     if (Pack_Running(CHAOS_SPEEDING_TICKET))
         Tv_Speeding(play, link);
-#if defined(GAME_MM)
-    if (Pack_Running(CHAOS_MOTION_BLUR))
-        Play_EnableMotionBlur(BLUR_ALPHA);
-#endif
-    /* Ocarina of Time has no blur of its own: the Chaos module draws one
-     * (Custom_Chaos/base.c, ChaosBase_DrawUnder), for I Need Glasses too */
     if (Pack_Running(CHAOS_OVER_THE_SHOULDER))
     {
         diff = (s16)(link->actor.shape.rot.y - sTv.shoulderYaw);
@@ -1399,7 +1388,7 @@ static void Tv_PreDraw(PlayState* play)
     link = GET_PLAYER(play);
     Tv_Port(play);
     if (Pack_Running(CHAOS_GAME_BOY))
-        Meme_Mono(155, 188, 15, 255);
+        Pack_Mono(0x9bbc0fff, 0x30);
     if (sTv.adStep)
         Pack_FullScreen(play);
     if (Pack_Running(CHAOS_GIANT_HUD))
@@ -1451,17 +1440,14 @@ static int Tv_Busy(void)
     return sTv.adStep != 0;
 }
 
-const MemePart kMemeTv = {
-    Tv_CanPick,
-    Tv_Start,
-    Tv_End,
-    Tv_Fire,
-    Tv_Update,
-    Tv_NewScene,
-    Tv_PreDraw,
-    NULL,
-    Tv_DrawHud,
-    NULL,
-    NULL,
-    Tv_Busy,
+const ChaosPart kMemeTv = {
+    .canPick  = Tv_CanPick,
+    .start    = Tv_Start,
+    .fire     = Tv_Fire,
+    .busy     = Tv_Busy,
+    .end      = Tv_End,
+    .update   = Tv_Update,
+    .newScene = Tv_NewScene,
+    .preDraw  = Tv_PreDraw,
+    .drawHud  = Tv_DrawHud,
 };

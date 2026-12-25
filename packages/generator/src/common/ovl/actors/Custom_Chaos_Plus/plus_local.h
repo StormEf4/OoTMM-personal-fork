@@ -7,7 +7,7 @@
  * module (src/common/ovl/actors/Custom_Chaos/) loads this pack only while one
  * of them is on, and frees it a little after the last one ends.
  *
- * plus.c    the pack's entry points (kPlusApi), what its files share
+ * plus.c    what the packs' files share
  *           (enemies held still, arrows that finish enemies off, the stick
  *           pointed a way in the world, sending Link back to where he came
  *           in), and the helpers every pack shares
@@ -38,32 +38,13 @@
 #include "../Custom_Chaos/chaos_pack.h"
 #include <combo/text.h>
 
-typedef struct
-{
-    int  (*canPick)(PlayState* play, int effect);
-    void (*start)(PlayState* play, int effect);
-    void (*end)(PlayState* play, int effect);
-    int  (*fire)(PlayState* play, Player* link, int effect);   /* 1 done, 0 try again, -1 not mine */
-    void (*update)(PlayState* play, Player* link);             /* Every frame, control or not */
-    void (*newScene)(void);
-    void (*preDraw)(PlayState* play);
-    void (*postDraw)(PlayState* play);
-    void (*drawHud)(PlayState* play, Gfx** dl);
-    int  (*wantsLink)(void);
-    void (*linkMatrix)(Actor* link, PlayState* play);
-    int  (*busy)(void);
-    void (*drawWorld)(PlayState* play);         /* Things in the world (chaos_3d.h), while wantsLink */
-    void (*limb)(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot);      /* Before each of Link's limbs, while wantsLink */
-}
-PlusPart;
-
-extern const PlusPart kPlusGear;
-extern const PlusPart kPlusSky;
-extern const PlusPart kPlusArcade;
-extern const PlusPart kPlusFoes;
-extern const PlusPart kPlusMotion;
-extern const PlusPart kPlusView;
-extern const PlusPart kPlusTrials;
+extern const ChaosPart kPlusGear;
+extern const ChaosPart kPlusSky;
+extern const ChaosPart kPlusArcade;
+extern const ChaosPart kPlusFoes;
+extern const ChaosPart kPlusMotion;
+extern const ChaosPart kPlusView;
+extern const ChaosPart kPlusTrials;
 
 /* Actor_SetColorFilter's colors */
 #if defined(GAME_OOT)
@@ -81,9 +62,9 @@ extern const PlusPart kPlusTrials;
 #define ONE_HEART       0x10
 
 /* Sounds (the same numbers in both games) */
-#define SFX_HOOKSHOT    0x180b          /* NA_SE_IT_HOOKSHOT_CHAIN */
+#define SFX_HOOKSHOT    SFX_LOOP(0x180b) /* NA_SE_IT_HOOKSHOT_CHAIN */
 #define SFX_HAMMER      0x180a          /* NA_SE_IT_HAMMER_HIT */
-#define SFX_FREEZE      0x28b2          /* NA_SE_EV_ICE_FREEZE */
+#define SFX_FREEZE      0x389e          /* NA_SE_EN_COMMON_FREEZE: an enemy turning to ice */
 #define SFX_ICE_BREAK   0x183b          /* NA_SE_IT_EXPLOSION_ICE */
 #define SFX_GHOST       0x38ec          /* NA_SE_EN_PO_LAUGH */
 #define SFX_LAUGH       0x386a          /* NA_SE_EN_STALTU_LAUGH */
@@ -93,17 +74,15 @@ extern const PlusPart kPlusTrials;
 #define SFX_TICK        0x4819          /* NA_SE_SY_WARNING_COUNT_N */
 #define SFX_TICK_END    0x481a          /* NA_SE_SY_WARNING_COUNT_E */
 #define SFX_LIGHT_HIT   0x3836          /* NA_SE_EN_LIGHT_ARROW_HIT */
-#define SFX_WIND        0x2857          /* NA_SE_EV_WIND_TRAP */
 #define SFX_THUD        0x2896          /* NA_SE_EV_HUMAN_BOUND */
 #define SFX_FOUND       0x482c          /* NA_SE_SY_FOUND */
 #define SFX_OWL         0x38b6          /* NA_SE_EN_KAICHO_CRY */
 #define SFX_STRIKE      0x1811          /* NA_SE_IT_SWORD_STRIKE */
-#define SFX_PILLAR      0x2833          /* NA_SE_EV_FIRE_PILLAR */
+#define SFX_PILLAR      SFX_LOOP(0x2833) /* NA_SE_EV_FIRE_PILLAR */
 #define SFX_LASH        0x181e          /* NA_SE_IT_LASH */
 #define SFX_BLOCK       0x2835          /* NA_SE_EV_BLOCK_BOUND */
 #define SFX_DIRT        0x2870          /* NA_SE_EV_FALL_DOWN_DIRT */
 #define SFX_STONE       0x2893          /* NA_SE_EV_STONEDOOR_STOP */
-#define SFX_HEAVEN      0x2886          /* NA_SE_EV_GOTO_HEAVEN */
 #define SFX_TARGET      0x480c          /* NA_SE_SY_ATTENTION_ON */
 #define SFX_HEART_PIECE 0x4823          /* NA_SE_SY_PIECE_OF_HEART */
 #define SFX_SKIP        0x083d          /* NA_SE_PL_SKIP */

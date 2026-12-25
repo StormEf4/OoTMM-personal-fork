@@ -11,8 +11,9 @@
  *   one, set on the player's own "pushed" speed (packlib.c); flings (a push
  *   for a few frames: ChaosBase_Fling) are counted down here.
  * - Safe falls (Launch, Skyfall...): no fall damage until he lands.
- * - The white flash over everything (ChaosBase_Flash), and Ocarina of
- *   Time's blur (ChaosBase_DrawUnder).
+ * - The white flash over everything (ChaosBase_Flash), and what changes the
+ *   whole picture: the color filters (Pack_Mono) and the blur
+ *   (ChaosBase_DrawUnder).
  * - Rewind and Enemy Heal, which need what the game did over the last few
  *   seconds: where Link stood, and the most health each enemy had. They watch
  *   it all the time (Rewind only when it can be picked), so they are done
@@ -39,8 +40,10 @@ BaseEnemy;
 
 static struct
 {
-    /* Drawing: the game's draw function of Link, while it is replaced */
+    /* Drawing: the game's draw function of Link, while it is replaced, and
+     * the parts that change how he is drawn (while he is) */
     ActorDrawFunc linkDraw;
+    const ChaosPart** linkParts;
 
     /* A fling: a push for a few frames */
     s16         flyYaw;
@@ -54,6 +57,11 @@ static struct
     /* The white flash */
     u8          flashLeft;
     u8          flashTotal;
+
+    /* The black and white filter's color for this frame (0: none), and how
+     * much brighter it makes the picture */
+    u32         mono;
+    u8          monoGain;
 
     /* Rewind: where Link stood, every quarter second, for 5 seconds */
     Vec3f       rewindPos[REWIND_STEPS];
@@ -245,14 +253,11 @@ static int Base_HealEnemies(PlayState* play, int heal)
  */
 static int Base_DrawEffects(void)
 {
-    const ChaosPackApi* pack;
-
     if (Pack_Running(CHAOS_INVISIBLE_LINK) || PackLib_WorldBusy())
         return 1;
-    for (int i = 0; i < CHAOS_PACKS; ++i)
+    for (const ChaosPart** p = gChaosParts; *p; ++p)
     {
-        pack = ChaosFx_Pack(i);
-        if (pack && pack->wantsLink())
+        if ((*p)->wantsLink && (*p)->wantsLink())
             return 1;
     }
     return 0;
@@ -262,19 +267,17 @@ static int Base_DrawEffects(void)
  * he is drawn through Base_LinkDraw */
 void ChaosBase_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot)
 {
-    const ChaosPackApi* pack;
-
-    for (int i = 0; i < CHAOS_PACKS; ++i)
+    for (const ChaosPart** p = sBase.linkParts; *p; ++p)
     {
-        pack = ChaosFx_Pack(i);
-        if (pack)
-            pack->limb(play, limbIndex, dList, pos, rot);
+        if ((*p)->limb)
+            (*p)->limb(play, limbIndex, dList, pos, rot);
     }
 }
 
 static void Base_LinkDraw(Actor* actor, PlayState* play)
 {
-    const ChaosPackApi* pack;
+    const ChaosPart* parts[CHAOS_PARTS + 1];    /* The parts with something to do here */
+    const ChaosPart** p;
     Gfx* opa;
     Gfx* xlu;
     int invisible;
@@ -288,12 +291,16 @@ static void Base_LinkDraw(Actor* actor, PlayState* play)
     invisible = Pack_Running(CHAOS_INVISIBLE_LINK);
 
     /* The matrix is the actor's: its position, its rotation and its size */
-    for (int i = 0; i < CHAOS_PACKS; ++i)
+    sBase.linkParts = p = parts;
+    for (const ChaosPart** q = gChaosParts; *q; ++q)
     {
-        pack = ChaosFx_Pack(i);
-        if (pack && pack->wantsLink())
-            pack->linkMatrix(actor, play);
+        if (!(*q)->wantsLink || !(*q)->wantsLink())
+            continue;
+        *p++ = *q;
+        if ((*q)->linkMatrix)
+            (*q)->linkMatrix(actor, play);
     }
+    *p = NULL;
     gChaosInfo.limbHook = 1;
 
     sBase.linkDraw(actor, play);
@@ -309,11 +316,10 @@ static void Base_LinkDraw(Actor* actor, PlayState* play)
 
     /* What the packs put in the world (chaos_3d.h), with the scene's camera */
     Room_Begin(play);
-    for (int i = 0; i < CHAOS_PACKS; ++i)
+    for (p = parts; *p; ++p)
     {
-        pack = ChaosFx_Pack(i);
-        if (pack && pack->drawWorld && pack->wantsLink() && Room_Has(play, NULL, ROOM_WORLD))
-            pack->drawWorld(play);
+        if ((*p)->drawWorld && Room_Has(play, NULL, ROOM_WORLD))
+            (*p)->drawWorld(play);
     }
     /* The sparks, smoke, confetti... (packlib.c) */
     if (Room_Has(play, NULL, ROOM_WORLD))
@@ -340,32 +346,72 @@ static void Base_DrawHook(Player* link)
 }
 
 /*
- * I Need Glasses (Custom_Chaos_Basic) and Motion Blur (Custom_Chaos_MemeTv)
- * in Ocarina of Time, which has no motion blur of its own: the last frame,
- * still in the other frame buffer, is laid over this one, see-through, before
- * the HUD is drawn (Majora's Mask's blur does the same; upstream's
- * Form_Transform_Fx too). Here, for both packs: it needs the frame buffer
- * drawn last frame, seen every frame
+ * Changes to the whole picture, drawn before the HUD: the frame buffer read
+ * back as a texture.
+ *
+ * - Black and white in one color (Pack_Mono: Sepia, Night Vision, Film
+ *   Noir...). The picture is read as gray and black (IA16), so what shows is
+ *   its red (a red lens, as old films had); GLideN64 knows this trick and
+ *   gives real gray. The game's own filter (gVisMonoColor) isn't used: it
+ *   reads the picture in a way that emulators only follow in a ROM that is
+ *   named after one of the two games, and gives a white or black world in
+ *   this one.
+ * - I Need Glasses and Motion Blur: the last frame, still in the other frame
+ *   buffer, laid over this one, see-through.
+ *
+ * Some emulators draw on the PC's screen only, and the frame buffer stays
+ * empty: a black world. So two pixels in the corner tell (Base_CanRead):
+ * nearly black, written before a frame is drawn there, gone when that buffer
+ * comes around again if the picture is really in it. Until then, and where it
+ * never is, a filter is a tint, I Need Glasses a haze, and Motion Blur nothing.
  */
-#define BLUR_ALPHA      180             /* The last frame's share, as MM's Play_EnableMotionBlur(180) */
+#define BLUR_ALPHA      180             /* The last frame's share */
+#define MARK_LEFT       0x0841
+#define MARK_RIGHT      0x0043
 
-void ChaosBase_DrawUnder(PlayState* play, Gfx** dlp)
+static int Base_CanRead(u16* cur)
 {
-#if defined(GAME_OOT)
-    static u16* sLastFrame;
-    u16* cur;
-    u16* last;
-    Gfx* dl;
+    static u16* sMarked;
+    static u8 sCanRead;
+    volatile u16* line;
 
-    cur = play->state.gfxCtx->curFrameBuffer;
-    last = sLastFrame;
-    sLastFrame = cur;
-    if (!Pack_Running(CHAOS_NEED_GLASSES) && !Pack_Running(CHAOS_MOTION_BLUR))
-        return;
-    if (!cur || !last || last == cur)
-        return;
+    if (sCanRead)
+        return 1;
+    /* Past the cache, as the RDP draws */
+    line = (volatile u16*)((u32)cur | 0x20000000);
+    if (sMarked == cur && (line[0] != MARK_LEFT || line[SCREEN_W - 1] != MARK_RIGHT))
+    {
+        sCanRead = 1;
+        return 1;
+    }
+    if (!sMarked)
+        sMarked = cur;
+    if (sMarked == cur)
+    {
+        line[0] = MARK_LEFT;
+        line[SCREEN_W - 1] = MARK_RIGHT;
+    }
+    return 0;
+}
 
-    dl = *dlp;
+/* A frame buffer over the whole picture, six lines at a time: 3,840 bytes of
+ * the 4 KB texture memory */
+static Gfx* Base_Buffer(Gfx* dl, u16* cur, u16* from, int fmt)
+{
+    gDPSetColorImage(dl++, G_IM_FMT_RGBA, G_IM_SIZ_16b, SCREEN_W, cur);
+    gDPSetScissor(dl++, G_SC_NON_INTERLACE, 0, 0, SCREEN_W, SCREEN_H);
+    for (int y = 0; y < SCREEN_H; y += 6)
+    {
+        gDPLoadTextureTile(dl++, from, fmt, G_IM_SIZ_16b, SCREEN_W, SCREEN_H, 0, y, SCREEN_W - 1, y + 5,
+            0, G_TX_CLAMP, G_TX_CLAMP, 0, 0, 0, 0);
+        gSPTextureRectangle(dl++, 0, y << 2, SCREEN_W << 2, (y + 6) << 2, G_TX_RENDERTILE, 0, y << 5, 1 << 10, 1 << 10);
+    }
+    gDPPipeSync(dl++);
+    return dl;
+}
+
+static Gfx* Base_Blur(Gfx* dl, u16* cur, u16* last)
+{
     gDPPipeSync(dl++);
     gDPSetOtherMode(dl++,
         G_AD_NOISE | G_CD_NOISE | G_CK_NONE | G_TC_FILT | G_TF_POINT | G_TT_NONE | G_TL_TILE |
@@ -374,20 +420,84 @@ void ChaosBase_DrawUnder(PlayState* play, Gfx** dlp)
     gDPSetEnvColor(dl++, 255, 255, 255, BLUR_ALPHA);
     gDPSetCombineLERP(dl++, TEXEL0, 0, ENVIRONMENT, 0, 0, 0, 0, ENVIRONMENT,
                             TEXEL0, 0, ENVIRONMENT, 0, 0, 0, 0, ENVIRONMENT);
-    gDPSetColorImage(dl++, G_IM_FMT_RGBA, G_IM_SIZ_16b, SCREEN_W, cur);
-    gDPSetScissor(dl++, G_SC_NON_INTERLACE, 0, 0, SCREEN_W, SCREEN_H);
-    /* Six lines at a time: 3,840 bytes of the 4 KB texture memory */
-    for (int y = 0; y < SCREEN_H; y += 6)
-    {
-        gDPLoadTextureTile(dl++, last, G_IM_FMT_RGBA, G_IM_SIZ_16b, SCREEN_W, SCREEN_H, 0, y, SCREEN_W - 1, y + 5,
-            0, G_TX_CLAMP, G_TX_CLAMP, 0, 0, 0, 0);
-        gSPTextureRectangle(dl++, 0, y << 2, SCREEN_W << 2, (y + 6) << 2, G_TX_RENDERTILE, 0, y << 5, 1 << 10, 1 << 10);
-    }
+    return Base_Buffer(dl, cur, last, G_IM_FMT_RGBA);
+}
+
+/* The gray times the color, then a bit brighter (sBase.monoGain) */
+static Gfx* Base_Mono(Gfx* dl, u16* cur)
+{
     gDPPipeSync(dl++);
-    *dlp = dl;
-    /* What is drawn after it expects the 2D setup */
-    Draw_Init2D(dlp);
+    gDPSetOtherMode(dl++,
+        G_AD_DISABLE | G_CD_MAGICSQ | G_CK_NONE | G_TC_FILT | G_TF_POINT | G_TT_NONE | G_TL_TILE |
+        G_TD_CLAMP | G_TP_NONE | G_CYC_2CYCLE | G_PM_NPRIMITIVE,
+        G_AC_NONE | G_ZS_PRIM | G_RM_PASS | G_RM_CLD_SURF2);
+    gDPSetPrimColor(dl++, 0, 0, sBase.mono >> 24, (sBase.mono >> 16) & 0xff, (sBase.mono >> 8) & 0xff, sBase.mono & 0xff);
+    gDPSetEnvColor(dl++, sBase.monoGain, sBase.monoGain, sBase.monoGain, 255);
+    gDPSetCombineLERP(dl++, TEXEL0, 0, PRIMITIVE, 0, 0, 0, 0, PRIMITIVE,
+                            COMBINED, 0, ENVIRONMENT, COMBINED, 0, 0, 0, COMBINED);
+    return Base_Buffer(dl, cur, cur, G_IM_FMT_IA);
+}
+
+/* I Need Glasses where the last frame can't be read: breath on the lenses,
+ * drifting */
+static void Base_Haze(PlayState* play, Gfx** dl)
+{
+    s16 a;
+
+    Art_Fill(dl, 0.f, 0.f, SCREEN_W, SCREEN_H, 0xc8d0d848);
+    for (int i = 0; i < 7; ++i)
+    {
+        a = (s16)(play->gameplayFrames * 0x50 + i * 0x2493);
+        Art_Glow(dl, 160.f + Math_CosS(a) * (60.f + i * 16.f), 120.f + Math_SinS((s16)(a * 2)) * 80.f, 70.f + i * 6.f, 0xe0e8f050);
+    }
+}
+
+/* The filter for this frame, from an effect's preDraw. gain: up to 127, that
+ * much of 255 brighter (night vision) */
+void Pack_Mono(u32 rgba, u8 gain)
+{
+    sBase.mono = rgba;
+    sBase.monoGain = gain;
+}
+
+void ChaosBase_DrawUnder(PlayState* play, Gfx** dlp)
+{
+    static u16* sLastFrame;
+    u16* cur;
+    u16* last;
+    int canRead;
+    int blur;
+
+#if defined(GAME_OOT)
+    cur = play->state.gfxCtx->curFrameBuffer;
+#else
+    cur = play->state.gfxCtx->framebuffer;
 #endif
+    last = sLastFrame;
+    sLastFrame = cur;
+    /* Looked at all the time, so that it is known when the first one starts */
+    canRead = cur && Base_CanRead(cur);
+    blur = Pack_Running(CHAOS_NEED_GLASSES) || Pack_Running(CHAOS_MOTION_BLUR);
+    if (!blur && !sBase.mono)
+        return;
+
+    if (canRead)
+    {
+        if (blur && last && last != cur)
+            *dlp = Base_Blur(*dlp, cur, last);
+        if (sBase.mono)
+            *dlp = Base_Mono(*dlp, cur);
+        /* What is drawn after it expects the 2D setup */
+        Draw_Init2D(dlp);
+    }
+    else
+    {
+        if (Pack_Running(CHAOS_NEED_GLASSES))
+            Base_Haze(play, dlp);
+        if (sBase.mono)
+            Art_Fill(dlp, 0.f, 0.f, SCREEN_W, SCREEN_H, (sBase.mono & 0xffffff00) | ((sBase.mono & 0xff) * 90 / 255));
+    }
+    sBase.mono = 0;
 }
 
 /* Over everything, HUD and text boxes included */

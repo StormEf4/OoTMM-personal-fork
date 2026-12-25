@@ -8,7 +8,7 @@
  * (src/common/ovl/actors/Custom_Chaos/) loads this pack only while one of
  * them is on, and frees it a little after the last one ends.
  *
- * meme.c    the pack's entry points (kMemeApi), what its files share (the
+ * meme.c    what the packs' files share (the
  *           view, the black and white filter and the picture's box changed
  *           for one frame, enemies held still, the stick, drawing), and the
  *           helpers every pack shares (in the module: Custom_Chaos/chaos_lib.h)
@@ -30,27 +30,9 @@
  */
 #include "../Custom_Chaos/chaos_pack.h"
 
-typedef struct
-{
-    int  (*canPick)(PlayState* play, int effect);
-    void (*start)(PlayState* play, int effect);
-    void (*end)(PlayState* play, int effect);
-    int  (*fire)(PlayState* play, Player* link, int effect);   /* 1 done, 0 try again, -1 not mine */
-    void (*update)(PlayState* play, Player* link);             /* Every frame, control or not */
-    void (*newScene)(void);
-    void (*preDraw)(PlayState* play);
-    void (*postDraw)(PlayState* play);
-    void (*drawHud)(PlayState* play, Gfx** dl);
-    int  (*wantsLink)(void);
-    void (*linkMatrix)(Actor* link, PlayState* play);
-    int  (*busy)(void);
-    void (*drawWorld)(PlayState* play);                        /* Things in the world (chaos_3d.h), while wantsLink */
-}
-MemePart;
-
-extern const MemePart kMemeJokes;
-extern const MemePart kMemeGames;
-extern const MemePart kMemeTv;
+extern const ChaosPart kMemeJokes;
+extern const ChaosPart kMemeGames;
+extern const ChaosPart kMemeTv;
 
 #define QUARTER_HEART   0x04
 #define HALF_HEART      0x08
@@ -75,8 +57,7 @@ extern const MemePart kMemeTv;
 #define SFX_RUPEE_COUNT 0x482f          /* NA_SE_SY_RUPY_COUNT */
 #define SFX_LAUGH       0x386a          /* NA_SE_EN_STALTU_LAUGH */
 #define SFX_GHOST       0x38ec          /* NA_SE_EN_PO_LAUGH */
-#define SFX_WIND        0x2857          /* NA_SE_EV_WIND_TRAP */
-#define SFX_HEAVEN      0x2886          /* NA_SE_EV_GOTO_HEAVEN */
+#define SFX_HEAVEN      SFX_LOOP(0x2886) /* NA_SE_EV_GOTO_HEAVEN */
 #define SFX_TARGET      0x480c          /* NA_SE_SY_ATTENTION_ON */
 #define SFX_HEART_PIECE 0x4823          /* NA_SE_SY_PIECE_OF_HEART */
 #define SFX_PLAYER_BOUND 0x0850         /* NA_SE_PL_BOUND */
@@ -123,7 +104,6 @@ u32     Meme_Floor(PlayState* play, Player* link);     /* What Link stands on (S
  * after Meme_View; it goes back right after the frame is drawn */
 View*   Meme_View(PlayState* play);
 /* The black and white filter's color for this frame (alpha 0: off) */
-void    Meme_Mono(u8 r, u8 g, u8 b, u8 a);
 /* The picture drawn in that box for this frame */
 void    Meme_Viewport(PlayState* play, int x0, int y0, int x1, int y1);
 

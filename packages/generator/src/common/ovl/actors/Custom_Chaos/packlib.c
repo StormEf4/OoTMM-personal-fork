@@ -1,7 +1,6 @@
 /*
  * Fork: Chaos Mode's pack library (chaos_lib.h): the helpers every effect
- * pack uses, once, in the Chaos module. The module calls them by name; a
- * pack calls them through gPackCore->lib (kChaosPackLib, at the end).
+ * pack uses, once, in the Chaos module. Module and packs call them by name.
  *
  * Notes: docs/custom/chaos-mode.md.
  */
@@ -72,9 +71,10 @@ static struct
 
     PackParticle particles[MAX_PARTICLES];
     PackFloat    floats[MAX_FLOATS];
+    u8           flying;        /* There are particles, */
+    u8           floating;      /* and there are words, still in the air */
 
     /* Drawing */
-    Gfx*        dlEnd;
     u16         hudAlpha[HUD_ALPHAS];   /* The game's HUD, as it was before Pack_HideHud */
     u8          hudHidden;
     u8          fullScreen;             /* Pack_FullScreen */
@@ -84,11 +84,6 @@ sPack;
 /*
  * Helpers like the Chaos module's own (chaos_local.h), for the packs
  */
-int Pack_Running(int effect)
-{
-    return (gChaosState.running[effect >> 5] >> (effect & 31)) & 1;
-}
-
 ChaosSlot* Pack_Slot(int effect)
 {
     for (int i = 0; i < SLOTS; ++i)
@@ -556,6 +551,7 @@ void Pack_Particle(const Vec3f* pos, const Vec3f* vel, u8 kind, u8 life, u32 rgb
         if (p->life < oldest->life)
             oldest = p;
     }
+    sPack.flying = 1;
     p = oldest;
     p->pos = *pos;
     p->vel = *vel;
@@ -600,6 +596,7 @@ void Pack_FloatText(const Vec3f* pos, const char* text, u32 rgba, u8 big)
         if (f->life < oldest->life)
             oldest = f;
     }
+    sPack.floating = 1;
     f = oldest;
     f->pos = *pos;
     for (i = 0; i < (int)sizeof(f->text) - 1 && text[i]; ++i)
@@ -716,13 +713,18 @@ void Pack_Note(PlayState* play, const char* text, u32 rgba)
 static void Pack_UpdateParticles(void)
 {
     PackParticle* p;
+    PackFloat* f;
+    int left;
 
-    for (int i = 0; i < MAX_PARTICLES; ++i)
+    left = sPack.flying;
+    sPack.flying = 0;
+    for (int i = 0; left && i < MAX_PARTICLES; ++i)
     {
         p = &sPack.particles[i];
         if (!p->life)
             continue;
-        p->life--;
+        if (--p->life)
+            sPack.flying = 1;
         p->phase += 23;
         p->pos.x += p->vel.x;
         p->pos.y += p->vel.y;
@@ -761,13 +763,16 @@ static void Pack_UpdateParticles(void)
             break;
         }
     }
-    for (int i = 0; i < MAX_FLOATS; ++i)
+    left = sPack.floating;
+    sPack.floating = 0;
+    for (int i = 0; left && i < MAX_FLOATS; ++i)
     {
-        if (sPack.floats[i].life)
-        {
-            sPack.floats[i].life--;
-            sPack.floats[i].pos.y += 2.f;
-        }
+        f = &sPack.floats[i];
+        if (!f->life)
+            continue;
+        if (--f->life)
+            sPack.floating = 1;
+        f->pos.y += 2.f;
     }
 }
 
@@ -801,31 +806,14 @@ static const u8 kPartTex[] = {
 
 int PackLib_WorldBusy(void)
 {
-    if (Signs_Busy())
-        return 1;
-    for (int i = 0; i < MAX_PARTICLES; ++i)
-    {
-        if (sPack.particles[i].life)
-            return 1;
-    }
-    return 0;
+    return sPack.flying || Signs_Busy();
 }
 
 /* Something still in the air, or a word over Link: the kit runs on until it
  * is gone, though no pack is loaded (the module's own effects have some) */
 int PackLib_Flying(void)
 {
-    for (int i = 0; i < MAX_FLOATS; ++i)
-    {
-        if (sPack.floats[i].life)
-            return 1;
-    }
-    for (int i = 0; i < MAX_PARTICLES; ++i)
-    {
-        if (sPack.particles[i].life)
-            return 1;
-    }
-    return 0;
+    return sPack.flying || sPack.floating;
 }
 
 void PackLib_DrawWorld(PlayState* play)
@@ -841,14 +829,14 @@ void PackLib_DrawWorld(PlayState* play)
     u32 c;
 
     Signs_DrawWorld(play);
+    if (!sPack.flying)
+        return;
     kinds = 0;
     for (int i = 0; i < MAX_PARTICLES; ++i)
     {
         if (sPack.particles[i].life)
             kinds |= 1 << sPack.particles[i].kind;
     }
-    if (!kinds)
-        return;
     gfx = play->state.gfxCtx;
     Gfx_SetupDL25_Xlu(gfx);
     dl = gfx->polyXlu.append;
@@ -964,7 +952,7 @@ void PackLib_DrawWorld(PlayState* play)
 }
 
 /* Numbers and words that fly up, on the screen */
-static void Pack_DrawFloats(PlayState* play, Gfx** dl)
+void PackLib_DrawFloats(PlayState* play, Gfx** dl)
 {
     PackFloat* f;
     f32 x;
@@ -973,7 +961,7 @@ static void Pack_DrawFloats(PlayState* play, Gfx** dl)
     f32 size;
     f32 pop;
 
-    for (int i = 0; i < MAX_FLOATS; ++i)
+    for (int i = 0; sPack.floating && i < MAX_FLOATS; ++i)
     {
         f = &sPack.floats[i];
         if (!f->life || !Pack_Project(play, &f->pos, &x, &y, &w))
@@ -1005,11 +993,6 @@ int Pack_Project(PlayState* play, const Vec3f* p, f32* x, f32* y, f32* w)
     return *x > -80.f && *x < SCREEN_W + 80.f && *y > -80.f && *y < SCREEN_H + 80.f;
 }
 
-int Pack_Room(Gfx** dl, int commands)
-{
-    return sPack.dlEnd && (sPack.dlEnd - *dl) > commands + 64;
-}
-
 void Pack_Color(Gfx** dl, u32 rgba)
 {
     gDPPipeSync((*dl)++);
@@ -1023,30 +1006,9 @@ void Pack_Rect(Gfx** dl, int x0, int y0, int x1, int y1, u32 rgba)
     Art_Fill(dl, x0, y0, x1, y1, rgba);
 }
 
-void Pack_Circle(Gfx** dl, int cx, int cy, int r, u32 rgba)
-{
-    Art_Circle(dl, cx, cy, r < 1 ? 1 : r, rgba);
-}
-
-void Pack_Ring(Gfx** dl, int cx, int cy, int r, int thick, u32 rgba)
-{
-    Art_Ring(dl, cx, cy, r, thick, rgba);
-}
-
-/* A panel: rounded, shaded from a lighter top to a deeper bottom, its rim */
-void Pack_Box(Gfx** dl, int x0, int y0, int x1, int y1, u32 fill, u32 border)
-{
-    Art_Panel(dl, x0, y0, x1, y1, Art_Shade(fill, 0.18f), Art_Shade(fill, -0.3f), border);
-}
-
 int Pack_TextWidth(const char* str)
 {
     return (int)(Art_TextWidth(str, TEXT_SIZE) + 0.5f);
-}
-
-void Pack_Text(Gfx** dl, int x, int y, const char* str, u32 rgba)
-{
-    Art_Text(dl, x, y, str, rgba, TEXT_SIZE, ART_SHADOW);
 }
 
 void Pack_TextCentered(Gfx** dl, int cx, int y, const char* str, u32 rgba)
@@ -1158,118 +1120,18 @@ void PackLib_NewScene(void)
         sPack.particles[i].life = 0;
     for (int i = 0; i < MAX_FLOATS; ++i)
         sPack.floats[i].life = 0;
+    sPack.flying = sPack.floating = 0;
 }
 
 void PackLib_HudSetup(PlayState* play, Gfx** dl)
 {
-    sPack.dlEnd = play->state.gfxCtx->polyOpa.end;
-    Art_Begin();
+    Art_Open(play->state.gfxCtx->polyOpa.end);
     Draw_Init2D(dl);
-}
-
-void PackLib_HudBegin(PlayState* play, Gfx** dl)
-{
-    PackLib_HudSetup(play, dl);
-    Signs_DrawHud(play, dl);
-    Pack_DrawFloats(play, dl);
 }
 
 void PackLib_HudEnd(Gfx** dl)
 {
-    /* The Chaos module draws on after this */
+    /* What is drawn after this expects the 2D setup */
     Draw_Init2D(dl);
-    sPack.dlEnd = NULL;
+    Art_Open(NULL);
 }
-
-const ChaosPackLib kChaosPackLib = {
-    &gPackEv,
-    kPackColors,
-    Pack_Running,
-    Pack_Slot,
-    Pack_Rand,
-    Pack_RandF,
-    Pack_End,
-    Pack_Explode,
-    Pack_Arrow,
-    Pack_Enemies,
-    Pack_LiveEnemy,
-    Pack_EnemyCount,
-    Pack_PeopleCount,
-    Pack_Person,
-    Pack_Trip,
-    Pack_Hurt,
-    Pack_Heal,
-    Pack_SetHealth,
-    Pack_AddRupees,
-    Pack_Voice,
-    Pack_Standing,
-    Pack_Free,
-    Pack_Floor,
-    Pack_FreezeAll,
-    Pack_Blast,
-    Pack_Project,
-    Pack_Room,
-    Pack_Color,
-    Pack_Rect,
-    Pack_Circle,
-    Pack_Ring,
-    Pack_Text,
-    Pack_TextBig,
-    Pack_TextCentered,
-    Pack_Box,
-    Pack_TextWidth,
-    Pack_Particle,
-    Pack_Confetti,
-    Pack_FloatText,
-    Pack_Rolling,
-    PackLib_HudSetup,
-    PackLib_HudEnd,
-    K3_Begin,
-    K3_Glow,
-    K3_Shape,
-    K3_Frame,
-    K3_LimbFrame,
-    K3_Part,
-    K3_PartR,
-    K3_Beam,
-    K3_At,
-    K3_Cucco,
-    K3_Tint,
-    K3_TintEnd,
-    Pack_Push,
-    Art_Shade,
-    Art_Fill,
-    Art_Gradient,
-    Art_Circle,
-    Art_Ring,
-    Art_Glow,
-    Art_Icon,
-    Art_Panel,
-    Art_Bar,
-    Art_Picture,
-    Art_Text,
-    Art_TextWidth,
-    Art_Texture,
-    Art_Vignette,
-    Art_Badge,
-    Art_Oval,
-    Art_Spot,
-    Art_Pieces,
-    Art_Line,
-    Art_Triangle,
-    Pack_HideHud,
-    Art_Center,
-    Art_Bubble,
-    Art_Banner,
-    K3_Bomb,
-    Pack_FullScreen,
-    Pack_Sign,
-    Pack_SignAir,
-    Pack_SignButtons,
-    Pack_SignTable,
-    Pack_SignAt,
-    Pack_SignEnemies,
-    Pack_Burst,
-    Pack_Camera,
-    Pack_Note,
-};

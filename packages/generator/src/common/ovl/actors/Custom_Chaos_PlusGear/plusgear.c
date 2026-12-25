@@ -1,7 +1,7 @@
 /*
  * Fork: Chaos Mode's effect pack "PlusGear" (CHAOS_PACK_PLUS_GEAR), one of the
  * Plus family (see Custom_Chaos_Plus/plus_local.h): the effects of
- * gear.c, with the Plus family's entry points and shared helpers
+ * gear.c, with the Plus family's shared helpers
  * (Custom_Chaos_Plus/plus.c).
  *
  * Notes: docs/custom/chaos-mode.md.

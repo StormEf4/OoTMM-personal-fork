@@ -96,7 +96,8 @@ static int Arcade_SneakyBomb(PlayState* play, Player* link)
     if (!bomb)
         return 0;
     BOMB_TIMER(bomb) = 45;
-    PlaySound(SFX_FUSE);
+    /* It hisses by itself */
+    PlaySound(SFX_BOUND);
     return 1;
 }
 
@@ -762,17 +763,17 @@ static int Arcade_Busy(void)
     return sArc.crateStep != 0;
 }
 
-const PlusPart kPlusArcade = {
-    Arcade_CanPick,
-    Arcade_Start,
-    Arcade_End,
-    Arcade_Fire,
-    Arcade_Update,
-    Arcade_NewScene,
-    Arcade_PreDraw,
-    Arcade_PostDraw,
-    Arcade_DrawHud,
-    Arcade_WantsLink,
-    Arcade_LinkMatrix,
-    Arcade_Busy,
+const ChaosPart kPlusArcade = {
+    .canPick    = Arcade_CanPick,
+    .start      = Arcade_Start,
+    .fire       = Arcade_Fire,
+    .busy       = Arcade_Busy,
+    .end        = Arcade_End,
+    .update     = Arcade_Update,
+    .newScene   = Arcade_NewScene,
+    .preDraw    = Arcade_PreDraw,
+    .postDraw   = Arcade_PostDraw,
+    .drawHud    = Arcade_DrawHud,
+    .wantsLink  = Arcade_WantsLink,
+    .linkMatrix = Arcade_LinkMatrix,
 };

@@ -8,7 +8,7 @@
  * loads this pack only while one of them is on, and frees it a little after
  * the last one ends.
  *
- * brawl.c   the pack's entry points (kBrawlApi), what its files share
+ * brawl.c   what the packs' files share
  *           (enemies held still or knocked away, arrows and bombs of its own,
  *           Link's push, drawing), and the helpers every pack shares
  *           (in the module: Custom_Chaos/chaos_lib.h)
@@ -36,29 +36,12 @@
  */
 #include "../Custom_Chaos/chaos_pack.h"
 
-typedef struct
-{
-    int  (*canPick)(PlayState* play, int effect);
-    void (*start)(PlayState* play, int effect);
-    void (*end)(PlayState* play, int effect);
-    void (*update)(PlayState* play, Player* link);             /* Every frame, control or not */
-    void (*newScene)(void);
-    void (*preDraw)(PlayState* play);
-    void (*drawHud)(PlayState* play, Gfx** dl);
-    int  (*wantsLink)(void);                                   /* Link is drawn through the hooks below */
-    void (*linkMatrix)(Actor* link, PlayState* play);
-    void (*limb)(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot);
-    void (*drawWorld)(PlayState* play);                         /* Things in the world (chaos_3d.h), while wantsLink */
-}
-BrawlPart;
+extern const ChaosPart kBrawlFoes;
+extern const ChaosPart kBrawlGear;
+extern const ChaosPart kBrawlDares;
+extern const ChaosPart kBrawlBody;
+extern const ChaosPart kBrawlTrivia;
 
-extern const BrawlPart kBrawlFoes;
-extern const BrawlPart kBrawlGear;
-extern const BrawlPart kBrawlDares;
-extern const BrawlPart kBrawlBody;
-extern const BrawlPart kBrawlTrivia;
-
-int     BrawlTrivia_Busy(void);                 /* A question or its answer is on the screen */
 
 #define QUARTER_HEART   0x04
 #define HALF_HEART      0x08
@@ -74,7 +57,6 @@ int     BrawlTrivia_Busy(void);                 /* A question or its answer is o
 #define SFX_HAMMER      0x180a          /* NA_SE_IT_HAMMER_HIT */
 #define SFX_FOUND       0x482c          /* NA_SE_SY_FOUND */
 #define SFX_LAUGH       0x386a          /* NA_SE_EN_STALTU_LAUGH */
-#define SFX_FREEZE      0x28b2          /* NA_SE_EV_ICE_FREEZE */
 #define SFX_IGNITE      0x2822          /* NA_SE_EV_FLAME_IGNITION */
 #define SFX_RUPEE_COUNT 0x482f          /* NA_SE_SY_RUPY_COUNT */
 
@@ -124,7 +106,6 @@ void    Brawl_StepToward(PlayState* play, Actor* a, const Vec3f* to, f32 speed);
 int     Brawl_Outside(PlayState* play, const Vec3f* pos, f32 margin);   /* Off the screen */
 int     Brawl_SwordOnB(void);
 void    Brawl_VoidOut(PlayState* play);         /* Back to where Link came into the area, as from a pit */
-void    Brawl_Mono(u8 r, u8 g, u8 b, u8 a);     /* The black and white filter's color for this frame (alpha 0: off) */
 
 void    Brawl_Knock(Actor* a, s16 yaw, f32 dist);   /* Slid that far away over a few frames, never through a wall */
 Actor*  Brawl_Arrow(PlayState* play, const Vec3f* pos, s16 pitch, s16 yaw, s16 params);   /* An arrow of this pack's, not Link's */

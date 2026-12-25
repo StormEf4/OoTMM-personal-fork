@@ -23,6 +23,14 @@ SECTIONS
   .name.bss    :   ALIGN(16) { } \
   .name.meta   :   { KEEP(SORT(*)(.name.meta*)); }
 
+/* Fork: Chaos Mode's module and effect packs (packages/tools/src/zovlc.c): the zeros last, out of the file */
+#define OVL_CHAOS(name) \
+  .name.text   :   ALIGN(16) { KEEP(SORT(*)(.name.text*)); } \
+  .name.data   :   { KEEP(SORT(*)(.name.data*)); } \
+  .name.rodata :   { KEEP(SORT(*)(.name.rodata*)); } \
+  .name.bss    :   { KEEP(SORT(*)(.name.bss*)); } \
+  .name.meta   :   { KEEP(SORT(*)(.name.meta*)); }
+
   . = PAYLOAD_RAM;
   .text : {
     SORT(*)(.text*);

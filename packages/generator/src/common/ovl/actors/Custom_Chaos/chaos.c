@@ -14,10 +14,11 @@
  * have to watch the game all the time (base.c) are always loaded.
  *
  * The module is not an actor: it is built like an actor overlay so it stays
- * out of the payload, and src/common/chaos.c loads it once per boot, in seeds
- * with Chaos Mode on, and calls it through kChaosApi at the end of this file.
- * Being an overlay, it can't hold asm patches or exported symbols: those stay
- * in the payload.
+ * out of the payload (but in a smaller file of its own kind,
+ * packages/tools/src/zovlc.c), and src/common/chaos.c loads it once per boot,
+ * in seeds with Chaos Mode on, and calls it through kChaosApi at the end of
+ * this file. Being an overlay, it can't hold asm patches or the payload's
+ * EXPORT_SYMBOLs: those stay in the payload.
  *
  * Every frame of normal play (Chaos_ModUpdate) the timer runs while the
  * player has control: not paused, no cutscene, no text box, no scene change,
@@ -47,10 +48,9 @@
 #define EXTEND_FRAMES   (30 * FPS)      /* "Extend" */
 
 #define SCREEN_W        320
-#define LIST_X          8               /* Left edge of the list of effects... */
+#define LIST_X          6               /* Left edge of the list of effects... */
 #define LIST_Y          56              /* ...under the hearts and the magic meter, clear of the buttons */
 #define LIST_LINES      7
-#define TEST_HINT_FRAMES    (10 * FPS)  /* "hold L" shown this long in each new place */
 
 /*
  * Each effect's kind and group, in the order of chaos.h. Their names are in
@@ -599,6 +599,7 @@ const ChaosEffect kChaosEffects[CHAOS_MAX] = {
 ChaosState gChaosState;
 
 static void Chaos_Pick(PlayState* play, int nested, u16 frames);
+static void Chaos_Sound(PlayState* play, int effect);
 
 /*
  * Effect packs: each one is loaded, into the custom heap, only while one of
@@ -607,7 +608,7 @@ static void Chaos_Pick(PlayState* play, int nested, u16 frames);
  * those this module does itself (CHAOS_PACK_NONE).
  *
  * Room left for the rest of the game when a pack loads: in MM the custom heap
- * is 256 KB (the module takes about 95 of it, and the randomizer's own things
+ * is 256 KB (the module takes a third of it, and the randomizer's own things
  * about 80), so a pack may leave 16 KB there; OoT's heap is 1 MB
  */
 #define PACK_IDLE_FRAMES    (2 * FPS)
@@ -620,28 +621,6 @@ static void Chaos_Pick(PlayState* play, int nested, u16 frames);
 # define PACK_RESERVE       0x8000
 #endif
 
-#define PACK_OF(effect, pack)   [(effect)] = (pack),
-static const u8 kPackOf[CHAOS_MAX] = {
-#include "chaos_packs.h"
-};
-#undef PACK_OF
-
-static struct
-{
-    void*               ram;
-    const ChaosPackApi* api;
-    u8                  idle;   /* Frames with none of its effects on */
-}
-sPacks[CHAOS_PACKS];
-
-static const ChaosCore kChaosCore = {
-    &gChaosState,
-    ChaosBase_Fling,
-    ChaosBase_SafeFall,
-    ChaosBase_Flash,
-    &kChaosPackLib,
-};
-
 /* An effect of Custom_Chaos_BasicWorld that another pack does in one game,
  * where that game has nothing of its own to do it with: Ocarina of Time has
  * no bees and Majora's Mask no Arwing (Custom_Chaos_DareGear/crossover.c
@@ -652,21 +631,71 @@ static const ChaosCore kChaosCore = {
 # define PACK_BORROWED      CHAOS_ARWING
 #endif
 
+/* (The generator reads it too, through __meta: which packs a seed needs) */
+#define PACK_OF(effect, pack)   [(effect)] = (pack),
+static const u8 kPackOf[CHAOS_MAX] = {
+#include "chaos_packs.h"
+    [PACK_BORROWED] = CHAOS_PACK_DARE_GEAR,
+};
+#undef PACK_OF
+
+static struct
+{
+    void*                   ram;
+    const ChaosPart* const* parts;  /* NULL: not loaded */
+    u8                      idle;   /* Frames with none of its effects on */
+}
+sPacks[CHAOS_PACKS + 1];            /* (The last: CHAOS_PACK_TEST) */
+
+const ChaosPart* gChaosParts[CHAOS_PARTS + 1];
+
+/* Calls one of the hooks (where it is in ChaosPart) of every part that has
+ * it, in order. A hook that takes less than this doesn't see the rest */
+static void Chaos_CallParts(u32 hook, PlayState* play, void* arg)
+{
+    void (*call)(PlayState* play, void* arg);
+
+    for (const ChaosPart** p = gChaosParts; *p; ++p)
+    {
+        call = *(void (**)(PlayState*, void*))((u32)*p + hook);
+        if (call)
+            call(play, arg);
+    }
+}
+
+#define CALL_PARTS(hook, play, arg) Chaos_CallParts(offsetof(ChaosPart, hook), play, (void*)(arg))
+
+/* A pack came or went */
+static void Chaos_ListParts(void)
+{
+    const ChaosPart* const* p;
+    int n;
+
+    n = 0;
+    for (int i = 0; i < CHAOS_PACKS; ++i)
+    {
+        for (p = sPacks[i].parts; p && *p && n < CHAOS_PARTS; ++p)
+            gChaosParts[n++] = *p;
+    }
+    gChaosParts[n] = NULL;
+}
+
+/* The effect's pack, or -1: this module does it */
 static int Chaos_PackOf(int effect)
 {
-    if (effect == PACK_BORROWED)
-        return CHAOS_PACK_DARE_GEAR;
-    if (effect < CHAOS_MAX && kPackOf[effect] != CHAOS_PACK_NONE)
-        return kPackOf[effect];
-    return -1;
+    return kPackOf[effect] == CHAOS_PACK_NONE ? -1 : kPackOf[effect];
 }
 
-const ChaosPackApi* ChaosFx_Pack(int pack)
+/* The parts of the effect's pack: none (just the NULL at the end of
+ * gChaosParts) if this module does it, or if it isn't loaded */
+static const ChaosPart* const* Chaos_PartsOf(int effect)
 {
-    return sPacks[pack].api;
+    int i;
+
+    i = Chaos_PackOf(effect);
+    return i >= 0 && sPacks[i].parts ? sPacks[i].parts : &gChaosParts[CHAOS_PARTS];
 }
 
-/* The effect's pack is loaded (or it needs none) */
 /* A loaded pack none of whose effects is on, and that is busy with nothing */
 static int Chaos_PackUnused(int i)
 {
@@ -676,79 +705,85 @@ static int Chaos_PackUnused(int i)
         if ((s->state == SLOT_TIMED || s->state == SLOT_WAIT) && Chaos_PackOf(s->effect) == i)
             return 0;
     }
-    return !sPacks[i].api->busy();
+    for (const ChaosPart* const* p = sPacks[i].parts; *p; ++p)
+    {
+        if ((*p)->busy && (*p)->busy())
+            return 0;
+    }
+    return 1;
 }
 
 static void Chaos_PackUnload(int i)
 {
-    sPacks[i].api = NULL;
+    sPacks[i].parts = NULL;
     free(sPacks[i].ram);
-    sPacks[i].ram = NULL;
+    Chaos_ListParts();
 }
 
-static int Chaos_PackLoad(int effect)
+/* Loads a pack, if it isn't. 0: it isn't in the ROM, or there's no room */
+static int Chaos_PackGet(int i)
 {
-    ChaosPackInfo* info;
+    DmaEntry file;
+    void* ram;
     u32 size;
-    u32 reserve;
-    int i;
 
-    i = Chaos_PackOf(effect);
-    if (i < 0 || sPacks[i].api)
+    if (i < 0 || sPacks[i].parts)
         return 1;
-    info = &gChaosPacks[i];
-    if (!info->vramStart)
+    if (!comboDmaLookup(&file, CHAOS_PACK_VROM(i)))
         return 0;
     /* Nothing is lost if there's no room: another effect is picked. It
      * leaves room for what the game itself loads there (the enemy
      * randomizer's memory, the other game's items). Packs waiting to be
      * freed (none of their effects on for a few frames) make room at once */
-    size = info->vramEnd - info->vramStart;
-    /* (More than an eighth of a pack is its relocations, gone once it's loaded) */
-    reserve = PACK_RESERVE - size / 8;
-    sPacks[i].ram = mallocWithReserve(size, reserve);
-    for (int j = 0; !sPacks[i].ram && j < CHAOS_PACKS; ++j)
+    size = file.vend - file.vstart;
+    ram = mallocWithReserve(size, PACK_RESERVE);
+    if (!ram)
     {
-        if (sPacks[j].api && sPacks[j].idle >= PACK_SAFE_FRAMES && Chaos_PackUnused(j))
+        K3_ModelsFree(PACK_SAFE_FRAMES);
+        ram = mallocWithReserve(size, PACK_RESERVE);
+    }
+    for (int j = 0; !ram && j < CHAOS_PACKS; ++j)
+    {
+        if (sPacks[j].parts && sPacks[j].idle >= PACK_SAFE_FRAMES && Chaos_PackUnused(j))
         {
             Chaos_PackUnload(j);
-            sPacks[i].ram = mallocWithReserve(size, reserve);
+            ram = mallocWithReserve(size, PACK_RESERVE);
         }
     }
-    if (!sPacks[i].ram)
+    if (!ram)
         return 0;
-    Overlay_LoadTrim(info->vromStart, info->vromEnd, info->vramStart, info->vramEnd, sPacks[i].ram);
-    sPacks[i].api = (const ChaosPackApi*)((u32)sPacks[i].ram + (info->api - info->vramStart));
+    sPacks[i].ram = ram;
+    sPacks[i].parts = Chaos_LoadModule(ram, file.vstart);
     sPacks[i].idle = 0;
-    sPacks[i].api->init(&kChaosCore);
+    Chaos_ListParts();
     return 1;
 }
 
-static int Chaos_PacksLoaded(void)
+/* The effect's */
+static int Chaos_PackLoad(int effect)
 {
-    for (int i = 0; i < CHAOS_PACKS; ++i)
-    {
-        if (sPacks[i].api)
-            return 1;
-    }
-    return 0;
+    return Chaos_PackGet(Chaos_PackOf(effect));
 }
 
-/* Packs none of whose effects is on go away after a while */
+/* Chaos Test Mode's picker (Custom_Chaos_Test), a pack that stays: NULL when the mode is off */
+static const ChaosPart* Chaos_Picker(void)
+{
+    return sPacks[CHAOS_PACK_TEST].parts ? sPacks[CHAOS_PACK_TEST].parts[0] : NULL;
+}
+
+/* Packs none of whose effects is on go away after a while, and models no longer drawn */
 static void Chaos_PackIdle(void)
 {
     for (int i = 0; i < CHAOS_PACKS; ++i)
     {
-        if (!sPacks[i].api)
+        if (!sPacks[i].parts)
             continue;
         if (!Chaos_PackUnused(i))
-        {
             sPacks[i].idle = 0;
-            continue;
-        }
-        if (++sPacks[i].idle >= PACK_IDLE_FRAMES)
+        else if (++sPacks[i].idle >= PACK_IDLE_FRAMES)
             Chaos_PackUnload(i);
     }
+    K3_ModelsFree(PACK_IDLE_FRAMES);
 }
 
 static void Chaos_Refresh(void)
@@ -789,7 +824,7 @@ static int Chaos_TimedCount(void)
 /*
  * Starting and ending effects
  */
-static void Chaos_End(PlayState* play, ChaosSlot* slot)
+void Chaos_End(PlayState* play, ChaosSlot* slot)
 {
     int effect;
 
@@ -797,21 +832,17 @@ static void Chaos_End(PlayState* play, ChaosSlot* slot)
     slot->state = SLOT_FREE;
     Chaos_Refresh();
 
-    for (int i = 0; i < CHAOS_PACKS; ++i)
-    {
-        if (sPacks[i].api)
-            sPacks[i].api->end(play, effect);
-    }
+    CALL_PARTS(end, play, effect);
     ChaosBase_End(play);
 }
 
-static int Chaos_Allowed(int effect)
+static int Chaos_TestMode(void)
 {
-    return (gChaosState.config.effects[effect >> 5] >> (effect & 31)) & 1;
+    return Config_Flag(CFG_CUSTOM_CHAOS_TEST_MODE);
 }
 
 /* The effect can do something here and now (its switch on the Chaos page aside) */
-static int Chaos_CanRun(PlayState* play, int effect)
+int Chaos_CanRun(PlayState* play, int effect)
 {
     u8 flags;
 
@@ -866,15 +897,13 @@ static ChaosSlot* Chaos_FreeSlot(void)
 }
 
 /* frames: how long a timed effect lasts, 0 for its length on the Chaos page */
-static void Chaos_Start(PlayState* play, int effect, u16 frames)
+void Chaos_Start(PlayState* play, int effect, u16 frames)
 {
     ChaosSlot* slot;
-    int pack;
 
     /* An effect of a pack there's no room for doesn't happen */
     if (!Chaos_PackLoad(effect))
         return;
-    pack = Chaos_PackOf(effect);
 
     if (effect != CHAOS_ENCORE && effect != CHAOS_RE_INVOKE)
     {
@@ -933,8 +962,12 @@ static void Chaos_Start(PlayState* play, int effect, u16 frames)
         slot->total = slot->left = frames;
         Chaos_Refresh();
 
-        if (pack >= 0)
-            sPacks[pack].api->start(play, effect);
+        for (const ChaosPart* const* p = Chaos_PartsOf(effect); *p; ++p)
+        {
+            if ((*p)->start)
+                (*p)->start(play, effect);
+        }
+        Chaos_Sound(play, effect);
     }
     else
     {
@@ -945,14 +978,16 @@ static void Chaos_Start(PlayState* play, int effect, u16 frames)
 
 /* The pack's own check, with the pack loaded (it stays loaded a while if the
  * effect can't be picked after all) */
-static int Chaos_PackCanPick(PlayState* play, int effect)
+int Chaos_PackCanPick(PlayState* play, int effect)
 {
-    int pack;
-
-    pack = Chaos_PackOf(effect);
-    if (pack < 0)
-        return 1;
-    return Chaos_PackLoad(effect) && sPacks[pack].api->canPick(play, effect);
+    if (!Chaos_PackLoad(effect))
+        return 0;
+    for (const ChaosPart* const* p = Chaos_PartsOf(effect); *p; ++p)
+    {
+        if ((*p)->canPick && !(*p)->canPick(play, effect))
+            return 0;
+    }
+    return 1;
 }
 
 static void Chaos_Pick(PlayState* play, int nested, u16 frames)
@@ -1002,9 +1037,10 @@ static void Chaos_Pick(PlayState* play, int nested, u16 frames)
 
 static char sNameText[NAME_CACHE][NAME_ENTRY] ALIGNED(8);
 static u16  sNameOf[NAME_CACHE];        /* The effect + 1 (0: none) */
+static u8   sNameGlyph[NAME_CACHE];     /* What kind of effect it is (GLYPH_*): the entry's last byte */
 static u8   sNameNext;
 
-static const char* Chaos_Name(int effect)
+const char* Chaos_Name(int effect)
 {
     char* text;
     int i;
@@ -1019,6 +1055,7 @@ static const char* Chaos_Name(int effect)
     text = sNameText[i];
     comboDmaLoadFilePartial(text, CHAOS_NAMES_VROM, effect * NAME_ENTRY, NAME_ENTRY);
     text[CHAOS_NAME_SIZE - 1] = 0;
+    sNameGlyph[i] = (u8)text[NAME_ENTRY - 1] % GLYPH_MAX;
     text[NAME_ENTRY - 1] = 0;
 #if defined(GAME_MM)
     /* The fairy is Tatl here (FAIRY_NAME) */
@@ -1035,216 +1072,42 @@ static const char* Chaos_Name(int effect)
     return text;
 }
 
-/*
- * Test Mode ("Chaos Test Mode" next to Chaos Mode in the app): the timer never
- * picks an effect on its own, and holding L opens a list of every effect, to
- * run any one of them (even one switched off on the Chaos page) and end them
- */
-#define TEST_BUTTONS    (L_TRIG | A_BUTTON | B_BUTTON | U_JPAD | D_JPAD | L_JPAD | R_JPAD)
-#define TEST_NOTE       (2 * FPS)       /* How long "Started" / "Can't run here now" shows */
-#define TEST_FIRST      8               /* A D-pad direction held: frames to the first repeat... */
-#define TEST_AGAIN      2               /* ...and between the next ones */
-#define TEST_LINES      7               /* Effects shown, the chosen one in the middle */
-#define TEST_X          16
-#define TEST_Y          44
-#define TEST_LINE       12
-
-
-static struct
+/* What an effect that would start in silence starts with (custom-chaos.ts):
+ * in the ROM too, after all the names. Read with its 7 neighbors, a whole
+ * line of the cache. Link's own voice (VOICE_LINK) is the one he has now */
+static void Chaos_Sound(PlayState* play, int effect)
 {
-    u16     cursor;
-    u16     noteEffect;
-    u8      open;
-    u8      noteLeft;
-    u8      noteBad;
-    u8      held;
-}
-sTest;
+    u16 ids[8] ALIGNED(16);
+    u16 sfx;
 
-static int Chaos_TestMode(void)
-{
-    return Config_Flag(CFG_CUSTOM_CHAOS_TEST_MODE);
+    comboDmaLoadFilePartial(ids, CHAOS_NAMES_VROM, CHAOS_MAX * NAME_ENTRY + (effect & ~7) * 2, sizeof(ids));
+    sfx = ids[effect & 7];
+    if ((sfx & ~0x1f) == VOICE_LINK)
+        Pack_Voice(GET_PLAYER(play), sfx);
+    else if (sfx)
+        PlaySound(sfx);
 }
 
-static void Chaos_TestNote(int effect, int bad)
+/* The kinds' own colors, by glyph */
+static const u32 kGlyphColor[GLYPH_MAX] = {
+    0xb060ffff, 0x58d070ff, 0xff80c0ff, 0x50d0f0ff, 0xff6050ff, 0xff9838ff, 0xffe050ff, 0x70a0ffff,
+    0xf0e8d0ff, 0xb0e040ff, 0x98a8c8ff, 0xffffffff, 0xff5070ff, 0xe06070ff, 0xffc840ff, 0x60ff80ff,
+};
+
+/* An effect's coin: what kind it is, in its color. The name is Chaos_Name's */
+void Chaos_Coin(Gfx** dl, const char* name, f32 x, f32 y, f32 r, u32 rim)
 {
-    sTest.noteEffect = effect;
-    sTest.noteBad = bad;
-    sTest.noteLeft = TEST_NOTE;
-}
-
-/* Chaos_Start took it (it may not: no room for its pack) */
-static int Chaos_TestStarted(int effect)
-{
-    ChaosSlot* s;
-
-    for (int i = 0; i < SLOTS; ++i)
-    {
-        s = &gChaosState.slots[i];
-        if ((s->state == SLOT_TIMED || s->state == SLOT_WAIT) && s->effect == effect && s->age == 0)
-            return 1;
-    }
-    return 0;
-}
-
-static void Chaos_TestRun(PlayState* play)
-{
-    int effect;
-
-    effect = sTest.cursor;
-    if (!gChaosState.ctrl || !Chaos_CanRun(play, effect) || !Chaos_PackCanPick(play, effect))
-    {
-        Chaos_TestNote(effect, 1);
-        PlaySound(0x4806);     /* NA_SE_SY_ERROR */
-        return;
-    }
-    Chaos_Start(play, effect, 0);
-    Chaos_TestNote(effect, !Chaos_TestStarted(effect));
-    PlaySound(0x4808);         /* NA_SE_SY_DECIDE */
-}
-
-/* Every effect in play ends (one waiting to happen never does) */
-static void Chaos_TestStop(PlayState* play)
-{
-    ChaosSlot* s;
-
-    for (int i = 0; i < SLOTS; ++i)
-    {
-        s = &gChaosState.slots[i];
-        if (s->state == SLOT_TIMED)
-            Chaos_End(play, s);
-        else
-            s->state = SLOT_FREE;
-    }
-    Chaos_Refresh();
-    PlaySound(0x480a);         /* NA_SE_SY_CANCEL */
-}
-
-/* Before the game and the effects read the pad: while L is held the picker
- * has L, A, B and the D-pad to itself. It opens even while Link isn't free
- * (knocked down, shocked, dead, in a text box), so B can always end what's
- * running; A only starts an effect while he is free */
-static void Chaos_TestUpdate(PlayState* play)
-{
-    Input* input;
-    u16 cur;
-    u16 press;
-    int step;
-
-    if (sTest.noteLeft)
-        sTest.noteLeft--;
-    input = &play->state.input[0];
-    cur = input->cur.button;
-    press = input->press.button;
-    sTest.open = (cur & L_TRIG) && !play->transitionTrigger && !play->transitionMode;
-    if (!sTest.open)
-    {
-        sTest.held = 0;
-        return;
-    }
-    input->cur.button &= ~TEST_BUTTONS;
-    input->press.button &= ~TEST_BUTTONS;
-    input->rel.button &= ~TEST_BUTTONS;
-
-    /* Up and down: one effect; left and right: ten. Held, it repeats */
-    step = 0;
-    if (cur & (U_JPAD | D_JPAD | L_JPAD | R_JPAD))
-    {
-        if (press & (U_JPAD | D_JPAD | L_JPAD | R_JPAD))
-            sTest.held = TEST_FIRST;
-        else if (sTest.held)
-            sTest.held--;
-        if ((press & (U_JPAD | D_JPAD | L_JPAD | R_JPAD)) || !sTest.held)
-        {
-            if (!sTest.held)
-                sTest.held = TEST_AGAIN;
-            if (cur & U_JPAD)
-                step = -1;
-            else if (cur & D_JPAD)
-                step = 1;
-            else if (cur & L_JPAD)
-                step = -10;
-            else
-                step = 10;
-        }
-    }
-    else
-        sTest.held = 0;
-    if (step)
-    {
-        sTest.cursor = (u16)((sTest.cursor + step + CHAOS_MAX) % CHAOS_MAX);
-        PlaySound(0x4809);     /* NA_SE_SY_CURSOR */
-    }
-    if (press & A_BUTTON)
-        Chaos_TestRun(play);
-    else if (press & B_BUTTON)
-        Chaos_TestStop(play);
-}
-
-static void Chaos_TestNumber(char* buf, int n)
-{
-    char tmp[6];
-    int len;
-
-    len = 0;
-    do
-    {
-        tmp[len++] = '0' + n % 10;
-        n /= 10;
-    }
-    while (n && len < 5);
-    while (len)
-        *buf++ = tmp[--len];
-    *buf = 0;
-}
-
-/* The list (numbers as on the Chaos page's order, from 1), and the note */
-static void Chaos_TestDraw(Gfx** dlp)
-{
-    Gfx* dl;
-    char line[8];
-    const char* name;
-    int effect;
-    int y;
+    int glyph;
     u32 color;
 
-    dl = *dlp;
-    if (sTest.open)
-    {
-        Draw_Init2D(&dl);
-        Art_Panel(&dl, TEST_X - 6, TEST_Y - 6, TEST_X + 240, TEST_Y + (TEST_LINES + 2) * TEST_LINE + 6, 0x201838e0, 0x08060ff0, 0x9060ffc0);
-        y = TEST_Y + 1 + (TEST_LINES / 2 + 1) * TEST_LINE;
-        Art_Panel(&dl, TEST_X - 3, y - 1, TEST_X + 237, y + TEST_LINE + 1, 0x9050f0e0, 0x5020a0e0, 0);
-        Art_Text(&dl, TEST_X, TEST_Y - 3, "CHAOS TEST", 0xff80ffff, 15.f, ART_TITLE);
-        for (int i = 0; i < TEST_LINES; ++i)
-        {
-            effect = (sTest.cursor + i - TEST_LINES / 2 + CHAOS_MAX) % CHAOS_MAX;
-            Chaos_TestNumber(line, effect + 1);
-            name = Chaos_Name(effect);
-            if (effect == sTest.cursor)
-                color = 0xffff70ff;
-            else if (Chaos_Allowed(effect))
-                color = 0xffffffff;
-            else
-                color = 0x909090ff;     /* Switched off on the Chaos page (A still runs it) */
-            y = TEST_Y + 1 + (i + 1) * TEST_LINE;
-            Art_Text(&dl, TEST_X + 24 - Art_TextWidth(line, 11.f), y, line, (color & 0xffffff00) | 0xa0, 11.f, ART_SHADOW);
-            Art_Text(&dl, TEST_X + 30, y, name, color, 11.f, ART_SHADOW);
-        }
-        y = TEST_Y + 1 + (TEST_LINES + 1) * TEST_LINE + 1;
-        Art_Text(&dl, TEST_X, y, "D-pad pick   " ART_A " run   " ART_B " stop all", 0xa0e0ffff, 11.f, ART_SHADOW);
-    }
-    if (sTest.noteLeft)
-    {
-        /* What A did: started, or not here and now (see its rule on the Chaos page) */
-        y = TEST_Y + (TEST_LINES + 2) * TEST_LINE + 12;
-        name = Chaos_Name(sTest.noteEffect);
-        Draw_Init2D(&dl);
-        Art_Panel(&dl, TEST_X - 6, y - 4, TEST_X + 240, y + 2 * TEST_LINE + 3, 0x201838e0, 0x08060ff0, sTest.noteBad ? 0xff5050c0 : 0x60ff60c0);
-        Art_Text(&dl, TEST_X, y, sTest.noteBad ? "Can't run here now:" : "Started:", sTest.noteBad ? 0xff6060ff : 0x70ff70ff, TEXT_SIZE, ART_SHADOW);
-        Art_Text(&dl, TEST_X, y + TEST_LINE, name, 0xffffffff, TEXT_SIZE, ART_SHADOW);
-    }
-    *dlp = dl;
+    glyph = sNameGlyph[(name - sNameText[0]) / NAME_ENTRY];
+    color = kGlyphColor[glyph];
+    Art_Circle(dl, x + 0.7f, y + 1.f, r + 0.6f, 0x00000070);
+    Art_Circle(dl, x, y, r, Art_Shade(rim, -0.35f));
+    Art_Circle(dl, x, y - 0.4f, r - 0.9f, Art_Shade(rim, 0.35f));
+    Art_Circle(dl, x, y, r - 1.7f, Art_Shade(color, -0.72f));
+    Art_Circle(dl, x, y + r * 0.22f, r * 0.62f, Art_Shade(color, -0.55f));
+    Art_Glyph(dl, glyph, x, y, r * 0.62f, Art_Shade(color, 0.35f));
 }
 
 /*
@@ -1333,7 +1196,6 @@ static int Chaos_Meta(PlayState* play, int effect)
 static int Chaos_Fire(PlayState* play, Player* link, int effect)
 {
     int ret;
-    int pack;
 
     if ((kChaosEffects[effect].flags & F_SAFE) && (!Item_SafeToReceive(play) || (link->stateFlags1 & (P1_CLIMBING | P1_DEAD | P1_TALKING))))
         return 0;
@@ -1341,12 +1203,11 @@ static int Chaos_Fire(PlayState* play, Player* link, int effect)
     ret = Chaos_Meta(play, effect);
     if (ret < 0)
         ret = ChaosBase_Fire(play, link, effect);
-    if (ret < 0)
+    /* Its pack was loaded when it was picked, and stays loaded while it waits */
+    for (const ChaosPart* const* p = Chaos_PartsOf(effect); ret < 0 && *p; ++p)
     {
-        /* Its pack was loaded when it was picked, and stays loaded while it waits */
-        pack = Chaos_PackOf(effect);
-        if (pack >= 0 && sPacks[pack].api)
-            ret = sPacks[pack].api->fire(play, link, effect);
+        if ((*p)->fire)
+            ret = (*p)->fire(play, link, effect);
     }
     return ret != 0;
 }
@@ -1367,6 +1228,7 @@ static void Chaos_LoadConfig(void)
 {
     if (gChaosState.configLoaded)
         return;
+    Art_Init();
     comboDmaLoadFilePartial(&gChaosState.config, CHAOS_CONFIG_VROM, 0, sizeof(gChaosState.config));
     gChaosState.configLoaded = 1;
     gChaosState.lastEffect = CHAOS_NONE;
@@ -1382,16 +1244,11 @@ static void Chaos_ModUpdate(PlayState* play)
     u32 step;
 
     Chaos_LoadConfig();
-    Art_Init();
 
     if (play->pauseCtx.state)
     {
         /* The pause menu shows the items on the buttons, and can save */
-        for (int i = 0; i < CHAOS_PACKS; ++i)
-        {
-            if (sPacks[i].api)
-                sPacks[i].api->paused(play);
-        }
+        CALL_PARTS(paused, play, NULL);
         return;
     }
 
@@ -1400,11 +1257,7 @@ static void Chaos_ModUpdate(PlayState* play)
     {
         ChaosBase_NewScene();
         PackLib_NewScene();
-        for (int i = 0; i < CHAOS_PACKS; ++i)
-        {
-            if (sPacks[i].api)
-                sPacks[i].api->newScene();
-        }
+        CALL_PARTS(newScene, NULL, NULL);
     }
     gChaosState.lastFrames = play->gameplayFrames;
 
@@ -1412,8 +1265,9 @@ static void Chaos_ModUpdate(PlayState* play)
     gChaosState.ctrl = Chaos_Free(play, link);
     if (!link)
         return;
-    if (Chaos_TestMode())
-        Chaos_TestUpdate(play);
+    /* Chaos Test Mode's picker, before the game and the effects read the pad */
+    if (Chaos_TestMode() && Chaos_PackGet(CHAOS_PACK_TEST))
+        Chaos_Picker()->update(play, link);
 
     if (gChaosState.ctrl)
     {
@@ -1459,6 +1313,7 @@ static void Chaos_ModUpdate(PlayState* play)
             {
                 if (Chaos_Fire(play, link, slot->effect))
                 {
+                    Chaos_Sound(play, slot->effect);
                     slot->state = SLOT_FLASH;
                     slot->age = 0;
                 }
@@ -1477,15 +1332,11 @@ static void Chaos_ModUpdate(PlayState* play)
     /* The effects themselves: each checks whether the player has control */
     ChaosBase_Update(play, link);
     /* What happened this frame, once for every pack, and only while one is loaded */
-    if (Chaos_PacksLoaded() || PackLib_Flying())
+    if (gChaosParts[0] || PackLib_Flying())
         PackLib_Update(play, link);
     else
         PackLib_Idle();
-    for (int i = 0; i < CHAOS_PACKS; ++i)
-    {
-        if (sPacks[i].api)
-            sPacks[i].api->update(play, link);
-    }
+    CALL_PARTS(update, play, link);
     PackLib_ApplyPush(link);
     Signs_End(play);
     gChaosState.health = gSave.info.playerData.health;
@@ -1521,7 +1372,7 @@ static void Chaos_Bounce(int* x, int* y)
 
 /* An effect's hint, from its middle left: text, with the font's button icons,
  * badges and the small stick between. Returns how wide it is; dl NULL: only that */
-static f32 Chaos_Hint(Gfx** dl, f32 x, f32 y, const char* hint, u32 rgba)
+f32 Chaos_Hint(Gfx** dl, f32 x, f32 y, const char* hint, u32 rgba)
 {
     static const u32 kColors[ART_BADGES] = { 0xff4858ff, 0x40e860ff, 0xffd840ff, 0xf0f0f0ff };
     char text[CHAOS_HINT_SIZE];
@@ -1560,30 +1411,27 @@ static f32 Chaos_Hint(Gfx** dl, f32 x, f32 y, const char* hint, u32 rgba)
     return x - x0;
 }
 
-static void Chaos_DrawList(PlayState* play, Gfx** dlp)
+/*
+ * Time to the next effect: a bar across the top between a medal with the
+ * sign of chaos and a stud, something bright running in it. It throbs when
+ * the next one is about to come.
+ */
+#define BAR_X0          19.f            /* What fills */
+#define BAR_X1          309.f
+#define BAR_Y0          3.5f
+#define BAR_Y1          8.5f
+
+static void Chaos_DrawTimer(Gfx** dl)
 {
-    Gfx* dl;
-    ChaosSlot* slot;
-    const char* name;
     u32 interval;
-    u32 color;
     u32 accent;
     f32 fill;
-    f32 width;
     f32 x;
-    f32 slide;
-    f32 hint;
-    int lines;
-    int listX;
-    int y;
+    f32 beat;
 
-    dl = *dlp;
-    Draw_Init2D(&dl);
-
-    /* Time to the next effect: a bar across the top, glowing where it fills */
     interval = (u32)gChaosState.config.interval * FPS * 2;
     fill = interval ? (f32)(gChaosState.timer > interval ? interval : gChaosState.timer) / interval : 0.f;
-    x = 5.f + (SCREEN_W - 10.f) * fill;
+    x = BAR_X0 + (BAR_X1 - BAR_X0) * fill;
     if (Pack_Running(CHAOS_SUDDEN_DEATH))
         accent = (gChaosState.ticks & 8) ? 0xff2828ff : 0xc01010ff;
     else if (Pack_Running(CHAOS_OVERDRIVE))
@@ -1594,40 +1442,149 @@ static void Chaos_DrawList(PlayState* play, Gfx** dlp)
         accent = 0x70747cff;
     else
         accent = 0xa850ffff;
-    Art_Bar(&dl, 4.f, 2.f, SCREEN_W - 4.f, 9.f, fill, accent);
+    beat = 0.f;
+    if (interval && !Pack_Running(CHAOS_NO_CHAOS) && gChaosState.timer + 3 * FPS * 2 > interval)
+    {
+        beat = 0.5f + 0.5f * Math_SinS((s16)(gChaosState.ticks * 0x1800));
+        Art_Glow(dl, 10.f, 7.f, 17.f + 5.f * beat, (accent & 0xffffff00) | 0xa0);
+        accent = Art_Shade(accent, 0.45f * beat);
+    }
+    Art_Panel(dl, 8.f, BAR_Y0 - 1.5f, 313.f, BAR_Y1 + 1.5f, 0x08060ef0, 0x1c1630f0, 0x9890b0e0);
+    if (x > BAR_X0 + 0.5f)
+    {
+        Art_Gradient(dl, BAR_X0, BAR_Y0, x, BAR_Y1, Art_Shade(accent, 0.2f), Art_Shade(accent, -0.5f));
+        Art_Flow(dl, ART_LIQUID, BAR_X0, BAR_Y0, x, BAR_Y1, (f32)((-(int)gChaosState.ticks) & 31), 4.f, 1.f, (Art_Shade(accent, 0.6f) & 0xffffff00) | 0x70);
+        Art_Fill(dl, BAR_X0, BAR_Y0, x, BAR_Y0 + 1.f, 0xffffff48);
+    }
+    /* Its quarters */
+    for (int i = 1; i < 4; ++i)
+        Art_Fill(dl, BAR_X0 + (BAR_X1 - BAR_X0) * i * 0.25f, BAR_Y0, BAR_X0 + (BAR_X1 - BAR_X0) * i * 0.25f + 1.f, BAR_Y1, 0x00000090);
+    /* The stud at its end, the medal at its start */
+    Art_Circle(dl, 312.f, 6.f, 4.6f, 0x9890b0ff);
+    Art_Circle(dl, 312.f, 6.f, 3.5f, 0x181228ff);
+    Art_Circle(dl, 312.f, 5.6f, 2.2f, fill >= 0.99f ? 0xffffffff : Art_Shade(accent, -0.2f));
+    Art_Circle(dl, 11.f, 8.5f, 9.6f, 0x00000080);
+    Art_Circle(dl, 10.f, 7.5f, 9.2f, 0x6c6488ff);
+    Art_Circle(dl, 10.f, 7.1f, 8.4f, 0xd0c8e8ff);
+    Art_Circle(dl, 10.f, 7.5f, 7.4f, 0x140e22ff);
+    Art_Circle(dl, 10.f, 9.5f, 4.8f, Art_Shade(accent, -0.65f));
+    Art_Glyph(dl, GLYPH_SWIRL, 10.f, 7.5f, 5.8f + beat * 0.8f, Art_Shade(accent, 0.4f));
+
     if (Pack_Running(CHAOS_NO_CHAOS))
     {
         /* Stopped: a pause sign where it stands */
-        x = (x < 16.f) ? 16.f : (x > SCREEN_W - 16.f) ? SCREEN_W - 16.f : x;
-        Art_Circle(&dl, x, 6.f, 7.f, 0x181c28ff);
-        Art_Ring(&dl, x, 6.f, 7.f, 1.4f, 0xb0f0c0ff);
-        Art_Fill(&dl, x - 3.f, 2.5f, x - 1.f, 9.5f, 0xb0f0c0ff);
-        Art_Fill(&dl, x + 1.f, 2.5f, x + 3.f, 9.5f, 0xb0f0c0ff);
+        x = (x < 28.f) ? 28.f : (x > SCREEN_W - 22.f) ? SCREEN_W - 22.f : x;
+        Art_Circle(dl, x, 6.f, 7.f, 0x181c28ff);
+        Art_Ring(dl, x, 6.f, 7.f, 1.4f, 0xb0f0c0ff);
+        Art_Fill(dl, x - 3.f, 2.5f, x - 1.f, 9.5f, 0xb0f0c0ff);
+        Art_Fill(dl, x + 1.f, 2.5f, x + 3.f, 9.5f, 0xb0f0c0ff);
     }
     else if (Pack_Running(CHAOS_OVERDRIVE))
     {
         /* Racing: it burns at the front */
-        Art_Glow(&dl, x, 5.5f, 13.f, 0xff8030b0);
+        Art_Glow(dl, x, 6.f, 13.f, 0xff8030b0);
         for (int i = 0; i < 4; ++i)
-            Art_Icon(&dl, ART_FLAME, x - i * 6.f, 4.f + ((gChaosState.ticks + i) & 1), 7.f - i, (i & 1) ? 0xffc040ff : 0xff7020ff);
+            Art_Icon(dl, ART_FLAME, x - i * 6.f, 4.f + ((gChaosState.ticks + i) & 1), 7.f - i, (i & 1) ? 0xffc040ff : 0xff7020ff);
     }
     else if (fill > 0.02f)
-        Art_Glow(&dl, x, 5.5f, 9.f, (Art_Shade(accent, 0.5f) & 0xffffff00) | 0x90);
-    if (Chaos_TestMode() && !sTest.open && play->gameplayFrames < TEST_HINT_FRAMES)
     {
-        /* For a while in each new place, at the bottom (above MM's clock),
-         * then it fades away */
-        u32 left = TEST_HINT_FRAMES - play->gameplayFrames;
-        u32 a = (left < 40) ? left * 6 : 240;
-#if defined(GAME_OOT)
-        const f32 y = 223.f;
-#else
-        const f32 y = 154.f;
-#endif
-
-        Art_Panel(&dl, 108.f, y, 118.f + Art_TextWidth("CHAOS TEST: hold " ART_L, 11.f), y + 14.f, 0x20183800 | (a * 13 / 16), 0x08060f00 | (a * 14 / 16), 0x9060ff00 | (a * 10 / 16));
-        Art_Text(&dl, 113.f, y, "CHAOS TEST: hold " ART_L, 0xff90ff00 | a, 11.f, ART_SHADOW);
+        /* A spark where it is */
+        Art_Glow(dl, x, 6.f, 9.f, (Art_Shade(accent, 0.5f) & 0xffffff00) | 0x90);
+        Art_Icon(dl, ART_SPARK, x, 6.f, (gChaosState.ticks & 2) ? 7.f : 5.5f, 0xffffffd0);
     }
+}
+
+/* An effect in the list: its coin, its name on a plate, how long it lasts
+ * along the plate's foot, and what to do on a tab beside it */
+static void Chaos_DrawEntry(Gfx** dl, const ChaosSlot* slot, f32 x, f32 y)
+{
+    const char* name;
+    u32 color;
+    u32 accent;
+    f32 end;
+    f32 text;
+    f32 hint;
+    f32 slide;
+    int fold;
+
+    name = Chaos_Name(slot->effect);
+    /* A new one slides in from the left */
+    x += slot->age < 8 ? (8 - slot->age) * (8 - slot->age) * -2.6f : 0.f;
+    text = x + 20.f;
+    end = text + Art_TextWidth(name, TEXT_SIZE) + 6.f;
+    /* Yellow when new, white while it lasts, blue once it happened */
+    if (slot->age < NEW_FRAMES)
+    {
+        color = 0xffff70ff;
+        accent = 0xffd040ff;
+    }
+    else if (slot->state == SLOT_TIMED)
+    {
+        /* Half Duration's and Double Duration's own colors on the time of the others */
+        color = 0xffffffff;
+        accent = Pack_Running(CHAOS_HALF_DURATION) ? 0x40e080ff : Pack_Running(CHAOS_DOUBLE_DURATION) ? 0xff7040ff : 0xa860ffff;
+    }
+    else
+    {
+        color = 0xa0e4ffff;
+        accent = 0x50b0ffff;
+    }
+    /* Over a mini-game or another big box: the coin alone, its time under it */
+    fold = x < 24.f && Art_UnderBox(end, y, y + 19.f);
+    if (fold)
+        end = x + 19.f;
+    else if (slot->age < NEW_FRAMES)
+        Art_Glow(dl, (x + end) * 0.5f, y + 9.f, (end - x) * 0.5f + 14.f, (accent & 0xffffff00) | (0x70 * (NEW_FRAMES - slot->age) / NEW_FRAMES));
+    if (!fold)
+    {
+        Art_Panel(dl, x + 8.f, y + 1.f, end, y + 18.f, 0x2c2446d0, 0x0a0714e0, (accent & 0xffffff00) | 0x98);
+        Art_Text(dl, text, y + (slot->state == SLOT_TIMED ? 1.5f : 3.f), name, color, TEXT_SIZE, ART_SHADOW);
+    }
+    if (slot->state == SLOT_TIMED)
+    {
+        if (fold)
+        {
+            text = x + 1.f;
+            end = x + 21.f;
+            y += 4.f;
+        }
+        slide = (f32)slot->left / (slot->total ? slot->total : 1);
+        hint = text + (end - 5.f - text) * slide;
+        /* Its last seconds blink */
+        if (slot->left < 5 * FPS && (slot->left & 8))
+            accent = 0xff6060ff;
+        Art_Fill(dl, text - 1.f, y + 14.f, end - 4.f, y + 16.5f, 0x000000b0);
+        Art_Gradient(dl, text - 1.f, y + 14.f, hint, y + 16.5f, Art_Shade(accent, 0.5f), Art_Shade(accent, -0.2f));
+        Art_Glow(dl, hint, y + 15.f, 3.5f, (Art_Shade(accent, 0.7f) & 0xffffff00) | 0xc0);
+        if (fold)
+            y -= 4.f;
+    }
+    Chaos_Coin(dl, name, x + 9.f, y + 9.5f, 9.f, accent);
+    /* Its hint, on a tab of its own that comes out from behind the name */
+    if (name[CHAOS_NAME_SIZE] && slot->age > 4 && !fold)
+    {
+        hint = Chaos_Hint(NULL, 0.f, 0.f, name + CHAOS_NAME_SIZE, 0);
+        slide = slot->age < 12 ? (12 - slot->age) * (12 - slot->age) * -0.6f : 0.f;
+        Art_Panel(dl, end + 1.f, y + 3.f, end + 9.f + hint + slide, y + 16.f, 0x453868c0, 0x181034d0, (accent & 0xffffff00) | 0x58);
+        if (slide > -4.f)
+            Chaos_Hint(dl, end + 5.f, y + 9.5f, name + CHAOS_NAME_SIZE, 0xece4ffff);
+    }
+}
+
+static void Chaos_DrawList(PlayState* play, Gfx** dlp)
+{
+    const ChaosPart* test;
+    Gfx* dl;
+    ChaosSlot* slot;
+    int lines;
+    int listX;
+    int y;
+
+    dl = *dlp;
+    Chaos_DrawTimer(&dl);
+    test = Chaos_Picker();
+    if (test)
+        test->drawUnder(play, &dl);
 
     /* The effects */
     listX = LIST_X;
@@ -1641,44 +1598,7 @@ static void Chaos_DrawList(PlayState* play, Gfx** dlp)
         if (slot->state == SLOT_FREE)
             continue;
         lines++;
-
-        name = Chaos_Name(slot->effect);
-        width = Art_TextWidth(name, TEXT_SIZE);
-        /* A new one slides in from the left */
-        slide = slot->age < 8 ? (8 - slot->age) * (8 - slot->age) * -2.4f : 0.f;
-        x = listX + 5.f + slide;
-        /* Yellow when new, white while it lasts, blue once it happened */
-        if (slot->age < NEW_FRAMES)
-        {
-            color = 0xffff60ff;
-            accent = 0xffd040ff;
-        }
-        else if (slot->state == SLOT_TIMED)
-        {
-            /* Half Duration's and Double Duration's own colors on the time of the others */
-            color = 0xffffffff;
-            accent = Pack_Running(CHAOS_HALF_DURATION) ? 0x40e080ff : Pack_Running(CHAOS_DOUBLE_DURATION) ? 0xff7040ff : 0xa850ffff;
-        }
-        else
-        {
-            color = 0x90e0ffff;
-            accent = 0x50b0ffff;
-        }
-        Art_Panel(&dl, x - 5.f, y, x + width + 6.f, y + (slot->state == SLOT_TIMED ? 20 : 16), 0x181430b8, 0x020208d0, (accent & 0xffffff00) | 0x70);
-        if (slot->age < NEW_FRAMES)
-            Art_Glow(&dl, x + width * 0.5f, y + 8.f, width * 0.5f + 14.f, (accent & 0xffffff00) | (0x60 * (NEW_FRAMES - slot->age) / NEW_FRAMES));
-        Art_Text(&dl, x, y + 1.f, name, color, TEXT_SIZE, ART_SHADOW);
-        /* Its hint, on a tab of its own that comes out from behind the name */
-        if (name[CHAOS_NAME_SIZE] && slot->age > 4)
-        {
-            hint = Chaos_Hint(NULL, 0.f, 0.f, name + CHAOS_NAME_SIZE, 0);
-            slide = slot->age < 12 ? (12 - slot->age) * (12 - slot->age) * -0.6f : 0.f;
-            Art_Panel(&dl, x + width + 7.f, y + 1.f, x + width + 15.f + hint + slide, y + 16.f, 0x382c58b0, 0x14102cc8, (accent & 0xffffff00) | 0x50);
-            if (slide > -4.f)
-                Chaos_Hint(&dl, x + width + 11.f, y + 8.5f, name + CHAOS_NAME_SIZE, 0xe8e0ffff);
-        }
-        if (slot->state == SLOT_TIMED)
-            Art_Bar(&dl, x - 2.f, y + 14.f, x + width + 3.f, y + 18.f, (f32)slot->left / (slot->total ? slot->total : 1), accent);
+        Chaos_DrawEntry(&dl, slot, listX, y);
         y += 22;
     }
     *dlp = dl;
@@ -1703,11 +1623,7 @@ static void Chaos_DrawUnder(PlayState* play)
     PackLib_HudSetup(play, &dl);
 
     ChaosBase_DrawUnder(play, &dl);
-    for (int i = 0; i < CHAOS_PACKS; ++i)
-    {
-        if (sPacks[i].api && sPacks[i].api->drawUnder)
-            sPacks[i].api->drawUnder(play, &dl);
-    }
+    CALL_PARTS(drawUnder, play, &dl);
     PackLib_HudEnd(&dl);
 
     gDPPipeSync(dl++);
@@ -1722,6 +1638,7 @@ static void Chaos_DrawUnder(PlayState* play)
  * timer and the list, which stay readable on top of them */
 static void Chaos_DrawHud(PlayState* play)
 {
+    const ChaosPart* test;
     Gfx* polyOpa;
     Gfx* dl;
 
@@ -1730,23 +1647,31 @@ static void Chaos_DrawHud(PlayState* play)
     polyOpa = POLY_OPA_DISP;
     dl = Gfx_Open(polyOpa);
     gSPDisplayList(OVERLAY_DISP++, dl);
-    if (Chaos_PacksLoaded() || PackLib_Flying())
+    if (gChaosParts[0] || PackLib_Flying())
     {
-        /* The packs' confetti and such, then each pack's own */
-        PackLib_HudBegin(play, &dl);
+        /* What the signs and the floating words show, then each pack's own */
+        PackLib_HudSetup(play, &dl);
+        Signs_DrawHud(play, &dl);
+        PackLib_DrawFloats(play, &dl);
         for (int i = 0; i < CHAOS_PACKS; ++i)
         {
-            if (sPacks[i].api && Room_Has(play, dl, ROOM_HUD))
-                sPacks[i].api->drawHud(play, &dl);
+            if (!sPacks[i].parts || !Room_Has(play, dl, ROOM_HUD))
+                continue;
+            PackLib_HudSetup(play, &dl);
+            for (const ChaosPart* const* p = sPacks[i].parts; *p; ++p)
+            {
+                if ((*p)->drawHud)
+                    (*p)->drawHud(play, &dl);
+            }
         }
-        PackLib_HudEnd(&dl);
     }
     PackLib_HudSetup(play, &dl);
     if (!Pack_Running(CHAOS_HIDDEN_CHAOS) && !PackLib_FullScreen())
         Chaos_DrawList(play, &dl);
     Room_Keep(0);
-    if (Chaos_TestMode() && (!sTest.open || Room_Has(play, dl, ROOM_PICKER)))
-        Chaos_TestDraw(&dl);
+    test = Chaos_Picker();
+    if (test && (!gChaosState.picker.open || Room_Has(play, dl, ROOM_PICKER)))
+        test->drawHud(play, &dl);
     PackLib_HudEnd(&dl);
 
     gDPPipeSync(dl++);
@@ -1763,22 +1688,14 @@ static void Chaos_ModDraw(PlayState* play, int hud)
 
     gChaosInfo.hudHidden = 0;
     Room_NewFrame(play);
-    if (Chaos_TestMode() && sTest.open)
+    if (gChaosState.picker.open)
         Room_Keep(ROOM_PICKER);
     if (play->pauseCtx.state)
         return;
 
     /* The camera's view first, then what changes only for the picture */
-    for (int i = 0; i < CHAOS_PACKS; ++i)
-    {
-        if (sPacks[i].api && sPacks[i].api->view)
-            sPacks[i].api->view(play);
-    }
-    for (int i = 0; i < CHAOS_PACKS; ++i)
-    {
-        if (sPacks[i].api)
-            sPacks[i].api->preDraw(play);
-    }
+    CALL_PARTS(view, play, NULL);
+    CALL_PARTS(preDraw, play, NULL);
 
     /* Listed effects that happened once go away after a while (counted here,
      * as they also go away during text boxes) */
@@ -1802,6 +1719,8 @@ static void Chaos_ModDraw(PlayState* play, int hud)
 
 static void Chaos_ModPostDraw(PlayState* play)
 {
+    int n;
+
     /* While what the packs changed for the picture still holds: the camera
      * they project with is this frame's */
     if (sHud && !play->pauseCtx.state)
@@ -1809,14 +1728,16 @@ static void Chaos_ModPostDraw(PlayState* play)
     sHud = 0;
     PackLib_ShowHud(play);
     /* What was changed only for the picture goes back, paused or not: the
-     * last pack first, as they changed things in order (one may have kept
+     * last part first, as they changed things in order (one may have kept
      * what another had put in its place). The Basic pack, last, draws its
      * screen effects over the others' */
     Room_Begin(play);
-    for (int i = CHAOS_PACKS - 1; i >= 0; --i)
+    for (n = 0; gChaosParts[n]; ++n)
+        ;
+    while (n--)
     {
-        if (sPacks[i].api)
-            sPacks[i].api->postDraw(play);
+        if (gChaosParts[n]->postDraw)
+            gChaosParts[n]->postDraw(play);
     }
     /* The white flash, over everything */
     if (!play->pauseCtx.state)
@@ -1832,5 +1753,5 @@ static const ChaosApi kChaosApi = {
     ChaosBase_Limb,
 };
 
-/* Type 0x11: the Chaos module for src/common/chaos.c, not an actor (lib/combo/patch-build/index.ts) */
-__attribute__((section(".meta"), used)) static OvlInfoMetaActor __meta = { { 0x11 }, 0, (void*)&kChaosApi };
+/* Type 0x11: the Chaos module for src/common/chaos.c, not an actor (lib/combo/randomizer/custom-chaos.ts, which reads kPackOf) */
+__attribute__((section(".meta"), used)) static OvlInfoMetaActor __meta = { { 0x11 }, (u32)kPackOf, (void*)&kChaosApi };

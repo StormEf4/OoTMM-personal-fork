@@ -355,17 +355,9 @@ static void Moves_NewScene(void)
     sMoves.zHeld = 0;
 }
 
-const DarePart kDareMoves = {
-    NULL,
-    Moves_Start,
-    NULL,
-    NULL,
-    Moves_Update,
-    Moves_NewScene,
-    NULL,
-    NULL,
-    Moves_DrawHud,
-    NULL,
-    NULL,
-    NULL,
+const ChaosPart kDareMoves = {
+    .start    = Moves_Start,
+    .update   = Moves_Update,
+    .newScene = Moves_NewScene,
+    .drawHud  = Moves_DrawHud,
 };

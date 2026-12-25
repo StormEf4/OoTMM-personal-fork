@@ -145,62 +145,6 @@ def ball(seg, bands):
     return m
 
 
-def lathe(profile, seg, caps=(True, False)):
-    """Turned around y: profile is (radius, y) from the bottom up"""
-    m = Mesh()
-    rings = []
-    for i, (r, y) in enumerate(profile):
-        a = profile[max(0, i - 1)]
-        b = profile[min(len(profile) - 1, i + 1)]
-        dr, dy = b[0] - a[0], b[1] - a[1]
-        ring = []
-        for j in range(seg):
-            p, ph = ring_pt(r, y, j, seg)
-            ring.append(m.vert(p, (dy * math.sin(ph), -dr, dy * math.cos(ph))))
-        rings.append(ring)
-    for r in range(len(rings) - 1):
-        for j in range(seg):
-            m.quad(rings[r][j], rings[r][(j + 1) % seg], rings[r + 1][(j + 1) % seg], rings[r + 1][j])
-    if caps[0] and profile[0][0] > 0:
-        cap(m, profile[0][0], profile[0][1], seg, -1)
-    if caps[1] and profile[-1][0] > 0:
-        cap(m, profile[-1][0], profile[-1][1], seg, 1)
-    return m
-
-
-def cyl(seg, bevel):
-    if bevel:
-        return lathe([(50 - bevel, -50), (50, -50 + bevel), (50, 50 - bevel), (50 - bevel, 50)], seg, (True, True))
-    # Straight sides: their normals straight out
-    m = Mesh()
-    lo, hi = [], []
-    for j in range(seg):
-        p, ph = ring_pt(50, -50, j, seg)
-        n = (math.sin(ph), 0, math.cos(ph))
-        lo.append(m.vert(p, n))
-        hi.append(m.vert((p[0], 50, p[2]), n))
-    for j in range(seg):
-        m.quad(lo[j], lo[(j + 1) % seg], hi[(j + 1) % seg], hi[j])
-    cap(m, 50, -50, seg, -1)
-    cap(m, 50, 50, seg, 1)
-    return m
-
-
-def cone(seg):
-    m = Mesh()
-    slope = norm((100, 50))
-    base, tips = [], []
-    for j in range(seg):
-        p, ph = ring_pt(50, -50, j, seg)
-        base.append(m.vert(p, (slope[0] * math.sin(ph), slope[1], slope[0] * math.cos(ph))))
-        ph2 = 2 * math.pi * (j + 0.5) / seg
-        tips.append(m.vert((0, 50, 0), (slope[0] * math.sin(ph2), slope[1], slope[0] * math.cos(ph2))))
-    for j in range(seg):
-        m.tri(tips[j], base[j], base[(j + 1) % seg])
-    cap(m, 50, -50, seg, -1)
-    return m
-
-
 def star():
     """Five points, flat, facing +z, puffed out front and back"""
     m = Mesh()
@@ -219,10 +163,6 @@ def star():
             else:
                 m.tri(mid, b, a)
     return m
-
-
-POT = [(30, -50), (44, -32), (50, -8), (42, 18), (24, 34), (22, 42), (29, 50)]
-POT_LO = [(30, -50), (50, -10), (36, 24), (22, 40), (29, 50)]
 
 
 def batches(mesh):
@@ -275,15 +215,13 @@ def s8(f):
     return int(round(max(-1.0, min(1.0, f)) * 127)) & 0xff
 
 
-SHAPES = ['CUBE', 'BALL', 'STAR', 'CONE', 'CYL', 'POT']
+SHAPES = ['CUBE', 'BALL', 'STAR']
 
 
 def main():
     levels = [
-        ('light', {'CUBE': cube(0), 'BALL': ball(8, 5), 'STAR': star(), 'CONE': cone(8),
-                   'CYL': cyl(8, 0), 'POT': lathe(POT_LO, 8)}),
-        ('detailed', {'CUBE': cube(9), 'BALL': ball(12, 6), 'STAR': None, 'CONE': cone(12),
-                      'CYL': cyl(12, 6), 'POT': lathe(POT, 12)}),
+        ('light', {'CUBE': cube(0), 'BALL': ball(8, 5), 'STAR': star()}),
+        ('detailed', {'CUBE': cube(9), 'BALL': ball(12, 6), 'STAR': None}),
     ]
     vtx, gfx = [], []
     starts = []

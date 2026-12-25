@@ -28,14 +28,8 @@
 #define SCREEN_ROOM     0x5c00          /* The most this pack's screens take of the opaque list: Fake Crash */
 #define NOISE_SIZE      32              /* Static: a square of noise */
 #define SFX_GLASS       0x28c2          /* NA_SE_EV_GRAVE_EXPLOSION: the TV breaks */
-#define SFX_WARP        0x2826          /* NA_SE_EV_LINK_WARP */
-
-/* Vanilla: the color of the black and white filter, see-through when its alpha is 0 */
-#if defined(GAME_OOT)
-# define VIS_MONO_COLOR ((u8*)0x8011d160)   /* gVisMonoColor */
-#else
-# define VIS_MONO_COLOR ((u8*)0x801f6d30)   /* gPlayVisMonoColor */
-#endif
+#define SFX_WARP        SFX_LOOP(0x2826) /* NA_SE_EV_LINK_WARP */
+#define TREMOR_TIME     40
 
 typedef struct
 {
@@ -102,6 +96,7 @@ static struct
     s16         quake;
     u8          quakeOn;
     u16         tremorLeft;
+    u8          tremorShake;        /* Moon Tremors: frames left of the shake now */
     u8          tremorCount;
     s16         stumbleYaw;         /* Earthquake: Link is thrown this way */
     u8          stumbleLeft;
@@ -110,8 +105,6 @@ static struct
     u8          fireworkLeft;
 
     /* Over the picture */
-    u8          monoSet;
-    u8          mono[4];
     u8          gameOverChime;
 }
 sScr;
@@ -624,7 +617,7 @@ static void Chaos_ViewRoll(View* view, s16 angle)
     view->up.z = up.z * c + cross.z * s + kz * dot * (1.f - c);
 }
 
-void BasicScreen_View(PlayState* play)
+static void BasicScreen_View(PlayState* play)
 {
     View* view;
     int camera;
@@ -1149,7 +1142,7 @@ static void Chaos_DrawLids(PlayState* play, Gfx** dl, f32 shut)
 
 
 /* Under the HUD and the chaos bar (Chaos_DrawHud) */
-void BasicScreen_DrawUnder(PlayState* play, Gfx** dl)
+static void BasicScreen_DrawUnder(PlayState* play, Gfx** dl)
 {
     ChaosSlot* slot;
 
@@ -1157,33 +1150,6 @@ void BasicScreen_DrawUnder(PlayState* play, Gfx** dl)
         Pack_HideHud(play);
     if (ChaosFx_Running(CHAOS_NO_MINIMAP))
         play->interfaceCtx.minimapAlpha = 0;
-
-    /* The tint, for the frame about to be drawn */
-    if (ChaosFx_Running(CHAOS_NIGHT_VISION) || ChaosFx_Running(CHAOS_SEPIA) || ChaosFx_Running(CHAOS_BLACK_AND_WHITE))
-    {
-        if (!sScr.monoSet)
-            memcpy(sScr.mono, VIS_MONO_COLOR, 4);
-        sScr.monoSet = 1;
-        VIS_MONO_COLOR[3] = 255;
-        if (ChaosFx_Running(CHAOS_NIGHT_VISION))
-        {
-            VIS_MONO_COLOR[0] = 90;
-            VIS_MONO_COLOR[1] = 255;
-            VIS_MONO_COLOR[2] = 90;
-        }
-        else if (ChaosFx_Running(CHAOS_SEPIA))
-        {
-            VIS_MONO_COLOR[0] = 255;
-            VIS_MONO_COLOR[1] = 205;
-            VIS_MONO_COLOR[2] = 140;
-        }
-        else
-        {
-            VIS_MONO_COLOR[0] = 255;
-            VIS_MONO_COLOR[1] = 255;
-            VIS_MONO_COLOR[2] = 255;
-        }
-    }
 
     if (ChaosFx_Running(CHAOS_LETTERBOX))
     {
@@ -1252,9 +1218,17 @@ static void Chaos_Heat(Actor* a)
 }
 
 /* For the picture only, put back by BasicScreen_PostDraw */
-void BasicScreen_PreDraw(PlayState* play)
+static void BasicScreen_PreDraw(PlayState* play)
 {
     Player* link;
+
+    /* The whole picture in one color */
+    if (ChaosFx_Running(CHAOS_NIGHT_VISION))
+        Pack_Mono(0x5aff5aff, 0x70);
+    else if (ChaosFx_Running(CHAOS_SEPIA))
+        Pack_Mono(0xffcd8cff, 0x30);
+    else if (ChaosFx_Running(CHAOS_BLACK_AND_WHITE))
+        Pack_Mono(0xffffffff, 0x30);
 
     sHeatCount = 0;
     link = GET_PLAYER(play);
@@ -1269,7 +1243,7 @@ void BasicScreen_PreDraw(PlayState* play)
 }
 
 /* Over everything, HUD and text boxes included */
-void BasicScreen_PostDraw(PlayState* play)
+static void BasicScreen_PostDraw(PlayState* play)
 {
     ChaosSlot* slot;
     Gfx* polyOpa;
@@ -1283,12 +1257,6 @@ void BasicScreen_PostDraw(PlayState* play)
     if (play->pauseCtx.state)
         return;
 
-    if (sScr.monoSet)
-    {
-        memcpy(VIS_MONO_COLOR, sScr.mono, 4);
-        sScr.monoSet = 0;
-    }
-
     if (!ChaosFx_Running(CHAOS_FLASHBANG) && !ChaosFx_Running(CHAOS_BLINK)
         && !ChaosFx_Running(CHAOS_FAKE_CRASH) && !ChaosFx_Running(CHAOS_FAKE_GAME_OVER)
         && !ChaosFx_Running(CHAOS_SHATTERED_SCREEN) && !ChaosFx_Running(CHAOS_FAKE_TELEPORT))
@@ -1301,7 +1269,7 @@ void BasicScreen_PostDraw(PlayState* play)
         return;
     dl = Gfx_Open(polyOpa);
     gSPDisplayList(OVERLAY_DISP++, dl);
-    Pack_LibHudBegin(play, &dl);
+    PackLib_HudSetup(play, &dl);
 
     slot = ChaosFx_Slot(CHAOS_BLINK);
     if (slot)
@@ -1334,7 +1302,7 @@ void BasicScreen_PostDraw(PlayState* play)
     if (ChaosFx_Running(CHAOS_FAKE_CRASH))
         Chaos_DrawCrash(&dl);
 
-    Pack_LibHudEnd(&dl);
+    PackLib_HudEnd(&dl);
     gDPPipeSync(dl++);
     gSPEndDisplayList(dl++);
     Gfx_Close(polyOpa, dl);
@@ -1404,12 +1372,12 @@ static void Chaos_Fireworks(PlayState* play, Player* link)
 /*
  * The hooks
  */
-int BasicScreen_CanPick(PlayState* play, int effect)
+static int BasicScreen_CanPick(PlayState* play, int effect)
 {
     return 1;
 }
 
-void BasicScreen_Start(PlayState* play, int effect)
+static void BasicScreen_Start(PlayState* play, int effect)
 {
     switch (effect)
     {
@@ -1421,6 +1389,7 @@ void BasicScreen_Start(PlayState* play, int effect)
         break;
     case CHAOS_MOON_TREMORS:
         sScr.tremorLeft = FPS;
+        sScr.tremorShake = 0;
         break;
     case CHAOS_LAGGY_CAMERA:
         sScr.lagFilled = 0;
@@ -1442,13 +1411,10 @@ void BasicScreen_Start(PlayState* play, int effect)
             sScr.noise[i] = (u8)(Rand_Next() >> 13);
         osWritebackDCache(sScr.noise, sizeof(sScr.noise));
         break;
-    case CHAOS_FAKE_TELEPORT:
-        PlaySound(SFX_WARP);
-        break;
     }
 }
 
-void BasicScreen_End(PlayState* play, int effect)
+static void BasicScreen_End(PlayState* play, int effect)
 {
     switch (effect)
     {
@@ -1484,21 +1450,16 @@ void BasicScreen_End(PlayState* play, int effect)
             play->envCtx.skyboxDisabled = sScr.skyBase;
         sScr.skySet = 0;
         break;
-#if defined(GAME_MM)
-    case CHAOS_NEED_GLASSES:
-        Play_DisableMotionBlur();
-        break;
-#endif
     }
     /* The view is put back by BasicScreen_View once nothing changes it */
 }
 
-int BasicScreen_Fire(PlayState* play, Player* link, int effect)
+static int BasicScreen_Fire(PlayState* play, Player* link, int effect)
 {
     return -1;
 }
 
-void BasicScreen_NewScene(void)
+static void BasicScreen_NewScene(void)
 {
     sScr.envSaved = 0;
     sScr.viewSet = 0;
@@ -1512,7 +1473,7 @@ void BasicScreen_NewScene(void)
 
 /* Still putting something back: the view (once nothing changes it), a
  * quake, the rain, the scene's lights */
-int BasicScreen_Busy(void)
+static int BasicScreen_Busy(void)
 {
     return sScr.viewSet || sScr.quakeOn || sScr.rainOn || sScr.envSaved;
 }
@@ -1534,7 +1495,7 @@ static void Chaos_Stumble(PlayState* play, Player* link)
     }
 }
 
-void BasicScreen_Update(PlayState* play, Player* link)
+static void BasicScreen_Update(PlayState* play, Player* link)
 {
     if (ChaosFx_Running(CHAOS_DISCO) || ChaosFx_Running(CHAOS_LIGHTS_OUT) || ChaosFx_Running(CHAOS_FOG) || ChaosFx_Running(CHAOS_BLOOD_MOON)
         || ChaosFx_Running(CHAOS_STORMY_WEATHER) || ChaosFx_Running(CHAOS_DOOMSDAY) || ChaosFx_Running(CHAOS_SNOW)
@@ -1550,10 +1511,6 @@ void BasicScreen_Update(PlayState* play, Player* link)
         }
         play->envCtx.skyboxDisabled = 1;
     }
-#if defined(GAME_MM)
-    if (ChaosFx_Running(CHAOS_NEED_GLASSES))
-        Play_EnableMotionBlur(180);
-#endif
 
     if (!gChaosState.ctrl)
         return;
@@ -1567,6 +1524,8 @@ void BasicScreen_Update(PlayState* play, Player* link)
         bzero(&input->press, sizeof(input->press));
         bzero(&input->rel, sizeof(input->rel));
     }
+    if (ChaosFx_Running(CHAOS_FAKE_TELEPORT))
+        PlaySound(SFX_WARP);
 
     if (ChaosFx_Running(CHAOS_STORMY_WEATHER))
         Chaos_Storm(play, link, 0);
@@ -1588,22 +1547,40 @@ void BasicScreen_Update(PlayState* play, Player* link)
     else if (ChaosFx_Running(CHAOS_EARTHQUAKE))
     {
         Chaos_QuakeKeep(play, 9, 6, 20000);
-        if (!(gChaosState.ticks % (2 * FPS)))
-            PlaySound(SFX_EARTHQUAKE);
+        PlaySound(SFX_EARTHQUAKE);
         Chaos_Stumble(play, link);
     }
     else if (ChaosFx_Running(CHAOS_MOON_TREMORS))
     {
         /* Like the last hours: a strong shake now and then, and the moon's roar */
+        if (sScr.tremorShake)
+        {
+            sScr.tremorShake--;
+            PlaySound(SFX_EARTHQUAKE);
+        }
         if (sScr.tremorLeft)
             sScr.tremorLeft--;
         else
         {
-            Chaos_QuakeOnce(play, 12, 40);
-            PlaySound(SFX_EARTHQUAKE);
+            Chaos_QuakeOnce(play, 12, TREMOR_TIME);
+            sScr.tremorShake = TREMOR_TIME;
             if (sScr.tremorCount++ & 1)
                 PlaySound(SFX_MOON_CRY);
             sScr.tremorLeft = 5 * FPS + ChaosFx_Rand(4 * FPS);
         }
     }
 }
+
+const ChaosPart kBasicScreen = {
+    .canPick   = BasicScreen_CanPick,
+    .start     = BasicScreen_Start,
+    .fire      = BasicScreen_Fire,
+    .busy      = BasicScreen_Busy,
+    .end       = BasicScreen_End,
+    .update    = BasicScreen_Update,
+    .newScene  = BasicScreen_NewScene,
+    .view      = BasicScreen_View,
+    .preDraw   = BasicScreen_PreDraw,
+    .postDraw  = BasicScreen_PostDraw,
+    .drawUnder = BasicScreen_DrawUnder,
+};
