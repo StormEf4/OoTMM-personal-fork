@@ -1337,6 +1337,12 @@ static void Game_RelightAfter(Gfx** disp, Gfx* start, Gfx* now)
 static Lights1 sDarkLights = gdSPDefLights1(0x08, 0x08, 0x10, 0x30, 0x20, 0x40, 0x49, 0x49, 0x49);
 static Lights1 sDarkFlash = gdSPDefLights1(0x80, 0x80, 0x80, 0xff, 0xff, 0xff, 0x49, 0x49, 0x49);
 
+static s32 Game_DarkLimb(PlayState* play, s32 limb, Gfx** dl, Vec3f* pos, Vec3s* rot, void* arg)
+{
+    ChaosBase_LinkLimb(limb, dl, pos);
+    return 0;
+}
+
 /* Link's skeleton in his pose, drawn again at the copy's place with dark
  * lights. Drawn right after Link (drawWorld), so whatever his model needs
  * (his object, eyes, the segments his draw set) is still set. */
@@ -1365,7 +1371,7 @@ static void Game_DrawDark(PlayState* play)
     Matrix_RotateYS(sGame.darkYaw, MTXMODE_APPLY);
     Matrix_Scale(link->actor.scale.x, link->actor.scale.y, link->actor.scale.z, MTXMODE_APPLY);
     CLOSE_DISPS();
-    SkelAnime_DrawFlexOpa(play, link->skelAnime.skeleton, link->skelAnime.jointTable, link->skelAnime.dListCount, NULL, NULL, NULL);
+    SkelAnime_DrawFlexOpa(play, link->skelAnime.skeleton, link->skelAnime.jointTable, link->skelAnime.dListCount, Game_DarkLimb, NULL, NULL);
     Matrix_Pop();
     OPEN_DISPS(play->state.gfxCtx);
     /* Link's own lights again, as they were set for him */

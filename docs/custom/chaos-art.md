@@ -61,24 +61,42 @@ ends early.
 - `K3_Halo(&pos, size, rgba)`: a soft light around something, facing the camera (after `K3_Begin(play, 1)`). Use it for what
   glows, never a see-through ball: its edge shows.
 - A part's `drawWorld` hook only runs while its `wantsLink` says it has something to draw. Drawing with it costs nothing
-  the rest of the time.
+  the rest of the time. Without a `wantsLink` it runs whenever the pack is loaded: right for a pack that is loaded for
+  one of its few effects, which nearly all draw in the world (the Wild ones). An effect that is drawn but not named in
+  the `wantsLink` of its part doesn't show at all.
 
 **Models** (`K3_Model(K3M_..., &frame, rgba)`, `K3_ModelR` to place, turn, size or mirror it): anything that is more than two
-or three shapes. Forty of them, sculpted by `scripts/chaos-models.py` with the tools of `scripts/chaos_mesh.py`: turned
+or three shapes. 128 of them, sculpted by `scripts/chaos-models.py` with the tools of `scripts/chaos_mesh.py`: turned
 (`lathe`), drawn along a line (`loft`, `tube`), cut from an outline (`plate`), lumps (`blob`), then joined, mirrored and bent.
 
 - Each is one smooth mesh with little textures (feathers, wood, cardboard, brushed metal...: 32x32, one shade each, between
   two colors of the material) and polished metal: `shine`, a picture of what is around it, which slides over it as the camera
   moves (`gSPLookAt`).
-- `python3 scripts/chaos-models.py` writes `packages/generator/data/static/chaos_models.bin` (340 KB; in the ROM
-  each is a compressed file of its own, `CHAOS_MODEL_VROM(model)`, 179 KB in all) and the list `Custom_Chaos/chaos_models.h`. `python3 scripts/chaos-models.py out.png bomb hen`
+- `python3 scripts/chaos-models.py` writes `packages/generator/data/static/chaos_models.bin` (1.17 MB; in the ROM
+  each is a compressed file of its own, `CHAOS_MODEL_VROM(model)`, 567 KB in all) and the list `Custom_Chaos/chaos_models.h`. `python3 scripts/chaos-models.py out.png bomb hen`
   draws those models from four sides without building anything.
 - To add one: a function that returns its `Mesh`, its docstring its comment in the header, at the end of `MODELS`. World
   units, facing +z, up +y; on Link's head, `to_head`. `Mat(None, ...)` leaves the color to the call. Keep it to 2-12 KB and
   under about 700 triangles.
 - In the game a model is read from the ROM the first time it is drawn and given back 2 seconds after the last (sooner when
   a pack needs the room), at most 12 at once. Without memory for it, a plain ball of its size and color is drawn.
+- Where: in OoT in the fork's heap. In MM that one is too small for a pack and a big model (up to 30 KB) at once, so there
+  models are read into the game's own memory (`GameArena_MallocR`), which has 580 to 880 KB unused in every place looked
+  at; 192 KB (`MODEL_GAME_RESERVE` in `chaos_3d.inc`) are always left to the game, and past that the fork's heap is tried.
+  That memory starts over with each place loaded: `gChaosInfo.places` counts them (`hookPlay_Init`), and
+  `K3_ModelsPlace` forgets the models of the last one.
 - New things are designs of our own, also when the effect is borrowed from another game.
+- **On the picture's glass** (a fly on the screen, a windshield wiper, fish before the camera): `Wild_Glass` in
+  `Custom_Chaos_Brawl/wild_local.h` gives the frame of a point of the picture just before the camera, so that a model
+  sits there. In MM the clock is in the bottom middle: `LOW(y)` moves what is drawn there above it.
+
+**Instead of Link**: `ChaosBase_HideLink()` in `preDraw` leaves him out of this picture (Golf Link, Paper Plane), while
+`drawWorld` still runs. `ChaosBase_LinkLimb(limb, &dList, pos)` is what the game last drew for a limb of his, with the
+sword, the shield and the sheath he has, and his hips as low as his body needs them (his animations are made for the
+adult): for a second Link (`Wild_DrawLink`: Double Vision, Everyone Is Link, Two-Headed Link).
+
+**Another camera while he aims**: in first person the game sets its own view again once Link is drawn. An effect that has
+to win clears `view->unk_124` (OoT) or `view->unk164` (MM) after it changed the view (Arrow Cam).
 
 **On Link's head**: `Pack_HeadFrame` (`chaos_pack.h`) gives a frame on his head: +x out of his face, -y up, z across.
 Measured on his head's model in both games (the same face): chin's tip 830 forward and 96 below, mouth 680 forward at 0,

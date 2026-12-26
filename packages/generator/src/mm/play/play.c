@@ -630,6 +630,7 @@ void hookPlay_Init(PlayState* play)
     u32 entrance;
 
     gPlay = play;
+    gChaosInfo.places++; /* Fork: the game's memory starts over, with what Chaos Mode keeps there (chaos_3d.inc) */
     comboEnemyOverlayReset();
     comboEnemyCollisionReset();
     comboEnemyEncounterReset();

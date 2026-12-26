@@ -29,6 +29,7 @@
 #include <combo/actor.h>
 #include <combo/chaos.h>
 #include <combo/config.h>
+#include <combo/context.h>
 #include <combo/dma.h>
 #include <combo/draw.h>
 #include <combo/item.h>
@@ -41,6 +42,8 @@
 
 #define FPS             20
 #define SLOTS           10              /* Effects on screen at once */
+#define META_SLOT       SLOTS           /* The meta effect's own slot, after theirs */
+#define ALL_SLOTS       (SLOTS + 1)
 
 /* Player state bits (same in both games) */
 #define P1_TALKING      (1 << 6)
@@ -94,7 +97,7 @@ void EffectSsDust_Spawn(PlayState* play, u16 drawFlags, Vec3f* pos, Vec3f* veloc
 #define F_SAFE          0x02            /* Happens once, when Link is free to get an item (like the Sabotage Shop's bombs) */
 #define F_OOT           0x04            /* Ocarina of Time only (none now: each effect works in both games) */
 #define F_MM            0x08            /* Majora's Mask only (none now) */
-#define F_TOP           0x10            /* Only picked by the timer, never by another effect (Double Trouble...) */
+#define F_META          0x10            /* About chaos itself (Double Trouble...): picked by the meta timer only, in a slot of its own */
 
 /* Effects of one group change the same thing: picking one ends the others */
 enum
@@ -136,6 +139,9 @@ enum
     G_GAME,         /* A mini-game in the middle of the screen */
     /* The effect pack Custom_Chaos_Plus */
     G_SWING,        /* What a press of B does */
+    /* The Wild packs */
+    G_STEER,        /* How Link gets around */
+    G_FOES,         /* What every enemy does instead of fighting */
 };
 
 /* An effect's kind (its name is in the ROM: Chaos_Name in chaos.c) */
@@ -160,6 +166,7 @@ enum
 typedef struct
 {
     u8  state;
+    u8  secret;     /* "Who Knows How Long": its time isn't shown */
     u16 effect;
     u16 left;
     u16 total;
@@ -183,16 +190,25 @@ typedef struct
 {
     ChaosConfig config;
     u8          configLoaded;
-    ChaosSlot   slots[SLOTS];
+    ChaosSlot   slots[ALL_SLOTS];
     u32         running[CHAOS_WORDS];   /* Bit i: effect i is running (a timed one, in a slot) */
     u32         timer;          /* Half frames of free play since the last effect */
-    u32         lastFrames;     /* play->gameplayFrames last frame: it goes back to 0 in a new scene */
+    u8          place;          /* gChaosInfo.places last frame: it changes with a new scene */
     u32         ticks;          /* Frames of free play, for the effects that move */
     s16         health;         /* Health as last seen, after this module's own changes (Double Damage) */
     u8          ctrl;           /* The player has control this frame */
     u16         lastEffect;     /* Encore: the effect picked last (CHAOS_NONE: none yet) */
     u16         history[3];     /* Re-Invoke: the last three effects picked, newest first (CHAOS_NONE: none) */
-    u16         suddenLeft;     /* Sudden Death: frames to its next effect */
+    u16         suddenLeft;     /* Sudden Death: frames to its next effect; Chaos Channel Surfing: to its next channel */
+    u32         metaTimer;      /* Frames of free play since the last meta effect ended */
+    u16         offer;          /* Bribe: the effect that is about to come, */
+    u16         price;          /* what it costs to send it away (it doubles), */
+    u8          offerLeft;      /* the frames left to pay (0: no offer) */
+    u8          paying;         /* and for how many of them L has been held */
+    u8          fed;            /* Feed the Chaos: the bar just got more, for this many frames */
+    u8          chainWait;      /* Chain Reaction: frames before a hit counts again */
+    u8          zap;            /* Chaos Channel Surfing: frames of static left, */
+    u8          channel;        /* and the channel it is on */
     ChaosPicker picker;
 }
 ChaosState;
@@ -202,6 +218,8 @@ ChaosState;
 #pragma GCC visibility push(default)
 extern ChaosState gChaosState;
 void ChaosBase_Fling(s16 yaw, f32 speed, u8 frames);    /* base.c: a push for a few frames */
+void ChaosBase_HideLink(void);                          /* ...from preDraw: this picture is without Link, not without what the packs draw */
+void ChaosBase_LinkLimb(int limb, Gfx** dList, Vec3f* pos); /* What the game draws for this limb of his, and how high his hips are */
 void ChaosBase_SafeFall(void);                          /* No fall damage until he lands */
 void ChaosBase_Flash(u8 frames);                        /* A white flash over everything */
 
@@ -251,7 +269,7 @@ typedef struct
     void (*postDraw)(PlayState* play);                          /* In the reverse order: each puts back what it changed, the last one first */
     void (*drawUnder)(PlayState* play, Gfx** dl);               /* Under the game's HUD */
     void (*drawHud)(PlayState* play, Gfx** dl);                 /* Over it, under the timer and the list */
-    int  (*wantsLink)(void);                                    /* Link is to be drawn through this module, with these: */
+    int  (*wantsLink)(void);                                    /* Link is to be drawn through this module, with these (without this hook, a part with drawWorld always is): */
     void (*linkMatrix)(Actor* link, PlayState* play);           /* ...right before him */
     void (*limb)(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot);  /* ...for each limb (up to LIMB_MAX in chaos_lib.h) */
     void (*drawWorld)(PlayState* play);                         /* ...right after him: things in the world (chaos_3d.h) */

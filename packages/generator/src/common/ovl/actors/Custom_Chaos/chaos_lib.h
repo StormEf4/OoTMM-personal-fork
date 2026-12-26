@@ -132,6 +132,8 @@ typedef struct
     u8      kills;          /* Enemies defeated this frame */
     Vec3f   killPos[PACK_HITS];
     Actor*  killed[PACK_HITS];
+    u8      heart;          /* His health started to go up: a heart, a bottle... */
+    u8      magic;          /* His magic did: a magic jar... */
 }
 PackEvents;
 

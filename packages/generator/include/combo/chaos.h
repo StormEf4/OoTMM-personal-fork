@@ -559,7 +559,112 @@ typedef struct PlayState PlayState;
 #define CHAOS_SWEATY_LINK             530
 #define CHAOS_CLOWN_SHOES             531
 #define CHAOS_TRIVIA_TIME             532
-#define CHAOS_MAX               533
+#define CHAOS_ACCORDION_LINK          533
+#define CHAOS_WRONG_WAY_JOINTS        534
+#define CHAOS_PUDDLE_LINK             535
+#define CHAOS_SNOWBALL_LINK           536
+#define CHAOS_HOT_PANTS               537
+#define CHAOS_STILTS                  538
+#define CHAOS_LONG_NOSE               539
+#define CHAOS_OVERPACKED              540
+#define CHAOS_PAPER_PLANE             541
+#define CHAOS_SLEEPY_LINK             542
+#define CHAOS_BAD_BEANS               543
+#define CHAOS_SPARE_PARTS             544
+#define CHAOS_TWO_HEADED_LINK         545
+#define CHAOS_HES_A_PHANTOM           546
+#define CHAOS_OFFICE_CHAIR            547
+#define CHAOS_BUCKET_HEAD             548
+#define CHAOS_STUCK_IN_A_POT          549
+#define CHAOS_OLD_MAN_LINK            550
+#define CHAOS_BABY_LINK               551
+#define CHAOS_RUBBER_BAND             552
+#define CHAOS_WRECKING_BALL           553
+#define CHAOS_FROG_HOPS               554
+#define CHAOS_GOLF_LINK               555
+#define CHAOS_ROUGH_SEAS              556
+#define CHAOS_PATCHWORK_FLOOR         557
+#define CHAOS_GRAND_ENTRANCE          558
+#define CHAOS_EPONA_MODE              559
+#define CHAOS_WIND_UP_LINK            560
+#define CHAOS_CAGE_MATCH              561
+#define CHAOS_SLIME_TRAILS            562
+#define CHAOS_EVERYONE_IS_LINK        563
+#define CHAOS_REINFORCEMENTS          564
+#define CHAOS_TIME_BOMB_ENEMIES       565
+#define CHAOS_VENGEFUL_GHOSTS         566
+#define CHAOS_ROLLING_ENEMIES         567
+#define CHAOS_HONORABLE_DUEL          568
+#define CHAOS_CEILING_CRAWLERS        569
+#define CHAOS_HUG_IT_OUT              570
+#define CHAOS_BURROWERS               571
+#define CHAOS_ON_STRIKE               572
+#define CHAOS_SHAPESHIFTERS           573
+#define CHAOS_BACKWARDS_DAY           574
+#define CHAOS_HIDE_AND_SEEK           575
+#define CHAOS_WILL_YOU_MARRY_ME       576
+#define CHAOS_GIANT_CUCCO             577
+#define CHAOS_WALK_THE_DOG            578
+#define CHAOS_FLASH_MOB               579
+#define CHAOS_FISH_SLAP               580
+#define CHAOS_FLAIL                   581
+#define CHAOS_STUCK_SWORD             582
+#define CHAOS_HEALING_BLADE           583
+#define CHAOS_RIDE_THE_ARROW          584
+#define CHAOS_ENDLESS_POTS            585
+#define CHAOS_BOMB_GARDEN             586
+#define CHAOS_TIDAL_WAVE              587
+#define CHAOS_CRUSHING_WALLS          588
+#define CHAOS_RISING_FLOOD            589
+#define CHAOS_GIANT_FOOT              590
+#define CHAOS_FIREFLY_NIGHT           591
+#define CHAOS_COBWEBS                 592
+#define CHAOS_OVERGROWN               593
+#define CHAOS_POLTERGEIST             594
+#define CHAOS_EYES_EVERYWHERE         595
+#define CHAOS_FAULT_LINE              596
+#define CHAOS_DUST_DEVILS             597
+#define CHAOS_LIGHTNING_ROD           598
+#define CHAOS_ANGRY_SUN               599
+#define CHAOS_SKY_INVADERS            600
+#define CHAOS_CHAINED_TOGETHER        601
+#define CHAOS_BOARD_GAME              602
+#define CHAOS_FLY_SWATTER             603
+#define CHAOS_SHIELD_THROW            604
+#define CHAOS_COFFIN_DANCE            605
+#define CHAOS_SKIBIDI_POTS            606
+#define CHAOS_BONK_JAIL               607
+#define CHAOS_LASER_EYES              608
+#define CHAOS_DOVE_JUMP               609
+#define CHAOS_TROLLEY_PROBLEM         610
+#define CHAOS_BEN                     611
+#define CHAOS_BLANK_WORLD             612
+#define CHAOS_ARROW_CAM               613
+#define CHAOS_CLUMSY_CAMERAMAN        614
+#define CHAOS_WINDSHIELD              615
+#define CHAOS_FLY_ON_THE_SCREEN       616
+#define CHAOS_FISH_TANK               617
+#define CHAOS_GETTING_CLOSER          618
+#define CHAOS_SILHOUETTE              619
+#define CHAOS_DOUBLE_VISION           620
+#define CHAOS_YO_YO_CAM               621
+#define CHAOS_POISONED                622
+#define CHAOS_TOLL_BOOTH              623
+#define CHAOS_DANCE_BATTLE            624
+#define CHAOS_KARMA                   625
+#define CHAOS_POP_QUIZ                626
+#define CHAOS_DAMAGE_DICE             627
+#define CHAOS_SPOTLIGHT_HOG           628
+#define CHAOS_RUNNING_OUT_OF_AIR      629
+#define CHAOS_BOMB_JUGGLER            630
+#define CHAOS_FEED_THE_CHAOS          631
+#define CHAOS_CHAIN_REACTION          632
+#define CHAOS_BRIBE                   633
+#define CHAOS_MOTION_METER            634
+#define CHAOS_WHO_KNOWS_HOW_LONG      635
+#define CHAOS_CHANNEL_SURFING         636
+#define CHAOS_FIGHT_IT_OFF            637
+#define CHAOS_MAX               638
 
 /* Words of ChaosConfig.effects: room for CHAOS_MAX effects, one bit each */
 #define CHAOS_WORDS             ((CHAOS_MAX + 31) / 32)
@@ -587,6 +692,7 @@ typedef struct
 {
     u32 effects[CHAOS_WORDS];   /* Bit i: effect i can be picked (its switch on the Chaos page) */
     u16 interval;               /* Seconds between two effects */
+    u16 metaInterval;           /* Seconds between two meta effects (0: none) */
     u16 length[CHAOS_MAX];      /* Seconds effect i lasts (0: it happens once) */
 }
 ChaosConfig;
@@ -608,7 +714,7 @@ ChaosApi;
  * module calls the packs in this order (the Basic ones first: they read the
  * pad before the others, as when they were in the module).
  */
-#define CHAOS_PACKS             27
+#define CHAOS_PACKS             39
 #define CHAOS_PACK_BASIC        0       /* Custom_Chaos_Basic: controls.c and link.c of the first two lists */
 #define CHAOS_PACK_BASIC_SCREEN 1       /* Custom_Chaos_BasicScreen: screen.c of the first two lists */
 #define CHAOS_PACK_BASIC_WORLD  2       /* Custom_Chaos_BasicWorld: world.c and combat.c of the first two lists */
@@ -636,6 +742,18 @@ ChaosApi;
 #define CHAOS_PACK_BRAWL_GEAR   24      /* Custom_Chaos_BrawlGear: gear.c of the sixth list */
 #define CHAOS_PACK_BRAWL_BODY   25      /* Custom_Chaos_BrawlBody: body.c and dares.c of the sixth list */
 #define CHAOS_PACK_BRAWL_TRIVIA 26      /* Custom_Chaos_BrawlTrivia: trivia.c of the third list */
+#define CHAOS_PACK_WILD_BODY    27      /* Custom_Chaos_WildBody: body.c of the seventh list */
+#define CHAOS_PACK_WILD_WEAR    28      /* Custom_Chaos_WildWear: wear.c of the seventh list */
+#define CHAOS_PACK_WILD_MOVES   29      /* Custom_Chaos_WildMoves: moves.c of the seventh list */
+#define CHAOS_PACK_WILD_FOES    30      /* Custom_Chaos_WildFoes: foes.c of the seventh list */
+#define CHAOS_PACK_WILD_CROWD   31      /* Custom_Chaos_WildCrowd: crowd.c of the seventh list */
+#define CHAOS_PACK_WILD_BEASTS  32      /* Custom_Chaos_WildBeasts: beasts.c of the seventh list */
+#define CHAOS_PACK_WILD_GEAR    33      /* Custom_Chaos_WildGear: gear.c of the seventh list */
+#define CHAOS_PACK_WILD_WORLD   34      /* Custom_Chaos_WildWorld: world.c of the seventh list */
+#define CHAOS_PACK_WILD_HAUNT   35      /* Custom_Chaos_WildHaunt: haunt.c of the seventh list */
+#define CHAOS_PACK_WILD_MEMES   36      /* Custom_Chaos_WildMemes: memes.c of the seventh list */
+#define CHAOS_PACK_WILD_LENS    37      /* Custom_Chaos_WildLens: lens.c of the seventh list */
+#define CHAOS_PACK_WILD_DARES   38      /* Custom_Chaos_WildDares: dares.c of the seventh list */
 #define CHAOS_PACK_TEST         CHAOS_PACKS     /* Custom_Chaos_Test: no effects, Chaos Test Mode's picker. In the ROM, and always in memory, with the mode on */
 
 /*
@@ -674,6 +792,7 @@ typedef struct
     u32 move;       /* How far the module is loaded from where it was linked: its packs use it by name */
     u8  limbHook;   /* Set by the module while it draws Link with an effect that changes his limbs (Big Head Mode, T-Pose...) */
     u8  hudHidden;  /* The same: no HUD this frame, for what the payload adds to it (OoT's D-pad items, drawn after the frame) */
+    u8  places;     /* Counts the places loaded (hookPlay_Init): each has new lights, actors and a new Link, and in MM the game's own memory starts over */
 }
 ChaosInfo;
 

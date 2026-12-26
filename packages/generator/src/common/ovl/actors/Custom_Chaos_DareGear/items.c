@@ -6,6 +6,7 @@
  * Notes: docs/custom/chaos-mode.md.
  */
 #include "../Custom_Chaos_Dare/dare_local.h"
+#include "../Custom_Chaos/chaos_gear.h"
 #include <combo/inventory.h>
 #if defined(GAME_OOT)
 # include <combo/oot/form.h>
@@ -200,59 +201,6 @@ static void Items_Toss(PlayState* play, Player* link, Input* input)
     Items_TossHit(play);
 }
 
-/* The sword on B: its model (a custom object of the randomizer's, the blade
- * along +x from the grip, as in Link's hand) and half its length */
-static int Items_SwordModel(void** obj, u32* dl, f32* half)
-{
-    u16 id;
-
-    id = 0;
-#if defined(GAME_OOT)
-    switch (gSave.info.equips.equipment.swords)
-    {
-    case 1:
-        switch (OotChildSword_GetEquippedVariant())
-        {
-        case 1: id = CUSTOM_OBJECT_ID_EQ_RAZOR_SWORD; break;
-        case 2: id = CUSTOM_OBJECT_ID_EQ_GILDED_SWORD; break;
-        default: id = CUSTOM_OBJECT_ID_EQ_KOKIRI_SWORD; break;
-        }
-        break;
-    case 2:
-        id = CUSTOM_OBJECT_ID_EQ_MASTER_SWORD;
-        break;
-    case 3:
-        id = gSave.info.playerData.swordHealth ? CUSTOM_OBJECT_ID_EQ_BIGGORON_SWORD : CUSTOM_OBJECT_ID_EQ_BIGGORON_SWORD_BROKEN;
-        break;
-    }
-#else
-    switch (MmSword_GetEquipped())
-    {
-    case MM_SWORD_KOKIRI: id = CUSTOM_OBJECT_ID_EQ_KOKIRI_SWORD; break;
-    case MM_SWORD_RAZOR: id = CUSTOM_OBJECT_ID_EQ_RAZOR_SWORD; break;
-    case MM_SWORD_GILDED: id = CUSTOM_OBJECT_ID_EQ_GILDED_SWORD; break;
-    case MM_SWORD_MASTER: id = CUSTOM_OBJECT_ID_EQ_MASTER_SWORD; break;
-    case MM_SWORD_GIANTS_KNIFE:
-        id = MmSword_GetGiantsKnifeHealth() ? CUSTOM_OBJECT_ID_EQ_BIGGORON_SWORD : CUSTOM_OBJECT_ID_EQ_BIGGORON_SWORD_BROKEN;
-        break;
-    case MM_SWORD_BIGGORON: id = CUSTOM_OBJECT_ID_EQ_BIGGORON_SWORD; break;
-    default: break;
-    }
-#endif
-    switch (id)
-    {
-    case CUSTOM_OBJECT_ID_EQ_KOKIRI_SWORD: *dl = CUSTOM_OBJECT_EQ_KOKIRI_SWORD_0; *half = 1300.f; break;
-    case CUSTOM_OBJECT_ID_EQ_RAZOR_SWORD: *dl = CUSTOM_OBJECT_EQ_RAZOR_SWORD_0; *half = 1500.f; break;
-    case CUSTOM_OBJECT_ID_EQ_GILDED_SWORD: *dl = CUSTOM_OBJECT_EQ_GILDED_SWORD_0; *half = 1700.f; break;
-    case CUSTOM_OBJECT_ID_EQ_MASTER_SWORD: *dl = CUSTOM_OBJECT_EQ_MASTER_SWORD_0; *half = 2000.f; break;
-    case CUSTOM_OBJECT_ID_EQ_BIGGORON_SWORD: *dl = CUSTOM_OBJECT_EQ_BIGGORON_SWORD_0; *half = 2700.f; break;
-    case CUSTOM_OBJECT_ID_EQ_BIGGORON_SWORD_BROKEN: *dl = CUSTOM_OBJECT_EQ_BIGGORON_SWORD_BROKEN_0; *half = 900.f; break;
-    default: return 0;
-    }
-    *obj = comboGetObject(id);
-    return *obj != NULL;
-}
-
 /* Link's real sword, spinning flat around its middle where it flies */
 static void Items_DrawToss(PlayState* play)
 {
@@ -261,19 +209,10 @@ static void Items_DrawToss(PlayState* play)
     f32 half;
     MtxF f;
 
-    if (!Items_SwordModel(&obj, &dl, &half))
+    if (!Gear_SwordModel(&obj, &dl, &half))
         return;
     K3_Frame(&f, &sItems.tossPos, 0x0600, sItems.tossSpin, 0, 0.01f);   /* Link's size */
-    OPEN_DISPS(play->state.gfxCtx);
-    Gfx_SetupDL25_Opa(play->state.gfxCtx);
-    Matrix_Push();
-    Matrix_Put(&f);
-    Matrix_Translate(-half, 0.f, 0.f, MTXMODE_APPLY);
-    gSPMatrix(POLY_OPA_DISP++, Matrix_Finalize(play->state.gfxCtx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
-    gSPSegment(POLY_OPA_DISP++, 0x0a, obj);
-    gSPDisplayList(POLY_OPA_DISP++, dl);
-    Matrix_Pop();
-    CLOSE_DISPS();
+    Gear_DrawSword(play, &f, obj, dl, half);
 }
 
 /* While it flies his hand is empty: the closed hand, without the sword */
@@ -284,15 +223,8 @@ static void Items_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, 
     if (limbIndex != LIMB_L_HAND || !sItems.tossOn || !*dList)
         return;
     link = GET_PLAYER(play);
-    if (!link)
-        return;
-#if defined(GAME_OOT)
-    if (link->leftHandType >= PLAYER_MODELTYPE_LH_SWORD && link->leftHandType <= PLAYER_MODELTYPE_LH_BGS)
-        *dList = (Gfx*)(*(u32*)(gSave.age == AGE_CHILD ? 0x800f78ec : 0x800f78e8));     /* sPlayerLeftHandClosedDLs */
-#else
-    if (link->transformation == MM_PLAYER_FORM_HUMAN && (link->leftHandType == PLAYER_MODELTYPE_LH_ONE_HAND_SWORD || link->leftHandType == PLAYER_MODELTYPE_LH_TWO_HAND_SWORD))
-        *dList = (Gfx*)(*(u32*)0x801c015c);     /* gPlayerLeftHandClosedDLs, the human's */
-#endif
+    if (link)
+        Gear_EmptyHand(link, dList);
 }
 
 static int Items_WantsLink(void)

@@ -128,6 +128,10 @@ ROM while drawing), the signs in a file of their own (most packs use them), smal
 call), and the cameras' wall checks (the game's own code: Previously On, Far Camera and Side-Scroller take 120,000 to
 300,000 instructions a frame there, 3 to 6% of a frame).
 
+The seventh list (2026-12-26, 105 effects) made it 39 packs (788 KB in memory added up, none over 24.4 KB) and the module
+101 KB in MM; the 128 models are 567 KB of compressed files. As before, only the packs of effects that can be picked are
+in a seed, and only those of the running ones in memory.
+
 Measuring: `python3 scripts/chaos-size.py mm` (memory, code and data, file, for the module and each pack). The
 instructions were counted in an emulator, around the module's three calls a frame, 16 frames an effect. When the sound's
 thread cuts in just there it is counted too (about 110,000), so a single effect can look three times as costly as it is:

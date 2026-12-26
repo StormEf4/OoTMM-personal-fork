@@ -41,6 +41,19 @@ extern const ChaosPart kBrawlGear;
 extern const ChaosPart kBrawlDares;
 extern const ChaosPart kBrawlBody;
 extern const ChaosPart kBrawlTrivia;
+/* The packs of the seventh list (wild_local.h) */
+extern const ChaosPart kWildBody;
+extern const ChaosPart kWildWear;
+extern const ChaosPart kWildMoves;
+extern const ChaosPart kWildFoes;
+extern const ChaosPart kWildCrowd;
+extern const ChaosPart kWildBeasts;
+extern const ChaosPart kWildGear;
+extern const ChaosPart kWildWorld;
+extern const ChaosPart kWildHaunt;
+extern const ChaosPart kWildMemes;
+extern const ChaosPart kWildLens;
+extern const ChaosPart kWildDares;
 
 
 #define QUARTER_HEART   0x04

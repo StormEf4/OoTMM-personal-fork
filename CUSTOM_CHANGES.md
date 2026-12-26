@@ -4,6 +4,27 @@ Every change made in this fork, newest first. Each entry says where the change s
 
 <!-- new entries go below this line -->
 
+## 2026-12-26: Chaos Mode: 105 new effects, and meta effects on a timer of their own
+
+- Where in the app: Custom > Chaos has a row for each new effect (switch, and length where it lasts), and the group **Chaos Itself (Meta)** for the effects about Chaos Mode itself. Custom > General, Chaos Mode has two new settings: **Meta Effects** (on by default) and **Meta Interval (seconds)** (300 by default, 30 to 3600).
+- What it does: every effect Elijah marked Yes on the seventh sheet, as he worded it, in both games. Chaos Mode has 638 effects now.
+  - **Meta effects**: he asked for "the effects that effect chaos mode or the bar itself as meta effects separate from main effects on their own longer timer between activation", as in GTA V's Chaos Mod. The bar no longer picks them. A thin gold line under it fills up to the next one, only one is on at a time, it is listed first on a gold plate, and its timer waits until it is over. The older ones moved there too (Chaos Overdrive, Double Trouble, Sudden Death, No Chaos, Encore, Hidden Chaos and more). New: Feed the Chaos, Chain Reaction, Bribe, Motion Meter, Who Knows How Long, Chaos Channel Surfing, Fight It Off.
+  - **Link's body and looks**: Accordion Link, Wrong-Way Joints, Puddle Link, Hot Pants, Long Nose, Spare Parts, Two-Headed Link, Old Man Link, Baby Link, Sleepy Link, Bad Beans, Stuck in a Pot, Poisoned.
+  - **Getting around**: Snowball Link, Stilts, Overpacked, Paper Plane, He's a Phantom, Office Chair, Rubber Band, Wrecking Ball, Frog Hops, Grand Entrance, Epona Mode, Wind-Up Link, Golf Link.
+  - **Weapons**: Fish Slap, Flail, Stuck Sword, Healing Blade, Ride the Arrow, Shield Throw, Laser Eyes, Damage Dice.
+  - **Enemies**: Cage Match, Slime Trails, Reinforcements, Time-Bomb Enemies, Vengeful Ghosts, Rolling Enemies, Honorable Duel, Ceiling Crawlers, Hug It Out, Burrowers, On Strike, Shapeshifters, Everyone Is Link.
+  - **People and animals**: Backwards Day, Hide and Seek, Will You Marry Me?, Giant Cucco, Walk the Dog, Flash Mob, Spotlight Hog.
+  - **The world**: Rough Seas, Patchwork Floor, Endless Pots, Bomb Garden, Tidal Wave, Crushing Walls, Rising Flood, Giant Foot, Firefly Night, Cobwebs, Overgrown, Poltergeist, Eyes Everywhere, Fault Line, Dust Devils, Lightning Rod.
+  - **Screen and camera**: Bucket Head, Blank World, Arrow Cam, Clumsy Cameraman, Windshield, Fly on the Screen, Fish Tank, Getting Closer, Silhouette, Double Vision, Yo-Yo Cam.
+  - **Memes and borrowed**: Coffin Dance, Skibidi Pots, Bonk Jail, Dove Jump, Trolley Problem, BEN, Angry Sun, Sky Invaders, Chained Together, Board Game, Fly Swatter.
+  - **Dares**: Toll Booth, Dance Battle, Karma, Pop Quiz, Running Out of Air, Bomb Juggler.
+  - 91 new 3D models of our own for them (128 in all).
+- Fixed on the way:
+  - In Ocarina of Time, Chaos Mode didn't notice when Link came to a new area, so effects that do something there, and the ones that keep track of enemies and people, could go on with the last area's. It does in both games now.
+  - In Majora's Mask, big 3D models of an effect often had no memory and showed as plain balls. They now use memory the game leaves free.
+- How: 12 new groups of effects, `Custom_Chaos_Wild*` (what they share: `Custom_Chaos_Brawl/wild_local.h`); the meta timer, its line and the meta effects in `Custom_Chaos/chaos.c` (`Chaos_Pick`, `Chaos_Meta`); hiding Link and drawing a second one in `Custom_Chaos/base.c`; models in the game's memory in `Custom_Chaos/chaos_3d.inc`; swords and shields drawn loose in `Custom_Chaos/chaos_gear.h` (also Sword Toss, `Custom_Chaos_DareGear/items.c`); `Custom_Chaos_Test/picker.c`; `include/combo/chaos.h`; `src/oot/play/play.c` and `src/mm/play/play.c` count the areas loaded; `lib/combo/randomizer/custom-chaos.ts`; the settings in `packages/core/src/settings/custom.ts`; the models: `scripts/chaos-models.py`, `data/static/chaos_models.bin`. Tables, choices and limits: `docs/custom/chaos-mode.md`; drawing: `docs/custom/chaos-art.md`; sizes: `docs/custom/code-space.md`.
+- Checked: typecheck and all 270 tests. On an emulator, in both games: every new effect started and looked at, those that need something also with it (an enemy, a door, an arrow, a hit, a jump), the new sounds recorded, and the normal game left to run with random buttons in 14 runs of 2 to 3 minutes, with no freeze. Not checked: a real console, how it feels to play.
+
 ## 2026-12-24: Chaos Mode: smaller in the ROM and in memory, and half the work for the processor
 
 - Where in the app: nothing new to set. Chaos Mode's effects, bar, list and boxes play and look as before.
