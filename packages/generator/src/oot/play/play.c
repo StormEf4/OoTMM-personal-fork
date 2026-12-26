@@ -620,6 +620,7 @@ void hookPlay_Init(PlayState* play)
     gIsEntranceOverride = 0;
     g.decoysCount = 0;
     g.blockingMessage = 0; /* Fork: a text box still open when the scene changed doesn't hold Link here */
+    gChaosInfo.places++; /* Fork: the lights, actors and Link are new (Chaos Mode) */
     g.bronzeScaleSolidGround = 0;
     g.bronzeScaleTimer = 0;
     gMarkChests = 0;

@@ -45,7 +45,7 @@ static int Picker_Started(int effect)
 {
     ChaosSlot* s;
 
-    for (int i = 0; i < SLOTS; ++i)
+    for (int i = 0; i < ALL_SLOTS; ++i)
     {
         s = &gChaosState.slots[i];
         if ((s->state == SLOT_TIMED || s->state == SLOT_WAIT) && s->effect == effect && s->age == 0)
@@ -75,7 +75,7 @@ static void Picker_Stop(PlayState* play)
 {
     ChaosSlot* s;
 
-    for (int i = 0; i < SLOTS; ++i)
+    for (int i = 0; i < ALL_SLOTS; ++i)
     {
         s = &gChaosState.slots[i];
         if (s->state == SLOT_TIMED)
@@ -103,7 +103,8 @@ static void Picker_Update(PlayState* play, Player* link)
     input = &play->state.input[0];
     cur = input->cur.button;
     press = input->press.button;
-    p->open = (cur & L_TRIG) && !play->transitionTrigger && !play->transitionMode;
+    /* (Bribe's offers need L to themselves) */
+    p->open = (cur & L_TRIG) && !play->transitionTrigger && !play->transitionMode && !gChaosState.offerLeft;
     if (!p->open)
     {
         p->held = 0;

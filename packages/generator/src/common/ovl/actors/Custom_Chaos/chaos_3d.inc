@@ -28,6 +28,14 @@
 # define MODEL_RESERVE  0x8000
 #else
 # define MODEL_RESERVE  0x4000          /* As much as a pack leaves the game */
+
+/* Majora's Mask: our own memory has room for the packs and little else, but
+ * the game's, where its actors are, has 580 to 880 KB nobody uses. The models
+ * go there, at its end, while it keeps plenty for the game. It is emptied
+ * with every place it loads: ChaosInfo.places tells */
+# define MODEL_GAME_RESERVE     0x30000
+# define GameArena_MallocR      ((void* (*)(u32))0x80102c88)
+# define GameArena_GetSizes     ((void (*)(u32* biggest, u32* unused, u32* used))0x80102d60)
 #endif
 
 typedef struct
@@ -48,6 +56,7 @@ typedef struct
     u32         used;   /* When it was last drawn (gChaosState.ticks) */
     u32         tried;
     u8          model;  /* + 1; 0: a free slot */
+    u8          game;   /* Its memory is the game's */
 }
 K3ModelSlot;
 
@@ -70,6 +79,7 @@ static struct
     u8                  count;      /* Directional lights */
     u8                  skewed;     /* The last shape's lights were turned: bind them back */
     u8                  ready;
+    u8                  place;      /* ChaosInfo.places when the models were read */
     K3ModelSlot         models[MODEL_SLOTS];
 }
 sK3;
@@ -388,13 +398,52 @@ static void K3_Shape(int shape, u32 rgba)
  * and kept while it is. The addresses in its display list (vertices,
  * textures) are offsets into it: its own is added once.
  */
+/* The game's memory started over: what we had there is gone */
+static void K3_ModelsPlace(void)
+{
+#if defined(GAME_MM)
+    if (sK3.place == gChaosInfo.places)
+        return;
+    sK3.place = gChaosInfo.places;
+    for (int i = 0; i < MODEL_SLOTS; ++i)
+    {
+        if (!sK3.models[i].game)
+            continue;
+        sK3.models[i].mem = NULL;
+        sK3.models[i].model = 0;
+        sK3.models[i].game = 0;
+    }
+#endif
+}
+
+static void K3_ModelMemory(K3ModelSlot* s)
+{
+#if defined(GAME_MM)
+    u32 biggest;
+    u32 unused;
+    u32 used;
+
+    GameArena_GetSizes(&biggest, &unused, &used);
+    s->game = 0;
+    s->mem = NULL;
+    if (biggest > s->info.size + MODEL_GAME_RESERVE)
+        s->mem = GameArena_MallocR(s->info.size);
+    if (s->mem)
+    {
+        s->game = 1;
+        return;
+    }
+#endif
+    s->mem = mallocWithReserve(s->info.size, MODEL_RESERVE);
+}
+
 static void K3_ModelLoad(K3ModelSlot* s)
 {
     Gfx* g;
     u32 op;
 
     s->tried = gChaosState.ticks;
-    s->mem = mallocWithReserve(s->info.size, MODEL_RESERVE);
+    K3_ModelMemory(s);
     if (!s->mem)
         return;
     comboDmaLoadFile(s->mem, CHAOS_MODEL_VROM(s->model - 1));
@@ -413,6 +462,7 @@ static K3ModelSlot* K3_ModelGet(int model)
     K3ModelSlot* s;
     K3ModelSlot* spare;
 
+    K3_ModelsPlace();
     spare = NULL;
     for (int i = 0; i < MODEL_SLOTS; ++i)
     {
@@ -441,15 +491,22 @@ void K3_ModelsFree(u32 unused)
 {
     K3ModelSlot* s;
 
+    K3_ModelsPlace();
     for (int i = 0; i < MODEL_SLOTS; ++i)
     {
         s = &sK3.models[i];
         if (s->model && gChaosState.ticks - s->used > unused)
         {
+#if defined(GAME_MM)
+            if (s->mem && s->game)
+                ActorFree(s->mem);
+            else
+#endif
             if (s->mem)
                 free(s->mem);
             s->mem = NULL;
             s->model = 0;
+            s->game = 0;
         }
     }
 }

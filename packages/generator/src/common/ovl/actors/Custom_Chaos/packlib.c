@@ -57,6 +57,9 @@ static struct
     s8          lastInvincibility;
     s16         lastHealth;
     s16         lastRupees;
+    s8          lastMagic;
+    u8          healing;        /* Frames since his health last went up, counting down */
+    u8          filling;        /* The same for his magic */
     s8          lastMelee;
     void*       lastAnim;
     s8          lastRoom;
@@ -86,7 +89,7 @@ sPack;
  */
 ChaosSlot* Pack_Slot(int effect)
 {
-    for (int i = 0; i < SLOTS; ++i)
+    for (int i = 0; i < ALL_SLOTS; ++i)
     {
         ChaosSlot* s = &gChaosState.slots[i];
         if (s->state == SLOT_TIMED && s->effect == effect)
@@ -197,6 +200,8 @@ void Pack_SetHealth(s16 health)
     if (health > gSave.info.playerData.healthCapacity)
         health = gSave.info.playerData.healthCapacity;
     gSave.info.playerData.health = health;
+    if (health > sPack.lastHealth)
+        sPack.lastHealth = health;  /* Not a heart he found (gPackEv.heart) */
     gChaosState.health = health;
 }
 
@@ -493,6 +498,21 @@ static void Pack_Events(PlayState* play, Player* link)
         }
         if (rupees > sPack.lastRupees)
             gPackEv.rupees = rupees - sPack.lastRupees;
+        /* Hearts and magic fill up a little each frame: only the first one counts */
+        if (gSave.info.playerData.health > sPack.lastHealth)
+        {
+            gPackEv.heart = !sPack.healing;
+            sPack.healing = 3;
+        }
+        else if (sPack.healing)
+            sPack.healing--;
+        if (gSave.info.playerData.magic > sPack.lastMagic)
+        {
+            gPackEv.magic = !sPack.filling;
+            sPack.filling = 3;
+        }
+        else if (sPack.filling)
+            sPack.filling--;
         if (play->roomCtx.curRoom.num != sPack.lastRoom || sPack.newScene)
             gPackEv.room = 1;
         if (input->press.button & (B_BUTTON | U_CBUTTONS | D_CBUTTONS | L_CBUTTONS | R_CBUTTONS))
@@ -526,6 +546,7 @@ static void Pack_Events(PlayState* play, Player* link)
     sPack.lastInvincibility = link->invincibilityTimer;
     sPack.lastHealth = gSave.info.playerData.health;
     sPack.lastRupees = rupees;
+    sPack.lastMagic = gSave.info.playerData.magic;
     sPack.lastMelee = link->meleeWeaponState;
     sPack.lastAnim = anim;
     sPack.lastTalk = talk;

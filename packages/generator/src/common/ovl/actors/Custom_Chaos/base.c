@@ -63,6 +63,10 @@ static struct
     u32         mono;
     u8          monoGain;
 
+    u8          hidden;         /* Link isn't drawn this time (ChaosBase_HideLink) */
+    u8          limbSeen;
+    Gfx*        limbs[LIMB_MAX];    /* What the game last drew for each of his limbs (ChaosBase_LinkLimb) */
+
     /* Rewind: where Link stood, every quarter second, for 5 seconds */
     Vec3f       rewindPos[REWIND_STEPS];
     s16         rewindYaw[REWIND_STEPS];
@@ -97,6 +101,12 @@ void ChaosBase_SafeFall(void)
 {
     sBase.safeFall = 2;
     sBase.safeWait = 0;
+}
+
+/* From preDraw: this picture is without Link. What the packs draw in the world still comes */
+void ChaosBase_HideLink(void)
+{
+    sBase.hidden = 1;
 }
 
 static void Base_SafeFall(Player* link, int ground)
@@ -251,22 +261,40 @@ static int Base_HealEnemies(PlayState* play, int heal)
 /*
  * How Link is drawn
  */
+/* A part that draws in the world and doesn't say when: while its pack is loaded */
+static int Base_Wants(const ChaosPart* p)
+{
+    return p->wantsLink ? p->wantsLink() : p->drawWorld != NULL;
+}
+
 static int Base_DrawEffects(void)
 {
     if (Pack_Running(CHAOS_INVISIBLE_LINK) || PackLib_WorldBusy())
         return 1;
     for (const ChaosPart** p = gChaosParts; *p; ++p)
     {
-        if ((*p)->wantsLink && (*p)->wantsLink())
+        if (Base_Wants(*p))
             return 1;
     }
     return 0;
+}
+
+/* For another drawing of Link: this limb as it is on him, with what he holds and wears on his back */
+void ChaosBase_LinkLimb(int limb, Gfx** dList)
+{
+    if (sBase.limbSeen && (u32)limb < LIMB_MAX)
+        *dList = sBase.limbs[limb];
 }
 
 /* A limb of Link, after the game's own changes (src/common/chaos.c), while
  * he is drawn through Base_LinkDraw */
 void ChaosBase_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot)
 {
+    if ((u32)limbIndex < LIMB_MAX)
+    {
+        sBase.limbs[limbIndex] = *dList;
+        sBase.limbSeen = 1;
+    }
     for (const ChaosPart** p = sBase.linkParts; *p; ++p)
     {
         if ((*p)->limb)
@@ -288,13 +316,14 @@ static void Base_LinkDraw(Actor* actor, PlayState* play)
     OPEN_DISPS(play->state.gfxCtx);
     opa = POLY_OPA_DISP;
     xlu = POLY_XLU_DISP;
-    invisible = Pack_Running(CHAOS_INVISIBLE_LINK);
+    invisible = Pack_Running(CHAOS_INVISIBLE_LINK) || sBase.hidden;
+    sBase.hidden = 0;
 
     /* The matrix is the actor's: its position, its rotation and its size */
     sBase.linkParts = p = parts;
     for (const ChaosPart** q = gChaosParts; *q; ++q)
     {
-        if (!(*q)->wantsLink || !(*q)->wantsLink())
+        if (!Base_Wants(*q))
             continue;
         *p++ = *q;
         if ((*q)->linkMatrix)

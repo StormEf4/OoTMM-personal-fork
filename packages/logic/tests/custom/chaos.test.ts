@@ -12,8 +12,9 @@ const read = (path: string) => readFileSync(generatorPath + path, 'utf8');
 /* Asked for once, these go on until the scene ends (heard in the emulator, in at least one of the games): a bomb's fuse,
  * the hookshot's chain, a boomerang in the air, an earthquake, a wind... */
 const LOOPING_SOUNDS = [
-  0x180b, 0x180d, 0x1810, 0x1831, 0x1833, 0x1834, 0x2821, 0x2825, 0x2826, 0x2833, 0x2847, 0x2854, 0x2857, 0x2886, 0x2898, 0x289a,
-  0x289d, 0x28b2, 0x28bd, 0x28d5, 0x389a, 0x38a0, 0x38e1, 0x3911, 0x3912, 0x3971, 0x3972, 0x3984, 0x5805,
+  0x180b, 0x180d, 0x1810, 0x1831, 0x1833, 0x1834, 0x2807, 0x280a, 0x2821, 0x2825, 0x2826, 0x2833, 0x2847, 0x2854, 0x2857, 0x285c,
+  0x2863, 0x2867, 0x2876, 0x2886, 0x2898, 0x289a, 0x289d, 0x28b2, 0x28bd, 0x28cd, 0x28d5, 0x389a, 0x38a0, 0x38e1, 0x3911, 0x3912,
+  0x3971, 0x3972, 0x3984, 0x5805,
 ];
 
 const settings = CUSTOM_SETTINGS as ReadonlyArray<any>;
@@ -33,10 +34,11 @@ function headerEffects() {
 }
 
 /* The effects' kinds in the module (kChaosEffects in Custom_Chaos/chaos.c: { flags, group }). Their
- * names are only in the app (CHAOS_EFFECTS), which writes them to the ROM for the module */
+ * names are only in the app (CHAOS_EFFECTS), which writes them to the ROM for the module. meta: it is
+ * about Chaos Mode itself, on the meta timer */
 function moduleEffects() {
   const module = read('src/common/ovl/actors/Custom_Chaos/chaos.c');
-  return new Map([...module.matchAll(/\[CHAOS_([A-Z0-9_]+)\]\s*=\s*\{\s*([^,{}\[]+),\s*G_[A-Z_]+\s*\}/g)].map(m => [m[1], { timed: m[2].includes('F_TIMED') }]));
+  return new Map([...module.matchAll(/\[CHAOS_([A-Z0-9_]+)\]\s*=\s*\{\s*([^,{}\[]+),\s*G_[A-Z_]+\s*\}/g)].map(m => [m[1], { timed: m[2].includes('F_TIMED'), meta: m[2].includes('F_META') }]));
 }
 
 test('The app and the game number the chaos effects the same way', () => {
@@ -56,6 +58,18 @@ test('Every chaos effect has the same kind in the app and the module, and a name
     expect(entry!.timed, `${effect.key}: an effect has a length on the Chaos page exactly when the game makes it last (F_TIMED)`).toBe('length' in effect);
     expect(effect.name, `${effect.key}: plain characters only, at most 23 (CHAOS_NAME_SIZE)`).toMatch(/^[ -~]{1,23}$/);
   }
+});
+
+test('The effects about Chaos Mode itself are the ones on the meta timer', () => {
+  const module = moduleEffects();
+  for (const effect of CHAOS_EFFECTS)
+    expect(module.get(snake(effect.key))!.meta, `${effect.key}: F_META in kChaosEffects exactly when it is in the group custom.chaos.meta`).toBe(effect.section === 'custom.chaos.meta');
+  expect(CHAOS_EFFECTS.filter(e => e.section === 'custom.chaos.meta').length).toBeGreaterThan(10);
+  expect((DEFAULT_SETTINGS as any).chaosMeta).toBe(true);
+  expect((DEFAULT_SETTINGS as any).chaosMetaInterval).toBe(300);
+  expect(setting('chaosMetaInterval').cond({ ...DEFAULT_SETTINGS, chaosMode: true, chaosMeta: false })).toBe(false);
+  expect(setting('chaosMetaInterval').cond({ ...DEFAULT_SETTINGS, chaosMode: true })).toBe(true);
+  expect(setting('chaosMeta').cond({ ...DEFAULT_SETTINGS, chaosMode: false })).toBe(false);
 });
 
 test('Every hint fits next to its effect, with icons the game has', () => {
@@ -91,7 +105,7 @@ test('A sound that never stops by itself is only asked for frame by frame', () =
   let loops = 0;
   for (const file of modules.flatMap(d => readdirSync(generatorPath + dir + d).map(f => `${d}/${f}`)).filter(f => /\.(c|h|inc)$/.test(f))) {
     const code = read(dir + file);
-    expect(code, `${file}: SFX_LOOP(...) around it`).not.toMatch(/(?<!SFX_LOOP\(|\* )NA_SE_(IT_BOMB_IGNIT|IT_HOOKSHOT_CHAIN|IT_BOOMERANG_FLY|IT_BOMBCHU_MOVE|EV_WIND_TRAP|EV_EARTHQUAKE|EV_GOTO_HEAVEN|PL_SLIP)\b/);
+    expect(code, `${file}: SFX_LOOP(...) around it`).not.toMatch(/(?<!SFX_LOOP\(|\* )NA_SE_(IT_BOMB_IGNIT|IT_HOOKSHOT_CHAIN|IT_BOOMERANG_FLY|IT_BOMBCHU_MOVE|EV_WIND_TRAP|EV_EARTHQUAKE|EV_GOTO_HEAVEN|PL_SLIP|EV_WATER_WALL_BIG|EV_ROCK_SLIDE|EV_BLOCKSINK|EV_ROLL_STAND|EV_METALGATE_OPEN|EV_WOOD_GEAR|EV_WATER_CONVECTION|EV_SHIP_BELL)\b/);
     for (const m of code.matchAll(/(SFX_LOOP\()?\b(0x[0-9a-f]{4})\b/gi)) {
       if (LOOPING_SOUNDS.includes(Number(m[2])) && /sfx|sound/i.test(code.slice(code.lastIndexOf('\n', m.index) + 1, m.index))) {
         expect(m[1], `${file}: ${m[2]} never stops, SFX_LOOP(${m[2]}) does`).toBe('SFX_LOOP(');
@@ -180,7 +194,7 @@ test('Chaos Mode is off by default, every effect on, with its own default length
 
 test('ChaosConfig in the game fits what the generator writes', () => {
   const header = read('include/combo/chaos.h');
-  expect(header).toMatch(/u32 effects\[CHAOS_WORDS\];\s*\/\*[^*]*\*\/\s*u16 interval;\s*\/\*[^*]*\*\/\s*u16 length\[CHAOS_MAX\];/);
+  expect(header).toMatch(/u32 effects\[CHAOS_WORDS\];\s*\/\*[^*]*\*\/\s*u16 interval;\s*\/\*[^*]*\*\/\s*u16 metaInterval;\s*\/\*[^*]*\*\/\s*u16 length\[CHAOS_MAX\];/);
   expect(header).toMatch(/#define CHAOS_WORDS\s+\(\(CHAOS_MAX \+ 31\) \/ 32\)/);
 
   /* The settings file: where the generator puts it and where the module reads it */
@@ -241,14 +255,14 @@ test('A seed only has the packs of the effects that can be picked', () => {
   const none = Object.fromEntries(CHAOS_EFFECTS.map(e => [chaosToggleKey(e.key), false]));
   const with_ = (more: object) => ({ ...DEFAULT_SETTINGS, chaosMode: true, ...none, ...more }) as Settings;
   /* The packs as if by the tens of the effects' numbers: effects 0 to 9 are the module's own, 10 to 19 in pack 0... */
-  const packOf = Uint8Array.from(CHAOS_EFFECTS, (_, i) => i < 10 ? 0xff : Math.min(Math.floor(i / 10) - 1, 26));
+  const packOf = Uint8Array.from(CHAOS_EFFECTS, (_, i) => i < 10 ? 0xff : Math.min(Math.floor(i / 10) - 1, 38));
   const toggle = (i: number) => chaosToggleKey(CHAOS_EFFECTS[i].key);
 
   expect(chaosPacks(with_({}), packOf)).toEqual([]);
   expect(chaosPacks(with_({ [toggle(3)]: true }), packOf), 'the module does these itself').toEqual([]);
   expect(chaosPacks(with_({ [toggle(3)]: true, [toggle(55)]: true, [toggle(51)]: true, [toggle(12)]: true }), packOf)).toEqual([0, 4]);
-  expect(chaosPacks({ ...DEFAULT_SETTINGS, chaosMode: true } as Settings, packOf)).toEqual([...Array(27).keys()]);
-  expect(chaosPacks(with_({ chaosTestMode: true }), packOf), 'Chaos Test Mode runs every effect, and has its own').toEqual([...Array(28).keys()]);
+  expect(chaosPacks({ ...DEFAULT_SETTINGS, chaosMode: true } as Settings, packOf)).toEqual([...Array(39).keys()]);
+  expect(chaosPacks(with_({ chaosTestMode: true }), packOf), 'Chaos Test Mode runs every effect, and has its own').toEqual([...Array(40).keys()]);
 });
 
 test('The generator, the Chaos module and each effect pack agree on the packs', () => {
