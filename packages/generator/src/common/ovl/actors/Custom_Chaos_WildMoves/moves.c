@@ -26,6 +26,12 @@
 #define SFX_TWANG       NA_SE_EV_KAKASHI_SWING
 #define SFX_CREAK       NA_SE_EV_TREE_SWING
 #define SFX_HOOF        NA_SE_EV_HORSE_RUN
+/* Between his shoulders, from his collar's joint (at his hips) */
+#if defined(GAME_OOT)
+# define KEY_HIGH       (gSave.age == AGE_ADULT ? 5.f : 3.f)
+#else
+# define KEY_HIGH       3.f
+#endif
 #define SFX_RATCHET     NA_SE_EV_CHAIN_KEY_UNLOCK_B
 
 enum { TILE_ICE, TILE_MUD, TILE_SPRING, TILE_SPEED, TILES };
@@ -1071,7 +1077,7 @@ static void Move_DrawKey(PlayState* play, Player* link)
     MtxF f;
     Vec3f pos;
 
-    pos = Wild_Ahead(&link->bodyPartsPos[9], link->actor.shape.rot.y, -7.f, -9.f);
+    pos = Wild_Ahead(&link->bodyPartsPos[9], link->actor.shape.rot.y, -7.f, KEY_HIGH);
     K3_Frame(&f, &pos, 0, link->actor.shape.rot.y, 0, 1.f);
     K3_Begin(play, 0);
     K3_ModelR(K3M_WINDUP_KEY, &f, 0.f, 0.f, 0.f, 0, 0, sMove.key, 1.f, 1.f, 1.f, 0);

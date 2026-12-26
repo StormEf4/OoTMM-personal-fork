@@ -15,6 +15,7 @@
 #define SLIME_STEP      38.f
 #define LINKS           7               /* Everyone Is Link: copies of him at once */
 #define POSES           12              /* ...and the steps of his walk they know */
+#define IDLES           16              /* ...and of how he stands: there and back again */
 #define JOINTS          24
 #define HELP_EVERY      (10 * FPS)      /* Reinforcements */
 #define CHUTES          3
@@ -80,9 +81,10 @@ static struct
     u8          slimeAt;
     /* Everyone Is Link */
     Vec3s       walk[POSES][JOINTS];
-    Vec3s       idle[JOINTS];
+    Vec3s       idle[IDLES][JOINTS];
     u8          walkCount;
-    u8          idleSet;
+    u8          idleCount;
+    u8          idleOver;       /* He walked on before they had seen it all */
     Actor*      links[LINKS];
     u8          linkCount;
     /* Reinforcements */
@@ -256,7 +258,12 @@ static void Foe_DrawCage(PlayState* play)
         a = Wild_Ahead(&sFoe.ring, (s16)(yaw - 0x2000), RING * 1.414f, 0.f);
         b = Wild_Ahead(&sFoe.ring, (s16)(yaw + 0x2000), RING * 1.414f, 0.f);
         K3_Frame(&f, &a, 0, (s16)(yaw - 0x2000), 0, 1.f);
-        K3_ModelR(K3M_RING_POST, &f, 0.f, 0.f, 0.f, 0, 0, 0, 1.f, k, 1.f, 0);
+        if (Wild_DistXZ(&a, &play->view.eye) > 40.f)
+            K3_ModelR(K3M_RING_POST, &f, 0.f, 0.f, 0.f, 0, 0, 0, 1.f, k, 1.f, 0);
+        /* Not over the whole picture, where the camera stands between them */
+        c = play->view.eye;
+        if (c.y < sFoe.ring.y + 80.f && fabsf((c.x - sFoe.ring.x) * Math_SinS(yaw) + (c.z - sFoe.ring.z) * Math_CosS(yaw) - RING) < 36.f)
+            continue;
         /* Three ropes, sagging a little, bulging out where they were hit */
         give = sFoe.boing[i] * 2.2f * Math_CosS((s16)(sFoe.boing[i] * 0x2800));
         for (int r = 0; r < 3; ++r)
@@ -368,11 +375,16 @@ static void Foe_Links(PlayState* play, Player* link)
         {
             if (sFoe.walkCount < POSES)
                 sFoe.walkCount = 0;         /* Only a walk in one piece */
-            if (LINK_SPEED(link) < 0.1f && !sFoe.idleSet)
-            {
-                memcpy(sFoe.idle, link->skelAnime.jointTable, n * sizeof(Vec3s));
-                sFoe.idleSet = 1;
-            }
+        }
+        if (LINK_SPEED(link) >= 0.1f)
+            sFoe.idleOver = 1;
+        else if (sFoe.idleCount < IDLES)
+        {
+            if (sFoe.idleOver)
+                sFoe.idleCount = 0;
+            sFoe.idleOver = 0;
+            if (sFoe.frames & 1)
+                memcpy(sFoe.idle[sFoe.idleCount++], link->skelAnime.jointTable, n * sizeof(Vec3s));
         }
     }
     /* The nearest of them */
@@ -426,14 +438,19 @@ static void Foe_DrawLinks(PlayState* play, Player* link)
     Vec3s* joints;
     Vec3f pos;
     f32 floor;
+    int turn;
+    int n;
 
+    turn = sFoe.idleCount > 1 ? (sFoe.idleCount - 1) * 2 : 1;
     for (int i = 0; i < sFoe.linkCount; ++i)
     {
         a = sFoe.links[i];
         if (!a->update || !a->draw)
             continue;
         f = Foe_Info(a);
-        joints = sFoe.idleSet ? sFoe.idle : NULL;
+        /* Not all of them at the same time */
+        n = (sFoe.frames / 2 + i * 7) % turn;
+        joints = sFoe.idleCount ? sFoe.idle[n < sFoe.idleCount ? n : turn - n] : NULL;
         if (f && f->moved && sFoe.walkCount == POSES)
             joints = sFoe.walk[(f->step / 2) % POSES];
         pos = a->world.pos;
@@ -925,7 +942,7 @@ static void Foe_Start(PlayState* play, int effect)
             sFoe.slime[i].life = 0;
         break;
     case CHAOS_EVERYONE_IS_LINK:
-        sFoe.walkCount = sFoe.idleSet = sFoe.linkCount = 0;
+        sFoe.walkCount = sFoe.idleCount = sFoe.linkCount = 0;
         break;
     case CHAOS_REINFORCEMENTS:
         sFoe.help = FPS;

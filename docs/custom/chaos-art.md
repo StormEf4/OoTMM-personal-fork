@@ -91,8 +91,9 @@ or three shapes. 128 of them, sculpted by `scripts/chaos-models.py` with the too
   sits there. In MM the clock is in the bottom middle: `LOW(y)` moves what is drawn there above it.
 
 **Instead of Link**: `ChaosBase_HideLink()` in `preDraw` leaves him out of this picture (Golf Link, Paper Plane), while
-`drawWorld` still runs. `ChaosBase_LinkLimb(limb, &dList)` is what the game last drew for a limb of his, with the sword,
-the shield and the sheath he has: for a second Link (Double Vision, Everyone Is Link).
+`drawWorld` still runs. `ChaosBase_LinkLimb(limb, &dList, pos)` is what the game last drew for a limb of his, with the
+sword, the shield and the sheath he has, and his hips as low as his body needs them (his animations are made for the
+adult): for a second Link (`Wild_DrawLink`: Double Vision, Everyone Is Link, Two-Headed Link).
 
 **Another camera while he aims**: in first person the game sets its own view again once Link is drawn. An effect that has
 to win clears `view->unk_124` (OoT) or `view->unk164` (MM) after it changed the view (Arrow Cam).

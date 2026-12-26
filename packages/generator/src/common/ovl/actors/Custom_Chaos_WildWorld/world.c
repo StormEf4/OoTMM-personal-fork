@@ -24,6 +24,8 @@
 #define FOOT_EVERY      (3 * FPS)
 #define FOOT_AIM        26
 #define FOOT_REACH      62.f
+#define FLAT_FRAMES     (2 * FPS + 10)  /* He is flat this long... */
+#define FLAT_POP        12              /* ...the last of them popping up again */
 #define FIREFLIES       12
 #define WEBS            9
 #define WEB_HITS        3
@@ -82,6 +84,7 @@ static struct
     u16         footWait;
     u8          footDown;       /* Frames since it came down */
     u8          footSet;
+    u8          flat;           /* Frames he is still flat under it, and after it */
     /* Firefly Night */
     Vec3f       flies[FIREFLIES];
     Vec3f       flyAim[FIREFLIES];
@@ -465,6 +468,16 @@ static void World_Foot(PlayState* play, Player* link)
         sWorld.footDown = 0;
         sWorld.footSet = 1;
     }
+    if (sWorld.flat)
+    {
+        /* Under it he doesn't move, and then he peels himself off the ground */
+        sWorld.flat--;
+        Brawl_BlockInput(Wild_Input(play));
+        LINK_SPEED(link) = 0.f;
+        link->actor.velocity.y = link->actor.velocity.y > 0.f ? 0.f : link->actor.velocity.y;
+        if (sWorld.flat == FLAT_POP)
+            PlaySound(SFX_POP);
+    }
     if (!gChaosState.ctrl)
         return;
     if (sWorld.footDown)
@@ -507,8 +520,8 @@ static void World_Foot(PlayState* play, Player* link)
     if (Wild_DistXZ(&sWorld.foot, &link->actor.world.pos) < FOOT_REACH && fabsf(link->actor.world.pos.y - sWorld.foot.y) < 90.f && link->invincibilityTimer == 0)
     {
         Pack_Hurt(play, link, ONE_HEART + HALF_HEART, 0);
-        Pack_Trip(play, link);
         Pack_Note(play, "SPLAT!", 0xffb080ff);
+        sWorld.flat = FLAT_FRAMES;
     }
     EACH_ACTOR(a, play, ACTORCAT_ENEMY)
     {
@@ -520,6 +533,23 @@ static void World_Foot(PlayState* play, Player* link)
         if (Wild_IsPot(a) && Wild_DistXZ(&sWorld.foot, &a->world.pos) < FOOT_REACH + 10.f)
             Wild_Hit(play, a);
     }
+}
+
+/* As flat as the foot left him, and back into shape with a wobble */
+static void World_LinkMatrix(Actor* link, PlayState* play)
+{
+    f32 k;
+
+    if (!sWorld.flat)
+        return;
+    if (sWorld.flat > FLAT_POP)
+    {
+        Matrix_Scale(1.7f, 0.035f, 1.7f, MTXMODE_APPLY);
+        return;
+    }
+    k = (f32)sWorld.flat / FLAT_POP;
+    k = 1.f - k * Math_CosS((s16)((1.f - k) * 0x14000));
+    Matrix_Scale(1.f + (1.f - k) * 0.35f, 0.2f + 0.8f * k, 1.f + (1.f - k) * 0.35f, MTXMODE_APPLY);
 }
 
 static void World_DrawFoot(PlayState* play)
@@ -944,7 +974,7 @@ static void World_Start(PlayState* play, int effect)
         World_FloodOut(play);
         break;
     case CHAOS_GIANT_FOOT:
-        sWorld.footSet = 0;
+        sWorld.footSet = sWorld.flat = 0;
         break;
     case CHAOS_FIREFLY_NIGHT:
         sWorld.fliesSet = 0;
@@ -977,7 +1007,7 @@ static void World_NewScene(void)
         sWorld.waveWait = 3 * FPS;
     sWorld.wallShut = 0;
     sWorld.wallWait = 2 * FPS;
-    sWorld.footSet = sWorld.fliesSet = sWorld.plotSet = 0;
+    sWorld.footSet = sWorld.flat = sWorld.fliesSet = sWorld.plotSet = 0;
     memset(sWorld.webs, 0, sizeof(sWorld.webs));
     sWorld.caught = -1;
 }
@@ -1044,6 +1074,7 @@ const ChaosPart kWildWorld = {
     .busy       = World_Busy,
     .update     = World_Update,
     .newScene   = World_NewScene,
+    .linkMatrix = World_LinkMatrix,
     .drawWorld  = World_DrawWorld,
     .drawUnder  = World_DrawUnder,
 };

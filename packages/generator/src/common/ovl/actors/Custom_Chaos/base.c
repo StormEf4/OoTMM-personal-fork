@@ -66,6 +66,7 @@ static struct
     u8          hidden;         /* Link isn't drawn this time (ChaosBase_HideLink) */
     u8          limbSeen;
     Gfx*        limbs[LIMB_MAX];    /* What the game last drew for each of his limbs (ChaosBase_LinkLimb) */
+    f32         rootScale;          /* and how much lower his hips were than in his animations, made for the adult */
 
     /* Rewind: where Link stood, every quarter second, for 5 seconds */
     Vec3f       rewindPos[REWIND_STEPS];
@@ -280,20 +281,33 @@ static int Base_DrawEffects(void)
 }
 
 /* For another drawing of Link: this limb as it is on him, with what he holds and wears on his back */
-void ChaosBase_LinkLimb(int limb, Gfx** dList)
+void ChaosBase_LinkLimb(int limb, Gfx** dList, Vec3f* pos)
 {
-    if (sBase.limbSeen && (u32)limb < LIMB_MAX)
-        *dList = sBase.limbs[limb];
+    if (!sBase.limbSeen || (u32)limb >= LIMB_MAX)
+        return;
+    *dList = sBase.limbs[limb];
+    if (limb != LIMB_ROOT)
+        return;
+    pos->x *= sBase.rootScale;
+    pos->y *= sBase.rootScale;
+    pos->z *= sBase.rootScale;
 }
 
 /* A limb of Link, after the game's own changes (src/common/chaos.c), while
  * he is drawn through Base_LinkDraw */
 void ChaosBase_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot)
 {
+    f32 y;
+
     if ((u32)limbIndex < LIMB_MAX)
     {
         sBase.limbs[limbIndex] = *dList;
         sBase.limbSeen = 1;
+        if (limbIndex == LIMB_ROOT)
+        {
+            y = GET_PLAYER(play)->skelAnime.jointTable[0].y;
+            sBase.rootScale = y > 100.f ? pos->y / y : 1.f;
+        }
     }
     for (const ChaosPart** p = sBase.linkParts; *p; ++p)
     {

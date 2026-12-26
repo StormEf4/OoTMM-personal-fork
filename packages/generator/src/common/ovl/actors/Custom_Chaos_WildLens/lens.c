@@ -913,7 +913,7 @@ static void Lens_DrawDouble(PlayState* play, Player* link)
     if (Wild_Visible(link))
     {
         at = Wild_Ahead(&link->actor.world.pos, side, d, 0.f);
-        Wild_DrawLink(play, &at, link->actor.shape.rot.x, link->actor.shape.rot.y, link->actor.shape.rot.z, link->actor.scale.y * 100.f, NULL, 0x1e691bff, NULL, NULL, NULL);
+        Wild_DrawLink(play, &at, link->actor.shape.rot.x, link->actor.shape.rot.y, link->actor.shape.rot.z, link->actor.scale.y * 100.f, NULL, 0, NULL, NULL, NULL);
     }
     count = 0;
     for (int i = 0; i < 3; ++i)

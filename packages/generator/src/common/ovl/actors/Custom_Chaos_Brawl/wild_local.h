@@ -284,7 +284,7 @@ WILD_SHARED void Wild_Relight(Gfx** disp, Gfx* start, Gfx* now)
  * Link once more, somewhere else, in his pose or another (joints), turned and
  * sized; limb: a hook like an actor's override (or NULL). Drawn right after
  * him (drawWorld), while what his model needs (his object, his eyes) is
- * still set. lights NULL: his own. env: his tunic's color in OoT (0: as it is)
+ * still set. lights NULL: his own. env: his tunic's color (0: the one he wears)
  */
 typedef s32 (*WildLimbFunc)(PlayState* play, s32 limb, Gfx** dl, Vec3f* pos, Vec3s* rot, void* arg);
 
@@ -305,8 +305,28 @@ static __attribute__((unused)) s32 Wild_LinkLimb(PlayState* play, s32 limb, Gfx*
     WildLimbCall* call;
 
     call = arg;
-    ChaosBase_LinkLimb(limb, dl);
+    ChaosBase_LinkLimb(limb, dl, pos);
     return call->limb ? call->limb(play, limb, dl, pos, rot, call->arg) : 0;
+}
+
+#if defined(GAME_MM)
+extern Color_RGB8 sTunicColors[4];      /* src/mm/actors/Player.c */
+extern u8 gGerudoTunic;                 /* The Gerudo Mask turns it purple */
+#endif
+
+/* The color of what he wears, as the game sets it before it draws him (models drawn since then have changed it) */
+static __attribute__((unused)) u32 Wild_TunicColor(Player* link)
+{
+    const u8* c;
+
+#if defined(GAME_OOT)
+    c = (const u8*)0x800f7ad8 + 3 * CLAMP(link->currentTunic, 0, 2);
+#else
+    c = (const u8*)&sTunicColors[CLAMP(gSaveContext.save.info.itemEquips.tunic, 0, 3)];
+    if (gGerudoTunic && !gSaveContext.save.info.itemEquips.tunic && gCustomSave.customMask == PLAYER_CUSTOM_MASK_GERUDO)
+        return 0x7800b4ff;
+#endif
+    return (c[0] << 24) | (c[1] << 16) | (c[2] << 8) | 0xff;
 }
 
 WILD_SHARED void Wild_DrawLink(PlayState* play, const Vec3f* pos, s16 pitch, s16 yaw, s16 roll, f32 scale, const Lights1* lights, u32 env, Vec3s* joints, WildLimbFunc limb, void* arg)
@@ -336,10 +356,9 @@ WILD_SHARED void Wild_DrawLink(PlayState* play, const Vec3f* pos, s16 pitch, s16
     }
     else
         Wild_Relight(&POLY_OPA_DISP, play->state.gfxCtx->polyOpa.ptr, opa);
-    if (env)
-    {
-        gDPSetEnvColor(POLY_OPA_DISP++, env >> 24, (env >> 16) & 0xff, (env >> 8) & 0xff, 0);
-    }
+    if (!env)
+        env = Wild_TunicColor(link);
+    gDPSetEnvColor(POLY_OPA_DISP++, env >> 24, (env >> 16) & 0xff, (env >> 8) & 0xff, 0);
     CLOSE_DISPS();
     segment = gSegments[6];
     Actor_SetObjectDependency(play, &link->actor);

@@ -21,6 +21,15 @@
 #define SECOND_OWN      (5 * FPS)       /* Two-Headed Link: Link's turn, */
 #define SECOND_TURN     (2 * FPS + 8)   /* and the other one's */
 #define CRY_FRAMES      (3 * FPS)       /* Baby Link */
+#if defined(GAME_OOT)
+# define ANKLE          (gSave.age == AGE_ADULT ? 5.f : 3.f)    /* How high his feet's joints are when he stands */
+# define BABY_SIZE      (gSave.age == AGE_ADULT ? 1.5f : 1.f)
+# define BABY_KNEES     105.f           /* His knees on the ground */
+#else
+# define ANKLE          3.f
+# define BABY_SIZE      1.f
+# define BABY_KNEES     220.f
+#endif
 #define BACK_FRAMES     (FPS + 6)       /* Old Man Link */
 #define SFX_SQUEEZE     NA_SE_EN_AWA_BOUND
 
@@ -35,6 +44,8 @@ static struct
     /* His head's frame, as last drawn */
     MtxF        head;
     u8          headSet;
+    /* Wrong-Way Joints */
+    f32         sink;           /* How much shorter his legs are that way */
     /* Puddle Link */
     u8          still;
     u8          melt;           /* 0 to MELT_FRAMES */
@@ -720,47 +731,83 @@ static void Body_Baby(PlayState* play, Player* link)
     }
 }
 
-/* On all fours, or sitting down to cry */
+/*
+ * On all fours, or sitting down to cry. Each limb runs along its x, and turns
+ * around its z: legs -0x4000 forward, arms 0x4000 forward (straight down, for
+ * a body that lies along the ground), 0 up along his back
+ */
 static void Body_BabyLimb(int limbIndex, Vec3s* rot)
 {
     Player* link;
     s16 step;
+    int side;
 
     link = GET_PLAYER(gPlay);
-    step = LINK_SPEED(link) > 0.5f ? (s16)(Math_SinS((s16)(sBody.frames * 0x1400)) * 0x1000) : 0;
+    if (sBody.cry)
+        step = (s16)(Math_SinS((s16)(sBody.cry * 0x2400)) * 0xc00);
+    else
+        step = LINK_SPEED(link) > 0.5f ? (s16)(Math_SinS((s16)(sBody.frames * 0x1400)) * 0x1000) : 0;
+    /* A knee and the hand across from it go together */
+    side = limbIndex >= LIMB_L_THIGH && limbIndex <= LIMB_L_FOOT ? 1 : limbIndex >= LIMB_L_SHOULDER && limbIndex <= LIMB_L_HAND ? 1 : -1;
     switch (limbIndex)
     {
     case LIMB_HEAD:
         /* He looks ahead, or up in tears */
-        rot->z += sBody.cry ? 0x1000 : 0x2800;
-        break;
+        rot->z -= sBody.cry ? 0x0800 : 0x3c00;
+        return;
     case LIMB_L_THIGH:
     case LIMB_R_THIGH:
-        rot->x = 0;
-        rot->y = 0;
-        rot->z = sBody.cry ? 0x3c00 : (s16)(0x4a00 + (limbIndex == LIMB_L_THIGH ? step : -step));
+        rot->y = sBody.cry ? side * 0x600 : 0;
+        rot->z = sBody.cry ? -0x4200 : -0x3000 + side * step;
         break;
     case LIMB_L_SHIN:
     case LIMB_R_SHIN:
-        rot->x = 0;
         rot->y = 0;
-        rot->z = sBody.cry ? 0x0400 : 0x3c00;
+        rot->z = sBody.cry ? 0x0300 + side * step / 3 : 0x4400;
+        break;
+    case LIMB_L_FOOT:
+    case LIMB_R_FOOT:
+        rot->y = 0;
+        rot->z = sBody.cry ? -0x3c00 : -0x1000;
         break;
     case LIMB_L_SHOULDER:
-        rot->x = 0;
-        rot->y = (s16)(-0x400);
-        rot->z = sBody.cry ? 0x3000 : (s16)(0x4000 - step);
-        break;
     case LIMB_R_SHOULDER:
-        rot->x = 0;
-        rot->y = 0x400;
-        rot->z = sBody.cry ? 0x3000 : (s16)(0x4000 + step);
+        /* Waving them, if he cries */
+        rot->y = -side * (sBody.cry ? 0x1000 : 0x400);
+        rot->z = sBody.cry ? 0x3000 + side * step : 0x4400 + side * step;
         break;
     case LIMB_L_FOREARM:
     case LIMB_R_FOREARM:
-        rot->x = rot->y = rot->z = 0;
+        rot->y = 0;
+        rot->z = sBody.cry ? -0x1000 : 0;
         break;
+    case LIMB_L_HAND:
+    case LIMB_R_HAND:
+        if (sBody.cry)
+            return;
+        rot->y = 0;
+        rot->z = -0x3000;
+        break;
+    default:
+        return;
     }
+    rot->x = 0;
+}
+
+/* Wrong-Way Joints: down on his feet again, which his knees lift off the ground */
+static void Body_Feet(Player* link)
+{
+    f32 y;
+
+    if (!Pack_Standing(link))
+    {
+        sBody.sink *= 0.7f;
+        return;
+    }
+    y = link->bodyPartsPos[BP_L_FOOT].y;
+    if (link->bodyPartsPos[BP_R_FOOT].y < y)
+        y = link->bodyPartsPos[BP_R_FOOT].y;
+    sBody.sink = CLAMP(sBody.sink + (y - link->actor.world.pos.y - ANKLE) * 0.5f, 0.f, 18.f);
 }
 
 /*
@@ -843,6 +890,10 @@ static void Body_Update(PlayState* play, Player* link)
         Body_OldMan(play, link);
     if (Body_On(CHAOS_BABY_LINK))
         Body_Baby(play, link);
+    if (Body_On(CHAOS_WRONG_WAY_JOINTS))
+        Body_Feet(link);
+    else
+        sBody.sink = 0.f;
 }
 
 static void Body_PreDraw(PlayState* play)
@@ -883,6 +934,8 @@ static void Body_LinkMatrix(Actor* link, PlayState* play)
         k = Body_Squeeze((Player*)link);
         Matrix_Scale(1.18f, k, 1.18f, MTXMODE_APPLY);
     }
+    if (Body_On(CHAOS_WRONG_WAY_JOINTS))
+        Matrix_Translate(0.f, sBody.sink * -100.f, 0.f, MTXMODE_APPLY);
     if (Body_On(CHAOS_PUDDLE_LINK) && sBody.melt)
     {
         k = (f32)sBody.melt / MELT_FRAMES;
@@ -890,13 +943,15 @@ static void Body_LinkMatrix(Actor* link, PlayState* play)
     }
     if (Body_On(CHAOS_BABY_LINK))
     {
-        Matrix_Scale(0.62f, 0.62f, 0.62f, MTXMODE_APPLY);
+        /* Down until he sits, or from his feet over onto his hands and knees: as long as his legs are */
+        k = BABY_SIZE;
+        Matrix_Scale(0.62f / k, 0.62f / k, 0.62f / k, MTXMODE_APPLY);
         if (sBody.cry)
-            Matrix_Translate(0.f, -1500.f, 0.f, MTXMODE_APPLY);
+            Matrix_Translate(0.f, -1480.f * k, 0.f, MTXMODE_APPLY);
         else
         {
-            Matrix_Translate(0.f, -900.f, -1400.f, MTXMODE_APPLY);
-            Matrix_RotateXS(0x3600, MTXMODE_APPLY);
+            Matrix_Translate(0.f, BABY_KNEES * k, -1980.f * k, MTXMODE_APPLY);
+            Matrix_RotateXS(0x3200, MTXMODE_APPLY);
         }
     }
     if (sBody.placesSet == 2)

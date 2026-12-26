@@ -321,6 +321,12 @@ static void Meme_HeadsFind(PlayState* play, Player* link)
         memset(h, 0, sizeof(*h));
         if (!Wild_Spot(play, &link->actor.world.pos, 110.f, 330.f, &h->foot))
             return;
+        /* Not into another pot: the next look finds another place */
+        for (int k = 0; k < HEADS; ++k)
+        {
+            if (sMeme.heads[k].on && Wild_DistXZ(&sMeme.heads[k].foot, &h->foot) < 60.f)
+                return;
+        }
         h->on = 1;
         h->head = h->foot;
         h->foot.y += 24.f;
@@ -425,13 +431,26 @@ static void Meme_Heads(PlayState* play, Player* link)
     }
 }
 
+/* Only his head, where it has to be. The rest of him has to come along unseen: his neck ends in his chest */
 static s32 Meme_HeadLimb(PlayState* play, s32 limb, Gfx** dl, Vec3f* pos, Vec3s* rot, void* arg)
 {
+    Player* link;
+    const Vec3s* neck;
+    const Vec3s* turn;
+
     if (limb != LIMB_HEAD && limb != LIMB_HAT)
         *dl = NULL;
-    if (limb == LIMB_HEAD)
+    if (limb == LIMB_UPPER)
     {
+        /* From his head back to his chest */
+        link = GET_PLAYER(play);
+        neck = SEGMENTED_TO_VIRTUAL(link->skelAnime.skeleton[LIMB_HEAD - 1]);
+        turn = &link->skelAnime.jointTable[LIMB_HEAD];
         Matrix_Put(&sMeme.headAt);
+        Matrix_RotateXS(-turn->x, MTXMODE_APPLY);
+        Matrix_RotateYS(-turn->y, MTXMODE_APPLY);
+        Matrix_RotateZS(-turn->z, MTXMODE_APPLY);
+        Matrix_Translate(-neck->x, -neck->y, -neck->z, MTXMODE_APPLY);
         pos->x = pos->y = pos->z = 0.f;
         rot->x = rot->y = rot->z = 0;
     }
@@ -485,14 +504,15 @@ static void Meme_DrawHeads(PlayState* play, Player* link)
         }
         if (!Wild_CanDrawLink(link))
             continue;
-        s = link->actor.scale.x * 1.15f;
+        s = link->actor.scale.x * 1.4f;
         Matrix_Push();
         Matrix_Translate(h->head.x, h->head.y, h->head.z, MTXMODE_NEW);
         Matrix_RotateYS(h->yaw, MTXMODE_APPLY);
         Matrix_RotateXS(h->snap ? 0x800 : h->pitch, MTXMODE_APPLY);
         Matrix_Scale(s, s, s, MTXMODE_APPLY);
-        Matrix_RotateZS(0x4000, MTXMODE_APPLY);
-        Matrix_RotateXS(0x4000, MTXMODE_APPLY);
+        /* His head's own frame: +x his face, -y up */
+        Matrix_RotateZS(0x8000, MTXMODE_APPLY);
+        Matrix_RotateYS(-0x4000, MTXMODE_APPLY);
         Matrix_Get(&sMeme.headAt);
         Matrix_Pop();
         Wild_DrawLink(play, &h->head, 0, h->yaw, 0, 1.f, NULL, 0, NULL, Meme_HeadLimb, NULL);

@@ -219,7 +219,7 @@ ChaosState;
 extern ChaosState gChaosState;
 void ChaosBase_Fling(s16 yaw, f32 speed, u8 frames);    /* base.c: a push for a few frames */
 void ChaosBase_HideLink(void);                          /* ...from preDraw: this picture is without Link, not without what the packs draw */
-void ChaosBase_LinkLimb(int limb, Gfx** dList);         /* What the game draws for this limb of his */
+void ChaosBase_LinkLimb(int limb, Gfx** dList, Vec3f* pos); /* What the game draws for this limb of his, and how high his hips are */
 void ChaosBase_SafeFall(void);                          /* No fall damage until he lands */
 void ChaosBase_Flash(u8 frames);                        /* A white flash over everything */
 
