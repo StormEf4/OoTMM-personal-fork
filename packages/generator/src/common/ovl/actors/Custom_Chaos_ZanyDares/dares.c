@@ -220,9 +220,8 @@ static void Dares_DrawSoul(PlayState* play, Player* link)
     MtxF f;
     Vec3f from;
     Vec3f to;
-    Vec3f a;
     Vec3f b;
-    Vec3f beat;
+    Vec3f line[CHAIN_PARTS + 1];
     f32 t;
     f32 k;
     f32 sag;
@@ -238,22 +237,19 @@ static void Dares_DrawSoul(PlayState* play, Player* link)
     k = 1.f + 0.16f * Math_SinS((s16)(sDares.frames * 0x1800)) + sDares.soulFlash * 0.03f;
     rgb = sDares.soulFlash ? 0xff306000 : 0xff80c000;
     K3_Begin(play, 1);
-    K3_Glow(1);
-    a = from;
+    line[0] = from;
     for (int i = 1; i <= CHAIN_PARTS; ++i)
     {
         t = (f32)i / CHAIN_PARTS;
         b.x = from.x + (to.x - from.x) * t;
         b.y = from.y + (to.y - from.y) * t - sag * 4.f * t * (1.f - t) + Math_SinS((s16)(sDares.frames * 0x900 + i * 0x2800)) * 2.f;
         b.z = from.z + (to.z - from.z) * t;
-        K3_Beam(&a, &b, 3.6f * k, rgb | 0x70);
-        K3_Beam(&a, &b, 1.3f * k, 0xfff0f8ff);
+        line[i] = b;
         /* Two heartbeats on their way, one each way */
-        beat = b;
         if (i == (sDares.frames >> 1) % CHAIN_PARTS + 1 || CHAIN_PARTS + 1 - i == (sDares.frames >> 1) % CHAIN_PARTS + 1)
-            K3_Halo(&beat, 30.f, rgb | 0xd0);
-        a = b;
+            K3_Halo(&b, 34.f, rgb | 0xd0);
     }
+    K3_Ribbon(line, CHAIN_PARTS + 1, 11.f * k, 11.f * k, rgb | 0xe0);
     K3_Glow(0);
     K3_Halo(&to, 60.f * k, rgb | 0x70);
     K3_Begin(play, 0);
@@ -393,10 +389,8 @@ static void Dares_DrawIdol(PlayState* play, Player* link)
     pos.y += 36.f;
     top = pos;
     top.y += 420.f;
-    K3_Glow(1);
-    K3_Beam(&pos, &top, 20.f, 0xffe08030);
-    K3_Beam(&pos, &top, 8.f, 0xfff0b060);
-    K3_Glow(0);
+    K3_Ray(&pos, &top, 60.f, 0xffe08060);
+    K3_Ray(&pos, &top, 22.f, 0xffe890a0);
     K3_Halo(&pos, 90.f + 10.f * Math_SinS((s16)(sDares.frames * 0xc00)), 0xffe08090);
 }
 
@@ -685,7 +679,6 @@ static void Dares_DrawShower(PlayState* play)
     MtxF f;
     MtxF g;
     Vec3f from;
-    Vec3f to;
     Vec3f head;
     f32 k;
     f32 r;
@@ -708,16 +701,23 @@ static void Dares_DrawShower(PlayState* play)
         water = 0xa0d8ff00;
     head = Wild_Ahead(&sDares.showerAt, sDares.showerYaw, -2.f, HEAD_UP);
     K3_Begin(play, 1);
-    K3_Glow(1);
     for (int i = 0; i < 16; ++i)
     {
+        Vec3f jet[2];
         s16 yaw = (s16)(i * 0x2711 + (sDares.frames >> 2) * 0x1300);
 
         r = (i % 4) * 0.33f;
         t = (f32)((sDares.frames * 9 + i * 23) % 48);
-        from = Wild_Ahead(&head, yaw, 7.f * r, -t);
-        to = Wild_Ahead(&head, yaw, 7.f * r + 12.f * r * ((t + 40.f) / HEAD_UP), -Wild_Clamp(t + 40.f, 0.f, HEAD_UP - 2.f));
-        K3_Beam(&from, &to, 0.9f, water | 0x90);
+        jet[0] = Wild_Ahead(&head, yaw, 7.f * r + 12.f * r * (t / HEAD_UP), -t);
+        jet[1] = Wild_Ahead(&head, yaw, 7.f * r + 12.f * r * ((t + 40.f) / HEAD_UP), -Wild_Clamp(t + 40.f, 0.f, HEAD_UP - 2.f));
+        K3_Ribbon(jet, 2, 2.4f, 3.4f, water | 0xc0);
+    }
+    /* It splashes on the tray */
+    for (int i = 0; i < 6; ++i)
+    {
+        t = (f32)((sDares.frames * 3 + i * 5) % 12) / 12.f;
+        from = Wild_Ahead(&sDares.showerAt, (s16)(i * 0x2aab + ((sDares.frames * 3 + i * 5) / 12) * 0x1d00), 5.f + 3.f * (i % 4), 5.5f);
+        K3_Pool(&from, 5.f + 12.f * t, 0xe8f8ff00 | (u32)(0xc0 * (1.f - t)));
     }
     K3_Glow(0);
     if (k <= 0.f)

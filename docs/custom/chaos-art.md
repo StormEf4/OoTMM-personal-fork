@@ -21,7 +21,8 @@ the packs call it by name (see `chaos-mode.md`, How it is built). Declarations: 
   `Art_Oval`, `Art_Ring`, `Art_Line` (solid colors: its dots overlap), `Art_Triangle`. All have smooth edges: discs and rings
   are the top left quarter of the shape, mirrored: 32x32, and from 28 pixels of radius 64x64.
 - **Soft things**: `Art_Glow`, `Art_Icon` (sparkle, smoke, note, bubble, flame), `Art_Vignette` (the edges darkened or
-  colored), `Art_Spot` (all dark but an oval).
+  colored), `Art_Spot` (all dark but an oval with a
+  clean edge: a peephole, a lens), `Art_Dark` (the same as light has it, darker and darker outward: lamps, flashlights).
 - **Badges**: `Art_Badge`, four little shaded pictures times a color: heart, rupee, star, skull.
 - **Glyphs**: `Art_Glyph(dl, GLYPH_*, cx, cy, r, color)`, sixteen little signs of one color, four to a picture: what kind of
   effect it is (the coin before a name in the list and the test menu), a check, a box's corner.
@@ -60,7 +61,21 @@ ends early.
 - `scripts/chaos-shapes.py` writes `chaos_3d_shapes.inc` (vertices, normals and triangle lists). Change shapes there and run
   it again: `python3 scripts/chaos-shapes.py`.
 - `K3_Halo(&pos, size, rgba)`: a soft light around something, facing the camera (after `K3_Begin(play, 1)`). Use it for what
-  glows, never a see-through ball: its edge shows.
+  glows, never a see-through ball: its edge shows. On the ground or close to it: `K3_LowHalo`, or the ground cuts its lower
+  half off in a straight line (it is drawn a little nearer to the camera, and that much smaller). The same for a flat puff
+  of your own: `K3_OffGround`.
+- **Beams and lightning** (after `K3_Begin(play, 1)` too): `K3_Ray(&a, &b, wide, rgba)`, `K3_Ribbon(points, count, wideFrom,
+  wideTo, rgba)` through up to 14 points (a chain of light, a trail, a curtain), `K3_Bolt(&a, &b, wide, rgba, seed)`:
+  jagged, with branches and lit air around it, the same for the same seed (keep one for two or three frames). They are
+  bands that face the camera with the soft light texture drawn out along them: soft at the sides and ends, white in the
+  middle, added to what is behind. About half of `wide` is seen. `K3_Beam` is a box: for ropes, strings and sticks, not
+  for light. In the Wild and Zany packs: `Wild_Strike` (lightning from the sky onto a place) and `Wild_LightCone` (a lamp's
+  light down to a round spot; put the lamp behind the spot as the camera sees it, not between them).
+- `K3_Pool(&pos, size, rgba)`: a soft round of a color flat on the ground: a laser's spot, a curse, light under a fire.
+  Soft things drawn right after each other share their texture (6 commands each instead of 30): draw halos, pools and ribbons
+  together, not each between two models.
+- What is in the world is drawn there, not on the screen at the place it projects to: flat drawings of a crate, stars around
+  a head or a shield don't turn, don't go behind anything, and cover Link. The screen is for signs, bars and lenses.
 - `K3_Shadow(&pos, size, alpha)`: the same softness, dark and flat on the ground: under what hangs or falls, a hole's rim,
   scorched grass (also after `K3_Begin(play, 1)`). The Zany packs call it as `Zany_Shadow`.
 - A part's `drawWorld` hook only runs while its `wantsLink` says it has something to draw. Drawing with it costs nothing
@@ -69,19 +84,30 @@ ends early.
   the `wantsLink` of its part doesn't show at all.
 
 **Models** (`K3_Model(K3M_..., &frame, rgba)`, `K3_ModelR` to place, turn, size or mirror it): anything that is more than two
-or three shapes. 313 of them, sculpted by `scripts/chaos-models.py` with the tools of `scripts/chaos_mesh.py`: turned
+or three shapes. 317 of them, sculpted by `scripts/chaos-models.py` with the tools of `scripts/chaos_mesh.py`: turned
 (`lathe`), drawn along a line (`loft`, `tube`), cut from an outline (`plate`), lumps (`blob`), then joined, mirrored and bent.
 
 - Each is one smooth mesh with little textures (feathers, wood, cardboard, brushed metal...: 32x32, one shade each, between
   two colors of the material) and polished metal: `shine`, a picture of what is around it, which slides over it as the camera
   moves (`gSPLookAt`). Not on big flat faces: there all of it reflects one spot, often the darkest, and the face looks black.
-- `python3 scripts/chaos-models.py` writes `packages/generator/data/static/chaos_models.bin` (807
-  KB, in the ROM as it is: a row for each model, the textures, then each model compressed; 3.2 MB in the game's memory if
+- `python3 scripts/chaos-models.py` writes `packages/generator/data/static/chaos_models.bin` (1,058
+  KB, in the ROM as it is: a row for each model, the textures, then each model compressed; 3.8 MB in the game's memory if
   all were there) and the list `Custom_Chaos/chaos_models.h`. `python3 scripts/chaos-models.py out.png bomb hen`
   draws those models from four sides without building anything. What a model is stored as: `write_model` there and
   `K3_ModelUnpack` in `chaos_3d.inc`, one the other's mirror; why: `code-space.md`.
+- **Rounder and shaded by the script** (`rounded` and `shaded` in `chaos_mesh.py`), so a model's function doesn't need to:
+  - The edges that cut the most off a curved surface are split, their new corner on the curve that the shading already shows.
+    Up to 1.7 times the triangles, or 700; the names in `MANY` are drawn by the dozen and get a fifth more at most.
+  - Where parts meet, under a chin, in a fold, inside a pot: less light, measured by looking out from each corner in 128
+    directions. It is kept as a shorter normal: the N64 multiplies the light by the normal as it is, so it is darker there at
+    no cost at all. (A vertex' alpha would be the usual place, but the fog uses it.) `shine` and `glow` are left alone.
+- **Surfaces**: `fur`, `feather` (scales too), `hair`, `stone`, `lava` (its cracks lit), `leaves`, `veins`, `wood`, `clay`,
+  `leather`, `cloth`, `worn` metal, `card`, `ripples` (water), `panes` (an insect's wing), `ridges`, `stripe`, `bands`,
+  `ramp` (light above, dark below). A material with a `shine` doesn't show its `tex`: a cat is fur, not polished.
+- Helpers for things that come back: `chipped` (a broken rock: a ball that flat pieces were cut off), `eyeball` and `pupil`
+  (a round on a ball, not a ball stuck through another: that edge is jagged), `wing` (an insect's), `fire_shell`, `tooth`.
 - To add one: a function that returns its `Mesh`, its docstring its comment in the header, at the end of `MODELS`. World
-  units, facing +z, up +y; on Link's head, `to_head`. `Mat(None, ...)` leaves the color to the call. Keep it to 2-12 KB and
+  units, facing +z, up +y; on Link's head, `to_head`. `Mat(None, ...)` leaves the color to the call. Keep it
   under about 700 triangles; 32 KB is the most the generator takes.
 - In the game a model is read from the ROM the first time it is drawn and given back 2 seconds after the last (sooner when
   a pack needs the room), at most 20 at once and 3 read in a frame. Without memory for it, a plain ball of its size and color is drawn.
@@ -155,7 +181,8 @@ asking has no sign. At most 12 at once.
 Where each streak or stone is follows from the frame count and its number, so no memory is kept for them. The ground's
 colors follow the place's light (dark at night); light doesn't. What flies in front of the camera fades out.
 
-**Once**: `Pack_Burst(&pos, PART_*, how many, speed, color)` for a puff of sparks, hearts, rupees, smoke..., and
+**Once**: `Pack_Burst(&pos, PART_*, how many, speed, color)` for a puff of sparks, hearts, rupees, smoke (water is
+`PART_DROP`: drops drawn out along their way that fall; `PART_BUBBLE` are soap bubbles)..., and
 `Pack_Note(play, "Nope!", color)` for a word over Link's head when an effect just did something to him (23 letters at most).
 The kit goes on drawing them after the last pack is gone.
 
@@ -230,9 +257,19 @@ takes 24 KB, and Shattered Screen's first hit was more than what was left.
 - What one effect takes in Ocarina of Time, with the list (all 534 measured):
   most under 10 KB; the most are Fake Crash (22 KB), Snow (17), Are You Sure?
   and Shattered Screen (16). Keep a new one under 16 KB.
+- **The see-through list is the small one** (16 KB in Ocarina of Time, for all effects of a frame). Full, it stops the
+  picture too, and the bar is drawn last: it is what goes missing. Near its end (`K3_ROOM`) the 3D kit draws nothing more in
+  it. Many ribbons or halos (Storm Circle had 96) want one mesh instead: `Custom_Chaos_PlusSky/sky.c`, `Sky_WorldCircle`.
 - To check: `gameplayFrames` must not run ahead of the pictures sent, and the
   least left of each list (`end - append` in `GraphicsContext`) is what counts,
   also with the menu open and with several effects running.
+
+## Where on the screen
+
+Free in both games, with the bar on top, the hearts and the names of the effects on the left and the buttons on the right:
+between his magic and the buttons (x 82 to 157, y 28 to 45) for a small bar; below y 78 for a sign over somebody; under his
+feet (y 205 to 235, x 90 to 225) in Ocarina of Time only, as Majora's Mask has its clock there. The middle is Link's.
+`Pack_FloatText` and `Pack_Note` stay below y 78 by themselves.
 
 ## Checking how something looks
 

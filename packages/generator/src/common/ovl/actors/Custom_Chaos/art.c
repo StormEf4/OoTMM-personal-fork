@@ -621,6 +621,12 @@ void Art_Spot(Gfx** dl, f32 cx, f32 cy, f32 hw, f32 hh, u32 rgba)
     Art_Hole(dl, 0, cx, cy, hw, hh, rgba);
 }
 
+/* The same with a soft edge, as light has: clear in the middle, all of the color from hw and hh on */
+void Art_Dark(Gfx** dl, f32 cx, f32 cy, f32 hw, f32 hh, u32 rgba)
+{
+    Art_Hole(dl, 1, cx, cy, hw, hh, rgba);
+}
+
 /*
  * The screen's edges darkened (or tinted) smoothly toward its corners:
  * reach 0 just the corners, 1 most of the way in. The lens, stretched over

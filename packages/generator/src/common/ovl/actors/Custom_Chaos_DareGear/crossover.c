@@ -385,28 +385,11 @@ static void Ship_DrawWorld(PlayState* play)
 {
     Vec3f tail;
     Laser* l;
-    int any;
 
     K3_Begin(play, 0);
     if (sShip.stage != SHIP_OFF)
         Ship_DrawShip(play);
-    any = 0;
-    K3_Glow(1);
-    for (int i = 0; i < LASER_MAX; ++i)
-    {
-        l = &sShip.lasers[i];
-        if (!l->life)
-            continue;
-        any = 1;
-        tail.x = l->pos.x - l->vel.x * (LASER_LONG / LASER_SPEED);
-        tail.y = l->pos.y - l->vel.y * (LASER_LONG / LASER_SPEED);
-        tail.z = l->pos.z - l->vel.z * (LASER_LONG / LASER_SPEED);
-        K3_Beam(&tail, &l->pos, 1.5f, 0xd0ffd0ff);
-    }
-    if (!any)
-        return;
     K3_Begin(play, 1);
-    K3_Glow(1);
     for (int i = 0; i < LASER_MAX; ++i)
     {
         l = &sShip.lasers[i];
@@ -415,7 +398,8 @@ static void Ship_DrawWorld(PlayState* play)
         tail.x = l->pos.x - l->vel.x * (LASER_LONG / LASER_SPEED);
         tail.y = l->pos.y - l->vel.y * (LASER_LONG / LASER_SPEED);
         tail.z = l->pos.z - l->vel.z * (LASER_LONG / LASER_SPEED);
-        K3_Beam(&tail, &l->pos, 5.f, 0x30ff3070);
+        K3_Ray(&tail, &l->pos, 13.f, 0x20ff2090);
+        K3_Ray(&tail, &l->pos, 6.f, 0x40ff40ff);
     }
 }
 

@@ -873,33 +873,22 @@ static void Props_FaceFrame(PlayState* play, Actor* a, MtxF* f, f32 r, f32 y)
     K3_Frame(f, &pos, Math_Vec3f_Pitch(&pos, &play->view.eye), Math_Vec3f_Yaw(&pos, &play->view.eye), 0, 1.f);
 }
 
-/* A handlebar mustache, w half as wide */
+/* A handlebar mustache, w half as wide: Link's own, out of the frame of his head */
 static void Props_FaceMustache(const MtxF* f, f32 y, f32 w)
 {
-    for (int e = -1; e <= 1; e += 2)
-    {
-        K3_Part(K3_BALL, f, e * w * 0.27f, y, 0.f, w * 0.66f, w * 0.32f, w * 0.42f, 0x3a2414ff);
-        K3_Part(K3_BALL, f, e * w * 0.63f, y + w * 0.04f, 0.f, w * 0.49f, w * 0.27f, w * 0.37f, 0x3a2414ff);
-        K3_Part(K3_BALL, f, e * w * 0.87f, y + w * 0.2f, 0.f, w * 0.26f, w * 0.32f, w * 0.27f, 0x3a2414ff);
-        K3_Part(K3_BALL, f, e * w * 0.84f, y + w * 0.38f, 0.f, w * 0.19f, w * 0.23f, w * 0.19f, 0x3a2414ff);
-    }
+    f32 k;
+
+    k = w / 330.f;
+    K3_ModelR(K3M_MUSTACHE, f, 0.f, y - 90.f * k, -740.f * k, 0, -0x4000, (s16)0x8000, k, k, k, 0);
 }
 
-/* Two balls whose pupils roll, each its own way */
+/* Two eyes stuck on, rolling, each its own way */
 static void Props_FaceEyes(const MtxF* f, f32 size, int seed)
 {
-    f32 x;
-    f32 px;
-    f32 py;
-
     for (int e = -1; e <= 1; e += 2)
     {
-        x = e * size * 0.52f;
-        px = x + Math_SinS((s16)(gChaosState.ticks * 0x1300 + seed * 0x2100 + e * 0x1800)) * size * 0.17f;
-        py = Math_CosS((s16)(gChaosState.ticks * 0x1700 + seed * 0x1900)) * size * 0.17f;
-        K3_Part(K3_BALL, f, x, 0.f, 0.f, size, size, size, 0xffffffff);
-        K3_Part(K3_BALL, f, px, py, size * 0.36f, size * 0.48f, size * 0.48f, size * 0.36f, 0x101018ff);
-        K3_Part(K3_BALL, f, px - size * 0.09f, py + size * 0.1f, size * 0.51f, size * 0.13f, size * 0.13f, size * 0.08f, 0xffffffff);
+        K3_ModelR(K3M_GOOGLY_EYE, f, e * size * 0.52f, 0.f, 0.f, (s16)(Math_CosS((s16)(gChaosState.ticks * 0x1700 + seed * 0x1900)) * 0x1500),
+            (s16)(Math_SinS((s16)(gChaosState.ticks * 0x1300 + seed * 0x2100 + e * 0x1800)) * 0x1500), 0, size * 0.1f, size * 0.1f, size * 0.1f, 0);
     }
 }
 

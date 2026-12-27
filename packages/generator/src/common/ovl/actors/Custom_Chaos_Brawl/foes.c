@@ -919,8 +919,10 @@ static void Foes_DrawBounty(PlayState* play, Gfx** dl)
 
     if (!sFoes.bounty || !Brawl_EnemyOk(play, sFoes.bounty) || !Foes_Screen(play, &sFoes.bounty->focus.pos, 40.f, &x, &y, &w))
         return;
-    if (y < 62.f)
-        y = 62.f;
+    /* Not over the hearts and names, nor over the buttons */
+    w = (x < 105.f) ? 136.f : (x > 145.f) ? 126.f : 72.f;
+    if (y < w)
+        y = w;
     Art_Pieces(dl, kPoster, ARRAY_COUNT(kPoster), x, y, 1.f);
     Art_Text(dl, x - Art_TextWidth("WANTED", 12.f) * 0.5f, y - 56, "WANTED", 0x8c1010ff, 12.f, 0);
     Art_Badge(dl, ART_SKULL, x, y - 30, 11, 0xfff4e0ff);

@@ -12,8 +12,8 @@
 
 #define MAX_BURSTS      6
 #define BURST_LIFE      24
-#define RAIN_DROPS      10
-#define RAIN_LEN        7
+#define RAIN_DROPS      40              /* One in each column of 8 pixels */
+#define RAIN_SHEET      64              /* The texture of signs: 8 by 8 of them */
 #define SPEED_LIMIT     35
 #define SPEED_SCALE     8.f
 #define TICKET_EVERY    (2 * FPS)
@@ -45,10 +45,9 @@ TvBurst;
 
 typedef struct
 {
-    s16     x;
-    f32     y;          /* The head's top */
+    f32     y;          /* Its first sign's row */
     f32     speed;
-    char    chars[RAIN_LEN];
+    u8      len;        /* In signs */
 }
 TvDrop;
 
@@ -157,6 +156,7 @@ static struct
     u8          burstNext;
     /* Digital Rain */
     TvDrop      drops[RAIN_DROPS];
+    ALIGNED(16) u8 signs[RAIN_SHEET * RAIN_SHEET / 2];
     u8          rainSet;
     /* Speeding Ticket */
     u16         overFrames;
@@ -312,6 +312,16 @@ static void Tv_Comic(PlayState* play, Player* link)
     }
 }
 
+static const char* const kNarrator[] = {
+    "Meanwhile, in Hyrule...",
+    "Suddenly!",
+    "Our hero suspects nothing.",
+    "But little did he know...",
+    "He had been here before.",
+    "To be continued on page 2!",
+    "Could this be the end?",
+};
+
 static void Tv_DrawComic(PlayState* play, Gfx** dl)
 {
     TvBurst* b;
@@ -327,9 +337,23 @@ static void Tv_DrawComic(PlayState* play, Gfx** dl)
     int width;
     s16 a;
 
-    /* The page's thick black border, the colors a little warm */
-    Tv_Frame(dl, 0, 0, SCREEN_W, SCREEN_H, 6, 0x101010ff);
-    Art_Vignette(dl, 0.1f, 0x40200030);
+    /* Printed: dots of ink all over, more of them toward the edges */
+    Art_Flow(dl, ART_GLOW, 0, 0, SCREEN_W, SCREEN_H, 0.f, 0.f, 32.f / 5.f, 0x20104058);
+    Art_Vignette(dl, 0.35f, 0x40200060);
+    /* The page's white margin, the panel's black line */
+    Tv_Frame(dl, 0, 0, SCREEN_W, SCREEN_H, 7, 0xf8f4e8ff);
+    Tv_Frame(dl, 6, 6, SCREEN_W - 6, SCREEN_H - 6, 3, 0x101010ff);
+    /* The narrator's box, a new line every few seconds */
+    age = gChaosState.ticks % (6 * FPS);
+    if (age < 4 * FPS)
+    {
+        word = kNarrator[(gChaosState.ticks / (6 * FPS)) % ARRAY_COUNT(kNarrator)];
+        width = (int)Art_TextWidth(word, 12.f);
+        cx = age < 5 ? -(5 - age) * 50 : 0;
+        Art_Fill(dl, cx + 9, 205, cx + 27 + width, 225, 0x101010ff);
+        Art_Gradient(dl, cx + 11, 207, cx + 25 + width, 223, 0xfff0a0ff, 0xffd860ff);
+        Art_Text(dl, cx + 18, 209, word, 0x181008ff, 12.f, ART_DARK_INK);
+    }
     for (int i = 0; i < MAX_BURSTS; ++i)
     {
         b = &sTv.bursts[i];
@@ -369,20 +393,64 @@ static void Tv_DrawComic(PlayState* play, Gfx** dl)
 /*
  * Digital Rain
  */
-static const char kRainChars[] = "0123456789ABCDEFXZ$#@%&*<>=+";
+/* Signs of no alphabet: seven rows of seven dots each. A sheet of them, eight
+ * by eight, is one texture, so that a whole column of signs is one rectangle;
+ * a few of them change every frame */
+static const u8 kRainSigns[20][7] = {
+    { 0x3e, 0x02, 0x02, 0x3c, 0x04, 0x08, 0x30 },
+    { 0x7c, 0x08, 0x08, 0x7f, 0x08, 0x08, 0x30 },
+    { 0x08, 0x7f, 0x09, 0x11, 0x11, 0x22, 0x4c },
+    { 0x22, 0x22, 0x7f, 0x22, 0x02, 0x04, 0x18 },
+    { 0x7f, 0x01, 0x02, 0x0c, 0x14, 0x22, 0x41 },
+    { 0x08, 0x10, 0x3e, 0x42, 0x0c, 0x18, 0x60 },
+    { 0x49, 0x49, 0x49, 0x02, 0x02, 0x04, 0x38 },
+    { 0x3e, 0x00, 0x7f, 0x04, 0x04, 0x08, 0x30 },
+    { 0x7f, 0x01, 0x01, 0x3e, 0x02, 0x04, 0x38 },
+    { 0x10, 0x10, 0x1c, 0x12, 0x10, 0x10, 0x10 },
+    { 0x7f, 0x01, 0x12, 0x1a, 0x10, 0x20, 0x40 },
+    { 0x08, 0x3e, 0x22, 0x08, 0x3e, 0x08, 0x08 },
+    { 0x41, 0x41, 0x01, 0x01, 0x02, 0x04, 0x38 },
+    { 0x28, 0x7f, 0x29, 0x09, 0x09, 0x12, 0x64 },
+    { 0x00, 0x3c, 0x04, 0x04, 0x04, 0x7e, 0x00 },
+    { 0x7f, 0x41, 0x01, 0x02, 0x04, 0x08, 0x30 },
+    { 0x08, 0x08, 0x7f, 0x08, 0x14, 0x22, 0x41 },
+    { 0x3c, 0x42, 0x42, 0x3c, 0x42, 0x42, 0x3c },
+    { 0x7e, 0x02, 0x04, 0x08, 0x10, 0x20, 0x20 },
+    { 0x1c, 0x22, 0x02, 0x0c, 0x10, 0x00, 0x10 },
+};
 
-static char Tv_RainChar(void)
+static void Tv_RainSign(int cell)
 {
-    return kRainChars[Pack_Rand(sizeof(kRainChars) - 1)];
+    const u8* sign;
+    u8* row;
+    int bits;
+    int flip;
+
+    sign = kRainSigns[Pack_Rand(ARRAY_COUNT(kRainSigns))];
+    flip = Pack_Rand(2);
+    for (int y = 0; y < 8; ++y)
+    {
+        row = &sTv.signs[((cell >> 3) * 8 + y) * RAIN_SHEET / 2 + (cell & 7) * 4];
+        bits = (y < 7) ? sign[y] : 0;
+        for (int x = 0; x < 4; ++x)
+        {
+            row[x] = 0;
+            for (int side = 0; side < 2; ++side)
+            {
+                int dot = x * 2 + side;
+
+                if (dot < 7 && (bits >> (flip ? dot : 6 - dot) & 1))
+                    row[x] |= side ? 0x0f : 0xf0;
+            }
+        }
+    }
 }
 
-static void Tv_NewDrop(TvDrop* d, int top)
+static void Tv_NewDrop(TvDrop* d, int first)
 {
-    d->x = 4 + Pack_Rand(39) * 8;
-    d->y = top ? -(f32)Pack_Rand(SCREEN_H) : -12.f;
-    d->speed = Pack_RandF(2.5f, 6.f);
-    for (int j = 0; j < RAIN_LEN; ++j)
-        d->chars[j] = Tv_RainChar();
+    d->len = 7 + Pack_Rand(15);
+    d->speed = Pack_RandF(0.35f, 1.1f);
+    d->y = first ? Pack_RandF(-26.f, 30.f) : -(f32)Pack_Rand(14);
 }
 
 static void Tv_Rain(void)
@@ -393,48 +461,63 @@ static void Tv_Rain(void)
     {
         for (int i = 0; i < RAIN_DROPS; ++i)
             Tv_NewDrop(&sTv.drops[i], 1);
+        for (int i = 0; i < 64; ++i)
+            Tv_RainSign(i);
         sTv.rainSet = 1;
     }
+    for (int i = 0; i < 3; ++i)
+        Tv_RainSign(Pack_Rand(64));
+    osWritebackDCache(sTv.signs, sizeof(sTv.signs));
     for (int i = 0; i < RAIN_DROPS; ++i)
     {
         d = &sTv.drops[i];
         d->y += d->speed;
-        if (d->y - RAIN_LEN * 12 > SCREEN_H)
+        if (d->y - d->len > SCREEN_H / 8)
             Tv_NewDrop(d, 0);
-        if (Pack_Rand(4) == 0)
-            d->chars[Pack_Rand(RAIN_LEN)] = Tv_RainChar();
     }
+}
+
+/* Rows `from` to `to` of a column, a sign each */
+static void Tv_RainPart(Gfx** dl, int col, int from, int to, u32 rgba)
+{
+    from = from < 0 ? 0 : from;
+    to = to > SCREEN_H / 8 ? SCREEN_H / 8 : to;
+    if (from >= to)
+        return;
+    gDPPipeSync((*dl)++);
+    gDPSetPrimColor((*dl)++, 0, 0, rgba >> 24, (rgba >> 16) & 0xff, (rgba >> 8) & 0xff, rgba & 0xff);
+    /* (Each column starts elsewhere in the sheet: the signs stand still, the light runs down them) */
+    gSPTextureRectangle((*dl)++, col * 8 << 2, from * 8 << 2, (col * 8 + 8) << 2, to * 8 << 2, G_TX_RENDERTILE,
+        ((col * 5) & 7) << 8, ((from + col * 3) & 7) << 8, 1 << 10, 1 << 10);
 }
 
 static void Tv_DrawRain(Gfx** dl)
 {
-    static const u32 kShades[4] = { 0xd0ffd0ff, 0x40ff60e0, 0x20c040c0, 0x10802080 };
-    static const u8 kShadeOf[RAIN_LEN] = { 0, 1, 1, 2, 2, 3, 3 };
     TvDrop* d;
     int y;
+    int step;
 
-    char c[2];
-
-    Pack_Rect(dl, 0, 0, SCREEN_W, SCREEN_H, 0x00100050);
-    if (!Pack_Room(dl, RAIN_DROPS * RAIN_LEN * 12 + 32))
+    Art_Fill(dl, 0, 0, SCREEN_W, SCREEN_H, 0x00140068);
+    if (!Pack_Room(dl, RAIN_DROPS * 5 * 5 + 40))
         return;
-    c[1] = 0;
+    Draw_Init2D(dl);
+    gDPPipeSync((*dl)++);
+    gDPSetCombineLERP((*dl)++, 0, 0, 0, PRIMITIVE, TEXEL0, 0, PRIMITIVE, 0, 0, 0, 0, PRIMITIVE, TEXEL0, 0, PRIMITIVE, 0);
+    gDPLoadTextureBlock_4b((*dl)++, sTv.signs, G_IM_FMT_I, RAIN_SHEET, RAIN_SHEET, 0, G_TX_WRAP, G_TX_WRAP, 6, 6, G_TX_NOLOD, G_TX_NOLOD);
     for (int i = 0; i < RAIN_DROPS; ++i)
     {
+        /* The first sign white, then green, darker and darker */
         d = &sTv.drops[i];
-        /* The head of each drop glows */
-        y = (int)d->y;
-        if (y > -12 && y < SCREEN_H)
-            Art_Glow(dl, d->x + 5, y + 7, 12, 0x60ff8050);
-        for (int j = 0; j < RAIN_LEN; ++j)
-        {
-            y = (int)d->y - j * 12;
-            if (y < 0 || y > SCREEN_H - 12)
-                continue;
-            c[0] = d->chars[j];
-            Art_Text(dl, d->x, y, c, kShades[kShadeOf[j]], 12.f, 0);
-        }
+        y = (int)(d->y + 64.f) - 64;
+        step = (d->len + 3) >> 2;
+        Tv_RainPart(dl, i, y, y + 1, 0xe0ffe8ff);
+        Tv_RainPart(dl, i, y - step, y, 0x60ff80f0);
+        Tv_RainPart(dl, i, y - step * 2, y - step, 0x28d850d8);
+        Tv_RainPart(dl, i, y - step * 3, y - step * 2, 0x189838a8);
+        Tv_RainPart(dl, i, y - step * 4, y - step * 3, 0x10602460);
     }
+    /* Art_* sets its own again */
+    Pack_Color(dl, 0xffffffff);
 }
 
 /*
@@ -1114,10 +1197,6 @@ static void Tv_DrawFlashlight(PlayState* play, Gfx** dl)
     f32 w;
     int cx;
     int cy;
-    int rx;
-    int ry;
-    int ox;
-    int oy;
 
     link = GET_PLAYER(play);
     if (!link)
@@ -1142,14 +1221,9 @@ static void Tv_DrawFlashlight(PlayState* play, Gfx** dl)
     sTv.lightY += (y - sTv.lightY) * 0.35f;
     cx = (int)sTv.lightX;
     cy = (int)sTv.lightY;
-    rx = 80;
-    ry = 62;
-    ox = rx + 26;
-    oy = ry + 20;
-    /* Pitch dark past the beam, half dark at its edge, a warm light in it */
-    Art_Spot(dl, cx, cy, ox, oy, 0x000000f0);
-    Art_Spot(dl, cx, cy, rx, ry, 0x00000090);
-    Art_Glow(dl, cx, cy, rx * 0.9f, 0xfff0c01c);
+    /* Pitch dark past the beam, darker and darker toward its edge, a warm light in it */
+    Art_Dark(dl, cx, cy, 120, 93, 0x000000f8);
+    Art_Glow(dl, cx, cy, 72, 0xfff0c01c);
 }
 
 /*

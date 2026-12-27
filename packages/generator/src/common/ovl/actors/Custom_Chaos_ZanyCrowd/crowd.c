@@ -986,7 +986,7 @@ static void Crowd_Skunk(PlayState* play, Player* link)
                     vel.x = Math_SinS(yaw) * 6.f + Pack_RandF(-1.5f, 1.5f);
                     vel.y = Pack_RandF(0.f, 3.f);
                     vel.z = Math_CosS(yaw) * 6.f + Pack_RandF(-1.5f, 1.5f);
-                    Pack_Particle(&to, &vel, PART_SMOKE, 22, 0x90d040c0);
+                    Pack_Particle(&to, &vel, PART_SMOKE, 22, i & 1 ? 0xa8dc50a0 : 0x6cb83090);
                 }
             }
             if (sCrowd.skunkTime < 34)

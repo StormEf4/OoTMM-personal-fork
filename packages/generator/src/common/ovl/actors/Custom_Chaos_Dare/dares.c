@@ -20,6 +20,7 @@
 #define MAX_TRAIL       24
 #define TRAIL_LIFE      (4 * FPS)
 #define TRAIL_ARMED     FPS
+#define TRAIL_STAYS     (TRAIL_ARMED + 1)   /* How old the one under Link stays while he stands on it: it bites */
 #define MAX_MINES       8
 #define MINE_FUSE       12
 #define MEDUSA_LOOK     FPS
@@ -462,11 +463,14 @@ static void Dares_GetOut(PlayState* play, Player* link)
     Dares_Reset(play);
 }
 
+#define OUT_X   142.f   /* The middle of its words */
+
 static void Dares_DrawGetOut(Gfx** dl)
 {
     ChaosSlot* slot;
     char buf[8];
     f32 beat;
+    f32 x;
     int sec;
 
     slot = Pack_Slot(CHAOS_GET_OUT);
@@ -477,19 +481,35 @@ static void Dares_DrawGetOut(Gfx** dl)
     beat = (f32)(slot->left % FPS) / FPS;
     Art_Vignette(dl, sec > 20 ? 0.1f : 0.8f - sec * 0.035f, 0x28000000 | (int)(150 + 90 * beat));
     beat = 38.f + 5.f * beat * beat;
+    x = OUT_X - Art_TextWidth("GET OUT", beat) * 0.5f;
     for (int i = 0; i < 2; ++i)
-        Art_Center(dl, 88 - beat * 0.5f + (i ? 0 : 2), "GET OUT", i ? 0xe01010ff : 0x500000a0, beat, i ? ART_TITLE : 0);
-    /* It drips */
+        Art_Text(dl, x, 88 - beat * 0.5f + (i ? 0 : 2), "GET OUT", i ? 0xe01010ff : 0x500000a0, beat, i ? ART_TITLE : 0);
+    /* It drips: each runs down from a letter, its drop at the end, and the drop falls off */
     for (int i = 0; i < 6; ++i)
     {
-        f32 x = 104.f + i * 23.f + (i * 7) % 5;
-        f32 len = (gChaosState.ticks + i * 29) % 90 * 0.3f;
+        f32 t = ((gChaosState.ticks + i * 29) % 90) / 90.f;
+        f32 len = 4.f + (14.f + (i * 5) % 11) * (t < 0.7f ? t / 0.7f : 1.f);
+        f32 fall = t < 0.7f ? 0.f : (t - 0.7f) * (t - 0.7f) * 900.f;
+        f32 r = 2.6f + (i & 1) * 0.7f;
 
-        Art_Gradient(dl, x, 98, x + 2, 100 + len, 0xc80c0cff, 0x800404ff);
-        Art_Circle(dl, x + 1, 100 + len, 2, 0xa00808ff);
+        x = OUT_X - 62.f + i * 24.f + (i * 7) % 5;
+        /* Its dark edge, then itself */
+        for (int k = 0; k < 2; ++k)
+        {
+            u32 color = k ? 0xa81414ff : 0x280000c0;
+            f32 e = k ? 0.f : 0.9f;
+
+            Art_Triangle(dl, x, 104.f + e, r * 1.7f + e, -9.f - e, color);
+            Art_Line(dl, x, 96, x, 98 + len, r + e * 2.f, color);
+            Art_Circle(dl, x, 98 + len, r * 0.55f + e, color);
+            Art_Oval(dl, x, 98 + len + fall, r + e, r * 1.35f + e, color);
+        }
+        Art_Circle(dl, x - r * 0.35f, 97.4f + len + fall, r * 0.32f, 0xffa0a0c0);
     }
+    /* Beside the words, not over Link */
     Dare_Number(buf, sec);
-    Art_Center(dl, 128, buf, sec <= 5 ? 0xff4030ff : 0xffffffff, sec <= 5 ? 32.f : 24.f, ART_TITLE);
+    beat = sec <= 5 ? 34.f : 28.f;
+    Art_Text(dl, OUT_X + 103.f - Art_TextWidth(buf, beat) * 0.5f, 88 - beat * 0.5f, buf, sec <= 5 ? 0xff4030ff : 0xffffffff, beat, ART_TITLE);
 }
 
 /*
@@ -578,6 +598,14 @@ static void Dares_Trail(PlayState* play, Player* link)
     if (++sDares.trailWait < 5)
         return;
     sDares.trailWait = 0;
+    /* Still on the last one: it lasts, instead of a heap of them in one place */
+    s = &sDares.trail[(sDares.trailNext + MAX_TRAIL - 1) % MAX_TRAIL];
+    if (s->life && Math_Vec3f_DistXYZ(&s->pos, &link->actor.world.pos) < 12.f)
+    {
+        if (s->life < TRAIL_LIFE - TRAIL_STAYS)
+            s->life = TRAIL_LIFE - TRAIL_STAYS;
+        return;
+    }
     s = &sDares.trail[sDares.trailNext];
     sDares.trailNext = (sDares.trailNext + 1) % MAX_TRAIL;
     s->pos = link->actor.world.pos;
@@ -602,46 +630,58 @@ static void Dares_WorldSniper(PlayState* play)
     top.z += 200.f;
     size = 1.f + 0.2f * Math_SinS((s16)(gChaosState.ticks * 0x2800));
     K3_Begin(play, 1);
-    K3_Glow(1);
-    K3_Beam(&top, &dot, 2.6f, 0xff101038);
-    K3_Beam(&top, &dot, 0.7f, 0xff7060b0);
-    {
-        MtxF f;
-
-        K3_Frame(&f, &dot, 0, 0, 0, size);
-        K3_Part(K3_BALL, &f, 0.f, 0.f, 0.f, 24.f, 1.5f, 24.f, 0xff101050);
-        K3_Part(K3_BALL, &f, 0.f, 0.4f, 0.f, 11.f, 2.f, 11.f, 0xff2020d0);
-        K3_Part(K3_BALL, &f, 0.f, 0.8f, 0.f, 5.f, 2.f, 5.f, 0xffd0c0ff);
-    }
+    K3_Ray(&top, &dot, 6.f, 0xff1810a0);
+    K3_Pool(&dot, 44.f * size, 0xff101090);
+    K3_Pool(&dot, 15.f * size, 0xff3020ff);
+    K3_Halo(&dot, 26.f * size, 0xff6040c0);
 }
 
 static void Dares_WorldTrail(PlayState* play)
 {
     DareSpot* s;
-    MtxF f;
+    Vec3f pos;
     f32 k;
+    f32 pop;
     int age;
+    s16 turn;
     u32 a;
 
     K3_Begin(play, 1);
     K3_Glow(1);
-    for (int i = 0; i < MAX_TRAIL; ++i)
+    /* First what is soft, all of it together, then the bubbles */
+    for (int pass = 0; pass < 2; ++pass)
     {
-        s = &sDares.trail[i];
-        if (!s->life)
-            continue;
-        age = TRAIL_LIFE - s->life;
-        k = (age < 6) ? age / 6.f : (s->life < 14) ? s->life / 14.f : 1.f;
-        a = (age > TRAIL_ARMED) ? 0xb0 : 0x50;
-        K3_Frame(&f, &s->pos, 0, (s16)(i * 0x2a00), 0, 0.4f + 0.6f * k);
-        /* A dark pool, a brighter one inside bubbling once it bites */
-        K3_Part(K3_BALL, &f, 0.f, 0.3f, 0.f, 42.f, 1.6f, 38.f, 0x30085000 | (u32)(a * k));
-        K3_Part(K3_BALL, &f, 2.f, 0.9f, -1.f, 28.f, 1.6f, 25.f, 0xa028e000 | (u32)(a * k));
-        if (age > TRAIL_ARMED)
+        for (int i = 0; i < MAX_TRAIL; ++i)
         {
-            f32 pop = ((gChaosState.ticks + i * 5) % 16) / 16.f;
-
-            K3_Part(K3_BALL, &f, 9.f - (i % 3) * 9.f, 1.5f + pop * 3.f, 6.f - (i % 4) * 5.f, 5.f * pop + 1.f, 5.f * pop + 1.f, 5.f * pop + 1.f, 0xd870ff00 | (u32)(0xd0 * (1.f - pop)));
+            s = &sDares.trail[i];
+            age = TRAIL_LIFE - s->life;
+            if (!s->life || (pass && age <= TRAIL_ARMED))
+                continue;
+            k = (age < 6) ? age / 6.f : (s->life < 14) ? s->life / 14.f : 1.f;
+            if (pass)
+            {
+                /* It bites now: bubbles swell and burst */
+                pop = ((gChaosState.ticks + i * 5) % 16) / 16.f;
+                pos = s->pos;
+                pos.x += 9.f - (i % 3) * 9.f;
+                pos.y += 1.5f + pop * 3.f;
+                pos.z += 6.f - (i % 4) * 5.f;
+                K3_At(K3_BALL, &pos, 1.5f * (5.f * pop + 1.f) * k, 0xd870ff00 | (u32)(0xd0 * (1.f - pop)));
+                continue;
+            }
+            a = (age > TRAIL_ARMED) ? 0xb0 : 0x50;
+            /* A dark pool, a brighter one inside, two lights that turn in it */
+            K3_Pool(&s->pos, 74.f * (0.4f + 0.6f * k), 0x18003000 | (u32)(a * k * 1.4f));
+            K3_Pool(&s->pos, 56.f * (0.4f + 0.6f * k), 0x8020d000 | (u32)(a * k * 1.4f));
+            for (int n = 0; n < 2; ++n)
+            {
+                turn = (s16)(gChaosState.ticks * 0x500 + i * 0x2a00 + n * 0x8000);
+                pos = s->pos;
+                pos.x += Math_SinS(turn) * 8.f;
+                pos.y += 0.4f;
+                pos.z += Math_CosS(turn) * 8.f;
+                K3_Pool(&pos, 22.f * k, 0xe078ff00 | (u32)(a * k));
+            }
         }
     }
 }
@@ -674,7 +714,7 @@ static void Dares_WorldMines(PlayState* play)
         {
             pos.y += 8.f;
             K3_Begin(play, 1);
-            K3_Halo(&pos, 56.f, 0xff3018c0);
+            K3_LowHalo(&pos, 56.f, 0xff3018c0);
             K3_Begin(play, 0);
         }
     }
@@ -685,6 +725,8 @@ static void Dares_WorldGhost(PlayState* play)
 {
     Player* link;
     Vec3f pos;
+    Vec3f in;
+    Vec3f eyes[2];
     MtxF f;
     f32 wave;
     s16 t;
@@ -712,10 +754,19 @@ static void Dares_WorldGhost(PlayState* play)
     {
         K3_Part(K3_BALL, &f, side * 4.2f, 21.5f, 9.5f, 3.4f, 2.6f, 2.f, 0x70e8ffff);
         K3_Part(K3_BALL, &f, side * 4.2f, 21.5f, 10.4f, 1.6f, 1.4f, 1.4f, 0xffffffff);
+        in.x = side * 4.2f;
+        in.y = 21.5f;
+        in.z = 11.f;
+        Matrix_Push();
+        Matrix_Put(&f);
+        Matrix_MultVec3f(&in, &eyes[(side + 1) / 2]);
+        Matrix_Pop();
     }
     K3_Begin(play, 1);
     K3_Glow(1);
     K3_Halo(&pos, 150.f, 0x3048c060);
+    K3_Halo(&eyes[0], 13.f, 0x60d8ffff);
+    K3_Halo(&eyes[1], 13.f, 0x60d8ffff);
     pos.x += Math_SinS(yaw) * 14.f;
     pos.y += 21.f;
     pos.z += Math_CosS(yaw) * 14.f;

@@ -262,7 +262,7 @@ static void Mob_DrawShadows(PlayState* play)
         r = 34.f - 10.f * k;
         color = 0x00000000 | (u32)(110 + 90 * k);
         K3_Frame(&f, &pos, 0, (s16)(sMob.frames * 0x80 + i * 0x2000), 0, 1.f);
-        K3_Part(K3_BALL, &f, 0.f, 0.f, 0.f, r * 2.f, 0.6f, r * 1.7f, color);
+        K3_Pool(&pos, r * 2.9f, color);
         for (int leg = 0; leg < 6; ++leg)
         {
             K3_PartR(K3_BALL, &f, Math_SinS((s16)(leg * 0x2aaa)) * r * 1.05f, 0.f, Math_CosS((s16)(leg * 0x2aaa)) * r * 1.05f, 0,
@@ -313,7 +313,7 @@ static void Mob_Hug(PlayState* play, Player* link)
                 vel.x = Pack_RandF(-1.f, 1.f);
                 vel.y = 1.4f;
                 vel.z = Pack_RandF(-1.f, 1.f);
-                Pack_Particle(&pos, &vel, PART_BUBBLE, 14, 0x80c8ffff);
+                Pack_Particle(&pos, &vel, PART_DROP, 14, 0x80c8ffff);
             }
             if (d < 400.f && (sMob.frames + (m->yaw & 63)) % 64 == 0)
                 PlaySound(SFX_CRY);

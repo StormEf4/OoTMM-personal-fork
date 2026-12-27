@@ -4,6 +4,23 @@ Every change made in this fork, newest first. Each entry says where the change s
 
 <!-- new entries go below this line -->
 
+## 2026-12-27: Chaos Mode: every 3D model and effect refined
+
+- Where in the app: nothing new to set. It is in how Chaos Mode's effects look in the game, in both games. The effects do what they did.
+- What it does: Elijah asked to "refine all chaos custom assets and effects".
+  - **All 317 models of our own** (4 of them new): rounder outlines, and darker where parts meet, under a chin, in a fold or inside a pot, which costs the game nothing. Surfaces of their own instead of the few they shared: stone, lava, fur, feathers, leaves, clay, leather, cloth, wood, worn metal. About 45 were built again: storm cloud, bush, boulder, lava rock, tidal wave, poison skull, dove, wings, snail shell, flames, eyes, fish, slipper, hands and more.
+  - **Light is light**: lasers, the sniper's beam, lightning, the soul chain, lamps and fires are soft and glow, instead of straight boxes. Storm Circle is one curtain of light, and Lightning Bolt strikes the enemies themselves. Smoke and light close to the ground are no longer cut off there in a straight line.
+  - **In the world instead of drawn flat on the screen**: Falling Crate (it lands on him and bursts into boards), frozen enemies (a block of ice), Bubble Link, Dizzy Rolls' stars, Lovestruck's hearts, the Three-Hit Shield, Meteor Shower, Hailstorm (stones that bounce), Quicksand (a whirl), the chest Honk steals.
+  - **Drawn again**: Binoculars, Digital Rain, Comic Book, Get Out, the crowd of Live Studio Audience, Cursed Trail, Hot Shower's water, Rising Flood's water. In the dark effects (Flashlight, Firefly Night, Hand-Crank Lamp, Night Shift, Searchlight, Spotlight Hog) the light fades out softly instead of ending in a ring.
+  - **Smoke, bubbles and drops** everywhere: puffs with a shape, soap bubbles of different sizes with a window's light on them, drops that fly and fall for sweat, tears, rain and splashes.
+- Fixed on the way:
+  - The meters of Stuck Sword and Running Out of Air were drawn in the wrong place and size.
+  - Overheat's smoke came out of the shield hand, not the sword's.
+  - Things that covered what matters: Overheat's meter (over Link's face), Epona Mode's carrots (over Link, in Ocarina of Time), Bounty Target's poster (over the hearts), Get Out's countdown (over Link), Chaos Forecast's crystal ball (over the ocarina), and the words that float up (behind the bar at the top).
+  - Ocarina of Time: an effect with a lot of light could fill the memory for see-through things, and Chaos Mode's bar and names went missing until it was over. What doesn't fit is left out now.
+- How: the models: `scripts/chaos-models.py` and `scripts/chaos_mesh.py` (`rounded`, `shaded`, new textures), which write `data/static/chaos_models.bin` (1,058 KB, 807 before) and `Custom_Chaos/chaos_models.h`; the small pictures: `scripts/chaos-art.py`; light: `K3_Ray`, `K3_Ribbon`, `K3_Bolt`, `K3_Pool`, `K3_LowHalo` in `Custom_Chaos/chaos_3d.inc`; `Art_Dark` in `Custom_Chaos/art.c`; drops, bubbles and floating words in `Custom_Chaos/packlib.c`; the effects in their packs (`Custom_Chaos_BasicScreen`, `Brawl`, `BrawlBody`, `BrawlGear`, `Dare`, `DareGear`, `DareMobs`, `Fun`, `FunBody`, `FunProps`, `Meme`, `MemeTv`, `Plus`, `PlusArcade`, `PlusGear`, `PlusSky`, `PlusTrials`, `ShowScenes`, `Wild*`, `Zany*`). Notes: `docs/custom/chaos-art.md`.
+- Checked: in the emulator: all 749 effects started and their pictures looked at, and the changed ones a second time (in one of the games or both); 10 long random runs without a freeze; in Majora's Mask two of the biggest groups of effects still fit at once (25 KB left, 29 before); a seed with everything on has 592 KB of the ROM free. `pnpm typecheck` and `pnpm test` pass (the test of what a pack draws in the world now looks at each part of a pack by itself: it misread a file with two). Not checked: a real console, and how it feels to play.
+
 ## 2026-12-26: Chaos Mode: 111 new effects from the eighth sheet
 
 - Where in the app: Custom > Chaos has a row for each new effect (switch, and length where it lasts). The ten about Chaos Mode itself are in its group **Chaos Itself (Meta)**, on the meta timer.

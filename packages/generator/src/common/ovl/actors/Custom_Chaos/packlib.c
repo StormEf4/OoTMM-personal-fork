@@ -773,6 +773,7 @@ static void Pack_UpdateParticles(void)
             p->vel.y -= 0.2f;
             break;
         case PART_RUPEE:
+        case PART_DROP:
             p->vel.y -= 0.6f;
             break;
         case PART_HEART:
@@ -793,7 +794,8 @@ static void Pack_UpdateParticles(void)
             continue;
         if (--f->life)
             sPack.floating = 1;
-        f->pos.y += 2.f;
+        /* Up quickly, then slower and slower */
+        f->pos.y += f->life * 0.1f;
     }
 }
 
@@ -847,6 +849,9 @@ int PackLib_Flying(void)
 
 void PackLib_DrawWorld(PlayState* play)
 {
+    static const Vec3f kStill = { 0.f, 0.f, 0.f };
+    Vec3f way;
+    Vec3f at;
     GraphicsContext* gfx;
     PackParticle* p;
     Gfx* dl;
@@ -920,8 +925,15 @@ void PackLib_DrawWorld(PlayState* play)
                 continue;
             t = (f32)p->life / p->maxLife;      /* 1 when new, down to 0 */
             c = Pack_Fade(p->color, p->life, p->maxLife);
-            Matrix_Translate(p->pos.x, p->pos.y, p->pos.z, MTXMODE_NEW);
+            at = p->pos;
             sx = sy = 0.1f;
+            if (kind == PART_SMOKE)
+            {
+                /* Mostly low, and the ground isn't to cut it off in a line */
+                sx = (0.3f + 0.015f * (i * 3 % 5)) + 0.45f * (1.f - t);
+                sy = sx *= K3_OffGround(&play->view.eye, &at, sx * 100.f);
+            }
+            Matrix_Translate(at.x, at.y, at.z, MTXMODE_NEW);
             switch (kind)
             {
             case PART_CONFETTI:
@@ -941,7 +953,8 @@ void PackLib_DrawWorld(PlayState* play)
             case PART_SMOKE:
                 Matrix_ReplaceRotation(&play->billboardMtxF);
                 Matrix_RotateZF(i * 1.3f + p->phase * 0.01f, MTXMODE_APPLY);
-                sx = sy = 0.32f + 0.45f * (1.f - t);
+                /* Some lighter, some darker: a cloud of them has a shape */
+                c = Art_Shade(c, 0.07f * (i * 5 % 7 - 3));
                 break;
             case PART_NOTE:
                 Matrix_ReplaceRotation(&play->billboardMtxF);
@@ -949,8 +962,11 @@ void PackLib_DrawWorld(PlayState* play)
                 sx = sy = 0.2f;
                 break;
             case PART_BUBBLE:
+                /* Big and small ones, swelling a little and wobbling */
                 Matrix_ReplaceRotation(&play->billboardMtxF);
-                sx = sy = 0.24f;
+                sx = (0.11f + 0.022f * (i * 5 % 7)) * (1.1f - 0.3f * t);
+                sy = sx * (1.f + 0.07f * Math_SinS((p->phase << 10) + i * 0x2100));
+                sx *= 1.f - 0.07f * Math_SinS((p->phase << 10) + i * 0x2100);
                 break;
             case PART_FLAME:
                 /* No two alike; it leans as it flickers, and dies down to embers */
@@ -961,10 +977,17 @@ void PackLib_DrawWorld(PlayState* play)
                 c = Art_Shade(c, -0.55f * (1.f - t) * (1.f - t));
                 break;
             case PART_DROP:
-                /* A streak along its fall */
+                /* Drawn out along its way as the camera sees it, the faster the longer and thinner */
                 Matrix_ReplaceRotation(&play->billboardMtxF);
-                sx = 0.035f;
-                sy = 0.2f;
+                way.x = -(p->vel.x * play->billboardMtxF.xx + p->vel.y * play->billboardMtxF.yx + p->vel.z * play->billboardMtxF.zx);
+                way.y = 0.f;
+                way.z = p->vel.x * play->billboardMtxF.xy + p->vel.y * play->billboardMtxF.yy + p->vel.z * play->billboardMtxF.zy;
+                Matrix_RotateZS(Math_Vec3f_Yaw((Vec3f*)&kStill, &way), MTXMODE_APPLY);
+                t = sqrtf(way.x * way.x + way.z * way.z);
+                if (t > 14.f)
+                    t = 14.f;
+                sx = 0.055f - 0.0015f * t;
+                sy = 0.06f + 0.011f * t;
                 break;
             case PART_HEART:
             case PART_RUPEE:
@@ -1009,6 +1032,9 @@ void PackLib_DrawFloats(PlayState* play, Gfx** dl)
         /* Popping in a little bigger, then settling */
         pop = f->life > 26 ? 1.f + (f->life - 26) * 0.12f : 1.f;
         size = (f->big ? 24.f : 14.f) * pop;
+        /* Never up behind the bar, the hearts, the buttons and the names */
+        if (y - size < 78.f)
+            y = 78.f + size;
         Art_Text(dl, x - Art_TextWidth(f->text, size) * 0.5f, y - size, f->text, Pack_Fade(f->color, f->life, 30), size, ART_TITLE);
     }
 }

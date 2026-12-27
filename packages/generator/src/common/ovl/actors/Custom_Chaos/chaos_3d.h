@@ -46,7 +46,16 @@ void K3_Beam(const Vec3f* a, const Vec3f* b, f32 thick, u32 rgba);     /* A box 
 void K3_At(int shape, const Vec3f* pos, f32 size, u32 rgba);           /* Upright, its middle at pos */
 /* A soft light facing the camera, `size` across, around what is at pos, in the see-through list (after K3_Begin(play, 1)); K3_Glow's colors after it */
 void K3_Halo(const Vec3f* pos, f32 size, u32 rgba);
+void K3_LowHalo(const Vec3f* pos, f32 size, u32 rgba);                 /* The same for one on the ground or close to it, which would cut its lower half off (it shines over what is just before it) */
+f32 K3_OffGround(const Vec3f* eye, Vec3f* pos, f32 size);               /* What K3_LowHalo does: pos a little nearer to the eye; returns how much smaller it must be there to look the same */
+/* Light too, in the same list: a straight beam of it from a to b; a band through up to 14 points, one width at its first
+ * and another at its last; lightning, another for each seed (keep one for two or three frames). Soft at the sides and
+ * ends, white in the middle: what is seen of it is about half of `wide`. A solid thing (a rope, a stick) is a K3_Beam */
+void K3_Ray(const Vec3f* a, const Vec3f* b, f32 wide, u32 rgba);
+void K3_Ribbon(const Vec3f* points, int count, f32 wideFrom, f32 wideTo, u32 rgba);
+void K3_Bolt(const Vec3f* a, const Vec3f* b, f32 wide, u32 rgba, u32 seed);
 void K3_Shadow(const Vec3f* pos, f32 size, u8 alpha);                  /* A soft dark patch flat on the ground at pos, in the see-through list too */
+void K3_Pool(const Vec3f* pos, f32 size, u32 rgba);                    /* The same in a color, K3_Glow's colors after it: light on the ground, something spilled */
 /* A model (K3M_...), its own origin at the frame's; rgba: the color it leaves open (see its comment) */
 void K3_Model(int model, const MtxF* f, u32 rgba);
 /* The same, placed, turned and sized (1: as it is; a size under 0: mirrored) in the frame */

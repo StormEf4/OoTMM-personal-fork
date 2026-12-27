@@ -909,7 +909,7 @@ static void Ground_DrawGas(PlayState* play, Player* link)
             pos.y = link->actor.world.pos.y + 24.f + ((h >> 8) & 0x1f) + sGround.gas * 18.f;
             if (Brawl_Outside(play, &pos, 120.f))
                 continue;
-            K3_Halo(&pos, 170.f + ((h >> 12) & 0x3f) + sGround.gas * 60.f, 0x70d83000 | (u32)(k * 0x88));
+            K3_LowHalo(&pos, 170.f + ((h >> 12) & 0x3f) + sGround.gas * 60.f, 0x70d83000 | (u32)(k * 0x88));
         }
     }
 }
@@ -1054,7 +1054,7 @@ static void Ground_DrawFuse(PlayState* play)
     a = Ground_Flame();
     a.y += 5.f;
     K3_Begin(play, 1);
-    K3_Halo(&a, 60.f + (sGround.frames & 3) * 9.f, 0xffa030c0);
+    K3_LowHalo(&a, 60.f + (sGround.frames & 3) * 9.f, 0xffa030c0);
     K3_Halo(&a, 26.f, 0xfffff0ff);
     Zany_Shadow(&sGround.knot[0], 100.f, 0x70);
 }
@@ -1180,7 +1180,7 @@ static void Ground_DrawFog(PlayState* play, Player* link)
             pos.y = link->actor.world.pos.y + kRows[r][1] + ((h >> 6) & 0x1f);
             if (Brawl_Outside(play, &pos, 170.f))
                 continue;
-            K3_Halo(&pos, 250.f + ((h >> 11) & 0x3f), 0xc8d0dc00 | (u32)kRows[r][2]);
+            K3_LowHalo(&pos, 250.f + ((h >> 11) & 0x3f), 0xc8d0dc00 | (u32)kRows[r][2]);
         }
     }
 }

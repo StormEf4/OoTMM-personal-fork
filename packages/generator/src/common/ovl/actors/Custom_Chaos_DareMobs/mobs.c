@@ -304,7 +304,7 @@ static void Mobs_BulletHell(PlayState* play, Player* link)
 }
 
 /* The bullets, in the world: a hot core in a glowing shell */
-static void Mobs_DrawWorld(PlayState* play)
+static void Mobs_WorldOrbs(PlayState* play)
 {
     MobOrb* o;
     f32 k;
@@ -824,45 +824,67 @@ static void Mobs_Love(PlayState* play, Player* link)
     }
 }
 
-static void Mobs_DrawLove(PlayState* play, Gfx** dl)
+/* A heart over each, beating, little ones rising off it; or angry again */
+static int Mobs_InLove(PlayState* play, Player* link, Actor* a)
+{
+    return Pack_LiveEnemy(a) && a->draw && Math_Vec3f_DistXYZ(&a->world.pos, &link->actor.world.pos) <= 1200.f;
+}
+
+static void Mobs_WorldLove(PlayState* play, Player* link)
+{
+    MtxF f;
+    Vec3f pos;
+    f32 beat;
+    f32 k;
+    s16 t;
+    s16 yaw;
+    int step;
+
+    yaw = Dare_CamYaw(play) + 0x8000;
+    for (Actor* a = Pack_Enemies(play); a; a = a->next)
+    {
+        if (!Mobs_InLove(play, link, a))
+            continue;
+        t = (s16)(gChaosState.ticks * 0x1000 + ((u32)a >> 3));
+        beat = Math_SinS(t);
+        beat = beat > 0.f ? beat * beat : 0.f;
+        pos = a->focus.pos;
+        pos.y += 34.f;
+        K3_Begin(play, 0);
+        K3_Frame(&f, &pos, 0, yaw + (s16)(Math_SinS(t >> 2) * 0x1000), 0, 2.f + 0.5f * beat);
+        K3_Model(K3M_SOUL_HEART, &f, 0xff4078ff);
+        for (int i = 0; i < 3; ++i)
+        {
+            step = (gChaosState.ticks + i * 10 + ((u32)a >> 5)) % 30;
+            k = step < 6 ? step / 6.f : (30 - step) / 24.f;
+            K3_ModelR(K3M_SOUL_HEART, &f, (i - 1) * 7.f + 2.f * Math_SinS((s16)(step * 0x900)), 2.f + step * 0.8f, 0.f, 0, 0, (s16)((i - 1) * 0x600), 0.42f * k, 0.42f * k, 0.42f * k, 0xff90b8ff);
+        }
+        K3_Begin(play, 1);
+        K3_Halo(&pos, 56.f + 18.f * beat, 0xff508060);
+    }
+}
+
+static void Mobs_DrawAngry(PlayState* play, Gfx** dl)
 {
     Player* link;
     Vec3f pos;
     f32 x;
     f32 y;
     f32 w;
-    f32 beat;
-    s16 t;
 
     link = GET_PLAYER(play);
-    if (!link)
+    if (!link || !sMobs.angry)
         return;
     for (Actor* a = Pack_Enemies(play); a; a = a->next)
     {
-        if (!Pack_LiveEnemy(a) || !a->draw || Math_Vec3f_DistXYZ(&a->world.pos, &link->actor.world.pos) > 1200.f)
+        if (!Mobs_InLove(play, link, a))
             continue;
         pos = a->focus.pos;
         pos.y += 25.f;
         if (!Pack_Project(play, &pos, &x, &y, &w))
             continue;
-        t = (s16)(gChaosState.ticks * 0x800 + ((u32)a >> 3));
-        if (sMobs.angry)
-        {
-            Art_Glow(dl, x, y - 14, 20, 0xff200080);
-            Art_Text(dl, x - Art_TextWidth("!", 28.f) * 0.5f + (gChaosState.ticks & 1) * 2 - 1, y - 28, "!", 0xff3020ff, 28.f, ART_TITLE);
-            continue;
-        }
-        /* A beating heart, little ones floating off it */
-        beat = Math_SinS((s16)(t * 2));
-        beat = beat > 0.f ? beat * beat : 0.f;
-        Art_Glow(dl, x, y - 10, 18.f + beat * 5.f, 0xff60a080);
-        Art_Badge(dl, ART_HEART, x, y - 10, 9.f + beat * 2.5f, 0xff4880ff);
-        for (int i = 0; i < 3; ++i)
-        {
-            int step = (gChaosState.ticks + i * 10 + ((u32)a >> 5)) % 30;
-
-            Art_Badge(dl, ART_HEART, x + (i - 1) * 9 + 3.f * Math_SinS((s16)(step * 0x900)), y - 14 - step, 4, 0xff88b000 | (255 - step * 8));
-        }
+        Art_Glow(dl, x, y - 14, 20, 0xff200080);
+        Art_Text(dl, x - Art_TextWidth("!", 28.f) * 0.5f + (gChaosState.ticks & 1) * 2 - 1, y - 28, "!", 0xff3020ff, 28.f, ART_TITLE);
     }
 }
 
@@ -1080,7 +1102,7 @@ static void Mobs_DrawHud(PlayState* play, Gfx** dl)
     if (Pack_Running(CHAOS_TRASH_TALK))
         Mobs_DrawTaunts(play, dl);
     if (Pack_Running(CHAOS_LOVESTRUCK))
-        Mobs_DrawLove(play, dl);
+        Mobs_DrawAngry(play, dl);
 }
 
 static int Mobs_Busy(void)
@@ -1091,6 +1113,22 @@ static int Mobs_Busy(void)
             return 1;
     }
     return 0;
+}
+
+static int Mobs_WantsLink(void)
+{
+    return Mobs_Busy() || Pack_Running(CHAOS_LOVESTRUCK);
+}
+
+static void Mobs_DrawWorld(PlayState* play)
+{
+    Player* link;
+
+    link = GET_PLAYER(play);
+    if (Mobs_Busy())
+        Mobs_WorldOrbs(play);
+    if (link && Pack_Running(CHAOS_LOVESTRUCK) && !sMobs.angry)
+        Mobs_WorldLove(play, link);
 }
 
 const ChaosPart kDareMobs = {
@@ -1104,6 +1142,6 @@ const ChaosPart kDareMobs = {
     .preDraw   = Mobs_PreDraw,
     .postDraw  = Mobs_PostDraw,
     .drawHud   = Mobs_DrawHud,
-    .wantsLink = Mobs_Busy,
+    .wantsLink = Mobs_WantsLink,
     .drawWorld = Mobs_DrawWorld,
 };

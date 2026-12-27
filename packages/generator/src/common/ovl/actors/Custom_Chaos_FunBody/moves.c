@@ -466,12 +466,48 @@ static void FunMoves_LinkMatrix(Actor* link, PlayState* play)
         Matrix_RotateYF(sMoves.spin * (M_PI / 0x8000), MTXMODE_APPLY);
 }
 
+/* Bubble Link: a soap bubble around him, colors sliding over it */
+static void FunMoves_DrawWorld(PlayState* play)
+{
+    static const u32 kFilm[3] = { 0xff80d850, 0x80ffc050, 0x80a8ff50 };
+    Player* link;
+    MtxF f;
+    Vec3f mid;
+    Vec3f pos;
+    f32 r;
+    f32 wob;
+    s16 yaw;
+    s16 a;
+
+    link = GET_PLAYER(play);
+    if (!link || !Pack_Running(CHAOS_BUBBLE_LINK) || (link->stateFlags1 & P1_FIRST_PERSON))
+        return;
+    r = link->actor.focus.pos.y - link->actor.world.pos.y;
+    mid = link->actor.world.pos;
+    mid.y += r * 0.55f;
+    r = r * 0.62f + 12.f;
+    yaw = Camera_GetCamDirYaw(Play_GetCamera(play, play->activeCamId)) + 0x8000;
+    wob = 0.035f * Math_SinS((s16)(gChaosState.ticks * 0xc00));
+    K3_Begin(play, 1);
+    K3_Frame(&f, &mid, 0, yaw, 0, r / 20.f);
+    K3_ModelR(K3M_AIR_BUBBLE, &f, 0.f, 0.f, 0.f, 0, 0, 0, 1.f + wob, 1.f - wob, 1.f + wob, 0xc0f0ff60);
+    K3_Glow(1);
+    for (int i = 0; i < 3; ++i)
+    {
+        a = (s16)(gChaosState.ticks * (0x180 + i * 0x40) + i * 0x5555);
+        pos = mid;
+        pos.x += (Math_CosS(yaw) * Math_SinS(a) * 0.62f + Math_SinS(yaw) * 0.6f) * r;
+        pos.y += Math_CosS(a) * 0.62f * r;
+        pos.z += (-Math_SinS(yaw) * Math_SinS(a) * 0.62f + Math_CosS(yaw) * 0.6f) * r;
+        K3_Halo(&pos, r * 1.1f, kFilm[i]);
+    }
+}
+
 static void FunMoves_DrawHud(PlayState* play, Gfx** dl)
 {
     Player* link;
     f32 x;
     f32 y;
-    f32 w;
     f32 r;
     f32 speed;
     int n;
@@ -499,33 +535,6 @@ static void FunMoves_DrawHud(PlayState* play, Gfx** dl)
                 y = Math_CosS(a);
                 Art_Line(dl, 160 + x * (r + 35), 120 + y * (r + 35), 160 + x * 190, 120 + y * 190, 4.f, 0xffffffb0);
                 Art_Line(dl, 160 + x * r, 120 + y * r, 160 + x * (r + 35), 120 + y * (r + 35), 1.5f, 0xffffffa0);
-            }
-        }
-    }
-
-    /* Bubble Link: a soap bubble around him, its colors sliding along the rim */
-    if (Pack_Running(CHAOS_BUBBLE_LINK))
-    {
-        Vec3f mid = link->actor.world.pos;
-        mid.y += (link->actor.focus.pos.y - link->actor.world.pos.y) * 0.55f;
-        if (Pack_Project(play, &mid, &x, &y, &w))
-        {
-            r = 4200.f / w;
-            if (r > 4.f && r < 160.f)
-            {
-                f32 wob = r * (1.f + 0.03f * Math_SinS((s16)(gChaosState.ticks * 0xc00)));
-                f32 wobY = r * 2.f - wob;
-
-                a = (s16)(gChaosState.ticks * 0x180);
-                Art_Oval(dl, x, y, wob, wobY, 0xb0e8ff20);
-                Art_Glow(dl, x + Math_SinS(a) * r * 0.6f, y + Math_CosS(a) * r * 0.6f, r * 0.5f, 0xff80d850);
-                Art_Glow(dl, x - Math_SinS(a) * r * 0.6f, y - Math_CosS(a) * r * 0.6f, r * 0.5f, 0x80ffc050);
-                Art_Ring(dl, x, y, r, r * 0.16f, 0xc0f0ff50);
-                Art_Ring(dl, x, y, r, 1.6f, 0xe0f8ffd8);
-                /* The window's reflection, and a small one opposite */
-                Art_Glow(dl, x - r * 0.46f, y - r * 0.5f, r * 0.32f, 0xffffffd0);
-                Art_Oval(dl, x - r * 0.52f, y - r * 0.54f, r * 0.09f, r * 0.055f, 0xffffffe0);
-                Art_Glow(dl, x + r * 0.52f, y + r * 0.54f, r * 0.18f, 0xffffff90);
             }
         }
     }
@@ -661,6 +670,7 @@ const ChaosPart kFunMoves = {
     .preDraw    = FunMoves_PreDraw,
     .postDraw   = FunMoves_PostDraw,
     .drawHud    = FunMoves_DrawHud,
+    .drawWorld  = FunMoves_DrawWorld,
 };
 
 /* How he is turned, on its own: before what body.c does to how he is drawn */

@@ -606,6 +606,41 @@ static inline u32 Wild_Hash(int a, int b, int seed)
     return h >> 8;
 }
 
+/* Light falling from a lamp (or through a lens) onto a round place: `r` wide at each end */
+static inline void Wild_LightCone(const Vec3f* from, const Vec3f* to, f32 rFrom, f32 rTo, u32 rgba)
+{
+    Vec3f p[7];
+    f32 k;
+
+    /* A ribbon fades out half its width past its last point: that much sooner, or the ground cuts it off */
+    k = 1.f - rTo * 1.5f / (Math_Vec3f_DistXYZ((Vec3f*)from, (Vec3f*)to) + 1.f);
+    if (k < 0.3f)
+        k = 0.3f;
+    for (int i = 0; i < 7; ++i)
+    {
+        p[i].x = from->x + (to->x - from->x) * k * i / 6.f;
+        p[i].y = from->y + (to->y - from->y) * k * i / 6.f;
+        p[i].z = from->z + (to->z - from->z) * k * i / 6.f;
+    }
+    K3_Ribbon(p, 7, rFrom * 3.f, rTo * 3.f, rgba);
+}
+
+/* Lightning out of the sky into pos, `age` frames ago (it is gone after five), lighting up the ground there */
+static inline void Wild_Strike(const Vec3f* pos, int age, u32 seed)
+{
+    Vec3f top;
+    u32 a;
+
+    a = age < 2 ? 0xff : 0xff - (age - 1) * 0x30;
+    top = *pos;
+    top.x += (f32)(seed & 0xff) - 128.f;
+    top.y += 720.f;
+    top.z += (f32)((seed >> 8) & 0xff) - 128.f;
+    K3_Pool(pos, 260.f, 0xa0d0ff00 | (a / 2));
+    K3_LowHalo(pos, 200.f, 0xa0c8ff00 | (a * 2 / 3));
+    K3_Bolt(&top, pos, 30.f, 0x80b8ff00 | a, seed);
+}
+
 /* Enemies the game can make one more of: ones whose copies stand on their own
  * (the list of Custom_Chaos_Meme/meme.c) */
 WILD_SHARED int Wild_CanCopy(const Actor* a)

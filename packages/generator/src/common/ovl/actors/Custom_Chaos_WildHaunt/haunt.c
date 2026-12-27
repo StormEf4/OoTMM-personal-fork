@@ -474,7 +474,7 @@ static void Haunt_DrawFault(PlayState* play)
                 K3_ModelR(K3M_CRACK_GLOW, &f, 0.f, 0.f, 0.f, 0, 0, 0, k, 1.f, 1.f, (sHaunt.frames + i * 3) & 4 ? 0xff7018ff : 0xf05810ff);
             }
             else if (i & 1)
-                K3_Halo(&c->pos, 66.f * k, 0xff601050);
+                K3_LowHalo(&c->pos, 66.f * k, 0xff601050);
         }
     }
 }
@@ -716,8 +716,6 @@ static void Haunt_DrawRod(PlayState* play)
     HauntStrike* s;
     Vec3f a;
     Vec3f b;
-    f32 out;
-    u32 h;
 
     K3_Begin(play, 1);
     for (int i = 0; i < STRIKES; ++i)
@@ -728,38 +726,18 @@ static void Haunt_DrawRod(PlayState* play)
         if (s->age < 8)
         {
             /* The hair on the ground stands up */
-            K3_Halo(&s->pos, 30.f + s->age * 6.f, 0x90c0ff70);
-            K3_Glow(1);
+            K3_LowHalo(&s->pos, 30.f + s->age * 6.f, 0x90c0ff70);
             for (int k = 0; k < 3; ++k)
             {
                 a = Wild_Ahead(&s->pos, (s16)(k * 0x5555 + sHaunt.frames * 0x1300), 16.f, 2.f);
                 b = Wild_Ahead(&s->pos, (s16)(k * 0x5555 + sHaunt.frames * 0x1300 + 0x1800), 9.f, 12.f + Pack_RandF(0.f, 10.f));
-                K3_Beam(&a, &b, 1.2f, 0xc0e0ffff);
+                K3_Bolt(&a, &b, 4.f, 0x90c0ffff, sHaunt.frames / 2 * 3 + k);
             }
             continue;
         }
         if (s->age > 13)
             continue;
-        K3_Halo(&s->pos, 190.f, 0xa0c8ff90);
-        K3_Glow(1);
-        a = s->pos;
-        h = Wild_Hash(i, sHaunt.frames / 2, 5);
-        for (int k = 0; k < 9; ++k)
-        {
-            out = k == 8 ? 0.f : 1.f;
-            b.x = s->pos.x + (((h >> k) & 31) - 15.f) * 2.6f * out;
-            b.y = s->pos.y + (k + 1) * 78.f;
-            b.z = s->pos.z + (((h >> (k + 5)) & 31) - 15.f) * 2.6f * out;
-            K3_Beam(&a, &b, 11.f, 0x70a8ff70);
-            K3_Beam(&a, &b, 4.f, 0xf0f8ffff);
-            if (k % 3 == 1)
-            {
-                /* A branch */
-                Vec3f c = { b.x + (((h >> (k + 2)) & 31) - 15.f) * 5.f, b.y - 40.f, b.z + (((h >> (k + 7)) & 31) - 15.f) * 5.f };
-                K3_Beam(&b, &c, 2.6f, 0xc0dcffd0);
-            }
-            a = b;
-        }
+        Wild_Strike(&s->pos, s->age - 8, Wild_Hash(i, sHaunt.frames / 2, 5));
     }
 }
 
@@ -823,19 +801,19 @@ static void Haunt_Spot(PlayState* play, Player* link)
 
 static void Haunt_DrawSpot(PlayState* play)
 {
-    MtxF f;
     Vec3f lamp;
     Vec3f pos;
 
     pos = sHaunt.spot;
     pos.y += 1.5f;
-    Pack_SignAt(&pos, SIGN_LIGHT, SPOT * 2.1f, (s16)(sHaunt.frames * 0x80), 0xfff0c0ff, 0xfff8dcb0);
-    /* The cone, and the lamp it comes from */
-    lamp = Wild_Ahead(&sHaunt.spot, Brawl_CamYaw(play) + 0x7000, 120.f, 420.f);
+    /* The cone, and the lamp it comes from: behind it, or he would look into the cone and see its end as an edge */
+    lamp = Wild_Ahead(&sHaunt.spot, Brawl_CamYaw(play) + 0x1400, 130.f, 420.f);
     K3_Begin(play, 1);
     K3_Halo(&lamp, 130.f, 0xfff4c890);
-    K3_Frame(&f, &sHaunt.spot, (s16)(0x4000 + Math_Vec3f_Pitch(&sHaunt.spot, &lamp)), Wild_Yaw(&sHaunt.spot, &lamp), 0, 1.f);
-    K3_ModelR(K3M_LIGHT_CONE, &f, 0.f, 0.f, 0.f, 0, 0, 0, SPOT * 0.02f, Wild_Dist(&sHaunt.spot, &lamp) * 0.01f, SPOT * 0.02f, 0xfff4c830);
+    Wild_LightCone(&lamp, &sHaunt.spot, 8.f, SPOT, 0xfff0b858);
+    /* The round of light he has to stay in */
+    K3_Pool(&pos, SPOT * 2.9f, 0xffe8a870);
+    K3_Pool(&pos, SPOT * 2.2f, 0xfff8dcc0);
 }
 
 static void Haunt_DrawShade(PlayState* play, Gfx** dl)
@@ -858,7 +836,7 @@ static void Haunt_DrawShade(PlayState* play, Gfx** dl)
     if (Pack_Project(play, &edge, &x2, &y2, &w))
         r = fabsf(x2 - x);
     r = Wild_Clamp(r, 14.f, 260.f);
-    Art_Spot(dl, x, y - r * 0.1f, r * 1.12f, r * 0.8f, 0x04041478);
+    Art_Dark(dl, x, y - r * 0.1f, r * 1.4f, r * 1.f, 0x04041490);
 }
 
 /*
@@ -955,7 +933,7 @@ static void Haunt_DrawMeter(PlayState* play, Player* link, Gfx** dl)
     if (!Pack_Project(play, &pos, &x, &y, &w))
         return;
     k = (f32)sHaunt.air / AIR;
-    Art_Bar(dl, (int)x - 30, (int)y - 8, 60, 8, k, k > 0.33f ? 0x60c8ffff : (sHaunt.frames & 4) ? 0xff4040ff : 0xffb0a0ff);
+    Art_Bar(dl, x - 30.f, y - 8.f, x + 30.f, y, k, k > 0.33f ? 0x60c8ffff : (sHaunt.frames & 4) ? 0xff4040ff : 0xffb0a0ff);
     Art_Circle(dl, x - 36.f, y - 4.f, 6.f, 0xb0e8ffd0);
     Art_Circle(dl, x - 38.f, y - 6.f, 2.f, 0xffffffff);
 }

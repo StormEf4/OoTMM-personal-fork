@@ -325,6 +325,7 @@ static void Gear_DrawShots(PlayState* play)
     GearShot* s;
     MtxF frame;
     Vec3f tail;
+    Vec3f trail[2];
     Vec3f spark;
     Vec3f ahead;
     s16 pitch;
@@ -348,15 +349,16 @@ static void Gear_DrawShots(PlayState* play)
                 tail.x = s->pos.x - s->dir.x * BOLT_LENGTH;
                 tail.y = s->pos.y - s->dir.y * BOLT_LENGTH;
                 tail.z = s->pos.z - s->dir.z * BOLT_LENGTH;
-                K3_Glow(1);
                 if (pass)
                 {
-                    K3_Beam(&tail, &s->pos, 9.f, 0xfff06070);
+                    trail[0] = tail;
+                    trail[1] = s->pos;
+                    K3_Ribbon(trail, 2, 4.f, 20.f, 0xffd840d0);
                     K3_Halo(&s->pos, 44.f, 0xffe060c0);
                 }
                 else
                 {
-                    K3_Beam(&tail, &s->pos, 3.f, 0xffffffff);
+                    K3_Glow(1);
                     K3_Frame(&frame, &s->pos, pitch, yaw, (s16)(gChaosState.ticks * 0x2000), 1.f);
                     K3_Part(K3_BALL, &frame, 0.f, 0.f, 2.f, 5.f, 5.f, 16.f, 0xfff8c0ff);
                 }

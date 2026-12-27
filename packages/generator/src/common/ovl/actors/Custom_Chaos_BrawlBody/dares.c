@@ -229,9 +229,6 @@ static void Dares_DrawLaser(PlayState* play)
     MtxF f;
     Vec3f a;
     Vec3f b;
-    u32 glow;
-
-    glow = (sDares.laserTime & 2) ? 0xff303070 : 0xff303048;
     K3_Begin(play, 0);
     for (int beam = 0; beam < 2; ++beam)
     {
@@ -241,18 +238,14 @@ static void Dares_DrawLaser(PlayState* play)
         K3_Frame(&f, &b, 0, Math_Vec3f_Yaw(&b, &a), 0, 1.f);
         K3_Model(K3M_EMITTER, &f, 0);
     }
-    K3_Glow(1);
-    for (int beam = 0; beam < 2; ++beam)
-    {
-        Dares_LaserEnds(play, beam, &a, &b);
-        K3_Beam(&a, &b, 1.2f, 0xffe0e0ff);
-    }
     K3_Begin(play, 1);
-    K3_Glow(1);
     for (int beam = 0; beam < 2; ++beam)
     {
         Dares_LaserEnds(play, beam, &a, &b);
-        K3_Beam(&a, &b, 4.5f, glow);
+        K3_Ray(&a, &b, 15.f, (sDares.laserTime & 2) ? 0xff202070 : 0xff202050);
+        K3_Ray(&a, &b, 6.f, 0xff3828ff);
+        K3_Halo(&a, 26.f, 0xff3020a0);
+        K3_Halo(&b, 26.f, 0xff3020a0);
     }
 }
 
@@ -412,7 +405,7 @@ static void Dares_Overheat(PlayState* play, Player* link)
         }
         if (!(sDares.lockLeft & 3))
         {
-            pos = link->bodyPartsPos[BP_R_HAND];
+            pos = link->bodyPartsPos[BP_L_HAND];
             vel.x = 0.f;
             vel.y = 1.5f;
             vel.z = 0.f;
@@ -450,24 +443,16 @@ static void Dares_DrawOverheat(PlayState* play, Gfx** dl)
         color = blink ? 0xff3020ff : 0xffa020ff;
     else
         color = k > 0.7f ? 0xff6020ff : 0xffc040ff;
-    /* Red hot, steam and a warning while it cools down */
     if (sDares.lockLeft)
-    {
         Art_Vignette(dl, 0.15f, 0xff200000 | (blink ? 0xa0 : 0x60));
-        for (int i = 0; i < 4; ++i)
-        {
-            f32 t = ((gChaosState.ticks + i * 5) % 20) / 20.f;
-
-            Art_Icon(dl, ART_SMOKE, 112 + i * 32 + 4.f * Math_SinS((s16)(gChaosState.ticks * 0x400 + i * 0x3000)), 143 - t * 22.f, 7.f + t * 8.f, 0xf0f0f000 | (u32)(160 * (1.f - t)));
-        }
-    }
-    Art_Panel(dl, 94, 144, 226, 164, 0x383038f0, 0x141014f0, sDares.lockLeft ? color : 0xffffff70);
-    Art_Icon(dl, ART_FLAME, 106, 153, 6.f + 5.f * k, color);
-    Art_Bar(dl, 118, 150, 204, 158, k, color);
+    /* Between his magic and the buttons, out of the way */
+    Art_Panel(dl, 82, 28, 157, 45, 0x383038f0, 0x141014f0, sDares.lockLeft ? color : 0xffffff70);
+    Art_Icon(dl, ART_FLAME, 92, 35.5f, 5.f + 3.5f * k, color);
+    Art_Bar(dl, 101, 33, sDares.lockLeft ? 138 : 151, 40, k, color);
     if (sDares.lockLeft)
     {
         Brawl_Number(buf, (sDares.lockLeft + FPS - 1) / FPS);
-        Art_Text(dl, 209, 145, buf, 0xff6050ff, 16.f, ART_OUTLINE);
+        Art_Text(dl, 143, 28, buf, 0xff6050ff, 15.f, ART_OUTLINE);
     }
 }
 

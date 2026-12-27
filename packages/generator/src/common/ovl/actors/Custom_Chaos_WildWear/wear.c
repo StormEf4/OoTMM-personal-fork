@@ -565,9 +565,7 @@ static void Wear_DrawSnot(PlayState* play)
 
     k = 130.f + 480.f * (0.5f - 0.5f * Math_CosS((s16)(sWear.sleptFor * 0x666)));
     K3_Begin(play, 1);
-    K3_PartR(K3_BALL, &sWear.head, 800.f + k * 0.45f, -110.f + k * 0.3f, 70.f, 0, 0, 0, k, k, k, 0xc8ecffb0);
-    K3_Glow(1);
-    K3_PartR(K3_BALL, &sWear.head, 800.f + k * 0.62f, -110.f + k * 0.08f, 70.f + k * 0.2f, 0, 0, 0, k * 0.2f, k * 0.2f, k * 0.2f, 0xffffffe0);
+    K3_ModelR(K3M_AIR_BUBBLE, &sWear.head, 800.f + k * 0.45f, -110.f + k * 0.3f, 70.f, 0, 0, 0, k / 40.f, k / 40.f, k / 40.f, 0xc8ecffb0);
 }
 
 /*

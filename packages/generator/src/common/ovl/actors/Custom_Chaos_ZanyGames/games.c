@@ -492,7 +492,7 @@ static void Games_NightDark(PlayState* play, Player* link, Gfx** dl)
     out = sGames.stage == 3 ? 0x90 : 0xec;
     if (sGames.stage == 3 && (sGames.frames & 3) == 0)
         out = 0xe0;
-    Art_Spot(dl, x, y, 92.f, 78.f, 0x00000600 | (u32)out);
+    Art_Dark(dl, x, y, 124.f, 105.f, 0x00000600 | (u32)out);
     if (sGames.stage < 3)
     {
         /* Its eyes, whatever the dark hides */
@@ -693,9 +693,7 @@ static void Games_DrawGhosts(PlayState* play)
     K3_Halo(&pos, 90.f + Math_SinS((s16)(sGames.frames * 0x1400)) * 16.f, 0xffff90c0);
     top = pos;
     top.y += 260.f;
-    K3_Glow(1);
-    K3_Beam(&pos, &top, 7.f, 0xffffa038);
-    K3_Beam(&pos, &top, 3.f, 0xffffe060);
+    K3_Ray(&pos, &top, 26.f, 0xffe86090);
 }
 
 /*
@@ -819,7 +817,7 @@ static void Games_DrawCross(PlayState* play)
         at.y += 16.f;
         /* (Nothing right at the camera: it would fill the picture) */
         if (Wild_Dist(&at, &play->view.eye) > 170.f)
-            K3_Halo(&at, 230.f * k, 0xffa040c0);
+            K3_LowHalo(&at, 230.f * k, 0xffa040c0);
         for (int w = 0; w < 4; ++w)
         {
             for (f32 d = 0.f; d < c->reach[w]; d += 52.f)
@@ -827,7 +825,7 @@ static void Games_DrawCross(PlayState* play)
                 at = Wild_Ahead(&c->pos, (s16)(w * 0x4000), d, 16.f);
                 if (Brawl_Outside(play, &at, 60.f) || Wild_Dist(&at, &play->view.eye) < 110.f)
                     continue;
-                K3_Halo(&at, 96.f * k, 0xff701870);
+                K3_LowHalo(&at, 96.f * k, 0xff701870);
                 K3_Glow(1);
                 /* A rolling tongue of fire, on its way out */
                 K3_Frame(&f, &at, 0x4000, (s16)(w * 0x4000), 0, 1.f);
@@ -1242,7 +1240,7 @@ static void Games_DrawSanity(PlayState* play, Player* link)
         pos = sGames.torch;
         pos.y += 62.f;
         Games_DrawFire(&pos, 0.8f * Wild_Clamp(sGames.torchTime / 30.f, 0.35f, 1.f), 0x3456);
-        K3_Halo(&pos, 330.f, 0xffa04048);
+        K3_LowHalo(&pos, 330.f, 0xffa04048);
     }
     K3_Begin(play, 0);
     if (sGames.scare)

@@ -9,7 +9,10 @@ A model is in world units, facing +z, up +y. In the game its vertices are
 SCALE times that, and K3_Model (chaos_3d.inc) draws them SCALE times smaller.
 """
 import math
+import os
 
+# (One each: chaos-models.py has a process on every processor)
+os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')
 import numpy as np
 
 SCALE = 16
@@ -458,6 +461,182 @@ def finish(mesh, crease=100):
     return [groups[k][:3] for k in order]
 
 
+def ways(n):
+    """Directions, evenly all around, the same every time"""
+    y = 1 - (np.arange(n) + 0.5) * 2 / n
+    a = np.arange(n) * 2.399963
+    r = np.sqrt(1 - y * y)
+    return np.stack((r * np.cos(a), y, r * np.sin(a)), 1).astype(np.float32)
+
+
+class Shade:
+    """
+    How much light gets to a place on a model: less where parts meet, under a
+    chin, in a fold, inside a pot. Looked at from there along `ways`, those
+    straight out counting most; reach: how far away something still casts a
+    shade, in sizes of the model.
+    """
+
+    def __init__(self, parts, reach=0.42):
+        # (What shines hides nothing)
+        tri = np.array([[vs[i][0] for i in t] for mat, vs, ts in parts if not mat.glow for t in ts], np.float32).reshape(-1, 3, 3)
+        self.a, self.e1, self.e2 = tri[:, 0], tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]
+        self.n = np.cross(self.e1, self.e2)
+        p = np.array([v[0] for _, vs, _ in parts for v in vs], np.float32)
+        self.size = float(np.linalg.norm(p.max(0) - p.min(0)))
+        self.far = self.size * reach
+
+    def at(self, p, n, toward, count):
+        """p: points, n: which way they face, toward: the middle of the triangles around each. From 0 to 1"""
+        p, n = np.asarray(p, np.float32), np.asarray(n, np.float32)
+        start = p + (np.asarray(toward, np.float32) - p) * 0.08 + n * self.far * 0.012
+        light, weight = np.zeros(len(p)), np.zeros(len(p))
+        for d in ways(count):
+            face = n @ d
+            on = np.nonzero(face > 0)[0]
+            if not len(on):
+                continue
+            # Where the way out crosses each triangle: as every point goes the
+            # same way, each of these is one product of matrices
+            h, g = np.cross(d, self.e2), np.cross(self.e1, d)
+            det = np.einsum('ij,ij->i', h, self.e1)
+            inv = np.where(np.abs(det) < 1e-9, 0, 1 / np.where(det == 0, 1, det)).astype(np.float32)
+            along = lambda k: (start[on] @ k.T - np.einsum('ij,ij->i', self.a, k)) * inv
+            u, v, w = along(h), along(g), along(self.n)
+            w[(u < 0) | (v < 0) | (u + v > 1) | (w <= 1e-3) | (inv == 0)] = self.far
+            light[on] += face[on] * np.minimum(w.min(1, initial=self.far) / self.far, 1)
+            weight[on] += face[on]
+        return light / np.maximum(weight, 1e-6)
+
+
+def lit(mat):
+    return not mat.glow and mat.shine is None
+
+
+def rounded(parts, most=700, grow=1.7):
+    """
+    Rounder, where it shows: the edges that cut the most off a curved surface
+    get a corner more in their middle, on the curve that the shading already
+    shows, and so do those a shade falls across. Up to `grow` times the
+    triangles, or `most` of them.
+    """
+    total = sum(len(ts) for _, _, ts in parts)
+    room = int(min(total * grow, max(most, total))) - total
+    if room < 4:
+        return parts
+    edges = {}
+    for k, (mat, vs, ts) in enumerate(parts):
+        for t in ts:
+            for i in range(3):
+                a, b = vs[t[i]], vs[t[(i + 1) % 3]]
+                if a[0] != b[0]:
+                    edges.setdefault(frozenset((a[0], b[0])), []).append((k, a, b, vs[t[(i + 2) % 3]]))
+    shade = Shade(parts)
+    ask = []
+    middle, score = {}, {}
+    for e, sides in edges.items():
+        best, way, most_out = 0.0, np.zeros(3), 1e9
+        for k, a, b, c in sides:
+            pa, pb = np.array(a[0], float), np.array(b[0], float)
+            m = (pa + pb) / 2
+            long = np.linalg.norm(pa - pb)
+            # (Along something long and thin the ends of the curve say nothing about its middle)
+            high = np.linalg.norm(np.cross(pb - pa, np.array(c[0], float) - pa)) / long
+            most_out = min(most_out, long * 0.16, high * 0.3 * min(1, 4 * high / long))
+            if parts[k][0].glow and parts[k][0].shine is None:
+                continue
+            na, nb = norm(a[1]), norm(b[1])
+            d = -(np.dot(m - pa, na) * na + np.dot(m - pb, nb) * nb) / 2 * 0.8
+            l = np.linalg.norm(d)
+            if l > best:
+                best, way = l, d
+            if lit(parts[k][0]):
+                ask.append((e, m, norm(na + nb), (pa + pb + np.array(c[0], float)) / 3, a, b))
+        if best > most_out:
+            way = way * (most_out / best)
+        middle[e] = tuple(int(z) for z in np.round((pa + pb) / 2 + way))
+        score[e] = min(best, most_out) / shade.size
+        if middle[e] in e:
+            score[e] = -1
+    if ask:
+        # A shade across an edge: its middle is darker, or lighter, than its ends say
+        both = [shade.at([q[4 + z][0] for q in ask], [norm(q[4 + z][1]) for q in ask], [q[3] for q in ask], 32) for z in (0, 1)]
+        half = shade.at([q[1] for q in ask], [q[2] for q in ask], [q[3] for q in ask], 32)
+        for q, x, y, z in zip(ask, *both, half):
+            long = math.dist(q[4][0], q[5][0]) / shade.size
+            if score[q[0]] >= 0 and long > 0.06:
+                score[q[0]] += max(0.0, abs((x + y) / 2 - z) - 0.12) * min(long, 0.3) * 0.12
+    split = set()
+    for e in sorted(score, key=lambda e: (-score[e], sorted(e))):
+        if score[e] < 0.0022 or room < len(edges[e]):
+            break
+        split.add(e)
+        room -= len(edges[e])
+    out = []
+    for mat, vs, ts in parts:
+        verts, faces, seen = list(vs), [], {v: i for i, v in enumerate(vs)}
+
+        def cut(i, j):
+            a, b = verts[i], verts[j]
+            e = frozenset((a[0], b[0]))
+            if e not in split:
+                return None
+            n = norm(norm(a[1]) + norm(b[1]))
+            v = (middle[e], tuple(int(round(z * 63)) * 2 for z in n), tuple(int(round((x + y) / 8)) * 4 for x, y in zip(a[2], b[2])))
+            if v not in seen:
+                seen[v] = len(verts)
+                verts.append(v)
+            return seen[v]
+
+        for t in ts:
+            m = [cut(t[i], t[(i + 1) % 3]) for i in range(3)]
+            n = 3 - m.count(None)
+            if n == 0:
+                faces.append(t)
+            elif n == 1:
+                i = next(i for i in range(3) if m[i] is not None)
+                a, b, c = t[i], t[(i + 1) % 3], t[(i + 2) % 3]
+                faces += [(a, m[i], c), (m[i], b, c)]
+            elif n == 2:
+                i = next(i for i in range(3) if m[i] is None)
+                a, b, c = t[i], t[(i + 1) % 3], t[(i + 2) % 3]
+                p, q = m[(i + 1) % 3], m[(i + 2) % 3]
+                faces.append((q, p, c))
+                if math.dist(verts[a][0], verts[p][0]) < math.dist(verts[b][0], verts[q][0]):
+                    faces += [(a, b, p), (a, p, q)]
+                else:
+                    faces += [(a, b, q), (b, p, q)]
+            else:
+                faces += [(t[0], m[0], m[2]), (m[0], t[1], m[1]), (m[2], m[1], t[2]), (m[0], m[1], m[2])]
+        out.append((mat, verts, [f for f in faces if len({verts[i][0] for i in f}) == 3]))
+    return out
+
+
+def shaded(parts, least=0.25):
+    """
+    Darker where less light gets to it (Shade): its normals are made shorter
+    there. The RSP multiplies a light by the normal as it is, so this costs
+    nothing in the game: the scene's lights come out weaker, and what is all
+    around (its ambient light) stays. least: how much always gets there.
+    """
+    shade = Shade(parts)
+    out = []
+    for mat, vs, ts in parts:
+        # (What is polished finds what it reflects with its normals)
+        if lit(mat):
+            p = np.array([v[0] for v in vs], float)
+            mid, count = np.zeros_like(p), np.zeros((len(p), 1))
+            for t in ts:
+                for i in t:
+                    mid[i] += (p[t[0]] + p[t[1]] + p[t[2]]) / 3
+                    count[i] += 1
+            light = shade.at(p, [norm(v[1]) for v in vs], mid / np.maximum(count, 1), 128)
+            light = least + (1 - least) * np.clip(light * 1.05, 0, 1) ** 1.7
+            vs = [(v[0], tuple(int(round(z * k / 2)) * 2 for z in v[1]), v[2]) for v, k in zip(vs, light)]
+        out.append((mat, vs, ts))
+    return out
+
+
 def order_tris(tris):
     """Neighbors after each other, so that loads share their vertices"""
     left = set(range(len(tris)))
@@ -542,7 +721,7 @@ def render(parts, textures, key=0xd04040, size=260, turn=30, tilt=18, back=(74, 
         p = (np.array([v[0] for v in vs], float) @ r.T - mid) * k
         x, y, z = p[:, 0] + size, size - p[:, 1], p[:, 2]
         n = np.array([norm(v[1]) for v in vs]) @ r.T
-        world = np.array([norm(v[1]) for v in vs])
+        world = np.array([v[1] for v in vs], float) / 126
         light = r.T @ norm((-0.4, 0.75, 0.7))
         lit = 0.42 + 0.72 * np.clip(world @ light, 0, 1)
         uv = np.array([v[2] for v in vs], float) / 32

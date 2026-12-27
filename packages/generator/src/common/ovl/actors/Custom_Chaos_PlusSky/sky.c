@@ -24,10 +24,14 @@
 #define SFX_THUNDER     0x282e          /* NA_SE_EV_LIGHTNING */
 #define HEAT_TIME       (15 * FPS)      /* Heat Wave: the countdown */
 #define SINK_MAX        40.f            /* Quicksand: up to his knees */
-#define MAX_STREAKS     4
+#define MAX_STREAKS     5
+#define STREAK_TAIL     7               /* As long as it goes in this many frames */
+#define MAX_STONES      16
+#define STONE_LIES      14              /* How long a hailstone lies there before it is gone */
 #define CIRCLE_START    600.f
 #define CIRCLE_END      120.f
-#define CIRCLE_POSTS    32
+#define CIRCLE_LOADS    7               /* The wall: loads of vertices, columns in one */
+#define CIRCLE_COLS     8
 #define FOOD_MAX        1000
 #define DAWN            0x4000          /* 6:00 */
 #define DUSK            0xc000          /* 18:00 */
@@ -52,13 +56,22 @@ SkyEnv;
 
 typedef struct
 {
-    f32 x;
-    f32 y;
-    f32 vx;
-    f32 vy;
-    u8  life;
+    Vec3f   at;         /* From the camera, some 2000 away */
+    Vec3f   vel;
+    u8      life;
+    u8      total;
 }
 SkyStreak;
+
+typedef struct
+{
+    Vec3f   pos;
+    f32     vy;
+    f32     floor;
+    u8      life;       /* 0: none; it counts down once it lies */
+    u8      hops;
+}
+SkyStone;
 
 typedef struct
 {
@@ -108,6 +121,7 @@ static struct
     f32         sink;
     /* Hailstorm */
     u8          hailWait;
+    SkyStone    stones[MAX_STONES];
     /* Meteor Shower */
     SkyStreak   streaks[MAX_STREAKS];
     u8          meteorWait;
@@ -488,22 +502,67 @@ static void Sky_Quicksand(PlayState* play, Player* link, Input* input)
 /*
  * Hailstorm
  */
+static void Sky_Stones(PlayState* play, Player* link)
+{
+    SkyStone* s;
+    int made;
+
+    made = 0;
+    for (int i = 0; i < MAX_STONES; ++i)
+    {
+        s = &sSky.stones[i];
+        if (!s->life)
+        {
+            /* One a frame: around him, more of them near */
+            f32 out = Pack_RandF(20.f, 230.f);
+            s16 yaw = (s16)Rand_Next();
+
+            if (made)
+                continue;
+            made = 1;
+            s->pos = link->actor.world.pos;
+            s->pos.x += Math_SinS(yaw) * out;
+            s->pos.z += Math_CosS(yaw) * out;
+            s->pos.y += 60.f;
+            s->floor = Pack_Floor(play, &s->pos);
+            if (s->floor < link->actor.world.pos.y - 200.f)
+                continue;
+            s->pos.y += Pack_RandF(180.f, 260.f);
+            s->vy = -20.f;
+            s->life = STONE_LIES;
+            s->hops = 0;
+            continue;
+        }
+        if (s->hops >= 2)
+        {
+            s->life--;
+            continue;
+        }
+        s->pos.y += s->vy;
+        s->vy -= 1.6f;
+        if (s->pos.y <= s->floor + 2.f)
+        {
+            s->pos.y = s->floor + 2.f;
+            s->vy = s->hops ? 0.f : Pack_RandF(5.f, 9.f);
+            s->hops++;
+        }
+    }
+}
+
 static void Sky_Hail(PlayState* play, Player* link)
 {
     Vec3f pos;
     Vec3f vel;
 
-    for (int i = 0; i < 2; ++i)
-    {
-        pos = link->actor.world.pos;
-        pos.x += Pack_RandF(-260.f, 260.f);
-        pos.y += Pack_RandF(180.f, 260.f);
-        pos.z += Pack_RandF(-260.f, 260.f);
-        vel.x = 1.f;
-        vel.y = -16.f;
-        vel.z = 0.5f;
-        Pack_Particle(&pos, &vel, PART_DROP, 16, 0xf0f8ffe0);
-    }
+    pos = link->actor.world.pos;
+    pos.x += Pack_RandF(-260.f, 260.f);
+    pos.y += Pack_RandF(180.f, 260.f);
+    pos.z += Pack_RandF(-260.f, 260.f);
+    vel.x = 1.f;
+    vel.y = -16.f;
+    vel.z = 0.5f;
+    Pack_Particle(&pos, &vel, PART_DROP, 16, 0xf0f8ffe0);
+    Sky_Stones(play, link);
     if (sSky.hailWait)
     {
         sSky.hailWait--;
@@ -533,26 +592,33 @@ static void Sky_Meteors(PlayState* play, Player* link)
     Vec3f floor;
     f32 angle;
     f32 dist;
+    s16 yaw;
     static const u8 kDrops[] = { 0x00, 0x00, 0x01, 0x01, 0x02 };   /* Green, blue, red */
 
-    /* Streaks across the top of the screen */
+    /* Shooting stars, far away */
     for (int i = 0; i < MAX_STREAKS; ++i)
     {
         s = &sSky.streaks[i];
         if (s->life)
         {
             s->life--;
-            s->x += s->vx;
-            s->y += s->vy;
+            s->at.x += s->vel.x;
+            s->at.y += s->vel.y;
+            s->at.z += s->vel.z;
             continue;
         }
         if (Pack_Rand(40))
             continue;
-        s->x = Pack_RandF(40.f, SCREEN_W + 60.f);
-        s->y = Pack_RandF(-10.f, 60.f);
-        s->vx = Pack_RandF(-9.f, -5.f);
-        s->vy = Pack_RandF(2.f, 4.f);
-        s->life = 12 + Pack_Rand(10);
+        /* Where he looks, high up, all of them the same way across */
+        yaw = Plus_CamYaw(play) + (s16)Pack_RandF(-6000.f, 6000.f);
+        dist = Pack_RandF(50.f, 95.f);
+        s->at.x = Math_SinS(yaw) * 2000.f;
+        s->at.y = Pack_RandF(700.f, 1300.f);
+        s->at.z = Math_CosS(yaw) * 2000.f;
+        s->vel.x = -Math_CosS(yaw) * dist;
+        s->vel.y = dist * -0.45f;
+        s->vel.z = Math_SinS(yaw) * dist;
+        s->life = s->total = 12 + Pack_Rand(10);
     }
 
     /* One that comes down */
@@ -565,7 +631,8 @@ static void Sky_Meteors(PlayState* play, Player* link)
         vel.x = Pack_RandF(-1.f, 1.f);
         vel.y = 1.f;
         vel.z = Pack_RandF(-1.f, 1.f);
-        Pack_Particle(&pos, &vel, PART_STAR, 12, 0xfff0a0ff);
+        if (sSky.meteorLeft & 1)
+            Pack_Particle(&pos, &vel, PART_SMOKE, 16, 0x605048a0);
         Pack_Particle(&pos, &vel, PART_FLAME, 10, 0xffa040ff);
         if (!sSky.meteorLeft)
         {
@@ -755,7 +822,6 @@ static void Sky_WorldCloud(PlayState* play)
 {
     Player* link;
     Vec3f from;
-    Vec3f to;
     Vec3f end;
     MtxF f;
     f32 size;
@@ -773,65 +839,63 @@ static void Sky_WorldCloud(PlayState* play)
     end = link->actor.world.pos;
     end.y += 30.f;
     K3_Begin(play, 1);
-    K3_Glow(1);
     from = sSky.cloud;
     from.y -= 8.f;
-    for (int i = 1; i <= 7; ++i)
-    {
-        to.x = sSky.cloud.x + (end.x - sSky.cloud.x) * i / 7.f;
-        to.y = sSky.cloud.y + (end.y - sSky.cloud.y) * i / 7.f;
-        to.z = sSky.cloud.z + (end.z - sSky.cloud.z) * i / 7.f;
-        if (i < 7)
-        {
-            to.x += Pack_RandF(-7.f, 7.f);
-            to.z += Pack_RandF(-7.f, 7.f);
-        }
-        K3_Beam(&from, &to, 5.f, 0x80a0ff60);
-        K3_Beam(&from, &to, 1.8f, (sSky.zapLeft & 1) ? 0xffffa0ff : 0xffffffff);
-        /* A fork now and then */
-        if (i == 3 || i == 5)
-        {
-            Vec3f fork = to;
-
-            fork.x += Pack_RandF(-18.f, 18.f);
-            fork.y -= 10.f;
-            fork.z += Pack_RandF(-18.f, 18.f);
-            K3_Beam(&to, &fork, 1.2f, 0xe0e8ffc0);
-        }
-        from = to;
-    }
+    K3_Bolt(&from, &end, 13.f, (sSky.zapLeft & 1) ? 0xffe880ff : 0xa0c8ffff, gChaosState.ticks);
+    K3_Halo(&end, 70.f, 0xa0c8ffa0);
+    K3_Halo(&from, 90.f, 0xa0c8ff80);
 }
 
 /* The storm's wall: panels all around, brighter at the foot, sparks rising in it */
 static void Sky_WorldCircle(PlayState* play)
 {
-    Vec3f mid;
-    MtxF f;
+    static const struct { s16 y; u8 alpha; u32 rgb; } kRows[4] = {
+        { -30, 235, 0xe8b0ff }, { 14, 200, 0xc868ff }, { 70, 96, 0x9838f0 }, { 170, 0, 0x5018c0 },
+    };
+    Gfx* dl;
+    Vtx* v;
+    Vtx* p;
+    Vec3f pos;
     f32 radius;
-    f32 wide;
-    f32 x;
-    f32 z;
+    f32 ray;
+    f32 out;
     s16 angle;
+    s16 t;
 
     if (!sSky.circleSet)
         return;
     radius = Sky_CircleRadius();
-    wide = radius * 2.f * 3.1416f / CIRCLE_POSTS * 1.02f;
-    mid = sSky.circle;
-    K3_Begin(play, 1);
-    K3_Glow(1);
-    K3_Frame(&f, &mid, 0, 0, 0, 1.f);
-    for (int i = 0; i < CIRCLE_POSTS; ++i)
+    /* A curtain of light in one piece: shafts that wander along it, its top rising and falling */
+    t = (s16)(gChaosState.ticks * 0x90);
+    dl = Mesh_Begin(play);
+    Matrix_Translate(sSky.circle.x, sSky.circle.y, sSky.circle.z, MTXMODE_NEW);
+    gSPMatrix(dl++, Matrix_Finalize(play->state.gfxCtx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+    for (int i = 0; i < CIRCLE_LOADS; ++i)
     {
-        angle = (s16)(i * (0x10000 / CIRCLE_POSTS));
-        x = Math_SinS(angle) * radius;
-        z = Math_CosS(angle) * radius;
-        K3_PartR(K3_CUBE, &f, x, 60.f, z, 0, angle, 0, wide, 180.f, 1.f, 0x9030ff30);
-        K3_PartR(K3_CUBE, &f, x, 0.f, z, 0, angle, 0, wide, 44.f, 2.f, 0xc060ff48);
-        angle += (s16)(gChaosState.ticks * 0x60);
-        x = Math_SinS(angle) * radius;
-        z = Math_CosS(angle) * radius;
-        K3_PartR(K3_CUBE, &f, x, -20.f + (gChaosState.ticks * 3 + i * 53) % 170, z, 0, angle, 0, 2.f, 26.f, 3.f, 0xf0c8ffb0);
+        v = (Vtx*)GRAPH_ALLOC(play->state.gfxCtx, sizeof(Vtx) * CIRCLE_COLS * 4);
+        p = v;
+        for (int j = 0; j < CIRCLE_COLS; ++j)
+        {
+            /* (Whole waves around it, so that it closes on itself) */
+            angle = (s16)((i * (CIRCLE_COLS - 1) + j) * 0x10000 / (CIRCLE_LOADS * (CIRCLE_COLS - 1)));
+            ray = 0.62f + 0.24f * Math_SinS((s16)(angle * 7 + t * 5)) + 0.20f * Math_SinS((s16)(angle * 13 - t * 7));
+            out = radius + 5.f * Math_SinS((s16)(angle * 9 - t * 3));
+            for (int k = 0; k < 4; ++k)
+                Mesh_Vtx(p++, Math_SinS(angle) * out, kRows[k].y * (k == 3 ? 0.6f + 0.7f * ray : 1.f), Math_CosS(angle) * out, kRows[k].rgb, kRows[k].alpha * ray);
+        }
+        dl = Mesh_Quads(dl, v, CIRCLE_COLS, 4);
+    }
+    Mesh_End(play, dl);
+
+    /* Sparks going up in it */
+    K3_Begin(play, 1);
+    for (int i = 0; i < 20; ++i)
+    {
+        angle = (s16)(i * 0xccd + gChaosState.ticks * 0x60);
+        pos.x = sSky.circle.x + Math_SinS(angle) * radius;
+        pos.y = sSky.circle.y - 20.f + (gChaosState.ticks * 3 + i * 53) % 150;
+        pos.z = sSky.circle.z + Math_CosS(angle) * radius;
+        K3_Halo(&pos, 18.f, 0xf0c8ffff);
     }
 }
 
@@ -1108,6 +1172,106 @@ static void Sky_WorldGhosts(PlayState* play)
     }
 }
 
+/* Quicksand: a whirl of wet sand around his legs, wider the deeper he is, lying as the ground does */
+static void Sky_WorldSand(PlayState* play)
+{
+    Player* link;
+    CollisionPoly* poly;
+    MtxF f;
+    Vec3f pos;
+    f32 k;
+    s16 pitch;
+    s16 roll;
+
+    link = GET_PLAYER(play);
+    if (!link)
+        return;
+    k = sSky.sink / 9.f;
+    k = k > 1.f ? 1.f : k;
+    pitch = roll = 0;
+    poly = link->actor.floorPoly;
+    if (poly && poly->normal.y > 0x4000)
+    {
+        pitch = (s16)(poly->normal.z * 10430.f / poly->normal.y);
+        roll = (s16)(-poly->normal.x * 10430.f / poly->normal.y);
+    }
+    pos = link->actor.world.pos;
+    pos.y += 1.2f;
+    K3_Begin(play, 0);
+    K3_Frame(&f, &pos, pitch, 0, roll, (0.3f + 0.7f * k) * 1.05f);
+    K3_ModelR(K3M_QUICKSAND, &f, 0.f, 0.f, 0.f, 0, (s16)(gChaosState.ticks * 0x180), 0, 1.f, 1.f + 0.12f * Math_SinS((s16)(gChaosState.ticks * 0x700)), 1.f, 0);
+}
+
+static void Sky_WorldHail(PlayState* play)
+{
+    SkyStone* s;
+    MtxF f;
+    f32 k;
+
+    K3_Begin(play, 0);
+    for (int i = 0; i < MAX_STONES; ++i)
+    {
+        s = &sSky.stones[i];
+        if (!s->life)
+            continue;
+        k = 0.8f + (i & 3) * 0.16f;
+        if (s->life < 6)
+            k *= s->life / 6.f;
+        K3_Frame(&f, &s->pos, s->hops < 2 ? (s16)(gChaosState.ticks * 0x1100) : 0, (s16)(i * 0x1d00), (s16)(i * 0x900), k);
+        K3_Model(K3M_HAILSTONE, &f, 0);
+    }
+}
+
+/* The far ones, and the one that comes down: a rock on fire, where it will land lit up */
+static void Sky_WorldMeteors(PlayState* play)
+{
+    SkyStreak* s;
+    MtxF f;
+    Vec3f p[4];
+    Vec3f pos;
+    f32 k;
+    u32 a;
+
+    K3_Begin(play, 1);
+    K3_Glow(1);
+    for (int i = 0; i < MAX_STREAKS; ++i)
+    {
+        s = &sSky.streaks[i];
+        if (!s->life)
+            continue;
+        /* It lights up and burns out */
+        k = Math_SinS((s16)(s->life * 0x7fff / (s->total ? s->total : 1)));
+        a = (u32)(255.f * k);
+        for (int j = 0; j < 2; ++j)
+        {
+            p[j].x = play->view.eye.x + s->at.x - (j ? s->vel.x * STREAK_TAIL : 0.f);
+            p[j].y = play->view.eye.y + s->at.y - (j ? s->vel.y * STREAK_TAIL : 0.f);
+            p[j].z = play->view.eye.z + s->at.z - (j ? s->vel.z * STREAK_TAIL : 0.f);
+        }
+        K3_Ribbon(p, 2, 70.f, 0.f, 0xff802000 | (a * 3 / 4));
+        K3_Ribbon(p, 2, 28.f, 0.f, 0xfff0c000 | a);
+        K3_Halo(&p[0], 190.f * k, 0xffb05000 | (a * 3 / 4));
+        K3_Halo(&p[0], 70.f * k, 0xffffff00 | a);
+    }
+    if (!sSky.meteorLeft)
+        return;
+    k = 1.f - sSky.meteorLeft / 18.f;
+    K3_Pool(&sSky.meteorPos, 150.f - 60.f * k, 0xff501800 | (u32)(60 + 150 * k));
+    for (int j = 0; j < 4; ++j)
+    {
+        p[j].x = sSky.meteorPos.x + (sSky.meteorLeft + j * 1.8f) * 6.f;
+        p[j].y = sSky.meteorPos.y + (sSky.meteorLeft + j * 1.8f) * 22.f + 12.f;
+        p[j].z = sSky.meteorPos.z;
+    }
+    K3_Ribbon(p, 4, 52.f, 6.f, 0xff6018b0);
+    K3_Ribbon(p, 4, 28.f, 2.f, 0xffe080e0);
+    pos = p[0];
+    K3_Halo(&pos, 120.f, 0xff9030a0);
+    K3_Begin(play, 0);
+    K3_Frame(&f, &pos, (s16)(gChaosState.ticks * 0x1300), (s16)(gChaosState.ticks * 0x900), 0, 1.5f);
+    K3_Model(K3M_LAVA_ROCK, &f, 0);
+}
+
 static void Sky_DrawWorld(PlayState* play)
 {
     if (Pack_Running(CHAOS_NORTHERN_LIGHTS) && Sky_Outdoors(play))
@@ -1120,6 +1284,12 @@ static void Sky_DrawWorld(PlayState* play)
         Sky_WorldCloud(play);
     if (Pack_Running(CHAOS_STORM_CIRCLE))
         Sky_WorldCircle(play);
+    if (sSky.sink > 0.f)
+        Sky_WorldSand(play);
+    if (Pack_Running(CHAOS_HAILSTORM))
+        Sky_WorldHail(play);
+    if (Pack_Running(CHAOS_METEOR_SHOWER))
+        Sky_WorldMeteors(play);
 }
 
 static void Sky_DrawHeat(Gfx** dl)
@@ -1165,27 +1335,6 @@ static void Sky_DrawHeat(Gfx** dl)
     Art_Text(dl, 144, 69, buf, (late && (gChaosState.ticks & 8)) ? 0xff4020ff : 0xffffffff, 24.f, ART_TITLE);
     Art_Pieces(dl, kGlass, ARRAY_COUNT(kGlass), 130, 84, 0.95f);
     Art_Fill(dl, 128.5f, 99 - 40.f * (0.15f + 0.85f * k), 131.5f, 99, 0xe02818ff);
-}
-
-static void Sky_DrawStreaks(Gfx** dl)
-{
-    SkyStreak* s;
-    f32 t;
-
-    for (int i = 0; i < MAX_STREAKS; ++i)
-    {
-        s = &sSky.streaks[i];
-        if (!s->life)
-            continue;
-        /* Its tail thinner and fainter, its burning head */
-        for (int j = 4; j >= 0; --j)
-        {
-            t = j * 1.6f;
-            Art_Line(dl, s->x - s->vx * (t + 1.6f), s->y - s->vy * (t + 1.6f), s->x - s->vx * t, s->y - s->vy * t, 4.f - j * 0.7f, (j < 2 ? 0xffe09000 : 0xff903000) | (230 - j * 45));
-        }
-        Art_Glow(dl, s->x, s->y, 13, 0xffa030ff);
-        Art_Glow(dl, s->x, s->y, 6, 0xffffffff);
-    }
 }
 
 /* The wall itself is in the world (Sky_WorldCircle) */
@@ -1239,8 +1388,6 @@ static void Sky_DrawHud(PlayState* play, Gfx** dl)
 {
     if (Pack_Running(CHAOS_HEAT_WAVE))
         Sky_DrawHeat(dl);
-    if (Pack_Running(CHAOS_METEOR_SHOWER))
-        Sky_DrawStreaks(dl);
     if (Pack_Running(CHAOS_STORM_CIRCLE))
         Sky_DrawCircle(play, dl);
     if (Pack_Running(CHAOS_HUNGER))
@@ -1249,7 +1396,8 @@ static void Sky_DrawHud(PlayState* play, Gfx** dl)
 
 static int Sky_WantsLink(void)
 {
-    return sSky.sink > 0.f || Pack_Running(CHAOS_STORM_CLOUD) || Pack_Running(CHAOS_STORM_CIRCLE) || Pack_Running(CHAOS_NORTHERN_LIGHTS) || Pack_Running(CHAOS_ECLIPSE) || Pack_Running(CHAOS_HAUNTED_ROOM);
+    return sSky.sink > 0.f || Pack_Running(CHAOS_STORM_CLOUD) || Pack_Running(CHAOS_STORM_CIRCLE) || Pack_Running(CHAOS_NORTHERN_LIGHTS) || Pack_Running(CHAOS_ECLIPSE) || Pack_Running(CHAOS_HAUNTED_ROOM)
+        || Pack_Running(CHAOS_METEOR_SHOWER) || Pack_Running(CHAOS_HAILSTORM);
 }
 
 /* Quicksand: drawn lower, into the floor */
@@ -1308,6 +1456,8 @@ static void Sky_Start(PlayState* play, int effect)
         break;
     case CHAOS_HAILSTORM:
         sSky.hailWait = 2 * FPS;
+        for (int i = 0; i < MAX_STONES; ++i)
+            sSky.stones[i].life = 0;
         break;
     case CHAOS_METEOR_SHOWER:
         sSky.meteorWait = 2 * FPS;

@@ -811,40 +811,36 @@ static void Chaos_DrawStatic(Gfx** dl)
     }
 }
 
-/* Binoculars: black around two round lenses side by side */
+/* Binoculars: black around two round lenses side by side that run into each
+ * other, as in a film: each half of the screen is drawn for its own lens */
 static void Chaos_DrawBinoculars(Gfx** dl)
 {
-    static const int kCx[2] = { 112, 208 };
-    const int r = 96;
-    int lo;
-    int hi;
-    int half[2];
-    int dy;
+    const int cy = SCREEN_H / 2;
+    const int r = 98;
+    int cx;
+    int x;
 
-    for (int y = 0; y < SCREEN_H; y += 2)
-    {
-        dy = y + 1 - SCREEN_H / 2;
-        for (int i = 0; i < 2; ++i)
-            half[i] = (dy * dy < r * r) ? (int)sqrtf((f32)(r * r - dy * dy)) : -1;
-        if (half[0] < 0)
-        {
-            Chaos_Rect(dl, 0, y, SCREEN_W, y + 2, 0, 0, 0, 255);
-            continue;
-        }
-        lo = kCx[0] - half[0];
-        hi = kCx[1] + half[1];
-        Chaos_Rect(dl, 0, y, (lo < 0) ? 0 : lo, y + 2, 0, 0, 0, 255);
-        Chaos_Rect(dl, (hi > SCREEN_W) ? SCREEN_W : hi, y, SCREEN_W, y + 2, 0, 0, 0, 255);
-        /* Between the lenses, where they don't meet */
-        if (kCx[0] + half[0] < kCx[1] - half[1])
-            Chaos_Rect(dl, kCx[0] + half[0], y, kCx[1] - half[1], y + 2, 0, 0, 0, 255);
-    }
-    /* A smooth dark edge inside each lens (the steps hidden), and the glass's shine */
     for (int i = 0; i < 2; ++i)
     {
-        Art_Ring(dl, kCx[i], SCREEN_H / 2, r + 1, 10, 0x000000ff);
-        Art_Ring(dl, kCx[i], SCREEN_H / 2, r - 7, 14, 0x00000060);
-        Art_Ring(dl, kCx[i] - 4, SCREEN_H / 2 - 6, r - 16, 3, 0xc0e0ff28);
+        cx = i ? 210 : 110;
+        gDPPipeSync((*dl)++);
+        gDPSetScissor((*dl)++, G_SC_NON_INTERLACE, i ? SCREEN_W / 2 : 0, 0, i ? SCREEN_W : SCREEN_W / 2, SCREEN_H);
+        /* Darker toward its rim, a colored edge as glass has, a shine */
+        Art_Ring(dl, cx, cy, r + 2, 20, 0x00000038);
+        Art_Ring(dl, cx, cy, r + 2, 13, 0x00000050);
+        Art_Ring(dl, cx, cy, r + 2, 7, 0x000000a0);
+        Art_Ring(dl, cx, cy, r - 5, 2, i ? 0x70a0ff30 : 0xffb06030);
+        Art_Glow(dl, cx - 46, cy - 52, 34, 0xd0e8ff30);
+        Art_Spot(dl, cx, cy, r, r, 0x000000ff);
+    }
+    gDPPipeSync((*dl)++);
+    gDPSetScissor((*dl)++, G_SC_NON_INTERLACE, 0, 0, SCREEN_W, SCREEN_H);
+    /* The scale etched into the glass */
+    Art_Fill(dl, SCREEN_W / 2 - 60, cy, SCREEN_W / 2 + 60, cy + 1, 0x10181090);
+    for (int i = -6; i <= 6; ++i)
+    {
+        x = SCREEN_W / 2 + i * 10;
+        Art_Fill(dl, x, cy - ((i & 1) ? 3 : 6), x + 1, cy + ((i & 1) ? 3 : 6), 0x10181090);
     }
 }
 

@@ -168,6 +168,9 @@ Measured in the emulator's ROMs: a seed with only Chaos Test Mode has 1,570 KB f
 fit has 850 KB. The unpacking code gives back every pack and model byte for byte (it was built for the computer too, and
 run over all of them). `python3 scripts/chaos-size.py` still shows them before they are packed.
 
+Since 2026-12-27 the models are rounder, shaded and have more surfaces (`chaos-art.md`): 1,058 KB instead of 807. The
+seed with everything on has 592 KB free with them.
+
 Measuring: `python3 scripts/chaos-size.py mm` (memory, code and data, file, for the module and each pack). The
 instructions were counted in an emulator, around the module's three calls a frame, 16 frames an effect. When the sound's
 thread cuts in just there it is counted too (about 110,000), so a single effect can look three times as costly as it is:

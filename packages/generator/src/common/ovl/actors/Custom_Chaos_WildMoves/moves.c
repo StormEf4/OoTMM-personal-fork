@@ -1005,8 +1005,9 @@ static void Move_DrawCarrots(Gfx** dl)
         x = 244.f + i % 3 * 21.f;
         y = i < 3 ? 182.f : 208.f;
 #else
+        /* Under his feet */
         x = 106.f + i * 21.f;
-        y = 186.f;
+        y = 221.f;
 #endif
         y += (sMove.burst && i == sMove.carrots ? 3.f * Math_SinS((s16)(sMove.frames * 0x3000)) : 0.f);
         full = i < sMove.carrots;

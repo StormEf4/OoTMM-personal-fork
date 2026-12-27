@@ -1624,7 +1624,7 @@ static void Chaos_DamBreaks(PlayState* play)
         Chaos_Start(play, effect, 0);
     at = GET_PLAYER(play)->actor.world.pos;
     Pack_Note(play, "The dam broke!", 0x60c0ffff);
-    Pack_Burst(&at, PART_BUBBLE, 16, 7.f, 0x80d0ffff);
+    Pack_Burst(&at, PART_DROP, 16, 8.f, 0x80d0ffff);
     Pack_Burst(&at, PART_SMOKE, 12, 6.f, 0xd0e8ffb0);
     ChaosBase_Flash(6);
     PlaySound(SFX_EXPLOSION);

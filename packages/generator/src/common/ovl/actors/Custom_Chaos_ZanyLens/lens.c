@@ -844,10 +844,8 @@ static void Lens_DrawHero(PlayState* play)
     }
     pos = sLens.heroAt;
     pos.y += tall + 30.f + Math_SinS((s16)(sLens.frames * 0x500)) * 3.f;
-    K3_Frame(&f, &pos, 0, (s16)(sLens.frames * 0x500), 0, 0.14f);
-    K3_Glow(1);
-    K3_Part(K3_STAR, &f, 0.f, 0.f, 0.f, 100.f, 100.f, 30.f, 0xffe040ff);
-    K3_Glow(0);
+    K3_Frame(&f, &pos, 0, (s16)(sLens.frames * 0x500), 0, 0.5f);
+    K3_Model(K3M_WISH_STAR, &f, 0xffd030ff);
 }
 
 /*
@@ -1011,7 +1009,7 @@ static void Lens_LampDark(PlayState* play, Player* link, Gfx** dl)
     r = 24.f + sLens.lamp * 250.f;
     if (sLens.lamp < 0.25f)
         r += Math_SinS((s16)(sLens.frames * 0x2b00)) * 5.f;
-    Art_Spot(dl, x, y, r * 1.15f, r, 0x04020800 | (u32)(dark * 0xfa));
+    Art_Dark(dl, x, y, r * 1.5f, r * 1.3f, 0x04020800 | (u32)(dark * 0xfa));
 }
 
 static void Lens_DrawLamp(PlayState* play)

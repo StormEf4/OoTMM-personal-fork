@@ -163,7 +163,8 @@ static void World_Wave(PlayState* play, Player* link)
             sWorld.soaked = 1;
             PlaySound(SFX_SPLASH);
             Pack_Voice(link, VOICE_FALL);
-            Pack_Burst(&link->bodyPartsPos[BP_WAIST], PART_BUBBLE, 14, 5.f, 0xd0f0ffff);
+            Pack_Burst(&link->bodyPartsPos[BP_WAIST], PART_DROP, 14, 6.f, 0xd0f0ffff);
+            Pack_Burst(&link->bodyPartsPos[BP_WAIST], PART_BUBBLE, 6, 4.f, 0xd0f0ffff);
         }
         Pack_Push(x * (WAVE_SPEED + 1.f), z * (WAVE_SPEED + 1.f));
         Brawl_SetStick(Wild_Input(play), 0, 0);
@@ -173,7 +174,7 @@ static void World_Wave(PlayState* play, Player* link)
         ChaosBase_SafeFall();
         Brawl_Turn(link, link->actor.shape.rot.y + 0x900);
         if (sWorld.frames % 4 == 0)
-            Pack_Burst(&link->bodyPartsPos[BP_WAIST], PART_BUBBLE, 2, 3.f, 0xd0f0ffff);
+            Pack_Burst(&link->bodyPartsPos[BP_WAIST], (sWorld.frames & 2) ? PART_DROP : PART_BUBBLE, 2, 3.f, 0xd0f0ffff);
     }
     for (int c = 0; c < (int)ARRAY_COUNT(kCats); ++c)
     {
@@ -200,7 +201,7 @@ static void World_Wave(PlayState* play, Player* link)
     if (sWorld.frames & 1)
         return;
     to = Wild_Ahead(&sWorld.wave, sWorld.waveYaw + 0x4000, Pack_RandF(-300.f, 300.f), Pack_RandF(70.f, 110.f));
-    Pack_Burst(&to, PART_BUBBLE, 2, 4.f, 0xe0f8ffff);
+    Pack_Burst(&to, PART_DROP, 3, 5.f, 0xe0f8ffff);
 }
 
 static void World_DrawWave(PlayState* play)
@@ -436,6 +437,12 @@ static void World_Flood(PlayState* play, Player* link)
         PlaySound(SFX_SPLASH);
 }
 
+/* The place nearest to `to` of those that come back every `every` units, from `at` on */
+static f32 World_Near(f32 to, f32 at, f32 every)
+{
+    return at + every * (f32)(s32)((to - at) / every + (to > at ? 0.5f : -0.5f));
+}
+
 static void World_DrawFlood(PlayState* play, Player* link)
 {
     MtxF f;
@@ -447,11 +454,30 @@ static void World_DrawFlood(PlayState* play, Player* link)
     pos.x = link->actor.world.pos.x + Math_SinS((s16)(sWorld.frames * 0x40)) * 60.f;
     pos.z = link->actor.world.pos.z + Math_CosS((s16)(sWorld.frames * 0x34)) * 60.f;
     K3_Frame(&f, &pos, 0, 0, 0, 1.f);
-    K3_ModelR(K3M_WATER_SHEET, &f, 0.f, 0.f, 0.f, 0, 0, 0, 26.f, 20.f, 26.f, 0x4aa0dc90);
+    K3_ModelR(K3M_WATER_SHEET, &f, 0.f, 0.f, 0.f, 0, 0, 0, 26.f, 20.f, 26.f, 0xb0e8ff98);
     pos.y -= 1.5f;
     pos.x = link->actor.world.pos.x - Math_SinS((s16)(sWorld.frames * 0x38)) * 70.f;
     K3_Frame(&f, &pos, 0, 0x2700, 0, 1.f);
-    K3_ModelR(K3M_WATER_SHEET, &f, 0.f, 0.f, 0.f, 0, 0, 0, 26.f, 20.f, 26.f, 0x2060b080);
+    K3_ModelR(K3M_WATER_SHEET, &f, 0.f, 0.f, 0.f, 0, 0, 0, 26.f, 20.f, 26.f, 0x2070c0a0);
+    /* The sky's light on it here and there, coming and going, each in its place on the water */
+    pos.y += 1.f;
+    for (int i = 0; i < 14; ++i)
+    {
+        f32 k = Math_SinS((s16)(sWorld.frames * (0x240 + i * 0x18) + i * 0x2f37));
+
+        if (k <= 0.f)
+            continue;
+        pos.x = World_Near(link->actor.world.pos.x, i * 157.f, 460.f);
+        pos.z = World_Near(link->actor.world.pos.z, i * 271.f + 40.f, 460.f);
+        K3_Pool(&pos, 16.f + 12.f * k, 0xe8f8ff00 | (u32)(150.f * k));
+    }
+    /* Rings spread from his legs while he wades */
+    if (link->actor.world.pos.y < sWorld.flood && link->actor.world.pos.y > sWorld.flood - 50.f)
+    {
+        pos.x = link->actor.world.pos.x;
+        pos.z = link->actor.world.pos.z;
+        K3_Pool(&pos, 40.f + 3.f * Math_SinS((s16)(sWorld.frames * 0x700)), 0xd8f0ff70);
+    }
 }
 
 /*
@@ -645,8 +671,7 @@ static void World_DrawNight(PlayState* play, Player* link, Gfx** dl)
         x = 160.f;
         y = 120.f;
     }
-    Art_Spot(dl, x, y, r * 1.35f, r * 1.2f, 0x02040cc0);
-    Art_Spot(dl, x, y, r, r * 0.9f, 0x02040cd8);
+    Art_Dark(dl, x, y, r * 1.6f, r * 1.4f, 0x02040cf8);
     for (int i = 0; i < FIREFLIES; ++i)
     {
         if (!Pack_Project(play, &sWorld.flies[i], &x, &y, &w))

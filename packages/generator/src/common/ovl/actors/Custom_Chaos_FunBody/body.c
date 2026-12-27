@@ -648,7 +648,41 @@ static int FunBody_WantsLink(void)
         || Pack_Running(CHAOS_BOBBLEHEAD) || Pack_Running(CHAOS_OWL_HEAD) || Pack_Running(CHAOS_LONG_NECK)
         || Pack_Running(CHAOS_GLITCHY_LINK) || (Pack_Running(CHAOS_PANCAKE_LANDING) && sBody.squash)
         || Pack_Running(CHAOS_BALLOON_LINK) || (Pack_Running(CHAOS_DRAMA_QUEEN) && sBody.drama)
-        || (Pack_Running(CHAOS_BREAKDANCE) && sBody.dancing);
+        || (Pack_Running(CHAOS_BREAKDANCE) && sBody.dancing) || (Pack_Running(CHAOS_DIZZY_ROLLS) && sBody.dizzy);
+}
+
+/* Dizzy: stars going around over his head, as in a cartoon */
+static void FunBody_DrawWorld(PlayState* play)
+{
+    Player* link;
+    MtxF f;
+    Vec3f mid;
+    Vec3f pos;
+    f32 r;
+    f32 k;
+    s16 a;
+
+    link = GET_PLAYER(play);
+    if (!link || !sBody.dizzy || !Pack_Running(CHAOS_DIZZY_ROLLS) || (link->stateFlags1 & P1_FIRST_PERSON))
+        return;
+    k = (link->actor.focus.pos.y - link->actor.world.pos.y) * (1.f / 44.f);
+    k = k < 0.6f ? 0.6f : k > 2.f ? 2.f : k;
+    if (sBody.dizzy < 6)
+        k *= sBody.dizzy / 6.f;
+    r = 15.f * k;
+    mid = link->bodyPartsPos[BP_HEAD];
+    mid.y += 11.f * k;
+    K3_Begin(play, 0);
+    for (int i = 0; i < 5; ++i)
+    {
+        /* The ring they are on sways */
+        a = (s16)(gChaosState.ticks * 0xc00 + i * 0x3333);
+        pos.x = mid.x + Math_SinS(a) * r;
+        pos.y = mid.y + 3.f * k * Math_SinS((s16)(a - gChaosState.ticks * 0x500));
+        pos.z = mid.z + Math_CosS(a) * r;
+        K3_Frame(&f, &pos, 0, (s16)(gChaosState.ticks * 0x900 + i * 0x2000), 0, 0.24f * k);
+        K3_Model(K3M_WISH_STAR, &f, (i & 1) ? 0xffe860ff : 0xffc828ff);
+    }
 }
 
 /* The matrix Link is drawn with: his position, rotation and size (model units) */
@@ -788,18 +822,15 @@ static void FunBody_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos
     }
 }
 
-/* Over the picture: Breakdance's warning, Dizzy Rolls' stars, Cartoon Ledge's "!" */
+/* Over the picture: Breakdance's warning, Cartoon Ledge's "!" */
 static void FunBody_DrawHud(PlayState* play, Gfx** dl)
 {
     Player* link;
     f32 x;
     f32 y;
     f32 w;
-    f32 r;
-    f32 size;
     char buf[16];
     int left;
-    s16 a;
 
     link = GET_PLAYER(play);
     if (!link)
@@ -817,24 +848,6 @@ static void FunBody_DrawHud(PlayState* play, Gfx** dl)
         Art_Center(dl, 126, "MOVE!", (sBody.still & 2) ? 0xff5040ff : 0xffffffff, 32.f, ART_TITLE);
         Art_Center(dl, 156, buf, 0xffe040ff, 22.f, ART_TITLE);
         Art_Bar(dl, 110, 180, 210, 187, left / 20.f, 0xff6030ff);
-    }
-
-    if (Pack_Running(CHAOS_DIZZY_ROLLS) && sBody.dizzy && Pack_Project(play, &link->actor.focus.pos, &x, &y, &w))
-    {
-        r = 1600.f / w;
-        r = r < 9.f ? 9.f : r > 26.f ? 26.f : r;
-        /* Stars and birds, cartoon style: the ones behind his head smaller and darker, drawn first */
-        for (int pass = 0; pass < 2; ++pass)
-        {
-            for (int i = 0; i < 5; ++i)
-            {
-                a = (s16)(gChaosState.ticks * 0x1000 + i * 0x3333);
-                size = Math_CosS(a);
-                if ((size > 0.f) != pass)
-                    continue;
-                Art_Badge(dl, ART_STAR, x + Math_SinS(a) * r * 1.3f, y - r * 0.7f + size * r * 0.4f, r * (0.36f + 0.1f * size), pass ? 0xffe040ff : 0xc09020ff);
-            }
-        }
     }
 
     if (Pack_Running(CHAOS_CARTOON_LEDGE) && sBody.ledge && Pack_Project(play, &link->actor.focus.pos, &x, &y, &w))
@@ -958,4 +971,5 @@ const ChaosPart kFunBody = {
     .wantsLink  = FunBody_WantsLink,
     .linkMatrix = FunBody_LinkMatrix,
     .limb       = FunBody_Limb,
+    .drawWorld  = FunBody_DrawWorld,
 };

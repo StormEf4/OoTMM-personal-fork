@@ -647,13 +647,12 @@ static void Sky_DrawGlass(PlayState* play)
     /* A window's shine on the glass, and the light gathered under it */
     K3_PartR(K3_BALL, &f, -LENS_R * 0.4f, -5.f, -LENS_R * 0.4f, 0, 0x2000, 0, 34.f, 3.f, 9.f, 0xffffff90);
     a = 0x60 + (u32)(Math_SinS((s16)(sSky.frames * 0x1900)) * 0x10);
-    K3_ModelR(K3M_LIGHT_CONE, &f, 0.f, 0.f, 0.f, 0, 0, 0, LENS_R * 0.0185f, Wild_Dist(&sSky.lens, &sSky.spot) * 0.0106f, LENS_R * 0.0185f, 0xfff0a000 | a);
+    Wild_LightCone(&sSky.lens, &sSky.spot, LENS_R * 0.8f, 3.f, 0xffe88000 | a);
     to = sSky.spot;
-    K3_Frame(&f, &to, 0, 0, 0, 1.f);
-    K3_Part(K3_BALL, &f, 0.f, 1.5f, 0.f, SPOT_R * 2.f, 1.2f, SPOT_R * 2.f, 0xffc84070);
-    K3_Part(K3_BALL, &f, 0.f, 2.f, 0.f, SPOT_R, 1.4f, SPOT_R, 0xfffff0e0);
+    K3_Pool(&to, SPOT_R * 3.6f, 0xffb030b0);
+    K3_Pool(&to, SPOT_R * 1.9f, 0xfffff0ff);
     to.y += 4.f;
-    K3_Halo(&to, 92.f + (sSky.frames & 3) * 4.f, 0xffd860a0);
+    K3_LowHalo(&to, 92.f + (sSky.frames & 3) * 4.f, 0xffd860a0);
 }
 
 /*
@@ -830,12 +829,16 @@ static void Sky_DrawDinner(PlayState* play)
         K3_Frame(&f, &pos, 0, c->yaw, 0, 1.f);
         K3_Glow(1);
         if (i)
-            K3_Part(K3_BALL, &f, 0.f, 1.4f, 0.f, 16.f + 10.f * (1.f - k), 0.8f, 160.f, (u32)(k * 0xb0));
-        else
         {
-            for (int t = -3; t <= 3; t += 2)
-                K3_Part(K3_BALL, &f, t * 6.f, 1.4f, 0.f, 15.f, 0.8f, 26.f, (u32)(k * 0xa0));
+            for (int t = -3; t <= 3; ++t)
+            {
+                Vec3f spot = Wild_Ahead(&pos, c->yaw, t * 24.f, 0.f);
+
+                K3_Shadow(&spot, 46.f + 20.f * (1.f - k), (u8)(k * 0x80));
+            }
         }
+        else
+            K3_Shadow(&pos, 78.f + 30.f * (1.f - k), (u8)(k * 0xe0));
         K3_Glow(0);
     }
 }

@@ -45,9 +45,14 @@ def spark(u, v, x, y):
     return clamp(a * a * 1.4 + b)
 
 
+PUFFS = [(0.05, 0.1, 0.5), (-0.42, 0.16, 0.4), (0.42, 0.24, 0.4), (-0.2, -0.36, 0.42), (0.28, -0.3, 0.4), (0.0, 0.52, 0.4), (-0.56, -0.18, 0.3), (0.62, -0.1, 0.3), (0.05, -0.62, 0.3)]
+
+
 def smoke(u, v, x, y):
-    """A soft puff, a little lumpy"""
-    return clamp(1 - math.hypot(u, v)) * (0.7 + 0.3 * noise(x >> 2, y >> 2)) * 0.95
+    """A puff of a few round ones together, soft all around"""
+    near = max(clamp(1 - ((u - a) ** 2 + (v - b) ** 2) / (r * r)) for a, b, r in PUFFS)
+    round_ = clamp(1 - math.hypot(u, v))
+    return clamp(round_ * (0.66 + 0.5 * near)) * 0.95
 
 
 def note(u, v, x, y):
@@ -62,10 +67,16 @@ def note(u, v, x, y):
 
 
 def bubble(u, v, x, y):
-    """A thin bright rim, a faint inside, and a shine"""
+    """A thin film seen from the side at its rim, a window's light along it above and what comes through below, a point of light"""
     d = math.hypot(u, v)
-    shine = clamp(1 - math.hypot(u + 0.38, v + 0.38) * 5)
-    return clamp((0.15 if d < 0.9 else 0) + clamp(1 - abs(d - 0.86) * 9) + shine)
+    if d > 0.98:
+        return 0
+    way = math.atan2(v, u)
+    film = 0.08 + 0.42 * (d / 0.92) ** 5 if d < 0.92 else clamp((0.98 - d) / 0.06) * 0.5
+    window = clamp(1 - abs(d - 0.7) * 8) * clamp(1.6 - abs(way + 2.3) * 2.6)
+    under = clamp(1 - abs(d - 0.78) * 9) * clamp(1.2 - abs(way - 0.85) * 2.4) * 0.6
+    point = clamp(1 - math.hypot(u - 0.36, v + 0.5) * 9)
+    return clamp(film + window + under + point)
 
 
 def flame(u, v, x, y):

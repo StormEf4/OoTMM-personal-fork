@@ -17,6 +17,7 @@
 
 #define K3_LIGHTS       7       /* Directional lights the RSP takes, with the ambient */
 #define K3_HI_BUDGET    2400    /* Detailed triangles in a frame */
+#define K3_ROOM         0x300   /* What one more thing takes at most in the list it goes to */
 
 /* The models (chaos_models.bin, at CHAOS_MODELS_VROM: a row for each, the
  * textures, then the models, packed) */
@@ -80,6 +81,10 @@ static struct
     u8                  ready;
     u8                  place;      /* ChaosInfo.places when the models were read */
     u8                  loads;      /* Models read this frame */
+    /* The last soft thing: where its texture stops being set, and the end of its commands. Another right after it goes on from there */
+    Gfx*                softOff;
+    Gfx*                softEnd;
+    u8                  softHot;
     K3ModelSlot         models[MODEL_SLOTS];
 }
 sK3;
@@ -199,6 +204,13 @@ static void K3_Cross(Vec3f* out, const Vec3f* a, const Vec3f* b)
     out->z = a->x * b->y - a->y * b->x;
 }
 
+/* No room for another in the list (its end comes after where it is, in a
+ * DisplayListBuffer): what is too much is left out, not written past it */
+static int K3_Full(void)
+{
+    return (u8*)sK3.dl[1] - (u8*)sK3.dl[0] < K3_ROOM;
+}
+
 /* k over its length */
 static f32 K3_Over(const Vec3f* v, f32 k)
 {
@@ -214,6 +226,7 @@ void K3_Begin(PlayState* play, int xlu)
 
     K3_Init();
     sK3.gfx = play->state.gfxCtx;
+    sK3.softEnd = NULL;
     sK3.eye = play->view.eye;
     sK3.facing = &play->billboardMtxF;
     if (sK3.frame != play->gameplayFrames)
@@ -373,6 +386,8 @@ static void K3_Shape(int shape, u32 rgba)
     f32 dz;
     int level;
 
+    if (K3_Full())
+        return;
     m = Matrix_GetCurrent();
     hi = K3_Place(m);
     dl = *sK3.dl;
@@ -625,7 +640,7 @@ void K3_ModelR(int model, const MtxF* f, f32 x, f32 y, f32 z, s16 rx, s16 ry, s1
     u32 dark;
 
     s = K3_ModelGet(model);
-    if (!s)
+    if (!s || K3_Full())
         return;
     Matrix_Push();
     Matrix_Put((MtxF*)f);
@@ -742,7 +757,54 @@ void K3_At(int shape, const Vec3f* pos, f32 size, u32 rgba)
     Matrix_Pop();
 }
 
-/* The soft round texture, toward the camera and added as light, or flat on the ground as a shadow */
+/* The soft round texture, for what comes next: in rgba, or `hot`: white in its middle, where it is brightest */
+static Gfx* K3_SoftOn(Gfx* dl, const u8* tex, u32 rgba, int hot)
+{
+    int more;
+
+    /* Right after another: over the commands that ended it, its texture still there */
+    more = dl == sK3.softEnd;
+    if (more)
+        dl = sK3.softOff;
+    gSPMatrix(dl++, Matrix_Finalize(sK3.gfx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+    gDPPipeSync(dl++);
+    if (!more)
+    {
+        gSPClearGeometryMode(dl++, G_CULL_BOTH);
+        gSPTexture(dl++, 0xffff, 0xffff, 0, G_TX_RENDERTILE, G_ON);
+        gDPLoadTextureBlock_4b(dl++, tex, G_IM_FMT_I, 32, 32, 0,
+            G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
+    }
+    if (more && hot == sK3.softHot)
+        more = 0;
+    else if (hot)
+    {
+        gDPSetCombineLERP(dl++, 1, PRIMITIVE, TEXEL0, PRIMITIVE, TEXEL0, 0, PRIMITIVE, 0, 0, 0, 0, COMBINED, 0, 0, 0, COMBINED);
+    }
+    else
+    {
+        gDPSetCombineLERP(dl++, 0, 0, 0, PRIMITIVE, TEXEL0, 0, PRIMITIVE, 0, 0, 0, 0, COMBINED, 0, 0, 0, COMBINED);
+    }
+    sK3.softHot = hot;
+    gDPSetRenderMode(dl++, G_RM_PASS, RM_ADD2);
+    gDPSetPrimColor(dl++, 0, 0, rgba >> 24, (rgba >> 16) & 0xff, (rgba >> 8) & 0xff, rgba & 0xff);
+    return dl;
+}
+
+/* ...and plain colors again after it (K3_Glow's) */
+static void K3_SoftOff(Gfx* dl)
+{
+    sK3.softOff = dl;
+    gDPPipeSync(dl++);
+    gSPTexture(dl++, 0, 0, 0, G_TX_RENDERTILE, G_OFF);
+    gDPSetRenderMode(dl++, G_RM_FOG_SHADE_A, G_RM_AA_ZB_XLU_SURF2);
+    *sK3.dl = dl;
+    Matrix_Pop();
+    K3_Glow(1);
+    sK3.softEnd = *sK3.dl;
+}
+
+/* It toward the camera and added as light, or flat on the ground as a color over it */
 static void K3_Soft(const Vec3f* pos, f32 size, u32 rgba, int ground)
 {
     static const Vtx kQuad[4] = {
@@ -755,7 +817,7 @@ static void K3_Soft(const Vec3f* pos, f32 size, u32 rgba, int ground)
     Gfx* dl;
 
     tex = Art_Texture(ART_GLOW);
-    if (!tex)
+    if (!tex || K3_Full())
         return;
     Matrix_Push();
     Matrix_Translate(pos->x, pos->y, pos->z, MTXMODE_NEW);
@@ -764,36 +826,191 @@ static void K3_Soft(const Vec3f* pos, f32 size, u32 rgba, int ground)
     else
         Matrix_ReplaceRotation((MtxF*)sK3.facing);
     Matrix_Scale(size * 0.01f, size * 0.01f, size * 0.01f, MTXMODE_APPLY);
-    dl = *sK3.dl;
-    gSPMatrix(dl++, Matrix_Finalize(sK3.gfx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
-    gDPPipeSync(dl++);
-    gSPClearGeometryMode(dl++, G_CULL_BOTH);
-    gSPTexture(dl++, 0xffff, 0xffff, 0, G_TX_RENDERTILE, G_ON);
-    gDPLoadTextureBlock_4b(dl++, tex, G_IM_FMT_I, 32, 32, 0,
-        G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
-    gDPSetCombineLERP(dl++, 0, 0, 0, PRIMITIVE, TEXEL0, 0, PRIMITIVE, 0, 0, 0, 0, COMBINED, 0, 0, 0, COMBINED);
+    dl = K3_SoftOn(*sK3.dl, tex, rgba, 0);
     if (ground)
     {
         gDPSetRenderMode(dl++, G_RM_PASS, G_RM_AA_ZB_XLU_SURF2);
     }
-    else
-    {
-        gDPSetRenderMode(dl++, G_RM_PASS, RM_ADD2);
-    }
-    gDPSetPrimColor(dl++, 0, 0, rgba >> 24, (rgba >> 16) & 0xff, (rgba >> 8) & 0xff, rgba & 0xff);
     gSPVertex(dl++, kQuad, 4, 0);
     gSP2Triangles(dl++, 0, 1, 2, 0, 0, 2, 3, 0);
-    gDPPipeSync(dl++);
-    gSPTexture(dl++, 0, 0, 0, G_TX_RENDERTILE, G_OFF);
-    gDPSetRenderMode(dl++, G_RM_FOG_SHADE_A, G_RM_AA_ZB_XLU_SURF2);
-    *sK3.dl = dl;
-    Matrix_Pop();
-    K3_Glow(1);
+    K3_SoftOff(dl);
+}
+
+/*
+ * A band of light through points, soft at its sides and its ends: the same
+ * texture, its middle row drawn out along it. Two corners a point, beside it
+ * as the camera sees it, and two more at each end, half a width farther.
+ */
+#define RIBBON_POINTS   14
+#define BOLT_POINTS     12
+#define RIBBON_UNIT     8.f     /* A vertex is in eighths of a unit (whole ones, if it is very long) */
+
+void K3_Ribbon(const Vec3f* points, int count, f32 wideFrom, f32 wideTo, u32 rgba)
+{
+    const u8* tex;
+    Gfx* dl;
+    Vtx* vtx;
+    Vtx* v;
+    const Vec3f* p;
+    Vec3f way;
+    Vec3f side;
+    Vec3f eye;
+    f32 unit;
+    f32 wide;
+    f32 k;
+    f32 out;
+
+    tex = Art_Texture(ART_GLOW);
+    if (!tex || count < 2 || count > RIBBON_POINTS || K3_Full())
+        return;
+    way.x = points[count - 1].x - points[0].x;
+    way.y = points[count - 1].y - points[0].y;
+    way.z = points[count - 1].z - points[0].z;
+    unit = (way.x * way.x + way.y * way.y + way.z * way.z < 3000.f * 3000.f) ? RIBBON_UNIT : 1.f;
+    v = vtx = (Vtx*)GRAPH_ALLOC(sK3.gfx, (count + 2) * 2 * sizeof(Vtx));
+    for (int i = -1; i <= count; ++i)
+    {
+        p = &points[i < 0 ? 0 : i == count ? count - 1 : i];
+        /* Where it goes here: from the point before to the one after */
+        {
+            const Vec3f* from = (p == points) ? p : p - 1;
+            const Vec3f* to = (p == points + count - 1) ? p : p + 1;
+
+            way.x = to->x - from->x;
+            way.y = to->y - from->y;
+            way.z = to->z - from->z;
+        }
+        eye.x = sK3.eye.x - p->x;
+        eye.y = sK3.eye.y - p->y;
+        eye.z = sK3.eye.z - p->z;
+        K3_Cross(&side, &way, &eye);
+        wide = wideFrom + (wideTo - wideFrom) * (p - points) / (count - 1);
+        k = K3_Over(&side, wide * 0.5f * unit);
+        out = (i < 0) ? K3_Over(&way, -wide * 0.5f) : (i == count) ? K3_Over(&way, wide * 0.5f) : 0.f;
+        for (int s = -1; s <= 1; s += 2)
+        {
+            v->v.ob[0] = (p->x - points[0].x + way.x * out) * unit + side.x * k * s;
+            v->v.ob[1] = (p->y - points[0].y + way.y * out) * unit + side.y * k * s;
+            v->v.ob[2] = (p->z - points[0].z + way.z * out) * unit + side.z * k * s;
+            v->v.flag = 0;
+            v->v.tc[0] = s < 0 ? 0 : 31 << 5;
+            v->v.tc[1] = (i < 0) ? 0 : (i == count) ? 31 << 5 : 31 << 4;
+            v->v.cn[0] = v->v.cn[1] = v->v.cn[2] = 0;
+            v->v.cn[3] = 255;
+            v++;
+        }
+    }
+    Matrix_Push();
+    Matrix_Translate(points[0].x, points[0].y, points[0].z, MTXMODE_NEW);
+    k = 1.f / unit;
+    Matrix_Scale(k, k, k, MTXMODE_APPLY);
+    dl = K3_SoftOn(*sK3.dl, tex, rgba, 1);
+    gSPVertex(dl++, vtx, (count + 2) * 2, 0);
+    for (int i = 0; i <= count; ++i)
+    {
+        gSP2Triangles(dl++, i * 2, i * 2 + 1, i * 2 + 3, 0, i * 2, i * 2 + 3, i * 2 + 2, 0);
+    }
+    K3_SoftOff(dl);
+}
+
+void K3_Ray(const Vec3f* a, const Vec3f* b, f32 wide, u32 rgba)
+{
+    Vec3f p[2];
+
+    p[0] = *a;
+    p[1] = *b;
+    K3_Ribbon(p, 2, wide, wide, rgba);
+}
+
+/* From -1 to 1, the next of a row of them */
+static f32 K3_Next(u32* seed)
+{
+    *seed = *seed * 1664525 + 1013904223;
+    return (s16)(*seed >> 16) / 32768.f;
+}
+
+void K3_Bolt(const Vec3f* a, const Vec3f* b, f32 wide, u32 rgba, u32 seed)
+{
+    Vec3f p[BOLT_POINTS];
+    Vec3f q[4];
+    Vec3f way;
+    f32 off;
+    f32 t;
+    const int last = BOLT_POINTS - 1;
+
+    way.x = b->x - a->x;
+    way.y = b->y - a->y;
+    way.z = b->z - a->z;
+    off = sqrtf(way.x * way.x + way.y * way.y + way.z * way.z) * 0.055f;
+    if (off > 26.f)
+        off = 26.f;
+    seed *= 0x9e3779b1;
+    for (int i = 0; i <= last; ++i)
+    {
+        t = (f32)i / last;
+        p[i].x = a->x + way.x * t;
+        p[i].y = a->y + way.y * t;
+        p[i].z = a->z + way.z * t;
+        if (i && i < last)
+        {
+            p[i].x += K3_Next(&seed) * off;
+            p[i].y += K3_Next(&seed) * off;
+            p[i].z += K3_Next(&seed) * off;
+        }
+    }
+    /* The air lit up around it, then itself */
+    K3_Ribbon(p, last + 1, wide * 2.6f, wide * 2.6f, (rgba & 0xffffff00) | (rgba & 0xff) / 3);
+    K3_Ribbon(p, last + 1, wide, wide, rgba);
+    /* Branches, thinner toward their ends */
+    for (int k = 0; k < 3; ++k)
+    {
+        q[0] = p[2 + k * 3];
+        for (int i = 1; i < 4; ++i)
+        {
+            q[i].x = q[i - 1].x + way.x * 0.05f + K3_Next(&seed) * off * 1.1f;
+            q[i].y = q[i - 1].y + way.y * 0.05f + K3_Next(&seed) * off * 1.1f;
+            q[i].z = q[i - 1].z + way.z * 0.05f + K3_Next(&seed) * off * 1.1f;
+        }
+        K3_Ribbon(q, 4, wide * 0.6f, wide * 0.15f, (rgba & 0xffffff00) | (rgba & 0xff) * 3 / 4);
+    }
 }
 
 void K3_Halo(const Vec3f* pos, f32 size, u32 rgba)
 {
     K3_Soft(pos, size, rgba, 0);
+}
+
+f32 K3_OffGround(const Vec3f* eye, Vec3f* pos, f32 size)
+{
+    Vec3f way;
+    f32 up;
+    f32 k;
+    f32 dist;
+
+    way.x = eye->x - pos->x;
+    way.y = eye->y - pos->y;
+    way.z = eye->z - pos->z;
+    /* Its edge is faint: what must be off the ground reaches 0.6 of the way down to it */
+    size *= 0.3f;
+    up = way.y > 30.f ? way.y : 30.f;
+    k = size / (up + size);
+    /* Not much farther than its own half: it isn't meant to be before what stands there */
+    dist = sqrtf(way.x * way.x + way.y * way.y + way.z * way.z);
+    if (k * dist > size * 2.f)
+        k = size * 2.f / dist;
+    pos->x += way.x * k;
+    pos->y += way.y * k;
+    pos->z += way.z * k;
+    return 1.f - k;
+}
+
+void K3_LowHalo(const Vec3f* pos, f32 size, u32 rgba)
+{
+    Vec3f at;
+
+    at = *pos;
+    size *= K3_OffGround(&sK3.eye, &at, size);
+    K3_Soft(&at, size, rgba, 0);
 }
 
 void K3_Shadow(const Vec3f* pos, f32 size, u8 alpha)
@@ -804,6 +1021,15 @@ void K3_Shadow(const Vec3f* pos, f32 size, u8 alpha)
     up.y += 1.2f;
     K3_Soft(&up, size, alpha, 1);
     K3_Glow(0);
+}
+
+void K3_Pool(const Vec3f* pos, f32 size, u32 rgba)
+{
+    Vec3f up;
+
+    up = *pos;
+    up.y += 1.4f;
+    K3_Soft(&up, size, rgba, 1);
 }
 
 void K3_Bomb(const MtxF* f, int hot)

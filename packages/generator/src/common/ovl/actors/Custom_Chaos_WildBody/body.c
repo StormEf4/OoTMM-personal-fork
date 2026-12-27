@@ -717,9 +717,9 @@ static void Body_Baby(PlayState* play, Player* link)
         vel.x = Math_SinS(yaw) * 3.4f;
         vel.y = Pack_RandF(4.f, 5.5f);
         vel.z = Math_CosS(yaw) * 3.4f;
-        Pack_Particle(&pos, &vel, PART_BUBBLE, 18, 0x90d8ffff);
+        Pack_Particle(&pos, &vel, PART_DROP, 18, 0x90d8ffff);
         vel.y -= 1.2f;
-        Pack_Particle(&pos, &vel, PART_BUBBLE, 16, 0x60b8ffe0);
+        Pack_Particle(&pos, &vel, PART_DROP, 16, 0x60b8ffe0);
     }
     Pack_Sign(NULL, SIGN_WAVE, 120.f, (s16)(sBody.cry * 0x1000), 0x3080c040, 0x90d8ffa0);
     if (sBody.cry % 6)

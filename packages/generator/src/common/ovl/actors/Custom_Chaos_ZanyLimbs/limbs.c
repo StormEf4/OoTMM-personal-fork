@@ -653,7 +653,7 @@ static void Limbs_Go(PlayState* play, Player* link)
         vel.x = Pack_RandF(-2.f, 2.f);
         vel.y = 2.5f;
         vel.z = Pack_RandF(-2.f, 2.f);
-        Pack_Particle(&at, &vel, PART_BUBBLE, 12, 0xa0e0ffff);
+        Pack_Particle(&at, &vel, PART_DROP, 12, 0xa0e0ffff);
     }
 }
 

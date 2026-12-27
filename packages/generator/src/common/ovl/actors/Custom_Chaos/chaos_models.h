@@ -30,7 +30,7 @@ enum
     K3M_BEE_WING,        /* The left ones (+x), from its back at the origin */
     K3M_WRAITH,          /* The Hollow: a cloak with nobody in it, 90 tall, its middle at the origin. Its sleeves: wraith_arm */
     K3M_WRAITH_ARM,      /* The left one (+x), from its shoulder at the origin, reaching to +z: a wide sleeve, bony fingers */
-    K3M_THUNDERCLOUD,    /* 90 wide, lumpy, dark underneath. The color given: its lit top */
+    K3M_THUNDERCLOUD,    /* 90 wide, puff over puff, flat and dark underneath. The color given: its lit top */
     K3M_IRON_BALL,       /* Fifteen wide, the ring for its chain on top */
     K3M_CHAIN_LINK,      /* Five units along z, lying flat */
     K3M_SHACKLE,         /* Around an ankle, its hinge behind, a lock in front */
@@ -66,12 +66,12 @@ enum
     K3M_STAKE,           /* Rubber Band's: a post driven into the ground, 34 tall, the band's groove at 26; the origin at the ground */
     K3M_BELT,            /* Around Link's waist, a ring behind for a band or a chain */
     K3M_GOLF_HOLE,       /* Golf Link's cup, 24 around, lying at the origin: cut grass, a white rim, dark inside, the flag's stick */
-    K3M_GOLF_FLAG,       /* The flag on it, from the stick (the origin's line) to +x, 76 up */
+    K3M_GOLF_FLAG,       /* The flag on it, from the stick (the origin's line) to +x, 76 up: three gold triangles on red */
     K3M_GOLF_BALL,       /* Golf Link himself, 26 across: dimples, his eyes and his cap */
     K3M_TILE_ICE,        /* Patchwork Floor: ice, 98 across, lying at the origin, its cracks and a snowflake */
     K3M_TILE_MUD,        /* Patchwork Floor: mud, 98 across, lying at the origin, bubbles and a lost shoe's print */
     K3M_TILE_SPRING,     /* Patchwork Floor: a trampoline, 98 across, lying at the origin, a target on it */
-    K3M_TILE_SPEED,      /* Patchwork Floor: speed, 98 across, lying at the origin, its lightning */
+    K3M_TILE_SPEED,      /* Patchwork Floor: speed, 98 across, lying at the origin, its arrows ahead */
     K3M_BIG_CANNON,      /* Grand Entrance's, on wheels, its barrel over the origin aimed up along +z: wide enough for Link, a star on it */
     K3M_WINDUP_KEY,      /* Wind-Up Link's, its stem from the origin to -z: a brass butterfly key, 22 wide */
     K3M_RING_POST,       /* Cage Match: a corner post, 58 tall, its cushion toward -z (the ring's middle), a brass ball on top */
@@ -81,7 +81,7 @@ enum
     K3M_PICKET_HITS,     /* The same: NO HITS */
     K3M_PICKET_DAY,      /* The same: DAY OFF */
     K3M_PICKET_HP,       /* The same: MORE HP! */
-    K3M_HIDE_BUSH,       /* Hide and Seek: a bush to hide behind, 46 wide, 40 high, at the origin, a few flowers on it */
+    K3M_HIDE_BUSH,       /* Hide and Seek: a bush to hide behind, 46 wide, 40 high, at the origin: leaves out of it on all sides, a few flowers */
     K3M_DOG,             /* Walk the Dog: 34 tall, facing +z, its legs' places at the origin's height; its legs: dog_leg, its tail: dog_tail */
     K3M_DOG_LEG,         /* One leg, from its hip at the origin, 14 down to the paw */
     K3M_DOG_TAIL,        /* From its root at the origin, up and to -z */
@@ -97,7 +97,7 @@ enum
     K3M_BIG_ARROW,       /* Ride the Arrow: 52 long, flying to +z, its middle at the origin; three red feathers */
     K3M_BOMB_LEAVES,     /* Bomb Garden: a rosette of six leaves 30 across at the origin, where the bomb sits */
     K3M_WAVE_BODY,       /* Tidal Wave: 120 wide along x, 104 tall, rolling to +z, its crest curling over; wave_foam goes on it. The color given: the water */
-    K3M_WAVE_FOAM,       /* Its foam: along the curl and where it breaks on the ground */
+    K3M_WAVE_FOAM,       /* Its foam: along the curl and where it breaks on the ground, spray over it */
     K3M_WATER_SHEET,     /* Rising Flood: 100 across, flat with small waves, to be laid out much bigger; the color given: the water */
     K3M_SPIKE_WALL,      /* Crushing Walls: a slab 80 wide, 110 tall and 16 deep, its face at z 0 toward +z, nine iron spikes 22 long on it */
     K3M_BARE_FOOT,       /* Giant Foot: 120 long from its heel to its toes (+z), its sole at the origin, its leg 230 up */
@@ -110,13 +110,12 @@ enum
     K3M_CRACK_GLOW,      /* The lava in it; the color given: its light */
     K3M_TWISTER,         /* Dust Devils: a funnel 130 tall from the origin up, bent, 12 wide below and 84 above; the color given: its dust */
     K3M_AIR_BUBBLE,      /* Running Out of Air: 40 across, thin, a light on its shoulder; the color given: all of it */
-    K3M_LIGHT_CONE,      /* A beam from a lamp: 100 tall from the ground at the origin (100 across) up to the lamp (6 across), open; the color given: its light */
     K3M_COFFIN,          /* Coffin Dance: open, 78 long along z (his head to -z), 30 wide, its bottom at the origin: dark wood, a white lining, gold handles */
     K3M_SUIT_FRONT,      /* What makes a suit of a tunic: a white shirt between black lapels, a bow tie, two buttons; 14 wide, 16 tall, its middle at the origin, facing +z */
     K3M_NECK,            /* Skibidi Pots: ten units of a long neck, from the origin up, ringed; the color given: its skin */
     K3M_CAGE,            /* Bonk Jail: 84 across, 92 tall, standing at the origin: round iron bars, a dome with a hook, a barred door, a lock */
     K3M_DOVE,            /* Dove Jump: 16 long, facing +z; its wings: dove_wing */
-    K3M_DOVE_WING,       /* The left one (+x), from its shoulder at the origin */
+    K3M_DOVE_WING,       /* The left one (+x), from its shoulder at the origin: long feathers along its back edge, short ones over them */
     K3M_GORON_BALL,      /* Trolley Problem: a Goron rolled up, 60 across, rolling around x: a rocky back all around, spikes of stone, his arms and his face tucked in at the side */
     K3M_RAIL,            /* Its track: 60 of it along z: four sleepers, two rails 34 apart */
     K3M_SWITCH_LEVER,    /* The lever that turns it: an iron foot at the origin, an arm 34 up, a red knob */
@@ -197,7 +196,7 @@ enum
     K3M_STRAW_ROLL,      /* Sumo Ring: 60 of the straw around the ring, along x, tied twice, its underside a little sunk */
     K3M_SUMO_BELT,       /* The belt of an imp who wrestles: around its waist, a knot behind, strings before */
     K3M_FOLK_ARM,        /* A person's arm from the shoulder at the origin down to the wrist, 13 long; the color given: the sleeve */
-    K3M_FOLK_HAND,       /* The left hand hanging from the wrist at the origin, a mitten with a thumb; the color given: all of it */
+    K3M_FOLK_HAND,       /* The left hand hanging from the wrist at the origin, its fingers a little curled; the color given: all of it */
     K3M_FOLK_LEG,        /* The leg from the hip at the origin down, 17 long, and its shoe; the color given: the trousers */
     K3M_FOLK_MIME,       /* Mime Attack: a striped shirt, braces, a white face with a tear, a beret, no smile */
     K3M_MIME_GLOVE,      /* His right hand, flat on something in the plane of x and y, seen from +z: a white glove, 12 tall */
@@ -318,6 +317,11 @@ enum
     K3M_VOTE_FREE,       /* Order in the Court: a juror's paddle, 19 tall, held at the origin, facing +z: a white tick on green */
     K3M_VOTE_GUILTY,     /* ...and a white cross on red */
     K3M_BIG_FIRE,        /* A fire on the ground, at the origin: 30 wide and 54 tall, red outside, yellow and white within */
+    K3M_GOOGLY_EYE,      /* Googly Eyes: one, 10 across, its middle at the origin, looking to +z: turned as a whole, its pupil rolls */
+    K3M_ICE_BLOCK,       /* An enemy frozen in ice: a rough block 22 wide and 20 tall on y 0, to be sized to who is in it; the color given: the ice */
+    K3M_PLANK,           /* A board of a crate that broke, 18 long along x, its ends splintered, its middle at the origin */
+    K3M_QUICKSAND,       /* Quicksand: 100 across, flat on y 0: wet sand turning in toward its middle, ridges that wind down into it, a dry rim */
+    K3M_HAILSTONE,       /* Hailstorm: a lump of ice 8 across, its middle at the origin */
     K3M_MAX,
 };
 

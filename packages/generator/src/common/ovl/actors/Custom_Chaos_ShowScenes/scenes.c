@@ -360,10 +360,13 @@ static void Scenes_Audience(PlayState* play, Player* link)
 
 static void Scenes_DrawAudience(PlayState* play, Gfx** dl)
 {
+    static const u32 kHair[4] = { 0x2a1a14ff, 0x4c2c18ff, 0x14141cff, 0x6a4a20ff };
+    static const u32 kClothes[5] = { 0x24304aff, 0x4a2428ff, 0x2a3c2cff, 0x3c2c48ff, 0x3a3430ff };
     const char* word;
     f32 bob;
     f32 x;
     int on;
+    int who;
     u32 hair;
 
     /* The sign: its bulbs chase each other while it says something */
@@ -391,7 +394,12 @@ static void Scenes_DrawAudience(PlayState* play, Gfx** dl)
             x = 14 + i * 27 - row * 14;
             bob = on ? ((((sScenes.crowdTicks + i * 3 + row * 5) >> 2) & 1) ? 3.f : 0.f) : 0.f;
             bob += row * 13.f - 13.f;
-            hair = Art_Shade((i * 5 + row * 3) % 4 == 0 ? 0x402818ff : 0x181420ff, 0);
+            who = (i * 5 + row * 3) % 8;
+            hair = kHair[who & 3];
+            /* Each their own: shoulders in what they wear, ears, hair or a hat, a rim of light from the stage */
+            Art_Oval(dl, x, SCREEN_H + 6 + bob, 17, 15, 0xffd89838);
+            Art_Oval(dl, x, SCREEN_H + 7 + bob, 16.5f, 15, kClothes[(i * 3 + row) % 5]);
+            Art_Fill(dl, x - 4, SCREEN_H - 8 + bob, x + 4, SCREEN_H - 3 + bob, 0x684430ff);
             if (on && sScenes.sign == SIGN_CLAP)
             {
                 f32 gap = (((sScenes.crowdTicks + i) >> 1) & 1) ? 5.f : 1.5f;
@@ -399,9 +407,36 @@ static void Scenes_DrawAudience(PlayState* play, Gfx** dl)
                 Art_Oval(dl, x - gap, SCREEN_H - 33 + bob, 3, 5, 0xc89870ff);
                 Art_Oval(dl, x + gap, SCREEN_H - 33 + bob, 3, 5, 0xe0b088ff);
             }
-            Art_Oval(dl, x, SCREEN_H + 5 + bob, 17, 13, Art_Shade(hair, -0.3f));
-            Art_Circle(dl, x, SCREEN_H - 14 + bob, 10.5f, 0xffd89850);
-            Art_Circle(dl, x, SCREEN_H - 13 + bob, 10, hair);
+            Art_Oval(dl, x, SCREEN_H - 13 + bob, 11.5f, 2.6f, 0x805840ff);
+            Art_Circle(dl, x, SCREEN_H - 15 + bob, 10, 0xffd89868);
+            Art_Circle(dl, x, SCREEN_H - 14 + bob, 9.6f, hair);
+            if (who == 1)
+            {
+                /* A pony tail */
+                Art_Oval(dl, x + 1, SCREEN_H - 6 + bob, 3.4f, 8, Art_Shade(hair, 0.12f));
+                Art_Fill(dl, x - 2, SCREEN_H - 13 + bob, x + 4, SCREEN_H - 11 + bob, 0xc03050ff);
+            }
+            else if (who == 4)
+            {
+                /* Two buns */
+                Art_Circle(dl, x - 7, SCREEN_H - 23 + bob, 4, Art_Shade(hair, 0.08f));
+                Art_Circle(dl, x + 7, SCREEN_H - 23 + bob, 4, Art_Shade(hair, 0.08f));
+            }
+            else if (who == 6)
+            {
+                /* A straw hat, in the way of whoever is behind */
+                Art_Oval(dl, x, SCREEN_H - 17 + bob, 15, 4.5f, 0x9a7838ff);
+                Art_Oval(dl, x, SCREEN_H - 21 + bob, 8.5f, 6.5f, 0xb89048ff);
+                Art_Fill(dl, x - 8, SCREEN_H - 19 + bob, x + 8, SCREEN_H - 17 + bob, 0x702020ff);
+            }
+            else if (who == 3)
+            {
+                /* A long green cap: a fan */
+                Art_Oval(dl, x, SCREEN_H - 18 + bob, 10, 7.5f, 0x2c6a28ff);
+                Art_Oval(dl, x + 5, SCREEN_H - 9 + bob, 4, 9, 0x255a22ff);
+            }
+            else
+                Art_Oval(dl, x - 2.5f, SCREEN_H - 18 + bob, 5, 3, Art_Shade(hair, 0.14f));
         }
     }
 }
@@ -950,7 +985,7 @@ static void Scenes_DrawBehind(PlayState* play, Gfx** dl)
     Art_Panel(dl, 8, 114, 102, 164, 0x34343cff, 0x18181cff, 0xe8e8e8ff);
     Art_Fill(dl, 10, 130, 100, 131, 0xffffff90);
     Art_Fill(dl, 10, 147, 100, 148, 0xffffff90);
-    Art_Text(dl, 14, 116, "HYRULE: THE MOVIE", 0xffe070ff, 9.f, 0);
+    Art_Text(dl, 55 - Art_TextWidth("HYRULE: THE MOVIE", 8.4f) * 0.5f, 117, "HYRULE: THE MOVIE", 0xffe070ff, 8.4f, 0);
     Art_Text(dl, 14, 132, "SCENE 1", 0xffffffff, 13.f, 0);
     Show_Copy(buf, "TAKE ");
     Show_Number(buf + 5, sScenes.take);

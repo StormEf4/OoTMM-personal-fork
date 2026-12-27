@@ -299,18 +299,21 @@ test('A pack that says when Link is drawn through it says so for every effect it
   let parts = 0;
   for (const file of readdirSync(generatorPath + dir).filter(d => d.startsWith('Custom_Chaos_')).flatMap(d => readdirSync(generatorPath + dir + d).map(f => `${d}/${f}`)).filter(f => f.endsWith('.c'))) {
     const code = read(dir + file);
-    const wants = code.match(/\.wantsLink\s*= (\w+)/);
-    const draws = code.match(/\.drawWorld\s*= (\w+)/);
-    if (!wants || !draws)
-      continue;
     const body = (name: string) => code.match(new RegExp(`\\b${name}\\([^;{]*\\)\\n\\{([\\s\\S]*?)\\n\\}`))?.[1] ?? '';
     const effects = (text: string) => text.match(/\bCHAOS_[A-Z0-9_]+\b/g) ?? [];
-    const when = body(wants[1]);
-    const said = new Set(effects(when + [...when.matchAll(/\b(\w+)\(/g)].map(m => body(m[1])).join('')));
-    /* Hookshot Yank only draws while its chain is out, which is what wantsLink asks */
-    const missing = effects(body(draws[1])).filter(e => !said.has(e) && e !== 'CHAOS_HOOKSHOT_YANK');
-    expect(missing, `${file}: ${wants[1]} doesn't know these`).toEqual([]);
-    parts++;
+    /* Each part of the pack answers for itself: a file can have one that turns Link and another that draws */
+    for (const [, name, hooks] of code.matchAll(/^const ChaosPart (\w+) = \{([\s\S]*?)\n\};/gm)) {
+      const wants = hooks.match(/\.wantsLink\s*= (\w+)/);
+      const draws = hooks.match(/\.drawWorld\s*= (\w+)/);
+      if (!wants || !draws)
+        continue;
+      const when = body(wants[1]);
+      const said = new Set(effects(when + [...when.matchAll(/\b(\w+)\(/g)].map(m => body(m[1])).join('')));
+      /* Hookshot Yank only draws while its chain is out, which is what wantsLink asks */
+      const missing = effects(body(draws[1])).filter(e => !said.has(e) && e !== 'CHAOS_HOOKSHOT_YANK');
+      expect(missing, `${file}, ${name}: ${wants[1]} doesn't know these`).toEqual([]);
+      parts++;
+    }
   }
   expect(parts).toBeGreaterThan(10);
 });

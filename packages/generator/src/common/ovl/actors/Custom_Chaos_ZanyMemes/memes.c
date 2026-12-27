@@ -406,39 +406,23 @@ static void Memes_DrawBolt(const Mishap* m)
 {
     Vec3f a;
     Vec3f b;
-    u32 h;
-    f32 out;
 
     if (m->age < 18)
     {
         /* Something is in the air there */
-        K3_Halo(&m->pos, 30.f + m->age * 4.f, 0x90c0ff80);
-        K3_Glow(1);
+        K3_LowHalo(&m->pos, 30.f + m->age * 4.f, 0x90c0ff80);
         for (int k = 0; k < 4; ++k)
         {
             a = Wild_Ahead(&m->pos, (s16)(k * 0x4000 + sMemes.frames * 0x1300), 20.f, 2.f);
             b = Wild_Ahead(&m->pos, (s16)(k * 0x4000 + sMemes.frames * 0x1300 + 0x1800), 11.f, 12.f + Pack_RandF(0.f, 12.f));
-            K3_Beam(&a, &b, 1.3f, 0xc0e0ffff);
+            K3_Bolt(&a, &b, 4.f, 0x90c0ffff, sMemes.frames / 2 * 4 + k);
         }
         K3_Glow(0);
         return;
     }
     if (m->age > 23)
         return;
-    K3_Halo(&m->pos, 200.f, 0xa0c8ff90);
-    K3_Glow(1);
-    a = m->pos;
-    h = Wild_Hash(m->yaw, sMemes.frames / 2, 1032);
-    for (int k = 0; k < 9; ++k)
-    {
-        out = k == 8 ? 0.f : 2.6f;
-        b.x = m->pos.x + (((h >> k) & 31) - 15.f) * out;
-        b.y = m->pos.y + (k + 1) * 78.f;
-        b.z = m->pos.z + (((h >> (k + 5)) & 31) - 15.f) * out;
-        K3_Beam(&a, &b, 11.f, 0x70a8ff70);
-        K3_Beam(&a, &b, 4.f, 0xf0f8ffff);
-        a = b;
-    }
+    Wild_Strike(&m->pos, m->age - 18, Wild_Hash(m->yaw, sMemes.frames / 2, 1032));
     K3_Glow(0);
 }
 
@@ -1217,7 +1201,7 @@ static void Memes_DrawButton(PlayState* play)
     pos = sMemes.button;
     pos.y += 24.f;
     K3_Begin(play, 1);
-    K3_Halo(&pos, 130.f + (sMemes.pressed & 3) * 20.f, 0xff3020a0);
+    K3_LowHalo(&pos, 130.f + (sMemes.pressed & 3) * 20.f, 0xff3020a0);
 }
 
 static void Memes_ButtonSay(PlayState* play, Gfx** dl)

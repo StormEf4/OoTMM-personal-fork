@@ -312,22 +312,24 @@ static void Bar_Plate(Gfx** dl, int effect, f32 right, f32 y, u32 accent)
     Chaos_Coin(dl, name, right - 5.f, y + 5.2f, 5.6f, accent);
 }
 
+#define BALL_X  251.f
+
 static void Bar_DrawForecast(PlayState* play, Gfx** dl)
 {
     f32 y;
 
-    /* A crystal ball that shows them */
+    /* A crystal ball that shows them (beside the D-pad's items) */
     y = 74.f;
-    Art_Glow(dl, 303.f, y + 1.f, 17.f, 0x80c0ff60 + (u32)(24.f * Math_SinS((s16)(sBar.frames * 0x500))));
-    Art_Triangle(dl, 303.f, y + 4.f, 7.f, 7.f, 0xb07820ff);
-    Art_Circle(dl, 303.f, y, 7.f, 0x3050a0ff);
-    Art_Circle(dl, 303.f, y + 0.6f, 6.f, 0x70a8f0ff);
-    Art_Icon(dl, ART_SMOKE, 303.f + Math_SinS((s16)(sBar.frames * 0x300)) * 1.5f, y + 1.f, 5.f, 0xe0e8ffa0);
-    Art_Oval(dl, 300.8f, y - 3.f, 1.9f, 1.2f, 0xffffffd0);
-    Art_Text(dl, 292.f - Art_TextWidth("Coming up", 11.f), y - 5.f, "Coming up", 0xa8d8ffff, 11.f, ART_TITLE);
+    Art_Glow(dl, BALL_X, y + 1.f, 17.f, 0x80c0ff60 + (u32)(24.f * Math_SinS((s16)(sBar.frames * 0x500))));
+    Art_Triangle(dl, BALL_X, y + 4.f, 7.f, 7.f, 0xb07820ff);
+    Art_Circle(dl, BALL_X, y, 7.f, 0x3050a0ff);
+    Art_Circle(dl, BALL_X, y + 0.6f, 6.f, 0x70a8f0ff);
+    Art_Icon(dl, ART_SMOKE, BALL_X + Math_SinS((s16)(sBar.frames * 0x300)) * 1.5f, y + 1.f, 5.f, 0xe0e8ffa0);
+    Art_Oval(dl, BALL_X - 2.2f, y - 3.f, 1.9f, 1.2f, 0xffffffd0);
+    Art_Text(dl, BALL_X - 11.f - Art_TextWidth("Coming up", 11.f), y - 5.f, "Coming up", 0xa8d8ffff, 11.f, ART_TITLE);
     y += 13.f;
     for (int i = 0; i < gChaosState.aheads; ++i, y += PLATE)
-        Bar_Plate(dl, gChaosState.ahead[i], 314.f, y, i ? 0x5080c0ff : 0xffd040ff);
+        Bar_Plate(dl, gChaosState.ahead[i], BALL_X + 11.f, y, i ? 0x5080c0ff : 0xffd040ff);
 }
 
 static void Bar_DrawDam(PlayState* play, Gfx** dl)
