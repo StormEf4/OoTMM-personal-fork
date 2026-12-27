@@ -76,6 +76,16 @@ static inline __attribute__((unused)) void Gear_DrawSword(PlayState* play, const
     CLOSE_DISPS();
 }
 
+/* His sword is in his hand */
+static inline __attribute__((unused)) int Gear_Holds(Player* link)
+{
+#if defined(GAME_OOT)
+    return link->leftHandType >= PLAYER_MODELTYPE_LH_SWORD && link->leftHandType <= PLAYER_MODELTYPE_LH_BGS;
+#else
+    return link->transformation == MM_PLAYER_FORM_HUMAN && (link->leftHandType == PLAYER_MODELTYPE_LH_ONE_HAND_SWORD || link->leftHandType == PLAYER_MODELTYPE_LH_TWO_HAND_SWORD);
+#endif
+}
+
 /* In a limb hook, at LIMB_L_HAND: the closed hand, without the sword. 1: he held it */
 static inline __attribute__((unused)) int Gear_EmptyHand(Player* link, Gfx** dList)
 {
@@ -87,6 +97,21 @@ static inline __attribute__((unused)) int Gear_EmptyHand(Player* link, Gfx** dLi
     if (link->transformation != MM_PLAYER_FORM_HUMAN || (link->leftHandType != PLAYER_MODELTYPE_LH_ONE_HAND_SWORD && link->leftHandType != PLAYER_MODELTYPE_LH_TWO_HAND_SWORD))
         return 0;
     *dList = (Gfx*)(*(u32*)0x801c015c);     /* gPlayerLeftHandClosedDLs, the human's */
+#endif
+    return 1;
+}
+
+/* ...and at LIMB_R_HAND, without the shield */
+static inline __attribute__((unused)) int Gear_EmptyRightHand(Player* link, Gfx** dList)
+{
+    if (link->rightHandType != PLAYER_MODELTYPE_RH_SHIELD)
+        return 0;
+#if defined(GAME_OOT)
+    *dList = (Gfx*)(*(u32*)(gSave.age == AGE_CHILD ? 0x800f77c4 : 0x800f77b8));     /* A hand of the shields' list, the one with none */
+#else
+    if (link->transformation != MM_PLAYER_FORM_HUMAN)
+        return 0;
+    *dList = (Gfx*)(*(u32*)0x801c01ec);     /* gPlayerRightHandClosedDLs, the human's */
 #endif
     return 1;
 }

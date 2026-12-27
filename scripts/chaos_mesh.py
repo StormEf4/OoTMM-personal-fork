@@ -292,13 +292,14 @@ def ears(poly):
 
 def plate(mat, outline, thick, bevel=0.0, edge=None, uv=0.1):
     """
-    Cut from an outline (x, y, counterclockwise from the front), facing +z,
-    its middle at z 0; bevel: its edges slanted off, inward as far as back.
+    Cut from an outline (x, y, either way around), facing +z, its middle at z 0; bevel: its edges slanted off, inward as far as back.
     uv: how many times the texture repeats in a unit.
     """
     m = Mesh()
     pts = [np.array(p, float) for p in outline]
     n = len(pts)
+    if sum(a[0] * b[1] - a[1] * b[0] for a, b in zip(pts, pts[1:] + pts[:1])) < 0:
+        pts.reverse()
     inner = []
     for i in range(n):
         a, b, c = pts[i - 1], pts[i], pts[(i + 1) % n]
@@ -440,8 +441,11 @@ def finish(mesh, crease=100):
                     a, b = norm(r[(w + 1) % 3] - r[w]), norm(r[(w + 2) % 3] - r[w])
                     acc += norm(tris[o][4]) * math.acos(clamp(float(np.dot(a, b)), -1, 1))
             nn = norm(acc)
-            tex = mat.tex is not None
-            key = (tuple(q), tuple(int(round(z * 126)) for z in nn), tuple(int(round(z * TEX * 32)) for z in t) if tex else (0, 0))
+            # Only what is seen, and no finer than that: normals (what shines
+            # by itself has none) in 63 steps, texture places in 1/8 texels
+            tex = mat.tex is not None and mat.shine is None
+            lit = not mat.glow or mat.shine is not None
+            key = (tuple(q), tuple(int(round(z * 63)) * 2 for z in nn) if lit else (0, 0, 126), tuple(int(round(z * TEX * 8)) * 4 for z in t) if tex else (0, 0))
             if key not in seen:
                 seen[key] = len(verts)
                 verts.append(key)

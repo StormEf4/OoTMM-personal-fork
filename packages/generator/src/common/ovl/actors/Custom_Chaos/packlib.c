@@ -819,6 +819,14 @@ static const Vtx kPartQuad[4] = {
     { { { -50, 50, 0 }, 0, { 0, 0 }, { 255, 255, 255, 255 } } },
 };
 
+/* The bright heart of a flame, low in it */
+static const Vtx kPartHeart[4] = {
+    { { { -30, -46, 0 }, 0, { 0, 32 << 5 }, { 255, 255, 255, 255 } } },
+    { { { 30, -46, 0 }, 0, { 32 << 5, 32 << 5 }, { 255, 255, 255, 255 } } },
+    { { { 30, 16, 0 }, 0, { 32 << 5, 0 }, { 255, 255, 255, 255 } } },
+    { { { -30, 16, 0 }, 0, { 0, 0 }, { 255, 255, 255, 255 } } },
+};
+
 /* The texture of each kind (PART_*), 0xff: none (a card of its color) */
 static const u8 kPartTex[] = {
     0xff, ART_SPARK, ART_SMOKE, ART_NOTE, ART_BUBBLE, ART_FLAME, ART_GLOW,
@@ -945,9 +953,12 @@ void PackLib_DrawWorld(PlayState* play)
                 sx = sy = 0.24f;
                 break;
             case PART_FLAME:
+                /* No two alike; it leans as it flickers, and dies down to embers */
                 Matrix_ReplaceRotation(&play->billboardMtxF);
-                sx = 0.22f * (0.5f + 0.5f * t) * ((p->phase & 0x20) ? 1.08f : 0.94f);
-                sy = sx * 1.25f;
+                Matrix_RotateZF(Math_SinS((p->phase << 9) + i * 0x2b00) * 0.22f, MTXMODE_APPLY);
+                sx = (0.11f + 0.018f * (i * 5 % 7)) * (0.35f + 0.65f * t);
+                sy = sx * (1.35f + 0.25f * Math_SinS((p->phase << 10) + i * 0x1900));
+                c = Art_Shade(c, -0.55f * (1.f - t) * (1.f - t));
                 break;
             case PART_DROP:
                 /* A streak along its fall */
@@ -967,6 +978,14 @@ void PackLib_DrawWorld(PlayState* play)
             gDPSetPrimColor(dl++, 0, 0, c >> 24, (c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff);
             gSPVertex(dl++, kPartQuad, 4, 0);
             gSP2Triangles(dl++, 0, 1, 2, 0, 0, 2, 3, 0);
+            if (kind == PART_FLAME)
+            {
+                c = Art_Shade(c, 0.6f * t);
+                gDPPipeSync(dl++);
+                gDPSetPrimColor(dl++, 0, 0, c >> 24, (c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff);
+                gSPVertex(dl++, kPartHeart, 4, 0);
+                gSP2Triangles(dl++, 0, 1, 2, 0, 0, 2, 3, 0);
+            }
         }
     }
     gfx->polyXlu.append = dl;

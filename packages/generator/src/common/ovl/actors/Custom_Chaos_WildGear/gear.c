@@ -113,15 +113,6 @@ static int Gear_On(int effect)
     return Pack_Running(effect);
 }
 
-static int Gear_Holds(Player* link)
-{
-#if defined(GAME_OOT)
-    return link->leftHandType >= PLAYER_MODELTYPE_LH_SWORD && link->leftHandType <= PLAYER_MODELTYPE_LH_BGS;
-#else
-    return link->transformation == MM_PLAYER_FORM_HUMAN && (link->leftHandType == PLAYER_MODELTYPE_LH_ONE_HAND_SWORD || link->leftHandType == PLAYER_MODELTYPE_LH_TWO_HAND_SWORD);
-#endif
-}
-
 static int Gear_LinkArrow(Actor* a)
 {
     if (a->id != ACTOR_EN_ARROW || a->parent || !a->update || a->speed <= 0.f || Brawl_IsMine(a))

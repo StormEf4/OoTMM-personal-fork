@@ -166,13 +166,16 @@ enum
 typedef struct
 {
     u8  state;
-    u8  secret;     /* "Who Knows How Long": its time isn't shown */
+    u8  marks;      /* MARK_...: */
     u16 effect;
     u16 left;
     u16 total;
     u16 age;        /* Frames since it was picked */
 }
 ChaosSlot;
+
+#define MARK_SECRET     (1 << 0)        /* "Who Knows How Long": its time isn't shown */
+#define MARK_ECHO       (1 << 1)        /* "Aftershocks": it has been here before */
 
 /* Chaos Test Mode's picker (Custom_Chaos_Test) */
 typedef struct
@@ -185,6 +188,9 @@ typedef struct
     u8  held;           /* A D-pad direction held: frames to its next step */
 }
 ChaosPicker;
+
+#define CHAOS_AHEAD     8
+#define FORECAST        3               /* "Chaos Forecast": how many it knows */
 
 typedef struct
 {
@@ -209,6 +215,8 @@ typedef struct
     u8          chainWait;      /* Chain Reaction: frames before a hit counts again */
     u8          zap;            /* Chaos Channel Surfing: frames of static left, */
     u8          channel;        /* and the channel it is on */
+    u16         ahead[CHAOS_AHEAD]; /* Dam Break: the effects held back; Chaos Forecast: the next ones, the first first */
+    u8          aheads;         /* How many */
     ChaosPicker picker;
 }
 ChaosState;

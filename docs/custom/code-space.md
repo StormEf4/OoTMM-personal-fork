@@ -115,7 +115,7 @@ What made the difference:
   40% less.
 - **What isn't needed isn't there**: Chaos Test Mode's picker is a file of its own, only in the ROM and in memory with
   Test Mode on (3.4 KB). A seed without Chaos Mode has none of the files, and one with it only the packs of the effects
-  that can be picked. The 40 models are a compressed file each (179 KB together, was 340).
+  that can be picked. The 40 models were a compressed file each (179 KB together, was 340; see below for now).
 - **Work once instead of each frame**: the particles and floating words are gone through only while there are any; the
   drawing buffers' bookkeeping swaps two lists instead of copying them; Airstrike looks up the ground under each of its
   marks once, and then one of them a frame, instead of four times a frame (it was the costliest effect of its own doing:
@@ -131,6 +131,42 @@ call), and the cameras' wall checks (the game's own code: Previously On, Far Cam
 The seventh list (2026-12-26, 105 effects) made it 39 packs (788 KB in memory added up, none over 24.4 KB) and the module
 101 KB in MM; the 128 models are 567 KB of compressed files. As before, only the packs of effects that can be picked are
 in a seed, and only those of the running ones in memory.
+
+The eighth (2026-12-26, 111 effects) made it 54 packs (1,018 KB added up, none over 30 KB). With them the module grew to 108 KB, and
+in MM only one of the biggest packs fit beside it. So there the art kit's letters and pictures (18 KB) went where the models
+already were, the game's own memory (`Art_Textures` in `art.c`): the module is 91 KB in MM again, and two of the biggest fit. OoT has room,
+and keeps them in the module.
+
+### Packed tighter (2026-12-26)
+
+With the eighth list (749 effects, 54 packs, 313 models) all of Chaos Mode took 3.1 MB of the ROM, and a seed with it and
+the enemy randomizer, the shop, the pranks and the gun no longer fit in the ROM's 64 MB (`RomCapacityError`). Its files are now
+compressed by us and not by the ROM builder, which uses Yaz0, the games' own way:
+
+| In the ROM, every effect on | Yaz0 | Now |
+|---|---|---|
+| The packs of both games | 1,380 KB | 785 KB |
+| The models and their textures | 1,556 KB | 807 KB |
+| All of Chaos Mode, with the module, small textures and names | 3,098 KB | 1,750 KB |
+
+- **Deflate**, as in a zip, does better than Yaz0 by about a tenth on code and more on the rest. `Custom_Chaos/unpack.c`
+  reads it (1.6 KB of code): 256 bytes of the ROM at a time, the codes of up to 8 bits looked up in a table, 3 KB of
+  memory while it works, from the game's own arena in Majora's Mask.
+- **A pack for Majora's Mask is what differs from Ocarina of Time's.** They are the same source built twice, so the second
+  one, packed with the first as deflate's dictionary, takes 30% of the room. To load one, MM unpacks OoT's into the
+  game's arena first, then its own after it. So both games get every pack that one of them needs (`chaosPacks`).
+  `lib/build/pack-chaos.ts` does it when the app is built, not with every seed: a pack in the build's `bin/ovl` is
+  already compressed, one in `build/tree` isn't.
+- **Models aren't stored as the game draws them.** A vertex is 16 bytes and a display list's command 8; in
+  `chaos_models.bin` the vertices are nine columns (every x, then every y...), each value as how far it is from the one before,
+  and a command is a byte and what it needs (`write_model` in `scripts/chaos-models.py`). That alone is 55% of the
+  room, and what is left compresses twice as well. `K3_ModelUnpack` makes them what the game draws. The textures, which the
+  models share, are there once. Normals are in 63 steps and places on a texture in eighths of a texel, which can't be seen.
+- One is read when it is first drawn, 3 a frame at most, so that ten new things at once don't hold up the picture.
+
+Measured in the emulator's ROMs: a seed with only Chaos Test Mode has 1,570 KB free (217 before), and the one that didn't
+fit has 850 KB. The unpacking code gives back every pack and model byte for byte (it was built for the computer too, and
+run over all of them). `python3 scripts/chaos-size.py` still shows them before they are packed.
 
 Measuring: `python3 scripts/chaos-size.py mm` (memory, code and data, file, for the module and each pack). The
 instructions were counted in an emulator, around the module's three calls a frame, 16 frames an effect. When the sound's

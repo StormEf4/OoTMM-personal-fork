@@ -4,6 +4,27 @@ Every change made in this fork, newest first. Each entry says where the change s
 
 <!-- new entries go below this line -->
 
+## 2026-12-26: Chaos Mode: 111 new effects from the eighth sheet
+
+- Where in the app: Custom > Chaos has a row for each new effect (switch, and length where it lasts). The ten about Chaos Mode itself are in its group **Chaos Itself (Meta)**, on the meta timer.
+- What it does: every effect Elijah marked Yes on the eighth sheet, as he worded it, in both games. Chaos Mode has 749 effects now.
+  - **Link's body**: Slinky Link, Bubblegum, Leaky Balloon, Toy Brick Link, Snail Shell, Hot Sauce, Giant Hands, Skeleton Link, Glass Link, Boneless, Runaway Legs, Sunburn, Rubber Arm, Gotta Go, Kite Link, Back to Back, Stop Hitting Yourself.
+  - **Getting around**: Bouncy Castle, Firecracker Shoes, Log Rolling, Flying Carpet, Rope Swing, Shuffleboard.
+  - **Enemies**: Mimics, Angry Parents, Food Fight, Substitution, Cucco Cavalry, Grabby Shadows, Jack-in-the-Box, Sumo Ring, Conga Line, Tax Collectors.
+  - **People and animals**: Cow Stampede, Dogpile, Mime Attack, Strict Grandma, Loudmouth, Special Delivery, Pushy Salesman (Yes and No trade places), Mistaken Identity, Skunked.
+  - **Weapons and items**: Squeaky Hammer, Overgrown Sword, Rubber Sword, Prop Sword, Frying Pan, Plunger, Leaf Blower, Backfire, Haunted Backpack, Hearts for Ammo.
+  - **The world**: Cat Toy, Catch of the Day, Magnifying Glass, Dinner Table, Geysers, Volcano, Sinkholes, Falling Up, Swinging Axes, Steamroller, Gas Leak, Lit Fuse, Turntable, Loose Portals, Something in the Fog, Ball Pit, Icicles.
+  - **Screen and camera**: Sliding Puzzle, Echolocation, Cat in the Way, Sword Cam, Wrong Hero, Fairy Cam, Mosaic, Hand-Crank Lamp.
+  - **Memes and borrowed**: This Is Fine, Purple Shake, Freak Accidents, Toast Cat, Ghost Pepper Challenge, Do Not Press, Tyrant, Night Shift, Power Pellet, Cross Blast, Angry Cuccos, Bonfire, Thwomps, Sanity Meter.
+  - **Dares**: Two Buttons, Order in the Court, Wheel of Misfortune, Library Rules, Soul Chain, Cursed Idol, Pay per Step, Butterfly Effect, Hold Your Fire, Hot Shower.
+  - **Meta effects**: Dam Break, Broken Timer, Aftershocks, "New Room, New Rules", The Bar Bites Back, Late Notice, Salt in the Wound, No Rest, Chaos Forecast, Stuck on Repeat.
+  - 185 new 3D models of our own for them (313 in all), and people of our own who walk, talk in bubbles and carry things.
+  - **Smaller in the ROM**: with everything on, Chaos Mode takes 1.75 MB instead of the 3.1 MB these effects would have needed. A seed with every randomizer option on no longer fit in the 64 MB of the ROM; it does again, with 850 KB to spare.
+  - **More room in Majora's Mask**: Chaos Mode's letters and small pictures (18 KB) are in the game's own memory there, so two of the biggest groups of effects can run at once.
+- Fixed on the way: shadows under Chaos Mode's newer things are soft now, as the game's own are.
+- How: 15 new groups of effects, `Custom_Chaos_Zany*` (what they share: `zany_local.h`, `zany_folk.h` and `zany_imp.h` in `Custom_Chaos_Brawl`); the meta effects in `Custom_Chaos/chaos.c` (`Chaos_Meta`); what must be watched all the time (pots broken, effects brought back) in `Custom_Chaos/base.c`; soft shadows (`K3_Shadow`) and more than 255 models in `Custom_Chaos/chaos_3d.inc`; `Custom_Chaos/chaos_gear.h`; `include/combo/chaos.h`; `lib/combo/randomizer/custom-chaos.ts`; the settings in `packages/core/src/settings/custom.ts`; the packed files: `lib/build/pack-chaos.ts`, `lib/build.ts`, `Custom_Chaos/unpack.c`, `Custom_Chaos/chaos_unpack.h`, `src/common/chaos.c`; the models: `scripts/chaos-models.py`, `scripts/chaos_mesh.py`, `data/static/chaos_models.bin`; `scripts/chaos-size.py`; `packages/logic/tests/custom/chaos.test.ts`. Tables, choices and limits: `docs/custom/chaos-mode.md`; drawing: `docs/custom/chaos-art.md`; sizes: `docs/custom/code-space.md`.
+- Checked: `pnpm typecheck`, `pnpm test` (272 tests, one new: every effect that draws in the world gets to). On an emulator: all 111 started in both games and their pictures looked at; 22 long runs with random buttons, no freeze; a seed with every option on fits. Not checked: a real console, how they feel to play, and the sounds by ear.
+
 ## 2026-12-26: Chaos Mode: 105 new effects, and meta effects on a timer of their own
 
 - Where in the app: Custom > Chaos has a row for each new effect (switch, and length where it lasts), and the group **Chaos Itself (Meta)** for the effects about Chaos Mode itself. Custom > General, Chaos Mode has two new settings: **Meta Effects** (on by default) and **Meta Interval (seconds)** (300 by default, 30 to 3600).

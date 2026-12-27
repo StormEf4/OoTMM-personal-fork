@@ -46,6 +46,7 @@ void K3_Beam(const Vec3f* a, const Vec3f* b, f32 thick, u32 rgba);     /* A box 
 void K3_At(int shape, const Vec3f* pos, f32 size, u32 rgba);           /* Upright, its middle at pos */
 /* A soft light facing the camera, `size` across, around what is at pos, in the see-through list (after K3_Begin(play, 1)); K3_Glow's colors after it */
 void K3_Halo(const Vec3f* pos, f32 size, u32 rgba);
+void K3_Shadow(const Vec3f* pos, f32 size, u8 alpha);                  /* A soft dark patch flat on the ground at pos, in the see-through list too */
 /* A model (K3M_...), its own origin at the frame's; rgba: the color it leaves open (see its comment) */
 void K3_Model(int model, const MtxF* f, u32 rgba);
 /* The same, placed, turned and sized (1: as it is; a size under 0: mirrored) in the frame */

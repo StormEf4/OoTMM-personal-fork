@@ -173,6 +173,9 @@ void        Pack_Push(f32 x, f32 z);             /* Pushes Link this frame (ever
 void        Pack_HideHud(PlayState* play);       /* From preDraw: the game's HUD isn't drawn this frame */
 void        Pack_FullScreen(PlayState* play);    /* Nor the timer bar and the list (play NULL: only those, from drawHud) */
 void        Pack_Mono(u32 rgba, u8 gain);        /* From preDraw: this frame in shades of one color (alpha: how much of it), gain (up to 127) of 255 brighter */
+u16*        Pack_FrameBuffer(void);              /* From drawUnder: this frame's picture so far, 320 across, 16 bits a dot; NULL where it can't be read back (some emulators) */
+int         Pack_BringBack(PlayState* play);     /* Bonfire: the enemies of this area that he has beaten are there again. How many (base.c) */
+int         Pack_PotsBroken(void);              /* Pots broken since the game was switched on, by whatever (base.c) */
 int         Pack_Project(PlayState* play, const Vec3f* pos, f32* x, f32* y, f32* w);   /* 0: behind the camera */
 int         Pack_Room(Gfx** dl, int commands);   /* The display list still has room */
 void        Pack_Color(Gfx** dl, u32 rgba);
