@@ -14,6 +14,7 @@ import { CodeGen } from './combo/util/codegen';
 import { PAYLOAD_LAYOUT } from './combo/config';
 
 import { setupAssetsMap } from './build/build-assets-map';
+import { packChaos } from './build/pack-chaos';
 import { checkPayloadSizes } from './build/payload-size';
 import { refreshEnemyMemory } from './build/refresh-enemy-memory';
 import { refreshOotFormMemory } from './build/refresh-oot-form-memory';
@@ -110,6 +111,7 @@ async function build() {
 
   const installDir = await buildNative();
   await checkPayloadSizes(installDir, isProd); /* Fork: fail the app build instead of every seed */
+  await packChaos(installDir); /* Fork: Chaos Mode's effect packs, compressed once and for all */
   await refreshEnemyMemory(
     installDir,
     path.resolve(import.meta.dirname, '../../core/src/enemy-memory-data.ts'),

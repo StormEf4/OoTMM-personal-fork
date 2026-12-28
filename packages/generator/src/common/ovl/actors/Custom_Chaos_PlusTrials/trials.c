@@ -686,8 +686,7 @@ static void Trials_DrawSearchlight(PlayState* play, Gfx** dl)
     ry = rx * 0.4f + 1.f;
     /* Night around the pool of light, its edge a little softer, brightest in
      * its middle; red once it has him */
-    Art_Spot(dl, x, y, rx * 1.08f, ry * 1.08f, 0x00001080);
-    Art_Spot(dl, x, y, rx, ry, 0x00001060);
+    Art_Dark(dl, x, y, rx * 1.35f, ry * 1.35f, 0x000010b0);
     Art_Oval(dl, x, y, rx, ry, sTrials.spotHit ? 0xff303048 : 0xfff8c028);
     for (int i = 0; i < 2; ++i)
         Art_Glow(dl, x, y, ry * (1.f + i), sTrials.spotHit ? 0xff606050 : 0xfffce050);

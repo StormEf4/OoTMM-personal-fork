@@ -1,9 +1,11 @@
 /* Fork: Chaos Mode and its Custom > Chaos page (docs/custom/chaos-mode.md) */
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { inflateRawSync } from 'node:zlib';
 import { expect, test } from 'vitest';
 import type { Settings } from '@ootmm/core';
 import { CHAOS_EFFECTS, CUSTOM_CATEGORIES, CUSTOM_SECTIONS, CUSTOM_SETTINGS, DEFAULT_SETTINGS, chaosLengthKey, chaosToggleKey } from '@ootmm/core';
+import { packChaosFile } from '../../../generator/lib/build/pack-chaos';
 import { chaosPacks } from '../../../generator/lib/combo/randomizer/custom-chaos';
 
 const generatorPath = fileURLToPath(new URL('../../../generator/', import.meta.url));
@@ -126,17 +128,28 @@ test('Every group of effects has its icon, one the game has', () => {
 
 test('The models in the ROM file are the ones the game asks for', () => {
   const header = read('src/common/ovl/actors/Custom_Chaos/chaos_models.h');
-  const names = [...header.matchAll(/^ +K3M_([A-Z_]+),/gm)].map(m => m[1]).filter(n => n !== 'MAX');
+  const names = [...header.matchAll(/^ +K3M_([A-Z_]+),/gm)].map(m => m[1]).filter(n => n !== 'MAX' && !n.startsWith('DL_'));
+  const listEnd = [...header.matchAll(/^ +K3M_DL_([A-Z_]+),/gm)].findIndex(m => m[1] === 'END');
   const file = readFileSync(generatorPath + 'data/static/chaos_models.bin');
-  let end = names.length * 24;
+  /* A row of 32 bytes each, the textures, then the models */
+  const texturesAt = names.length * 32;
+  const textures = (file.readUInt32BE(0) - texturesAt) / 512;
+  expect(textures, 'run scripts/chaos-models.py again').toSatisfy(Number.isInteger);
   names.forEach((name, i) => {
-    const offset = file.readUInt32BE(i * 24);
-    const size = file.readUInt16BE(i * 24 + 4);
-    expect(offset, `${name}: run scripts/chaos-models.py again`).toBe((end + 15) & ~15);
-    expect(file.readUInt16BE(i * 24 + 6), `${name}: its display list starts inside it`).toBeLessThan(size);
-    end = offset + size;
+    const row = file.subarray(i * 32, (i + 1) * 32);
+    const offset = row.readUInt32BE(0);
+    const end = i + 1 < names.length ? file.readUInt32BE((i + 1) * 32) : file.length;
+    const list = row.readUInt16BE(6);
+    expect(list, `${name}: its display list starts inside it`).toBeLessThan(row.readUInt16BE(4));
+    const used = [...row.subarray(26)].filter(t => t);
+    used.forEach(t => expect(t, `${name}: a texture that isn't there`).toBeLessThanOrEqual(textures));
+
+    /* What it unpacks to: at least 8 bytes for each vertex, then its display list, whose last byte ends it */
+    const raw = inflateRawSync(file.subarray(offset, end));
+    expect(raw.length, `${name}: run scripts/chaos-models.py again`).toBe(row.readUInt16BE(24));
+    expect(raw.length).toBeGreaterThan(((list - used.length * 512) / 16) * 8);
+    expect(raw[raw.length - 1]).toBe(listEnd);
   });
-  expect(file.length).toBe(end);
 });
 
 test('Every chaos effect has its switch, and its length when it lasts, in a group of the Chaos page', () => {
@@ -234,15 +247,14 @@ test('The generator puts the files of Chaos Mode where the game reads them', () 
   expect(inGenerator(/CHAOS_PACKS_AT = (0x[0-9a-f]+);/)).toBe(packsAt);
   expect(inGenerator(/CHAOS_PACK_ROOM = (0x[0-9a-f]+);/)).toBe(packRoom);
 
-  /* The textures, the list of the models and the models */
+  /* Majora's Mask's are read after Ocarina of Time's */
+  expect(inGame(/CHAOS_PACK_OOT_VROM\(pack\)\s+\((0x[0-9a-f]+) \+/)).toBe(module.oot);
+
+  /* The textures and the models */
   const art = inGame(/#define CHAOS_ART_VROM\s+(0x[0-9a-f]+)/);
   const models = inGame(/#define CHAOS_MODELS_VROM\s+(0x[0-9a-f]+)/);
-  const modelsAt = inGame(/CHAOS_MODEL_VROM\(model\)\s+\(CHAOS_MODELS_VROM \+ (0x[0-9a-f]+) \+/);
-  const modelRoom = inGame(/CHAOS_MODEL_VROM\(model\)\s+\(CHAOS_MODELS_VROM \+ 0x[0-9a-f]+ \+ \(model\) \* (0x[0-9a-f]+)\)/);
   expect(inGenerator(/CHAOS_ART_VROM = (0x[0-9a-f]+);/)).toBe(art);
   expect(inGenerator(/CHAOS_MODELS_VROM = (0x[0-9a-f]+);/)).toBe(models);
-  expect(inGenerator(/CHAOS_MODELS_AT = (0x[0-9a-f]+);/)).toBe(modelsAt);
-  expect(inGenerator(/CHAOS_MODEL_ROOM = (0x[0-9a-f]+);/)).toBe(modelRoom);
 
   /* None over another (Chaos Test Mode's picker is one pack more) */
   const packsSize = packsAt + (inGame(/^#define CHAOS_PACKS\s+(\d+)/m) + 1) * packRoom;
@@ -255,14 +267,55 @@ test('A seed only has the packs of the effects that can be picked', () => {
   const none = Object.fromEntries(CHAOS_EFFECTS.map(e => [chaosToggleKey(e.key), false]));
   const with_ = (more: object) => ({ ...DEFAULT_SETTINGS, chaosMode: true, ...none, ...more }) as Settings;
   /* The packs as if by the tens of the effects' numbers: effects 0 to 9 are the module's own, 10 to 19 in pack 0... */
-  const packOf = Uint8Array.from(CHAOS_EFFECTS, (_, i) => i < 10 ? 0xff : Math.min(Math.floor(i / 10) - 1, 38));
+  const packOf = Uint8Array.from(CHAOS_EFFECTS, (_, i) => i < 10 ? 0xff : Math.min(Math.floor(i / 10) - 1, 53));
   const toggle = (i: number) => chaosToggleKey(CHAOS_EFFECTS[i].key);
 
   expect(chaosPacks(with_({}), packOf)).toEqual([]);
   expect(chaosPacks(with_({ [toggle(3)]: true }), packOf), 'the module does these itself').toEqual([]);
   expect(chaosPacks(with_({ [toggle(3)]: true, [toggle(55)]: true, [toggle(51)]: true, [toggle(12)]: true }), packOf)).toEqual([0, 4]);
-  expect(chaosPacks({ ...DEFAULT_SETTINGS, chaosMode: true } as Settings, packOf)).toEqual([...Array(39).keys()]);
-  expect(chaosPacks(with_({ chaosTestMode: true }), packOf), 'Chaos Test Mode runs every effect, and has its own').toEqual([...Array(40).keys()]);
+  expect(chaosPacks({ ...DEFAULT_SETTINGS, chaosMode: true } as Settings, packOf)).toEqual([...Array(54).keys()]);
+  expect(chaosPacks(with_({ chaosTestMode: true }), packOf), 'Chaos Test Mode runs every effect, and has its own').toEqual([...Array(55).keys()]);
+
+  const other = packOf.map((pack, i) => i === 55 ? 20 : pack);
+  expect(chaosPacks(with_({ [toggle(55)]: true }), packOf, other), 'an effect in another pack in the other game: both games get both').toEqual([4, 20]);
+});
+
+test("A pack is compressed, and one for Majora's Mask follows Ocarina of Time's", () => {
+  /* Something like code: the same words again and again, others in the other game */
+  const file = (seed: number) => Uint8Array.from({ length: 64 + 20000 }, (_, i) => i < 64 ? i : (i * i >> 7) ^ (i % 97 === seed ? 0x55 : 0));
+  const [oot, mm] = [file(3), file(5)];
+  const [packedOot, packedMm] = [packChaosFile(oot), packChaosFile(mm, oot)];
+  for (const [packed, raw, dictionary] of [[packedOot, oot, undefined], [packedMm, mm, oot.subarray(64)]] as const) {
+    expect(packed.subarray(0, 64), 'the header stays').toEqual(raw.subarray(0, 64));
+    expect(Buffer.from(packed).readUInt32BE(64), 'how long it is, first').toBe(20000);
+    expect(new Uint8Array(inflateRawSync(packed.subarray(68), { dictionary }))).toEqual(raw.subarray(64));
+  }
+  expect(packedMm.length).toBeLessThan(packedOot.length);
+});
+
+test('A pack that says when Link is drawn through it says so for every effect it draws in the world', () => {
+  /* Without wantsLink, drawWorld always runs; with it, what it leaves out is never seen (Base_Wants in base.c) */
+  const dir = 'src/common/ovl/actors/';
+  let parts = 0;
+  for (const file of readdirSync(generatorPath + dir).filter(d => d.startsWith('Custom_Chaos_')).flatMap(d => readdirSync(generatorPath + dir + d).map(f => `${d}/${f}`)).filter(f => f.endsWith('.c'))) {
+    const code = read(dir + file);
+    const body = (name: string) => code.match(new RegExp(`\\b${name}\\([^;{]*\\)\\n\\{([\\s\\S]*?)\\n\\}`))?.[1] ?? '';
+    const effects = (text: string) => text.match(/\bCHAOS_[A-Z0-9_]+\b/g) ?? [];
+    /* Each part of the pack answers for itself: a file can have one that turns Link and another that draws */
+    for (const [, name, hooks] of code.matchAll(/^const ChaosPart (\w+) = \{([\s\S]*?)\n\};/gm)) {
+      const wants = hooks.match(/\.wantsLink\s*= (\w+)/);
+      const draws = hooks.match(/\.drawWorld\s*= (\w+)/);
+      if (!wants || !draws)
+        continue;
+      const when = body(wants[1]);
+      const said = new Set(effects(when + [...when.matchAll(/\b(\w+)\(/g)].map(m => body(m[1])).join('')));
+      /* Hookshot Yank only draws while its chain is out, which is what wantsLink asks */
+      const missing = effects(body(draws[1])).filter(e => !said.has(e) && e !== 'CHAOS_HOOKSHOT_YANK');
+      expect(missing, `${file}, ${name}: ${wants[1]} doesn't know these`).toEqual([]);
+      parts++;
+    }
+  }
+  expect(parts).toBeGreaterThan(10);
 });
 
 test('The generator, the Chaos module and each effect pack agree on the packs', () => {

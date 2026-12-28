@@ -734,7 +734,7 @@ static void Beast_DrawFleet(PlayState* play)
     static const u32 kColors[ROWS] = { 0xff50c0ff, 0x50e0ffff, 0x70ff60ff };
     MtxF f;
     Vec3f pos;
-    Vec3f tip;
+    Vec3f zig[4];
     int pose;
 
     K3_Begin(play, 0);
@@ -756,16 +756,14 @@ static void Beast_DrawFleet(PlayState* play)
         if (!sBeast.shots[i].on)
             continue;
         K3_Halo(&sBeast.shots[i].pos, 40.f, 0xffff6080);
-        K3_Glow(1);
-        tip = pos = sBeast.shots[i].pos;
-        tip.y += 8.f;
-        for (int k = 0; k < 3; ++k)
+        zig[0] = sBeast.shots[i].pos;
+        for (int k = 1; k < 4; ++k)
         {
-            tip.x = sBeast.shots[i].pos.x + ((k + sBeast.frames / 2) & 1 ? 3.f : -3.f);
-            tip.y = pos.y + 7.f;
-            K3_Beam(&pos, &tip, 2.2f, 0xffffa0ff);
-            pos = tip;
+            zig[k] = zig[0];
+            zig[k].x += (k + sBeast.frames / 2) & 1 ? 3.f : -3.f;
+            zig[k].y += 7.f * k;
         }
+        K3_Ribbon(zig, 4, 7.f, 7.f, 0xfff060ff);
     }
 }
 
@@ -1082,11 +1080,9 @@ static void Beast_DrawSwat(PlayState* play)
     /* Its shadow: smaller and darker the lower it is */
     pos = sBeast.swat;
     pos.y += 1.5f;
-    r = 90.f + up * 0.35f;
+    r = 150.f + up * 0.5f;
     K3_Begin(play, 1);
-    K3_Glow(1);
-    K3_Frame(&f, &pos, 0, yaw, 0, 1.f);
-    K3_Part(K3_CUBE, &f, 0.f, 0.f, 0.f, r, 0.5f, r, 0x00000000 | (u32)Wild_Clamp(150.f - up * 0.4f, 50.f, 150.f));
+    K3_Shadow(&pos, r, (u8)Wild_Clamp(210.f - up * 0.5f, 80.f, 210.f));
     pos = sBeast.swat;
     pos.y += up;
     K3_Frame(&f, &pos, pitch, yaw + 0x8000, 0, 1.f);

@@ -26,6 +26,7 @@
 #define REWIND_STEPS    20                      /* Positions kept for Rewind... */
 #define REWIND_EVERY    (5 * FPS / REWIND_STEPS) /* ...one every this many frames: 5 seconds */
 #define MAX_ENEMIES     48
+#define MAX_LIVED       16
 
 typedef void (*ActorDrawFunc)(Actor* actor, PlayState* play);
 
@@ -37,6 +38,18 @@ typedef struct
     u8      seen;
 }
 BaseEnemy;
+
+/* An enemy of this area, there now or not any more */
+typedef struct
+{
+    Actor*  actor;
+    s16     id;
+    s16     params;
+    Vec3s   home;
+    s16     yaw;
+    s8      room;
+}
+BaseLived;
 
 static struct
 {
@@ -62,6 +75,7 @@ static struct
      * much brighter it makes the picture */
     u32         mono;
     u8          monoGain;
+    u16*        frame;          /* The picture, where it can be read back (Pack_FrameBuffer) */
 
     u8          hidden;         /* Link isn't drawn this time (ChaosBase_HideLink) */
     u8          limbSeen;
@@ -79,6 +93,14 @@ static struct
     /* Enemy Heal */
     BaseEnemy   seen[MAX_ENEMIES];
     u8          seenCount;
+
+    /* Bonfire: who lives here (Pack_BringBack) */
+    BaseLived   lived[MAX_LIVED];
+    u8          livedCount;
+    u8          pots;           /* Of this room, still whole */
+    u8          potRoom;
+    u8          potWait;        /* Looks until those of another room are gone */
+    u16         potsBroken;
 }
 sBase;
 
@@ -257,6 +279,83 @@ static int Base_HealEnemies(PlayState* play, int heal)
         }
     }
     return any;
+}
+
+/* Order in the Court, Library Rules: a pot fewer in the same room is a broken one */
+static void Base_CountPots(PlayState* play)
+{
+    int n;
+
+    n = 0;
+    for (Actor* a = play->actorCtx.actors[ACTORCAT_PROP].first; a; a = a->next)
+    {
+        if (a->id == ACTOR_OBJ_TSUBO && a->update && a->draw && n < 255)
+            n++;
+    }
+    if ((u8)play->roomCtx.curRoom.num != sBase.potRoom)
+    {
+        sBase.potRoom = (u8)play->roomCtx.curRoom.num;
+        sBase.potWait = 5;
+    }
+    else if (sBase.potWait)
+        sBase.potWait--;
+    else if (n < sBase.pots)
+        sBase.potsBroken += sBase.pots - n;
+    sBase.pots = n;
+}
+
+int Pack_PotsBroken(void)
+{
+    return sBase.potsBroken;
+}
+
+/* Bonfire: every enemy of this area is remembered, from when it is first
+ * seen, so that those he beats can come back */
+static void Base_TrackLived(PlayState* play)
+{
+    BaseLived* l;
+    int i;
+
+    for (Actor* a = Pack_Enemies(play); a; a = a->next)
+    {
+        if (!a->update || !Pack_LiveEnemy(a))
+            continue;
+        for (i = 0; i < sBase.livedCount; ++i)
+        {
+            if (sBase.lived[i].actor == a && sBase.lived[i].id == a->id)
+                break;
+        }
+        if (i < sBase.livedCount || i == MAX_LIVED)
+            continue;
+        l = &sBase.lived[sBase.livedCount++];
+        l->actor = a;
+        l->id = a->id;
+        l->params = a->params;
+        l->home.x = a->home.pos.x;
+        l->home.y = a->home.pos.y;
+        l->home.z = a->home.pos.z;
+        l->yaw = a->home.rot.y;
+        l->room = a->room;
+    }
+}
+
+int Pack_BringBack(PlayState* play)
+{
+    BaseLived* l;
+    Actor* a;
+    int count;
+
+    count = 0;
+    for (int i = 0; i < sBase.livedCount; ++i)
+    {
+        l = &sBase.lived[i];
+        if ((l->room >= 0 && l->room != play->roomCtx.curRoom.num) || (Base_IsEnemy(play, l->actor) && l->actor->id == l->id))
+            continue;
+        a = Actor_Spawn(&play->actorCtx, play, l->id, l->home.x, l->home.y, l->home.z, 0, l->yaw, 0, l->params);
+        l->actor = a;
+        count += a != NULL;
+    }
+    return count;
 }
 
 /*
@@ -503,6 +602,13 @@ void Pack_Mono(u32 rgba, u8 gain)
     sBase.monoGain = gain;
 }
 
+/* This frame's own picture so far, from a drawUnder hook: 320 across, 16 bits
+ * a dot. NULL where it can't be read back */
+u16* Pack_FrameBuffer(void)
+{
+    return sBase.frame;
+}
+
 void ChaosBase_DrawUnder(PlayState* play, Gfx** dlp)
 {
     static u16* sLastFrame;
@@ -520,6 +626,7 @@ void ChaosBase_DrawUnder(PlayState* play, Gfx** dlp)
     sLastFrame = cur;
     /* Looked at all the time, so that it is known when the first one starts */
     canRead = cur && Base_CanRead(cur);
+    sBase.frame = canRead ? cur : NULL;
     blur = Pack_Running(CHAOS_NEED_GLASSES) || Pack_Running(CHAOS_MOTION_BLUR);
     if (!blur && !sBase.mono)
         return;
@@ -616,6 +723,8 @@ void ChaosBase_NewScene(void)
     sBase.safeFall = 0;
     sBase.flyLeft = 0;
     sBase.seenCount = 0;
+    sBase.livedCount = 0;
+    sBase.pots = 0;
 }
 
 /* Every frame, before the packs' update */
@@ -625,6 +734,10 @@ void ChaosBase_Update(PlayState* play, Player* link)
     Base_DrawHook(link);
     if (Base_Allowed(CHAOS_ENEMY_HEAL))
         Base_TrackEnemies(play);
+    if (Base_Allowed(CHAOS_BONFIRE) && (gChaosState.ticks & 7) == 0)
+        Base_TrackLived(play);
+    if ((gChaosState.ticks & 3) == 0 && (Base_Allowed(CHAOS_ORDER_IN_THE_COURT) || Base_Allowed(CHAOS_LIBRARY_RULES)))
+        Base_CountPots(play);
 
     if (!gChaosState.ctrl)
         return;

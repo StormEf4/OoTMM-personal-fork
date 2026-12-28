@@ -346,6 +346,8 @@ static void Gear_DrawDome(PlayState* play)
     K3_Glow(1);
     K3_At(K3_BALL, &sGear.domePos, r * 2.f, 0xff601000 | (a * 2 / 3));
     K3_At(K3_BALL, &sGear.domePos, r * 1.8f, 0xffd04000 | (a / 2));
+    K3_Pool(&sGear.domePos, r * 3.2f, 0xff701000 | a);
+    K3_LowHalo(&sGear.domePos, r * 2.9f, 0xff601000 | (a * 2 / 3));
 }
 
 static void Gear_Hiccups(PlayState* play, Player* link)
@@ -875,8 +877,6 @@ static void Gear_WorldChain(PlayState* play, Player* link)
 static void Gear_WorldFairy(PlayState* play, Player* link)
 {
     Vec3f fairy;
-    Vec3f from;
-    Vec3f to;
     MtxF f;
     s16 flap;
 
@@ -897,16 +897,8 @@ static void Gear_WorldFairy(PlayState* play, Player* link)
     K3_At(K3_BALL, &fairy, 4.f, 0xffffffff);
     if (!sGear.zapLeft)
         return;
-    from = sGear.zapFrom;
-    for (int i = 1; i <= 6; ++i)
-    {
-        to.x = sGear.zapFrom.x + (sGear.zapTo.x - sGear.zapFrom.x) * i / 6.f + (i < 6 ? Pack_RandF(-6.f, 6.f) : 0.f);
-        to.y = sGear.zapFrom.y + (sGear.zapTo.y - sGear.zapFrom.y) * i / 6.f + (i < 6 ? Pack_RandF(-6.f, 6.f) : 0.f);
-        to.z = sGear.zapFrom.z + (sGear.zapTo.z - sGear.zapFrom.z) * i / 6.f + (i < 6 ? Pack_RandF(-6.f, 6.f) : 0.f);
-        K3_Beam(&from, &to, 4.5f, 0xff80d060);
-        K3_Beam(&from, &to, 1.5f, (sGear.zapLeft & 1) ? 0xffffa0ff : 0xffffffff);
-        from = to;
-    }
+    K3_Bolt(&sGear.zapFrom, &sGear.zapTo, 11.f, (sGear.zapLeft & 1) ? 0xff80d0ff : 0xffc0e8ff, gChaosState.ticks);
+    K3_LowHalo(&sGear.zapTo, 60.f, 0xffa0e0c0);
 }
 
 /*

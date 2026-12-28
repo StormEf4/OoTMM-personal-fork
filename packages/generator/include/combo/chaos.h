@@ -664,7 +664,118 @@ typedef struct PlayState PlayState;
 #define CHAOS_WHO_KNOWS_HOW_LONG      635
 #define CHAOS_CHANNEL_SURFING         636
 #define CHAOS_FIGHT_IT_OFF            637
-#define CHAOS_MAX               638
+#define CHAOS_SLINKY_LINK       638
+#define CHAOS_BUBBLEGUM         639
+#define CHAOS_LEAKY_BALLOON     640
+#define CHAOS_TOY_BRICK_LINK    641
+#define CHAOS_SNAIL_SHELL       642
+#define CHAOS_HOT_SAUCE         643
+#define CHAOS_GIANT_HANDS       644
+#define CHAOS_SKELETON_LINK     645
+#define CHAOS_GLASS_LINK        646
+#define CHAOS_BONELESS          647
+#define CHAOS_RUNAWAY_LEGS      648
+#define CHAOS_SUNBURN           649
+#define CHAOS_RUBBER_ARM        650
+#define CHAOS_GOTTA_GO          651
+#define CHAOS_KITE_LINK         652
+#define CHAOS_BACK_TO_BACK      653
+#define CHAOS_STOP_HITTING_YOURSELF   654
+#define CHAOS_BOUNCY_CASTLE     655
+#define CHAOS_FIRECRACKER_SHOES 656
+#define CHAOS_LOG_ROLLING       657
+#define CHAOS_FLYING_CARPET     658
+#define CHAOS_ROPE_SWING        659
+#define CHAOS_SHUFFLEBOARD      660
+#define CHAOS_MIMICS            661
+#define CHAOS_ANGRY_PARENTS     662
+#define CHAOS_FOOD_FIGHT        663
+#define CHAOS_SUBSTITUTION      664
+#define CHAOS_CUCCO_CAVALRY     665
+#define CHAOS_GRABBY_SHADOWS    666
+#define CHAOS_JACK_IN_THE_BOX   667
+#define CHAOS_SUMO_RING         668
+#define CHAOS_CONGA_LINE        669
+#define CHAOS_TAX_COLLECTORS    670
+#define CHAOS_COW_STAMPEDE      671
+#define CHAOS_DOGPILE           672
+#define CHAOS_MIME_ATTACK       673
+#define CHAOS_STRICT_GRANDMA    674
+#define CHAOS_LOUDMOUTH         675
+#define CHAOS_SPECIAL_DELIVERY  676
+#define CHAOS_PUSHY_SALESMAN    677
+#define CHAOS_MISTAKEN_IDENTITY 678
+#define CHAOS_SKUNKED           679
+#define CHAOS_SQUEAKY_HAMMER    680
+#define CHAOS_OVERGROWN_SWORD   681
+#define CHAOS_RUBBER_SWORD      682
+#define CHAOS_PROP_SWORD        683
+#define CHAOS_FRYING_PAN        684
+#define CHAOS_PLUNGER           685
+#define CHAOS_LEAF_BLOWER       686
+#define CHAOS_BACKFIRE          687
+#define CHAOS_HAUNTED_BACKPACK  688
+#define CHAOS_HEARTS_FOR_AMMO   689
+#define CHAOS_CAT_TOY           690
+#define CHAOS_CATCH_OF_THE_DAY  691
+#define CHAOS_MAGNIFYING_GLASS  692
+#define CHAOS_DINNER_TABLE      693
+#define CHAOS_GEYSERS           694
+#define CHAOS_VOLCANO           695
+#define CHAOS_SINKHOLES         696
+#define CHAOS_FALLING_UP        697
+#define CHAOS_SWINGING_AXES     698
+#define CHAOS_STEAMROLLER       699
+#define CHAOS_GAS_LEAK          700
+#define CHAOS_LIT_FUSE          701
+#define CHAOS_TURNTABLE         702
+#define CHAOS_LOOSE_PORTALS     703
+#define CHAOS_SOMETHING_IN_THE_FOG    704
+#define CHAOS_BALL_PIT          705
+#define CHAOS_ICICLES           706
+#define CHAOS_SLIDING_PUZZLE    707
+#define CHAOS_ECHOLOCATION      708
+#define CHAOS_CAT_IN_THE_WAY    709
+#define CHAOS_SWORD_CAM         710
+#define CHAOS_WRONG_HERO        711
+#define CHAOS_FAIRY_CAM         712
+#define CHAOS_MOSAIC            713
+#define CHAOS_HAND_CRANK_LAMP   714
+#define CHAOS_THIS_IS_FINE      715
+#define CHAOS_PURPLE_SHAKE      716
+#define CHAOS_FREAK_ACCIDENTS   717
+#define CHAOS_TOAST_CAT         718
+#define CHAOS_GHOST_PEPPER      719
+#define CHAOS_DO_NOT_PRESS      720
+#define CHAOS_TYRANT            721
+#define CHAOS_NIGHT_SHIFT       722
+#define CHAOS_POWER_PELLET      723
+#define CHAOS_CROSS_BLAST       724
+#define CHAOS_ANGRY_CUCCOS      725
+#define CHAOS_BONFIRE           726
+#define CHAOS_THWOMPS           727
+#define CHAOS_SANITY_METER      728
+#define CHAOS_TWO_BUTTONS       729
+#define CHAOS_ORDER_IN_THE_COURT      730
+#define CHAOS_WHEEL_OF_MISFORTUNE     731
+#define CHAOS_LIBRARY_RULES     732
+#define CHAOS_SOUL_CHAIN        733
+#define CHAOS_CURSED_IDOL       734
+#define CHAOS_PAY_PER_STEP      735
+#define CHAOS_BUTTERFLY_EFFECT  736
+#define CHAOS_HOLD_YOUR_FIRE    737
+#define CHAOS_HOT_SHOWER        738
+#define CHAOS_DAM_BREAK         739
+#define CHAOS_BROKEN_TIMER      740
+#define CHAOS_AFTERSHOCKS       741
+#define CHAOS_NEW_ROOM_NEW_RULES      742
+#define CHAOS_BAR_BITES_BACK    743
+#define CHAOS_LATE_NOTICE       744
+#define CHAOS_SALT_IN_THE_WOUND 745
+#define CHAOS_NO_REST           746
+#define CHAOS_CHAOS_FORECAST    747
+#define CHAOS_STUCK_ON_REPEAT   748
+#define CHAOS_MAX               749
 
 /* Words of ChaosConfig.effects: room for CHAOS_MAX effects, one bit each */
 #define CHAOS_WORDS             ((CHAOS_MAX + 31) / 32)
@@ -714,7 +825,7 @@ ChaosApi;
  * module calls the packs in this order (the Basic ones first: they read the
  * pad before the others, as when they were in the module).
  */
-#define CHAOS_PACKS             39
+#define CHAOS_PACKS             54
 #define CHAOS_PACK_BASIC        0       /* Custom_Chaos_Basic: controls.c and link.c of the first two lists */
 #define CHAOS_PACK_BASIC_SCREEN 1       /* Custom_Chaos_BasicScreen: screen.c of the first two lists */
 #define CHAOS_PACK_BASIC_WORLD  2       /* Custom_Chaos_BasicWorld: world.c and combat.c of the first two lists */
@@ -754,6 +865,21 @@ ChaosApi;
 #define CHAOS_PACK_WILD_MEMES   36      /* Custom_Chaos_WildMemes: memes.c of the seventh list */
 #define CHAOS_PACK_WILD_LENS    37      /* Custom_Chaos_WildLens: lens.c of the seventh list */
 #define CHAOS_PACK_WILD_DARES   38      /* Custom_Chaos_WildDares: dares.c of the seventh list */
+#define CHAOS_PACK_ZANY_META    39      /* Custom_Chaos_ZanyMeta: bar.c of the eighth list */
+#define CHAOS_PACK_ZANY_BODY    40      /* Custom_Chaos_ZanyBody: body.c of the eighth list */
+#define CHAOS_PACK_ZANY_LIMBS   41      /* Custom_Chaos_ZanyLimbs: limbs.c of the eighth list */
+#define CHAOS_PACK_ZANY_MOVES   42      /* Custom_Chaos_ZanyMoves: moves.c of the eighth list */
+#define CHAOS_PACK_ZANY_FOES    43      /* Custom_Chaos_ZanyFoes: foes.c of the eighth list */
+#define CHAOS_PACK_ZANY_FOLK    44      /* Custom_Chaos_ZanyFolk: folk.c of the eighth list */
+#define CHAOS_PACK_ZANY_GEAR    45      /* Custom_Chaos_ZanyGear: gear.c of the eighth list */
+#define CHAOS_PACK_ZANY_SKY     46      /* Custom_Chaos_ZanySky: sky.c of the eighth list */
+#define CHAOS_PACK_ZANY_GROUND  47      /* Custom_Chaos_ZanyGround: ground.c of the eighth list */
+#define CHAOS_PACK_ZANY_LENS    48      /* Custom_Chaos_ZanyLens: lens.c of the eighth list */
+#define CHAOS_PACK_ZANY_MEMES   49      /* Custom_Chaos_ZanyMemes: memes.c of the eighth list */
+#define CHAOS_PACK_ZANY_GAMES   50      /* Custom_Chaos_ZanyGames: games.c of the eighth list */
+#define CHAOS_PACK_ZANY_DARES   51      /* Custom_Chaos_ZanyDares: dares.c of the eighth list */
+#define CHAOS_PACK_ZANY_CROWD   52      /* Custom_Chaos_ZanyCrowd: crowd.c of the eighth list */
+#define CHAOS_PACK_ZANY_TRIALS  53      /* Custom_Chaos_ZanyTrials: trials.c of the eighth list */
 #define CHAOS_PACK_TEST         CHAOS_PACKS     /* Custom_Chaos_Test: no effects, Chaos Test Mode's picker. In the ROM, and always in memory, with the mode on */
 
 /*
@@ -769,11 +895,15 @@ ChaosApi;
 #endif
 #define CHAOS_PACK_VROM(pack)   (CHAOS_MODULE_VROM + 0x20000 + (pack) * 0x8000)
 
-/* Their little textures (Custom_Chaos/art.c), then the list of their models
- * and each model (Custom_Chaos/chaos_3d.inc), the same for both games */
+/* A pack's file is packed (lib/build/pack-chaos.ts, Custom_Chaos/unpack.c),
+ * after how long it was: 4 bytes. Majora's Mask's are what they have of their
+ * own after Ocarina of Time's of the same number, at this address */
+#define CHAOS_PACK_OOT_VROM(pack)   (0xf1800000 + 0x20000 + (pack) * 0x8000)
+
+/* Their little textures (Custom_Chaos/art.c), then their models
+ * (Custom_Chaos/chaos_3d.inc), the same for both games */
 #define CHAOS_ART_VROM          0xf1c00000
 #define CHAOS_MODELS_VROM       0xf1d00000
-#define CHAOS_MODEL_VROM(model) (CHAOS_MODELS_VROM + 0x10000 + (model) * 0x8000)
 
 /* The end of the module's or a pack's file, made by packages/tools/src/zovlc.c:
  * its code and data come first, then its relocations */
@@ -801,7 +931,7 @@ extern const ChaosApi*  gChaos;     /* NULL until the module is loaded (Chaos_Lo
 
 /* src/common/chaos.c */
 const ChaosApi* Chaos_Load(void);
-const void* Chaos_LoadModule(void* dst, u32 vrom);      /* Returns its `api`. dst: from malloc, with room for its whole file */
+const void* Chaos_LoadModule(void* dst, u32 size);      /* Its file is at dst, from malloc. Returns its `api` */
 void Chaos_Update(PlayState* play);     /* Multi_Update, after Pranks_Update */
 void Chaos_PreDraw(PlayState* play);    /* OoT: Play_Main's call of Play_Draw. MM: Play_DrawMainWrapper */
 void Chaos_PostDraw(PlayState* play);

@@ -833,9 +833,8 @@ static void Game_DrawFinishWorld(PlayState* play)
         sp = &sGame.splats[i];
         if (!sp->life)
             continue;
-        K3_Frame(&f, &sp->pos, 0, (s16)(i * 0x2345), 0, 1.f);
-        K3_Part(K3_BALL, &f, 0.f, 0.4f, 0.f, sp->size * 2.f, 0.8f, sp->size * 1.4f, 0x6a0606ff);
-        K3_Part(K3_BALL, &f, sp->size * 0.4f, 0.5f, sp->size * 0.3f, sp->size * 0.8f, 0.8f, sp->size * 0.6f, 0x6a0606ff);
+        K3_Frame(&f, &sp->pos, 0, (s16)(i * 0x2345), 0, sp->size / 30.f);
+        K3_ModelR(K3M_PUDDLE, &f, 0.f, 0.2f, 0.f, 0, 0, 0, 1.f, 0.4f, 0.8f, 0x780808ff);
     }
 }
 
@@ -1467,7 +1466,7 @@ static void Game_Honk(PlayState* play, Player* link, Input* input)
         sGame.cuccoYaw += 0x5000 + Pack_Rand(0x4000);
 }
 
-/* The thief: a 3D cucco with the stolen item (a little gold box) in its
+/* The thief: a 3D cucco with the stolen item (in a little chest) in its
  * beak, flapping as it runs */
 static void Game_DrawCucco3D(PlayState* play)
 {
@@ -1477,7 +1476,7 @@ static void Game_DrawCucco3D(PlayState* play)
     K3_Frame(&f, &sGame.cuccoPos, 0, sGame.cuccoYaw, 0, 1.f);
     flap = (s16)(Math_SinS((s16)(gChaosState.ticks * 0x3400)) * 0x1c00);
     K3_Cucco(&f, flap, 0xfff8f0ff);
-    K3_PartR(K3_CUBE, &f, 0.f, 20.f, 17.f, 0, (s16)(gChaosState.ticks * 0x400), 0, 5.f, 5.f, 5.f, 0xe0b040ff);
+    K3_ModelR(K3M_CHEST, &f, 0.f, 17.f + 0.8f * Math_SinS((s16)(gChaosState.ticks * 0x2000)), 18.f, (s16)(Math_SinS((s16)(gChaosState.ticks * 0x1400)) * 0x700), 0x4000, 0, 0.6f, 0.6f, 0.6f, 0);
 }
 
 static void Game_DrawCucco(PlayState* play, Gfx** dl)

@@ -28,9 +28,9 @@ def main():
         if not files:
             sys.exit(f'No Chaos module in {build}: build it first')
         rows = [(f.stem.split('_ovl_')[1], *sizes(f)) for f in files]
-        print(f'{game:<28}{"memory":>9}{"image":>9}{"file":>9}')
+        print(f'{game:<28}{"memory":>11}{"image":>11}{"file":>11}')
         for name, *row in rows + [('all', *map(sum, zip(*(r[1:] for r in rows))))]:
-            print(f'{name:<28}' + ''.join(f'{n:>9,}' for n in row))
+            print(f'{name:<28}' + ''.join(f'{n:>11,}' for n in row))
         print()
 
 

@@ -124,43 +124,40 @@ static void Luck_Shield(Player* link)
     }
 }
 
-static void Luck_DrawShield(PlayState* play, Gfx** dl)
+/* A bubble around him, what is left of it in lights that go around */
+static void Luck_DrawWorld(PlayState* play)
 {
     Player* link;
+    MtxF f;
+    Vec3f mid;
     Vec3f pos;
-    f32 x;
-    f32 y;
-    f32 w;
     f32 r;
-    u32 a;
+    f32 hit;
     s16 t;
 
     link = GET_PLAYER(play);
-    if (!link || !sLuck.shield)
+    if (!link || !sLuck.shield || !Pack_Running(CHAOS_THREE_HIT_SHIELD) || (link->stateFlags1 & P1_FIRST_PERSON))
         return;
-    pos = link->actor.world.pos;
-    pos.y += 30.f;
-    if (!Pack_Project(play, &pos, &x, &y, &w))
-        return;
-    r = 42.f * 208.f / (w < 1.f ? 1.f : w);
-    r = r < 6.f ? 6.f : r > 90.f ? 90.f : r;
+    r = (link->actor.focus.pos.y - link->actor.world.pos.y) * 0.62f + 14.f;
+    r = r < 30.f ? 30.f : r > 70.f ? 70.f : r;
+    mid = link->actor.world.pos;
+    mid.y += r * 0.78f;
     t = (s16)(gChaosState.ticks * 0x500);
-    a = sLuck.shieldFlash ? 0xff : (u32)(0x80 + 0x30 * Math_SinS((s16)(t * 2)));
-    /* A glass sphere: its shade toward the rim, the rim, a shine at the top left */
-    Art_Circle(dl, x, y, r, 0x60c8ff00 | (a / 6));
-    Art_Ring(dl, x, y, r, r * 0.3f, 0x50b8ff00 | (a / 3));
-    Art_Ring(dl, x, y, r, 1.5f, 0xb0ecff00 | a);
-    Art_Glow(dl, x - r * 0.42f, y - r * 0.48f, r * 0.34f, 0xffffff00 | a);
-    Art_Icon(dl, ART_SPARK, x + r * Math_SinS(t), y + r * Math_CosS(t), 6, 0xffffff00 | a);
-    /* What is left of it: orbs going around */
+    hit = sLuck.shieldFlash / 8.f;
+    K3_Begin(play, 1);
+    K3_Frame(&f, &mid, 0, Dare_CamYaw(play) + 0x8000, 0, r / 20.f * (1.f + 0.12f * hit * Math_SinS((s16)(sLuck.shieldFlash * 0x3000)) + 0.015f * Math_SinS((s16)(t * 2))));
+    K3_Model(K3M_AIR_BUBBLE, &f, (hit > 0.f ? 0xffffff00 : 0x70c8ff00) | (u32)(0x58 + 0x70 * hit));
+    K3_Glow(1);
+    if (hit > 0.f)
+        K3_Halo(&mid, r * (2.f + 2.f * (1.f - hit)), 0xc0f0ff00 | (u32)(0xc0 * hit));
     for (int i = 0; i < sLuck.shield; ++i)
     {
-        s16 o = (s16)(t + i * 0x5555);
-        f32 ox = x + Math_SinS(o) * (r + 5.f);
-        f32 oy = y + Math_CosS(o) * (r + 5.f) * 0.35f;
-
-        Art_Glow(dl, ox, oy, 9, 0x60d0ffc0);
-        Art_Circle(dl, ox, oy, 3.5f, 0xe0f8ffff);
+        pos = mid;
+        pos.x += Math_SinS((s16)(t + i * 0x5555)) * (r + 6.f);
+        pos.y += Math_SinS((s16)(t * 2 + i * 0x5555)) * 6.f;
+        pos.z += Math_CosS((s16)(t + i * 0x5555)) * (r + 6.f);
+        K3_Halo(&pos, 26.f, 0x60d0ffb0);
+        K3_At(K3_BALL, &pos, 5.f, 0xe8fcffff);
     }
 }
 
@@ -291,17 +288,11 @@ static void Luck_NewScene(void)
     sLuck.capacity = gSave.info.playerData.healthCapacity;
 }
 
-static void Luck_DrawHud(PlayState* play, Gfx** dl)
-{
-    if (Pack_Running(CHAOS_THREE_HIT_SHIELD))
-        Luck_DrawShield(play, dl);
-}
-
 const ChaosPart kDareLuck = {
     .canPick  = Luck_CanPick,
     .start    = Luck_Start,
     .end      = Luck_End,
     .update   = Luck_Update,
     .newScene = Luck_NewScene,
-    .drawHud  = Luck_DrawHud,
+    .drawWorld = Luck_DrawWorld,
 };

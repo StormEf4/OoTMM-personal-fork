@@ -9,10 +9,13 @@
  */
 #include "../Custom_Chaos_Plus/plus_local.h"
 
+#define BOLTS           4               /* As many are drawn, at most, */
+#define BOLT_TIME       14              /* for so long */
 #define SFX_THUNDER     0x282e          /* NA_SE_EV_LIGHTNING */
 #define CRATE_FALL      15
 #define CRATE_SQUASH    (FPS + 10)
 #define CRATE_SPRING    8
+#define CRATE_PIECES    26              /* Its boards fly and lie this long */
 #define SHADOW_GRAB     (4 * FPS)       /* Shadow Hand: standing still this long */
 #define DIED_TIME       (FPS * 5 / 2)
 #define STAMINA_MAX     1000
@@ -38,6 +41,7 @@ static struct
 {
     /* Falling Crate */
     u8              crateStep;      /* 0: none, then frames into it */
+    Vec3f           cratePos;       /* Where it landed */
     /* Shadow Hand */
     u16             shadow;         /* Frames he has stood still */
     u8              grabbed;
@@ -55,7 +59,8 @@ static struct
     u8              starSound;
     /* Lightning Bolt */
     u8              boltLeft;
-    s16             boltX[3];
+    u8              boltCount;
+    Vec3f           boltAt[BOLTS];
     ArcadeScaled    scaled[MAX_SCALED];
     u8              scaledCount;
 }
@@ -120,6 +125,11 @@ static void Arcade_Crate(PlayState* play, Player* link, Input* input)
         PlaySound(SFX_THUD);
         Pack_Voice(link, VOICE_SURPRISE);
         LINK_SPEED(link) = 0.f;
+        Plus_Quake(play, 4, 8);
+        pos = link->actor.world.pos;
+        pos.y += 4.f;
+        Pack_Burst(&pos, PART_SMOKE, 9, 4.f, 0xd8c8a0b0);
+        sArc.cratePos = link->actor.world.pos;
     }
     if (sArc.crateStep == CRATE_FALL + CRATE_SQUASH)
     {
@@ -132,10 +142,10 @@ static void Arcade_Crate(PlayState* play, Player* link, Input* input)
             vel.x = Pack_RandF(-3.f, 3.f);
             vel.y = Pack_RandF(1.f, 4.f);
             vel.z = Pack_RandF(-3.f, 3.f);
-            Pack_Particle(&pos, &vel, PART_SMOKE, 18, 0x9a6a3ac0);
+            Pack_Particle(&pos, &vel, PART_SMOKE, 18, 0xc8a878a0);
         }
     }
-    if (sArc.crateStep >= CRATE_FALL + CRATE_SQUASH + CRATE_SPRING)
+    if (sArc.crateStep >= CRATE_FALL + CRATE_SQUASH + CRATE_PIECES)
         sArc.crateStep = 0;
 }
 
@@ -400,15 +410,36 @@ static void Arcade_Star(PlayState* play, Player* link)
  */
 static void Arcade_Bolt(PlayState* play)
 {
+    Player* link;
+    Vec3f* at;
+    f32 floor;
+    s16 yaw;
+
     ChaosScreen_Flash(6);
     PlaySound(SFX_THUNDER);
-    sArc.boltLeft = 10;
-    for (int i = 0; i < 3; ++i)
-        sArc.boltX[i] = 40 + Pack_Rand(SCREEN_W - 80);
+    sArc.boltLeft = BOLT_TIME;
+    sArc.boltCount = 0;
+    link = GET_PLAYER(play);
     for (Actor* a = Pack_Enemies(play); a; a = a->next)
     {
-        if (Pack_LiveEnemy(a))
-            Plus_Stun(a, 3 * FPS, COLOR_GRAY, 0);
+        if (!Pack_LiveEnemy(a))
+            continue;
+        Plus_Stun(a, 3 * FPS, COLOR_GRAY, 0);
+        /* It strikes them, those near enough to see */
+        if (sArc.boltCount < BOLTS && a->xzDistToPlayer < 1200.f)
+            sArc.boltAt[sArc.boltCount++] = a->world.pos;
+    }
+    /* Nobody there: it comes down around him anyway */
+    for (int i = 0; link && sArc.boltCount < 3; ++i)
+    {
+        at = &sArc.boltAt[sArc.boltCount++];
+        yaw = link->actor.shape.rot.y + (s16)((i - 1) * 0x1c00 + Pack_Rand(0x0800));
+        *at = link->actor.world.pos;
+        at->x += Math_SinS(yaw) * (170.f + i * 60.f);
+        at->z += Math_CosS(yaw) * (170.f + i * 60.f);
+        floor = Pack_Floor(play, at);
+        if (floor > at->y - 300.f)
+            at->y = floor;
     }
 }
 
@@ -509,45 +540,108 @@ static void Arcade_PostDraw(PlayState* play)
     sArc.scaledCount = 0;
 }
 
-static void Arcade_DrawCrate(Gfx** dl, int x, int y, int half)
+/* Lightning Bolt: one after another out of the sky, each flickering a moment and lighting the ground up */
+static void Arcade_WorldBolts(PlayState* play)
 {
-    /* In fiftieths of its half size: planks, the frame around them, nails */
-    static const ArtPiece kPlanks[] = {
-        { ART_PANEL, -50, -50, 50, 50, { 0xc08848ff, 0x7c4c20ff, 0x3c200cff } },
-        { ART_RAMP, -38, -38, 38, -13, { 0x9c6834ff, 0x845424ff } },
-        { ART_RAMP, -38, -13, 38, 12, { 0xa87038ff, 0x885828ff } },
-        { ART_RAMP, -38, 12, 38, 38, { 0x986430ff, 0x7c4c20ff } },
-        { ART_FILL, -38, -14, 38, -12, { 0x3c200cff } },
-        { ART_FILL, -38, 11, 38, 13, { 0x3c200cff } },
-        { ART_FILL, -38, -40, 38, -36, { 0x3c200c90 } },
-        { ART_FILL, -40, -38, -36, 38, { 0x3c200c90 } },
-    };
-    static const ArtPiece kNails[] = {
-        { ART_FILL, -48, -48, 48, -45, { 0xf0c07880 } },
-        { ART_OVAL | ART_MIRROR, 43, -43, 3, 3, { 0x282020ff } },
-        { ART_OVAL | ART_MIRROR, 43, 43, 3, 3, { 0x282020ff } },
-    };
-    f32 k;
+    Vec3f top;
+    int age;
+    u32 a;
+    u32 seed;
 
-    k = half / 50.f;
-    Art_Pieces(dl, kPlanks, ARRAY_COUNT(kPlanks), x, y, k);
-    /* The brace across */
-    Art_Line(dl, x - 32 * k, y + 32 * k, x + 32 * k, y - 32 * k, 15.f * k, 0x4c2c10ff);
-    Art_Line(dl, x - 32 * k, y + 32 * k, x + 32 * k, y - 32 * k, 11.f * k, 0xb87c40ff);
-    Art_Pieces(dl, kNails, ARRAY_COUNT(kNails), x, y, k);
+    K3_Begin(play, 1);
+    for (int i = 0; i < sArc.boltCount; ++i)
+    {
+        age = BOLT_TIME - sArc.boltLeft - i * 2;
+        if (age < 0 || age > 6)
+            continue;
+        a = age < 2 ? 0xff : 0xff - (age - 1) * 0x2c;
+        seed = i * 977 + age / 2 * 131 + 7;
+        top = sArc.boltAt[i];
+        top.x += (f32)(seed & 0xff) - 128.f;
+        top.y += 760.f;
+        K3_Pool(&sArc.boltAt[i], 230.f, 0xc0b0ff00 | (a / 2));
+        K3_LowHalo(&sArc.boltAt[i], 170.f, 0xb8a8ff00 | (a * 2 / 3));
+        K3_Bolt(&top, &sArc.boltAt[i], 28.f, 0xa090ff00 | a, seed);
+    }
+}
+
+/* The crate on its way down, then on what is left of him, then its boards */
+static void Arcade_DrawWorld(PlayState* play)
+{
+    Player* link;
+    MtxF f;
+    Vec3f pos;
+    f32 t;
+    f32 up;
+    f32 out;
+    s16 yaw;
+    s16 turn;
+
+    link = GET_PLAYER(play);
+    if (sArc.boltLeft)
+        Arcade_WorldBolts(play);
+    if (!sArc.crateStep || !link)
+        return;
+    if (sArc.crateStep < CRATE_FALL)
+    {
+        t = (f32)sArc.crateStep / CRATE_FALL;
+        pos = link->actor.world.pos;
+        K3_Begin(play, 1);
+        K3_Shadow(&pos, 24.f + 40.f * t, (u8)(40 + 140 * t));
+        pos.y += 40.f + 380.f * (1.f - t * t);
+        K3_Begin(play, 0);
+        turn = (s16)((1.f - t) * 0x2800);
+        K3_Frame(&f, &pos, turn, link->actor.shape.rot.y + 0x0c00 + turn, turn >> 1, 3.9f);
+        K3_Model(K3M_CRATE, &f, 0);
+        return;
+    }
+    K3_Begin(play, 0);
+    if (sArc.crateStep < CRATE_FALL + CRATE_SQUASH)
+    {
+        /* It rocks as it lands, and jolts when he pushes from below */
+        t = sArc.crateStep - CRATE_FALL;
+        pos = link->actor.world.pos;
+        pos.y += 6.f;
+        turn = 0;
+        if (t < 10.f)
+            turn = (s16)(Math_SinS((s16)(t * 0x3800)) * (10.f - t) * 0x90);
+        else if (t > CRATE_SQUASH - 10)
+        {
+            turn = (s16)(Math_SinS((s16)(t * 0x5000)) * 0x380);
+            pos.y += fabsf(Math_SinS((s16)(t * 0x2800))) * 4.f;
+        }
+        K3_Frame(&f, &pos, turn, link->actor.shape.rot.y + 0x0c00, turn >> 1, 3.9f);
+        K3_Model(K3M_CRATE, &f, 0);
+        return;
+    }
+    t = sArc.crateStep - CRATE_FALL - CRATE_SQUASH;
+    for (int i = 0; i < 10; ++i)
+    {
+        yaw = (s16)(i * 0x1999 + (i & 3) * 0x600);
+        out = 8.f + t * (3.6f + (i % 3) * 1.1f);
+        up = 22.f + (i & 1) * 12.f + (7.f + (i % 4) * 1.6f) * t - 1.1f * t * t;
+        turn = (s16)(t * (0x0b00 + i * 0x130));
+        if (up < 1.5f)
+        {
+            /* On the ground: flat */
+            up = 1.5f;
+            turn = 0x4000;
+        }
+        pos = sArc.cratePos;
+        pos.x += Math_SinS(yaw) * out;
+        pos.y += up;
+        pos.z += Math_CosS(yaw) * out;
+        K3_Frame(&f, &pos, turn, yaw + i * 0x2300, 0, (t > CRATE_PIECES - 6) ? 1.7f * (CRATE_PIECES - t) / 6.f : 1.7f);
+        K3_Model(K3M_PLANK, &f, 0);
+    }
 }
 
 static void Arcade_DrawHud(PlayState* play, Gfx** dl)
 {
     Player* link;
-    Vec3f pos;
-    f32 x;
-    f32 y;
     f32 w;
     f32 k;
     u32 color;
-    int half;
-    int top;
     int a;
     int t;
 
@@ -555,48 +649,9 @@ static void Arcade_DrawHud(PlayState* play, Gfx** dl)
     if (!link)
         return;
 
-    /* Falling Crate: from the top of the screen onto his head */
-    if (sArc.crateStep && sArc.crateStep < CRATE_FALL + CRATE_SQUASH)
-    {
-        pos = link->actor.world.pos;
-        pos.y += (sArc.crateStep < CRATE_FALL) ? 75.f : 20.f;
-        if (Pack_Project(play, &pos, &x, &y, &w))
-        {
-            half = Plus_Pixels(18.f, w);
-            if (half < 4)
-                half = 4;
-            if (half > 60)
-                half = 60;
-            top = (int)y - half;
-            if (sArc.crateStep < CRATE_FALL)
-                top = -2 * half + (top + 2 * half) * sArc.crateStep / CRATE_FALL;
-            Arcade_DrawCrate(dl, (int)x, top + half, half);
-        }
-    }
-
-    /* Lightning Bolt: three jagged bolts from the top */
+    /* Lightning Bolt: the whole sky lit up (the bolts: Arcade_WorldBolts) */
     if (sArc.boltLeft)
-    {
-        /* A violet haze, then each bolt's white heart; they branch halfway */
         Art_Fill(dl, 0, 0, SCREEN_W, SCREEN_H, (gChaosState.ticks & 1) ? 0xd0d0ff38 : 0x8080ff18);
-        for (int pass = 0; pass < 2; ++pass)
-        {
-            for (int i = 0; i < 3; ++i)
-            {
-                x = sArc.boltX[i];
-                for (int s = 0; s < 10; ++s)
-                {
-                    t = s * 20;
-                    w = x + (((s + i) & 1) ? 10.f : -8.f);
-                    Art_Line(dl, x, t, w, t + 20, pass ? 2.f : 6.f, pass ? 0xffffffff : 0x9080ffff);
-                    if (s == 4 + i)
-                        Art_Line(dl, x, t, x + ((i & 1) ? -26.f : 26.f), t + 34, pass ? 1.f : 4.f, pass ? 0xffffffff : 0x9080ffff);
-                    x = w;
-                }
-                Art_Glow(dl, x, 200, 34, 0xd0d0ff90);
-            }
-        }
-    }
 
     /* Stamina Bar */
     if (Pack_Running(CHAOS_STAMINA_BAR))
@@ -642,7 +697,7 @@ static void Arcade_DrawHud(PlayState* play, Gfx** dl)
 
 static int Arcade_WantsLink(void)
 {
-    return sArc.crateStep >= CRATE_FALL || Pack_Running(CHAOS_STAR_POWER);
+    return sArc.crateStep || sArc.boltLeft || Pack_Running(CHAOS_STAR_POWER);
 }
 
 static void Arcade_LinkMatrix(Actor* link, PlayState* play)
@@ -655,6 +710,8 @@ static void Arcade_LinkMatrix(Actor* link, PlayState* play)
         t = sArc.crateStep - CRATE_FALL;
         if (t < CRATE_SQUASH)
             y = 0.15f;
+        else if (t >= CRATE_SQUASH + CRATE_SPRING)
+            y = 1.f;
         else
             y = 1.f + Math_SinS((s16)((t - CRATE_SQUASH) * 0x2000)) * 0.35f;
         Matrix_Scale(1.f + (1.f - y) * 0.5f, y, 1.f + (1.f - y) * 0.5f, MTXMODE_APPLY);
@@ -776,4 +833,5 @@ const ChaosPart kPlusArcade = {
     .drawHud    = Arcade_DrawHud,
     .wantsLink  = Arcade_WantsLink,
     .linkMatrix = Arcade_LinkMatrix,
+    .drawWorld  = Arcade_DrawWorld,
 };

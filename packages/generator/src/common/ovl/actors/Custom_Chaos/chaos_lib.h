@@ -173,6 +173,9 @@ void        Pack_Push(f32 x, f32 z);             /* Pushes Link this frame (ever
 void        Pack_HideHud(PlayState* play);       /* From preDraw: the game's HUD isn't drawn this frame */
 void        Pack_FullScreen(PlayState* play);    /* Nor the timer bar and the list (play NULL: only those, from drawHud) */
 void        Pack_Mono(u32 rgba, u8 gain);        /* From preDraw: this frame in shades of one color (alpha: how much of it), gain (up to 127) of 255 brighter */
+u16*        Pack_FrameBuffer(void);              /* From drawUnder: this frame's picture so far, 320 across, 16 bits a dot; NULL where it can't be read back (some emulators) */
+int         Pack_BringBack(PlayState* play);     /* Bonfire: the enemies of this area that he has beaten are there again. How many (base.c) */
+int         Pack_PotsBroken(void);              /* Pots broken since the game was switched on, by whatever (base.c) */
 int         Pack_Project(PlayState* play, const Vec3f* pos, f32* x, f32* y, f32* w);   /* 0: behind the camera */
 int         Pack_Room(Gfx** dl, int commands);   /* The display list still has room */
 void        Pack_Color(Gfx** dl, u32 rgba);
@@ -294,11 +297,13 @@ void        Art_Oval(Gfx** dl, f32 cx, f32 cy, f32 rx, f32 ry, u32 rgba);
 void        Art_Ring(Gfx** dl, f32 cx, f32 cy, f32 r, f32 thick, u32 rgba);
 void        Art_Glow(Gfx** dl, f32 cx, f32 cy, f32 r, u32 rgba);
 void        Art_Icon(Gfx** dl, int kind, f32 cx, f32 cy, f32 r, u32 rgba);      /* One of the textures above, flat */
+void        Art_Flow(Gfx** dl, int kind, f32 x0, f32 y0, f32 x1, f32 y1, f32 s, f32 t, f32 zoom, u32 rgba);  /* One of those that repeat, over a rectangle, from (s, t), zoom texels a pixel */
 void        Art_Vignette(Gfx** dl, f32 reach, u32 rgba);                         /* The screen's edges darkened: reach 0 (corners) to 1 */
 void        Art_Line(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, f32 thick, u32 rgba);
 void        Art_Triangle(Gfx** dl, f32 x, f32 y, f32 w, f32 h, u32 rgba);       /* Its tip at (x, y), w its base's half, h its height (< 0: the tip down) */
 void        Art_Pieces(Gfx** dl, const ArtPiece* p, int count, f32 cx, f32 cy, f32 k);    /* A drawing at (cx, cy), k times its size */
 void        Art_Spot(Gfx** dl, f32 cx, f32 cy, f32 hw, f32 hh, u32 rgba);       /* Dark but a clear oval (smooth edge) */
+void        Art_Dark(Gfx** dl, f32 cx, f32 cy, f32 hw, f32 hh, u32 rgba);       /* The same as light has it: darker and darker toward hw and hh */
 void        Art_Badge(Gfx** dl, int kind, f32 cx, f32 cy, f32 r, u32 rgba);       /* A badge (ART_HEART...), r its half size */
 void        Art_Glyph(Gfx** dl, int glyph, f32 cx, f32 cy, f32 r, u32 rgba);      /* A glyph (GLYPH_SWIRL...), r its half size */
 void        Art_Panel(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, u32 top, u32 bottom, u32 border);
@@ -319,7 +324,7 @@ enum
     PART_NOTE,
     PART_BUBBLE,
     PART_FLAME,     /* A flickering flame that rises a little */
-    PART_DROP,      /* A falling streak: rain, hail */
+    PART_DROP,      /* A drop, falling: rain, sweat, tears, a splash */
     PART_HEART,     /* Badges, small: slowing down... */
     PART_RUPEE,     /* ...falling */
     PART_KINDS,
@@ -413,7 +418,6 @@ void        Art_Open(Gfx* end);                                 /* What is drawn
 void        Art_Begin(void);                                    /* What the drawing helpers know of the RDP's state is no longer so */
 void        Art_NewFrame(void);                                 /* Once a frame, before drawing */
 const u8*   Art_Texture(int kind);                              /* One of the textures (ART_GLOW...), 32x32 I4 */
-void        Art_Flow(Gfx** dl, int kind, f32 x0, f32 y0, f32 x1, f32 y1, f32 s, f32 t, f32 zoom, u32 rgba);  /* One of those that repeat, over a rectangle, from (s, t), zoom texels a pixel */
 int         Art_UnderBox(f32 x1, f32 y0, f32 y1);              /* What is at the left of the screen, up to x1, would cover a big box already drawn in this frame */
 /* signs.c */
 void        Signs_Begin(PlayState* play, Player* link);        /* Before the packs' update... */

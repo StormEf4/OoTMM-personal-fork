@@ -113,15 +113,6 @@ static int Gear_On(int effect)
     return Pack_Running(effect);
 }
 
-static int Gear_Holds(Player* link)
-{
-#if defined(GAME_OOT)
-    return link->leftHandType >= PLAYER_MODELTYPE_LH_SWORD && link->leftHandType <= PLAYER_MODELTYPE_LH_BGS;
-#else
-    return link->transformation == MM_PLAYER_FORM_HUMAN && (link->leftHandType == PLAYER_MODELTYPE_LH_ONE_HAND_SWORD || link->leftHandType == PLAYER_MODELTYPE_LH_TWO_HAND_SWORD);
-#endif
-}
-
 static int Gear_LinkArrow(Actor* a)
 {
     if (a->id != ACTOR_EN_ARROW || a->parent || !a->update || a->speed <= 0.f || Brawl_IsMine(a))
@@ -396,7 +387,7 @@ static void Gear_DrawStuckHud(PlayState* play, Player* link, Gfx** dl)
         return;
     s = (sGear.frames & 4) ? 26.f : 20.f;
     Art_Text(dl, (int)(x - s * 0.5f), (int)(y - s), ART_B, 0xffffffff, s, ART_SHADOW);
-    Art_Bar(dl, (int)x - 22, (int)y + 4, 44, 6, (f32)(TUGS - sGear.tugs) / TUGS, 0xffb040ff);
+    Art_Bar(dl, x - 22.f, y + 4.f, x + 22.f, y + 11.f, (f32)(TUGS - sGear.tugs) / TUGS, 0xffb040ff);
 }
 
 /*
@@ -1036,13 +1027,11 @@ static void Gear_DrawLaser(PlayState* play)
         K3_Halo(&eyes[i], sGear.laser ? 24.f : 7.f, 0xff2010d0);
     if (!sGear.laser)
         return;
-    K3_Halo(&sGear.laserEnd, 60.f + (sGear.frames & 1) * 14.f, 0xff502090);
-    K3_Glow(1);
+    K3_LowHalo(&sGear.laserEnd, 60.f + (sGear.frames & 1) * 14.f, 0xff502090);
     for (int i = 0; i < 2; ++i)
     {
-        K3_Beam(&eyes[i], &sGear.laserEnd, 8.f, 0xff201040);
-        K3_Beam(&eyes[i], &sGear.laserEnd, 3.6f, 0xff201070);
-        K3_Beam(&eyes[i], &sGear.laserEnd, 1.5f, 0xffa090ff);
+        K3_Ray(&eyes[i], &sGear.laserEnd, 17.f + (sGear.frames & 1) * 3.f, 0xff201060);
+        K3_Ray(&eyes[i], &sGear.laserEnd, 7.f, 0xff3020ff);
     }
 }
 

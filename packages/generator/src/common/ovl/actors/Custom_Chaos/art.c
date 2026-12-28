@@ -14,6 +14,7 @@
  * Notes: docs/custom/chaos-art.md.
  */
 #include "chaos_lib.h"
+#include "chaos_unpack.h"
 #include <combo/custom.h>
 
 /* nes_font_static: the letters of the text boxes, 16x16 I4 each, from ' ',
@@ -70,11 +71,27 @@ static const u32 kIconColor[FONT_ICONS] = {
     0xffd23cff, 0xffd23cff, 0xffd23cff, 0xffd23cff, 0xd2d2d2ff, 0xd2d2d2ff,
 };
 
+/* The letters and pictures, read from the ROM when they are needed (18 KB) */
+typedef struct
+{
+    u8  glyph[GLYPH_SLOTS][GLYPH_BYTES];
+    u8  small[SMALL_SLOTS][SMALL_BYTES];
+    u8  big[BIG_SLOTS][BIG_BYTES];
+}
+ArtTextures;
+
+#if defined(GAME_MM)
+static ArtTextures* sTex;               /* Art_Textures */
+static u8           sTexGame;           /* In the game's memory, not in ours */
+static u8           sTexPlace;          /* gChaosInfo.places */
+static u16          sTexTried;
+#else
+static ArtTextures  sTexMemory ALIGNED(16);
+# define sTex       (&sTexMemory)
+#endif
+
 static struct
 {
-    u8  glyph[GLYPH_SLOTS][GLYPH_BYTES] ALIGNED(16);
-    u8  small[SMALL_SLOTS][SMALL_BYTES] ALIGNED(16);
-    u8  big[BIG_SLOTS][BIG_BYTES] ALIGNED(16);
     u8  ramp[16 * 16 / 2] ALIGNED(16);  /* 16x16: bright at the top, dark at the bottom */
     u8  picIn[SMALL_SLOTS + BIG_SLOTS]; /* The picture in each slot (PIC_*) */
     u16 picAt[SMALL_SLOTS + BIG_SLOTS]; /* The frame it was last drawn in */
@@ -112,11 +129,49 @@ static inline f32 Art_Limit(f32 v, f32 lo, f32 hi)
     return v < lo ? lo : v > hi ? hi : v;
 }
 
-/* Once, before the first drawing: nothing is loaded yet */
-void Art_Init(void)
+/* Nothing is loaded */
+static void Art_Forget(void)
 {
+    memset(sArt.picIn, 0, sizeof(sArt.picIn));
     memset(sArt.slotOf, 0xff, sizeof(sArt.slotOf));
     memset(sArt.glyphIn, 0xff, sizeof(sArt.glyphIn));
+}
+
+/*
+ * There is memory for the letters and pictures. In Majora's Mask ours is
+ * short, and all that a pack doesn't get keeps another effect from running, so
+ * they are in the game's own as long as that has plenty. It starts over with
+ * each place, and so do they.
+ */
+static int Art_Textures(void)
+{
+#if defined(GAME_MM)
+    if (sTexPlace == gChaosInfo.places && (sTex || sTexTried == sArt.frame))
+        return sTex != NULL;
+    if (sTex && !sTexGame)
+        free(sTex);
+    sTexPlace = gChaosInfo.places;
+    sTexTried = sArt.frame;
+    sTex = GameMemory_Get(sizeof(*sTex), GAME_RESERVE);
+    sTexGame = sTex != NULL;
+    if (!sTex)
+        sTex = malloc(sizeof(*sTex));
+    if (!sTex)
+    {
+        sTex = GameMemory_Get(sizeof(*sTex), GAME_RESERVE_LEAST);
+        sTexGame = sTex != NULL;
+    }
+    Art_Forget();
+    return sTex != NULL;
+#else
+    return 1;
+#endif
+}
+
+/* Once, before the first drawing */
+void Art_Init(void)
+{
+    Art_Forget();
     for (int y = 0; y < 16; ++y)
         memset(sArt.ramp + y * 8, (15 - y) * 0x11, 8);
     osWritebackDCache(sArt.ramp, sizeof(sArt.ramp));
@@ -164,6 +219,8 @@ static const u8* Art_Pic(int pic, int big)
     u16 age;
     u16 oldest;
 
+    if (!Art_Textures())
+        return NULL;
     first = big ? SMALL_SLOTS : 0;
     end = big ? SMALL_SLOTS + BIG_SLOTS : SMALL_SLOTS;
     for (slot = first; slot < end && sArt.picIn[slot] != pic; ++slot)
@@ -183,7 +240,7 @@ static const u8* Art_Pic(int pic, int big)
         if (slot == end)
             return NULL;
     }
-    tex = big ? sArt.big[slot - first] : sArt.small[slot];
+    tex = big ? sTex->big[slot - first] : sTex->small[slot];
     if (sArt.picIn[slot] != pic)
     {
         sArt.picIn[slot] = pic;
@@ -562,6 +619,12 @@ static void Art_Hole(Gfx** dl, int soft, f32 cx, f32 cy, f32 hw, f32 hh, u32 rgb
 void Art_Spot(Gfx** dl, f32 cx, f32 cy, f32 hw, f32 hh, u32 rgba)
 {
     Art_Hole(dl, 0, cx, cy, hw, hh, rgba);
+}
+
+/* The same with a soft edge, as light has: clear in the middle, all of the color from hw and hh on */
+void Art_Dark(Gfx** dl, f32 cx, f32 cy, f32 hw, f32 hh, u32 rgba)
+{
+    Art_Hole(dl, 1, cx, cy, hw, hh, rgba);
 }
 
 /*
@@ -1047,6 +1110,8 @@ static const u8* Art_GlyphTex(int g)
     u16 age;
     u16 oldest;
 
+    if (!Art_Textures())
+        return NULL;
     slot = sArt.slotOf[g];
     if (slot == 0xff)
     {
@@ -1073,11 +1138,11 @@ static const u8* Art_GlyphTex(int g)
             sArt.slotOf[sArt.glyphIn[slot]] = 0xff;
         sArt.glyphIn[slot] = g;
         sArt.slotOf[g] = slot;
-        comboDmaLoadFilePartial(sArt.glyph[slot], gDmaData[FONT_FILE].vstart,
+        comboDmaLoadFilePartial(sTex->glyph[slot], gDmaData[FONT_FILE].vstart,
             (g < FONT_ASCII ? g : FONT_ICON0 + g - FONT_ASCII) * GLYPH_BYTES, GLYPH_BYTES);
     }
     sArt.usedAt[slot] = sArt.frame;
-    return sArt.glyph[slot];
+    return sTex->glyph[slot];
 }
 
 static int Art_Advance(int g)

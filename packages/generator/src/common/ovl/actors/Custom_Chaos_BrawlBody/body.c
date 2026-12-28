@@ -168,12 +168,18 @@ static void Body_DrawPuppet(PlayState* play, Player* link)
     K3_Model(K3M_PUPPET_CROSS, &cross, 0);
     c = Math_CosS(yaw);
     sn = Math_SinS(yaw);
+    /* Thin threads, soft at their sides: they don't flicker far away */
+    K3_Begin(play, 1);
     for (int i = 0; i < 5; ++i)
     {
+        Vec3f string[2];
+
         tie.x = top.x + kTieX[i] * c + kTieZ[i] * sn;
         tie.y = top.y - 2.f;
         tie.z = top.z - kTieX[i] * sn + kTieZ[i] * c;
-        K3_Beam(&tie, &link->bodyPartsPos[kParts[i]], 0.6f, 0xe8e8e0ff);
+        string[0] = link->bodyPartsPos[kParts[i]];
+        string[1] = tie;
+        K3_Ribbon(string, 2, 2.2f, 2.8f, 0xf0e8d8d0);
     }
 }
 

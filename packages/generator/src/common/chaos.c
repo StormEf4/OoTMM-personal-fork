@@ -29,14 +29,14 @@ int Picto_IsCapturing(void);
 #endif
 
 /*
- * Loads the module or one of its packs, and makes it run where it is: every
+ * Makes the module or one of its packs, whose file is at dst, run there: every
  * address in it moves with it, and in a pack those of the module's functions
  * and data move with the module (the file's kinds of relocations are explained
  * in packages/tools/src/zovlc.c). What the file has after its code and data
  * is of no use then: some becomes the zeros that the code expects, the rest
  * goes back to the heap.
  */
-const void* Chaos_LoadModule(void* dst, u32 vrom)
+const void* Chaos_LoadModule(void* dst, u32 size)
 {
     ChaosModuleEnd end;
     const u16* reloc;
@@ -45,7 +45,7 @@ const void* Chaos_LoadModule(void* dst, u32 vrom)
     u32 move;
     u32 e;
 
-    at = (u32*)((u32)dst + comboDmaLoadFile(dst, vrom));
+    at = (u32*)((u32)dst + size);
     end = ((ChaosModuleEnd*)at)[-1];
     own = (u32)dst - end.vram;
     if (!gChaos)
@@ -95,7 +95,7 @@ const ChaosApi* Chaos_Load(void)
         dst = malloc(file.vend - file.vstart);
         if (!dst)
             return NULL;
-        gChaos = Chaos_LoadModule(dst, CHAOS_MODULE_VROM);
+        gChaos = Chaos_LoadModule(dst, comboDmaLoadFile(dst, CHAOS_MODULE_VROM));
     }
     return gChaos;
 }

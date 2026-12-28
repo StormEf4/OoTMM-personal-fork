@@ -54,7 +54,22 @@ extern const ChaosPart kWildHaunt;
 extern const ChaosPart kWildMemes;
 extern const ChaosPart kWildLens;
 extern const ChaosPart kWildDares;
-
+/* The packs of the eighth list (zany_local.h) */
+extern const ChaosPart kZanyMeta;
+extern const ChaosPart kZanyBody;
+extern const ChaosPart kZanyLimbs;
+extern const ChaosPart kZanyMoves;
+extern const ChaosPart kZanyFoes;
+extern const ChaosPart kZanyFolk;
+extern const ChaosPart kZanyGear;
+extern const ChaosPart kZanySky;
+extern const ChaosPart kZanyGround;
+extern const ChaosPart kZanyLens;
+extern const ChaosPart kZanyMemes;
+extern const ChaosPart kZanyGames;
+extern const ChaosPart kZanyDares;
+extern const ChaosPart kZanyCrowd;
+extern const ChaosPart kZanyTrials;
 
 #define QUARTER_HEART   0x04
 #define HALF_HEART      0x08

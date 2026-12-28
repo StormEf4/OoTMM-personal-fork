@@ -145,47 +145,45 @@ static void Plus_UpdateStuns(PlayState* play)
     sPlus.stunCount = n;
 }
 
-/* The ones in ice: a block around them */
-static void Plus_DrawIce(PlayState* play, Gfx** dl)
+/* The ones in ice: a block around them, sparkles that come and go on it */
+static void Plus_DrawIce(PlayState* play)
 {
     PlusStun* s;
-    Vec3f mid;
-    f32 x;
-    f32 y;
-    f32 w;
+    MtxF f;
+    Vec3f pos;
     f32 h;
-    int half;
-    int tall;
+    f32 r;
+    f32 k;
+    s16 t;
 
     for (int i = 0; i < sPlus.stunCount; ++i)
     {
         s = &sPlus.stuns[i];
         if (!s->ice || !s->left || !Plus_EnemyOk(play, s->actor))
             continue;
-        h = s->actor->focus.pos.y - s->actor->world.pos.y;
-        if (h < 20.f)
-            h = 20.f;
-        if (h > 120.f)
-            h = 120.f;
-        mid = s->actor->world.pos;
-        mid.y += h * 0.6f;
-        if (!Pack_Project(play, &mid, &x, &y, &w))
-            continue;
-        half = Plus_Pixels(h * 0.6f, w);
-        tall = Plus_Pixels(h * 0.75f, w);
-        if (half < 4 || half > 140)
-            continue;
-        /* A block of ice: clear at the top, deep blue at the foot, two slanted
-         * gleams across it, sparkles that come and go at its corners */
-        Art_Panel(dl, x - half, y - tall, x + half, y + tall, 0xd0f4ff68, 0x58b0ff98, 0xe8fcffd8);
-        Art_Line(dl, x - half * 0.7f, y - tall * 0.2f, x - half * 0.1f, y - tall * 0.8f, half * 0.12f + 1.f, 0xffffffb0);
-        Art_Line(dl, x - half * 0.5f, y + tall * 0.1f, x + half * 0.4f, y - tall * 0.8f, half * 0.05f + 1.f, 0xffffff90);
-        Art_Fill(dl, x - half + 2, y - tall + 2, x + half - 2, y - tall + 4, 0xffffffa0);
-        w = Math_SinS((s16)(gChaosState.ticks * 0x800 + i * 0x4000));
-        if (w > 0.f)
-            Art_Icon(dl, ART_SPARK, x + half * 0.7f, y - tall * 0.75f, 10.f * w + 2.f, 0xffffffff);
-        else
-            Art_Icon(dl, ART_SPARK, x - half * 0.75f, y + tall * 0.5f, 2.f - 8.f * w, 0xffffffe0);
+        h = s->actor->focus.pos.y - s->actor->world.pos.y + 14.f;
+        h = h < 28.f ? 28.f : h > 150.f ? 150.f : h;
+        r = s->actor->colChkInfo.cylRadius;
+        r = r < h * 0.36f ? h * 0.36f : r > 70.f ? 70.f : r;
+        /* It melts at the end */
+        if (s->left < 12)
+            h *= 0.4f + 0.05f * s->left;
+        K3_Begin(play, 1);
+        K3_Frame(&f, &s->actor->world.pos, 0, (s16)((u32)s->actor >> 2), 0, 1.f);
+        K3_ModelR(K3M_ICE_BLOCK, &f, 0.f, 0.f, 0.f, 0, 0, 0, r * 0.12f, h * 0.05f, r * 0.12f, 0xa8e0ff90);
+        K3_Glow(1);
+        for (int j = 0; j < 3; ++j)
+        {
+            t = (s16)(gChaosState.ticks * 0x600 + j * 0x5555 + i * 0x2000);
+            k = Math_SinS(t);
+            if (k <= 0.f)
+                continue;
+            pos = s->actor->world.pos;
+            pos.x += Math_SinS((s16)(j * 0x5000 + i * 0x1700)) * r;
+            pos.y += h * (0.35f + 0.3f * j);
+            pos.z += Math_CosS((s16)(j * 0x5000 + i * 0x1700)) * r;
+            K3_Halo(&pos, 26.f * k, 0xe0f8ffff);
+        }
     }
 }
 
@@ -461,7 +459,7 @@ static void Plus_NewScene(void)
 static const ChaosPart kPlusFirst = {
     .update     = Plus_FirstUpdate,
     .newScene   = Plus_NewScene,
-    .drawHud    = Plus_DrawIce,
+    .drawWorld  = Plus_DrawIce,
 };
 
 static void Plus_LastUpdate(PlayState* play, Player* link)
