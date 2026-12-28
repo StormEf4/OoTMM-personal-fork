@@ -1052,6 +1052,32 @@ void PackLib_NameAt(int line, int y, int end)
     }
 }
 
+/* The panel that says what to press: the floating words stay clear of it too. It is there while it is asked for in every frame */
+static struct
+{
+    s16 y;
+    s16 x;
+    s16 end;
+    u8  left;
+}
+sPrompt;
+
+void Pack_PromptAt(f32* x, f32* y, f32 half)
+{
+#if defined(GAME_MM)
+    /* The clock is where it would be, and right over that is Link: beside him, over the map */
+    if (*y > 120.f)
+    {
+        *x = 312.f - half;
+        *y = 142.f;
+    }
+#endif
+    sPrompt.y = *y - 9.f;
+    sPrompt.x = *x - half;
+    sPrompt.end = *x + half;
+    sPrompt.left = 2;
+}
+
 /* Numbers and words that fly up, on the screen */
 void PackLib_DrawFloats(PlayState* play, Gfx** dl)
 {
@@ -1061,7 +1087,10 @@ void PackLib_DrawFloats(PlayState* play, Gfx** dl)
     f32 w;
     f32 size;
     f32 pop;
+    struct { s16 x, end, top, y; } put[MAX_FLOATS];
+    int n;
 
+    n = 0;
     for (int i = 0; sPack.floating && i < MAX_FLOATS; ++i)
     {
         f = &sPack.floats[i];
@@ -1075,18 +1104,34 @@ void PackLib_DrawFloats(PlayState* play, Gfx** dl)
             y = 78.f + size;
         w = Art_TextWidth(f->text, size);
         x -= w * 0.5f;
-        /* Beside the names, or below them: not behind */
-        for (int j = 0; j < LIST_LINES; ++j)
+        /* Beside the names, or below them: not behind. The same for a prompt */
+        for (int j = 0; j <= LIST_LINES; ++j)
         {
-            if (x > sNames[j].end + 3.f || y < sNames[j].y || y - size > sNames[j].y + 19.f)
+            f32 top = j < LIST_LINES ? sNames[j].y : sPrompt.y;
+            f32 end = j < LIST_LINES ? sNames[j].end : sPrompt.end;
+            f32 high = j < LIST_LINES ? 19.f : 27.f;
+
+            if ((j == LIST_LINES && (!sPrompt.left || x + w < sPrompt.x)) || x > end + 3.f || y < top || y - size > top + high)
                 continue;
-            if (sNames[j].end + w < SCREEN_W - 8.f)
-                x = sNames[j].end + 3.f;
+            if (end + w < SCREEN_W - 8.f)
+                x = end + 3.f;
             else
-                y = sNames[j].y + 21.f + size;
+                y = top + high + 2.f + size;
         }
+        /* Nor over each other */
+        for (int j = 0; j < n; ++j)
+        {
+            if (x < put[j].end && x + w > put[j].x && y > put[j].top && y - size < put[j].y)
+                y = put[j].y + size;
+        }
+        put[n].x = x;
+        put[n].end = x + w;
+        put[n].top = y - size;
+        put[n++].y = y;
         Art_Text(dl, x, y - size, f->text, Pack_Fade(f->color, f->life, 30), size, ART_TITLE);
     }
+    if (sPrompt.left)
+        sPrompt.left--;
 }
 
 /*

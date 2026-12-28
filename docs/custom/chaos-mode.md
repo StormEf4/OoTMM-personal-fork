@@ -1305,19 +1305,19 @@ choices below). From the sixth list, all 79 were built too (see Sixth-list choic
     | 51 | `Custom_Chaos_ZanyDares` | dares.c | 15.5 KB |
     | 52 | `Custom_Chaos_ZanyCrowd` | crowd.c | 25.8 KB |
     | 53 | `Custom_Chaos_ZanyTrials` | trials.c | 16.6 KB |
-    | 54 | `Custom_Chaos_LoonyMeta` | rules.c | 20.3 KB |
-    | 55 | `Custom_Chaos_LoonyThings` | things.c | 19.6 KB |
-    | 56 | `Custom_Chaos_LoonyBody` | body.c | 22.4 KB |
-    | 57 | `Custom_Chaos_LoonyLimbs` | limbs.c, slap.c | 25.0 KB |
-    | 58 | `Custom_Chaos_LoonyMoves` | moves.c, manager.c | 24.3 KB |
-    | 59 | `Custom_Chaos_LoonyFoes` | foes.c | 27.7 KB |
-    | 60 | `Custom_Chaos_LoonyFolk` | folk.c | 26.8 KB |
-    | 61 | `Custom_Chaos_LoonyGear` | gear.c | 18.4 KB |
-    | 62 | `Custom_Chaos_LoonyWorld` | world.c | 28.1 KB |
-    | 63 | `Custom_Chaos_LoonyLens` | lens.c | 29.4 KB |
+    | 54 | `Custom_Chaos_LoonyMeta` | rules.c | 29.5 KB |
+    | 55 | `Custom_Chaos_LoonyThings` | things.c | 19.8 KB |
+    | 56 | `Custom_Chaos_LoonyBody` | body.c | 23.4 KB |
+    | 57 | `Custom_Chaos_LoonyLimbs` | limbs.c, slap.c | 25.4 KB |
+    | 58 | `Custom_Chaos_LoonyMoves` | moves.c, manager.c | 25.0 KB |
+    | 59 | `Custom_Chaos_LoonyFoes` | foes.c | 27.8 KB |
+    | 60 | `Custom_Chaos_LoonyFolk` | folk.c | 27.4 KB |
+    | 61 | `Custom_Chaos_LoonyGear` | gear.c | 19.0 KB |
+    | 62 | `Custom_Chaos_LoonyWorld` | world.c | 28.8 KB |
+    | 63 | `Custom_Chaos_LoonyLens` | lens.c | 30.0 KB |
     | 64 | `Custom_Chaos_LoonyMemes` | memes.c | 24.6 KB |
     | 65 | `Custom_Chaos_LoonyGames` | games.c | 29.0 KB |
-    | 66 | `Custom_Chaos_LoonyDares` | dares.c | 18.8 KB |
+    | 66 | `Custom_Chaos_LoonyDares` | dares.c | 18.9 KB |
 
     `Custom_Chaos_Test` (number 67, 3.4 KB) has no effects: it is Chaos Test Mode's picker. The sizes are what a pack takes
     in memory while it is loaded.
@@ -1612,6 +1612,12 @@ the MM decomp. Fixed in the fork (with `Quake_GetTimeLeft` 0x8012a940 added). Up
   - The reader has to be in memory from `malloc`: `Chaos_LoadModule` gives back what is past its end (`mallocTrim`). In the game's own
     arena that wrote over a neighbor, and Majora's Mask froze with the first effect.
   - `pnpm typecheck`, `pnpm test` (274 tests). Not checked: a real console.
+
+- The ninth list's second look (2026-12-28, `chaos-art.md`, Checking how something looks), on an emulator:
+  - All 95 filmed in motion in Ocarina of Time. After the changes: 36 of them there again and 30 in Majora's Mask, those with a fault once more.
+  - Random runs, a new effect every 5 seconds and random buttons: 3 in Ocarina of Time and 5 in Majora's Mask, no freeze.
+  - A seed with everything on still fits, with 1,027 KB of the ROM free.
+  - `pnpm typecheck`, `pnpm test` (274 tests). Not checked: a real console, GLideN64 (Kaleidoscope's mirrors), the sounds by ear.
 
 ## Known limits and ideas
 

@@ -1473,8 +1473,23 @@ static void World_DrawSprinklers(PlayState* play)
 
                 jet[p] = Pack_Ahead(&s->pos, (s16)(s->yaw + side * 0x8000 - s->turn * 5.f * t), 14.f + (JET - 14.f) * t, 22.f + 92.f * t * (1.f - t) - 18.f * t);
             }
-            K3_Ribbon(jet, 7, 7.f, 40.f, water | 0x90);
-            K3_Ribbon(jet, 7, 3.f, 14.f, thick | 0xe0);
+            /* It comes in pulses, breaks up into drops, and splashes where it lands */
+            K3_Ribbon(jet, 7, 7.f, 40.f, water | (sWorld.frames & 2 ? 0x90 : 0x68));
+            K3_Ribbon(jet, 6, 4.f, 10.f, thick | 0xe0);
+            K3_Halo(&jet[6], 46.f + 8.f * Math_SinS((s16)(sWorld.frames * 0x2000 + i * 0x3000)), thick | 0x78);
+            K3_Glow(1);
+            for (int d = 0; d < 8; ++d)
+            {
+                f32 t = ((sWorld.frames * 3 + d * 8) & 63) / 64.f;
+                int p = (int)(t * 6.f);
+
+                t = t * 6.f - p;
+                from.x = jet[p].x + (jet[p + 1].x - jet[p].x) * t;
+                from.y = jet[p].y + (jet[p + 1].y - jet[p].y) * t + 5.f * Math_SinS((s16)(d * 0x5b00)) * (p + t) / 6.f;
+                from.z = jet[p].z + (jet[p + 1].z - jet[p].z) * t;
+                K3_At(K3_BALL, &from, 2.2f + 0.45f * (p + t), thick | 0xf0);
+            }
+            K3_Glow(0);
         }
     }
     for (int i = 0; i < SPRINKLERS; ++i)

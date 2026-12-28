@@ -177,6 +177,7 @@ void        Pack_StepToward(PlayState* play, Actor* a, const Vec3f* to, f32 spee
 f32         Pack_FloorAt(PlayState* play, const Vec3f* pos, f32 up);     /* The floor below the place that far over it */
 int         Pack_Blocked(PlayState* play, const Vec3f* from, const Vec3f* to);   /* A wall between */
 int         Pack_Spot(PlayState* play, const Vec3f* around, f32 r0, f32 r1, Vec3f* out);     /* A place on the ground r0 to r1 away from `around`, in sight of it. 0: none found */
+void        Pack_PromptAt(f32* x, f32* y, f32 half);                    /* Where a panel that says what to press goes, asked for in every frame: its middle, half its width */
 Vec3f       Pack_Ahead(const Vec3f* from, s16 yaw, f32 d, f32 up);       /* The place `d` units from `from` toward yaw */
 f32         Pack_Dist(const Vec3f* a, const Vec3f* b);
 f32         Pack_DistXZ(const Vec3f* a, const Vec3f* b);

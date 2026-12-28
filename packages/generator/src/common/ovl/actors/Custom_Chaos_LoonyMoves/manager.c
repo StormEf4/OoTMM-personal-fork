@@ -241,8 +241,15 @@ static void Boss_Draw(PlayState* play)
             K3_Frame(&f, &sBoss.boss.pos, 0x500, sBoss.boss.yaw, (s16)(Math_SinS((s16)(sBoss.frames * 0x1100)) * 0x200), GROWN ? 1.25f : 1.f);
             Folk_Pose(&f, &kBoss, s, (s16)(-0x2000 + Math_SinS((s16)(sBoss.frames * 0x1300)) * 0x800), (s16)(-0x5000 + Math_SinS((s16)(sBoss.frames * 0x2200)) * 0xb00));
         }
-        else
+        else if (sBoss.boss.speed > 0.f)
             Folk_Walk(&f, &sBoss.boss, &kBoss, GROWN ? 1.25f : 1.f);
+        else
+        {
+            /* Waiting, not patiently: arms crossed before the chest, a foot that taps, a shake of the head with all of the body */
+            s = (sBoss.frames & 7) < 4 ? -0x700 : 0;
+            K3_Frame(&f, &sBoss.boss.pos, -0x280, (s16)(sBoss.boss.yaw + ((sBoss.frames & 63) > 44 ? Math_SinS((s16)(sBoss.frames * 0x1800)) * 0x700 : 0)), (s16)(Math_SinS((s16)(sBoss.frames * 0x400)) * 0x180), GROWN ? 1.25f : 1.f);
+            Folk_Pose(&f, &kBoss, s, -0x2a00, (s16)(-0x2a00 + ((sBoss.frames & 127) > 96 ? Math_SinS((s16)(sBoss.frames * 0x1000)) * 0x600 - 0x1800 : 0)));
+        }
     }
     if (!sBoss.ironOn || Pack_Outside(play, &sBoss.iron.pos, 130.f))
         return;

@@ -266,20 +266,28 @@ static void Slap_Draw(PlayState* play)
 
 static void Slap_Hud(Gfx** dl)
 {
+    f32 left;
     f32 x;
     f32 y;
     f32 g;
 
     if (sSlap.slap != SLAP_MINE && sSlap.slap != SLAP_THEIRS)
         return;
-    y = LOW(186.f);
+    /* Where Loony_Prompt puts what it says */
+#if defined(GAME_MM)
+    left = 188.f;
+    y = 142.f;
+#else
+    left = 98.f;
+    y = 186.f;
+#endif
     Loony_Prompt(dl, y, sSlap.slap == SLAP_MINE ? "Slap him " ART_A : "Duck " ART_A, 0.f, sSlap.slap == SLAP_MINE ? 0x60e070ff : 0xff7050ff);
     /* Over its bar: longer, with the good part in green */
-    Art_Panel(dl, 96.f, y + 12.f, 224.f, y + 24.f, 0x481820ff, 0x280c14ff, 0xf0e8d0ff);
-    g = 98.f + 124.f * sSlap.green;
+    Art_Panel(dl, left - 2.f, y + 12.f, left + 126.f, y + 24.f, 0x481820ff, 0x280c14ff, 0xf0e8d0ff);
+    g = left + 124.f * sSlap.green;
     Art_Gradient(dl, g - 21.f, y + 14.f, g + 21.f, y + 22.f, 0xe8b830ff, 0xa07010ff);
     Art_Gradient(dl, g - 12.4f, y + 14.f, g + 12.4f, y + 22.f, 0x60f070ff, 0x20a040ff);
-    x = 98.f + 124.f * Slap_Needle();
+    x = left + 124.f * Slap_Needle();
     Art_Fill(dl, x - 1.4f, y + 10.f, x + 1.4f, y + 26.f, 0xffffffff);
     Art_Triangle(dl, x, y + 13.f, 4.f, -5.f, 0xffffffff);
 }

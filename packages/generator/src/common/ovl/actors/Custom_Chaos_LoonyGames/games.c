@@ -266,14 +266,14 @@ static void Games_DrawTiles(PlayState* play)
         {
             /* Nothing below: six sides out of three boxes */
             for (int k3 = 0; k3 < 3; ++k3)
-                K3_PartR(K3_CUBE, &f, 0.f, -0.8f + k3 * 0.02f, 0.f, 0, (s16)(k3 * 0x2aab), 0, 30.f, 2.f, 52.f, 0x140c28ff);
+                K3_PartR(K3_CUBE, &f, 0.f, k3 * 0.02f, 0.f, 0, (s16)(k3 * 0x2aab), 0, 30.f, 2.f, 52.f, 0x140c28ff);
             for (int k3 = 0; k3 < 3; ++k3)
-                K3_PartR(K3_CUBE, &f, 0.f, -0.6f + k3 * 0.02f, 0.f, 0, (s16)(k3 * 0x2aab), 0, 21.f, 2.f, 36.f, 0x04020aff);
+                K3_PartR(K3_CUBE, &f, 0.f, 0.5f + k3 * 0.02f, 0.f, 0, (s16)(k3 * 0x2aab), 0, 21.f, 2.f, 36.f, 0x04020aff);
         }
         if (t->state == 0xff)
             continue;
         k = 1.f;
-        drop = 0.f;
+        drop = t->state ? 0.f : 1.2f;           /* They give a little under his feet */
         rock = 0;
         rgba = kColors[Wild_Hash(t->x, t->z, 832) % 5];
         if (t->state)

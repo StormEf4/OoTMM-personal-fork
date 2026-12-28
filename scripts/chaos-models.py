@@ -204,6 +204,40 @@ def stamp(u, v):
     return clamp(1 - ink * (0.75 + 0.35 * soft_noise(u, v, 8, 2)))
 
 
+def rubber_stamp():
+    """Auto-Renewal: a rubber stamp 20 tall, its face at y 0: a turned handle, a brass collar, a block with the arrow of what goes around under it"""
+    w = Mat(0xa85028, 0x5c2410, 'wood', shine=0xc09070)
+    m = lathe(w, [(1.6, 5.6), (1.4, 8), (1.9, 10.4), (3.2, 13), (3.9, 15.8), (3.4, 18.4), (1.8, 19.8), (0, 20.2)], 14, uv=(1, 2))
+    m.add(lathe(BRASS, [(2.2, 5.2), (2.5, 5.8), (2.2, 6.6), (1.6, 6.9)], 14))
+    m.add(lathe(Mat(0x7c3818, 0x44200c, 'wood', shine=0x805840), [(8.2, 1.4), (8.4, 2.0), (8.4, 4.4), (7.8, 5.2), (0, 5.4)], 20, uv=(4, 1)))
+    m.add(lathe(Mat(0xd84050, 0x902030), [(0, 0), (7.6, 0), (7.8, 0.4), (7.8, 1.5)], 20))
+    return m
+
+
+def contract():
+    """...what it stamps: a sheet of parchment 24 by 32, facing +z, its ends rolled up, lines of writing, a red seal with ribbons"""
+    p = Mat(0xf8e8bc, 0xd8b878, 'worn', two=True)
+    m = sheet(p, lambda u, v: (12 * (1 - 2 * u) * -1, 14 - 28 * v, 0.6 * sin(3 * v) + 0.3 * cos(5 * u)), 4, 6, uv=(2, 2))
+    for y, q in ((14.4, 1), (-14.4, -1)):
+        m.add(tube(p, [(-12.6, y, 0.9), (12.6, y, 0.9)], 1.6, 9, closed=(True, True)))
+    ink = Mat(0x503828)
+    m.add(box(ink, 13, 1.2, 0.1), (0, 10.2, 1.1))
+    for k in range(5):
+        m.add(box(ink, 17 - 3 * (k % 3), 0.55, 0.1), (-1.4 + (k % 3) * -1.0 + 1, 6.6 - 2.5 * k, 1.15))
+    r = Mat(0xd02028, shine=0xff9090)
+    m.add(plate(r, [(-0.9, 0), (0.9, 0), (1.5, -4.4), (0.3, -3.6), (-0.7, -4.8)], 0.2), (7.6, -8.8, 1.2), (0, 0, 16))
+    m.add(plate(r, [(-0.9, 0), (0.9, 0), (1.5, -4.4), (0.3, -3.6), (-0.7, -4.8)], 0.2), (6.4, -8.8, 1.2), (0, 0, -14))
+    m.add(lathe(r, [(2.5, 0), (2.5, 0.6), (1.7, 0.9), (0, 0.7)], 14, shape=lambda a, i: 1 + 0.07 * sin(5 * a)).bend(lambda x, y, z: (x, -z, y)), (7, -8, 1.0))
+    return m
+
+
+def spent_shell():
+    """Trigger Happy: an empty cartridge 6 long along +y from the origin: a rim, brass, a black mouth"""
+    m = lathe(BRASS, [(0, 0), (1.3, 0), (1.3, 0.4), (1.0, 0.6), (1.2, 0.9), (1.2, 4.6), (0.9, 5.2), (0.9, 6)], 9, uv=(1, 1))
+    m.add(lathe(Mat(0x181008), [(0.9, 6), (0, 5.4)], 9))
+    return m
+
+
 def stripe(u, v):
     """Slanted stripes, smooth edges"""
     x = (u + v) * 2 % 1
@@ -5448,16 +5482,27 @@ def moth_feeler():
 
 
 def sponge_body():
-    """Sponge Link: a block of sponge 17 wide, 20 tall, 11 deep around his chest at the origin (x is up his body, as in LIMB_UPPER's frame): holes all over, a scrubbing side; the color given"""
-    s = Mat(None, tex='stone')
-    m = Mesh().add(box(s, 20, 17, 9, 2.0, uv=0.06), (0, 0, 0))
-    m.add(box(Mat(0x3c9048, 0x1c5828, 'fur'), 20, 17, 2.8, 0.9, uv=0.1), (0, 0, 5.4), (0, 0, 0))
-    hole = Mat(0x8a6410, 0x604408, 'ramp')
-    for x, y, r in ((-6, 4, 1.7), (-2, -5, 1.4), (2, 3, 1.9), (6, -3, 1.6), (5.6, 5.6, 1.1), (-7, -4.6, 1.1), (0.4, -1, 1.0)):
-        m.add(ball(hole, (r, r * 0.86, 0.5), 7, 3), (x, y, -4.5))
-    for x, z, r in ((-5, 0, 1.4), (1, 1, 1.7), (6, -1.4, 1.2)):
-        for sgn in (-1, 1):
-            m.add(ball(hole, (r, 0.5, r * 0.8), 7, 3), (x, sgn * 8.5, z))
+    """Sponge Link: a block of sponge 17 wide, 20 tall, 11 deep around his chest at the origin (x is up his body, as in LIMB_UPPER's frame; +z his back): soft edges, holes all over, a scrubbing side in front, suds on its shoulders; the color given"""
+    s = Mat(None, tex='clay')
+    m = pillow(s, 20, 17, 9.4, 16, 2.4, 5.0, 0.02).bend(lambda x, y, z: (x, y, z + 0.7))
+    m.add(pillow(Mat(0x46a854, 0x1c6030, 'fur'), 19.4, 16.4, 3.0, 12, 1.2, 6.0, 0.015, (6, 3)), (0, 0, -5.2))
+    hole, lip = Mat(0x7c5408, 0x3c2404, 'ramp'), Mat(0xe0a828, 0xa87010, 'ramp')
+
+    def pore(x, y, z, r, rot=(0, 0, 0)):
+        p = lathe(lip, [(r * 1.25, -0.1), (r, 0.3)], 8).bend(lambda u, v, w: (u, -w * 0.9, v))
+        p.add(lathe(hole, [(r, 0.3), (0, 0.12)], 8).bend(lambda u, v, w: (u, -w * 0.9, v)))
+        m.add(p, (x, y, z), rot)
+
+    for x, y, r in ((-6.6, 4.4, 1.6), (-2.6, -5.0, 1.3), (1.6, 3.4, 2.0), (6.2, -3.2, 1.7), (6.4, 5.4, 1.1), (-7.2, -4.8, 1.0), (0.2, -1.4, 1.1), (-3.4, 0.4, 0.9), (-0.8, 6.4, 0.9)):
+        pore(x, y, 5.4, r)
+    for x, z, r in ((-6, 1.2, 1.4), (-1.4, 2.6, 0.9), (1.4, 0, 1.7), (6.4, 2.0, 1.2)):
+        for q in (-1, 1):
+            pore(x, q * 8.5, z, r, (-90 * q, 0, 0))
+    for y, z, r in ((-6, 2.0, 1.2), (5.6, 0, 1.4)):
+        pore(10.0, y, z, r, (0, 90, 0))
+    foam = Mat(0xf4faff, 0xb0c8e8, 'ramp', shine=0x606870)
+    for x, y, z, r in ((9.8, 6.4, 3.4, 1.7), (10.4, 5.2, 1.8, 1.1), (9.6, -6.8, 2.6, 1.5), (7.4, 8.8, 3.8, 0.9), (10.2, -5.4, 4.2, 0.9)):
+        m.add(ball(foam, (r, r, r), 7, 4), (x, y, z))
     return m
 
 
@@ -5472,17 +5517,169 @@ def cuckoo_door():
 
 
 def clock_face():
-    """...the clock he is for it, 13 across, facing +z: a carved ring, twelve marks, both hands"""
-    m = tube(Mat(0x7c4418, 0x482408, 'wood'), [(0, 0, -1), (0, 0, 0.6), (0, 0, 1.0)], [6.4, 6.4, 5.4], 16, closed=(True, False))
-    m.add(tube(Mat(0xfff8e4, 0xe8dcc0, 'clay'), [(0, 0, 0.6), (0, 0, 0.9)], [5.4, 5.4], 16, closed=(False, True)))
+    """Cuckoo Clock: the clock on his chest, 13 across, facing +z: a carved ring, a cream dial with a brass rim, twelve marks, its hour hand, a wreath of leaves with two cones"""
+    w = Mat(0x8c5020, 0x4c2408, 'wood', shine=0x604028)
+    front = lambda x, y, z: (x, -z, y)
+    m = lathe(w, [(0, -1.2), (6.2, -1.2), (7.0, 0.2), (6.6, 1.1), (5.8, 1.2), (5.3, 0.6)], 18, uv=(4, 1)).bend(front)
+    m.add(lathe(Mat(0xfff8e4, 0xe0d0a8, 'clay'), [(5.5, 0.6), (0, 0.75)], 18).bend(front))
+    m.add(torus(BRASS, 5.4, 0.34, 18, 4), (0, 0, 1.0), (90, 0, 0))
+    m.add(torus(Mat(0x704010), 3.0, 0.12, 12, 3), (0, 0, 0.8), (90, 0, 0))
     for k in range(12):
         a = tau * k / 12
-        m.add(box(BLACK, 0.4, 1.1 if k % 3 == 0 else 0.6, 0.2), (4.6 * sin(a), 4.6 * cos(a), 1.0), (0, 0, -k * 30))
-    m.add(plate(BLACK, [(-0.3, -0.6), (0.3, -0.6), (0, 3.6)], 0.25), (0, 0, 1.1), (0, 0, 24))
-    m.add(plate(BLACK, [(-0.4, -0.6), (0.4, -0.6), (0, 2.4)], 0.25), (0, 0, 1.2), (0, 0, -70))
-    # Leaves carved over it
-    for a in (-50, -18, 18, 50):
-        m.add(loft(Mat(0x9c5c28, 0x502808, 'veins'), [((0, 5.6, 0), 0.7, 0.4), ((0, 7.4, 0.3), 1.6, 0.5), ((0, 9.4, 0), 0, 0)], 5, up=(0, 0, 1)), rot=(0, 0, a))
+        m.add(box(BLACK, 0.55 if k % 3 == 0 else 0.4, 1.3 if k % 3 == 0 else 0.8, 0.25), (4.3 * sin(a), 4.3 * cos(a), 0.85), (0, 0, -k * 30))
+    m.add(plate(BLACK, [(-0.22, -0.8), (0.22, -0.8), (0.22, 1.3), (0.8, 1.9), (0, 3.2), (-0.8, 1.9), (-0.22, 1.3)], 0.25), (0, 0, 1.05), (0, 0, 52))
+    m.add(ball(BRASS, (0.6, 0.6, 0.35), 8, 4), (0, 0, 1.3))
+    # The wreath
+    for k in range(11):
+        a = -125 + 25 * k
+        big = 1.0 if k % 2 else 0.78
+        leaf = Mat(0xa06428 if k % 2 else 0x5c8030, 0x502808 if k % 2 else 0x284010, 'leaves')
+        m.add(loft(leaf, [((0, 5.8, -0.2), 0.6, 0.3), ((0.2, 7.2, 0.5 + 0.3 * (k % 2)), 2.3 * big, 0.4), ((0.1, 8.6, 0.5), 1.7 * big, 0.35), ((-0.3, 6.6 + 4 * big, 0), 0, 0)], 5, up=(0, 0, 1)), rot=(0, 0, a))
+    for s in (1, -1):
+        m.add(ball(Mat(0x784018, 0x3c1c08, 'ridges'), (1.2, 1.7, 1.2), 7, 5, uv=(3, 3)), (s * 1.6, 7.4, 1.3), (0, 0, s * -24))
+    return m
+
+
+def brown_owl():
+    """Night Owl: a tawny owl 19 tall, facing +z, its feet at the origin: a speckled breast, a short tail behind; without its head (brown_owl_head at (0, 14, 0.4)) and wings (owl_wing from (+-4.6, 12, 0))"""
+    f, b = Mat(0x8c6440, 0x503418, 'feather'), Mat(0xe8d4a8, 0xa88050, 'feather')
+    m = loft(f, [((0, 1.4, -0.6), 0, 0), ((0, 2.6, -0.4), 3.6, 3.4), ((0, 6, 0), 5.2, 4.9), ((0, 10, 0.2), 5.1, 4.7), ((0, 13, 0.4), 4.2, 3.9), ((0, 15, 0.4), 0, 0)], 13, up=(0, 0, 1), uv=(4, 4))
+    m.add(loft(b, [((0, 1.9, 2.2), 0, 0), ((0, 3.6, 3.0), 2.9, 1.7), ((0, 7, 3.4), 3.9, 2.4), ((0, 11, 3.3), 3.4, 2.1), ((0, 14.2, 3.0), 0, 0)], 10, up=(0, 0, 1), uv=(2, 3)))
+    for x, y, r in ((-1.8, 5.2, 0.5), (0.4, 4.6, 0.45), (2.0, 6.0, 0.5), (-0.6, 7.2, 0.55), (-2.4, 8.4, 0.45), (1.4, 8.6, 0.5), (0, 10.2, 0.45), (2.4, 10.4, 0.4), (-1.6, 10.8, 0.4)):
+        m.add(ball(Mat(0x7c5430), (r * 0.7, r * 1.5, 0.3), 5, 3), (x, y, 3.35 + 2.4 * math.sqrt(max(0.05, 1 - (x / 3.9) ** 2)) * (1.0 if y < 10 else 0.86)))
+    for k in range(5):
+        x = (k - 2) * 1.3
+        m.add(loft(f, [((x * 0.7, 4.6, -3.4), 1.0, 0.4), ((x, 1.6, -5.6), 1.2, 0.35), ((x * 1.2, -1.6, -7.2), 0, 0)], 5, up=(0, 0.4, 1)))
+    foot = Mat(0xd89028, 0x906010, shine=0x806020)
+    for s in (1, -1):
+        m.add(tube(foot, [(s * 2, 2.6, 0.8), (s * 2, 0.8, 1.2)], 0.7, 5))
+        for a in (-0.5, 0, 0.5):
+            m.add(tube(foot, [(s * 2, 0.8, 1.2), (s * 2 + 1.6 * sin(a), 0.7, 1.2 + 1.7 * cos(a)), (s * 2 + 2.2 * sin(a), 0, 1.2 + 2.6 * cos(a))], [0.5, 0.45, 0.1], 4))
+    return m
+
+
+def brown_owl_head():
+    """...its head, 11 across, sitting on the origin: a pale mask around each eye, eyes (the color given), a hooked beak, two tufts"""
+    f, b = Mat(0x8c6440, 0x503418, 'feather'), Mat(0xf0e0b8, 0xb89060, 'feather')
+    m = ball(f, (5.6, 4.7, 4.8), 14, 8, uv=(4, 3)).bend(lambda x, y, z: (x, y + 3.4, z))
+    for s in (1, -1):
+        m.add(ball(b, (2.9, 3.2, 1.2), 12, 5, uv=(3, 1)), (s * 2.35, 3.6, 3.7), (0, s * 16, 0))
+        m.add(ball(Mat(None, shine=0xffffff), (1.9, 1.9, 0.9), 11, 5), (s * 2.3, 3.7, 4.5), (0, s * 14, 0))
+        m.add(ball(Mat(0x080808, shine=0xffffff), (0.95, 0.95, 0.5), 8, 4), (s * 2.25, 3.7, 5.15), (0, s * 14, 0))
+        m.add(loft(f, [((s * 3.0, 6.6, 1.6), 1.7, 1.2), ((s * 4.2, 8.8, 1.4), 1.0, 0.8), ((s * 5.6, 11, 0.8), 0, 0)], 6, up=(0, 0, 1)))
+        m.add(loft(Mat(0x4c3018, 0x2c1a0c, 'feather'), [((s * 0.5, 4.9, 5.5), 0, 0), ((s * 2.2, 6.6, 5.0), 0.7, 0.5), ((s * 4.8, 7.6, 3.4), 0, 0)], 5))
+    m.add(loft(Mat(0xe8a030, 0x986010, 'ramp', shine=0xffe8b0), [((0, 3.6, 4.9), 0.8, 0.5), ((0, 2.8, 5.9), 0.8, 0.8), ((0, 1.6, 6.1), 0.5, 0.5), ((0, 0.7, 5.6), 0, 0)], 7, up=(0, 0, 1)))
+    return m
+
+
+def owl_lids():
+    """...its eyes shut: two lids over them, a line where they meet the cheek"""
+    m = Mesh()
+    f = Mat(0xc89c68, 0x7c5430, 'feather')
+    for s in (1, -1):
+        m.add(ball(f, (2.1, 2.1, 1.1), 10, 5), (s * 2.3, 3.7, 4.6), (0, s * 14, 0))
+        m.add(tube(Mat(0x2c1a0c), [(s * 0.6, 3.3, 5.55), (s * 1.5, 2.7, 5.75), (s * 2.6, 2.6, 5.6), (s * 3.8, 3.3, 4.9)], 0.25, 4))
+    return m
+
+
+def owl_wing():
+    """...its left wing, from its shoulder at the origin 17 along +x, three rows of feathers over each other, its front edge to +z"""
+    a, b, c = Mat(0x8c6440, 0x503418, 'feather'), Mat(0xb08858, 0x6c4828, 'feather'), Mat(0xe0c89c, 0xa07c50, 'feather')
+    m = loft(a, [((-0.6, 0, 0.6), 1.2, 1.4), ((3, 0.6, 1.6), 1.0, 1.9), ((8, 1.0, 2.2), 0.8, 1.6), ((13, 0.6, 1.2), 0.5, 1.1), ((16, 0, -0.4), 0, 0)], 7, up=(0, 0, 1), uv=(1, 2), closed=(True, False))
+    for k in range(6):
+        t = k / 5
+        x, z = 1.5 + 11.5 * t, 1.0 + 0.8 * sin(3 * t)
+        m.add(loft(b, [((x, 0.4, z), 0.9, 0.35), ((x + 0.6 + t * 1.4, 0.3, z - 3), 1.5, 0.3), ((x + 1 + t * 2.4, 0, z - 5.6), 0, 0)], 5, up=(0, 1, 0)))
+    for k in range(7):
+        t = k / 6
+        x, z = 1.0 + 12.5 * t, 0.4 + 0.6 * sin(3 * t)
+        m.add(loft(c if k % 2 else a, [((x, 0, z), 0.9, 0.3), ((x + 0.6 + t * 2.6, -0.2, z - 5), 1.45, 0.25), ((x + 1.0 + t * 4.6, -0.5, z - 9.4 + 2.4 * t), 0, 0)], 5, up=(0, 1, 0)))
+    return m
+
+
+def owl_folded():
+    """...its left wing at rest: from the shoulder at the origin down along its side, the tips crossed over the tail"""
+    a, b, c = Mat(0x7c5434, 0x442c14, 'feather'), Mat(0xc09c6c, 0x7c5834, 'feather'), Mat(0xf0dcb0, 0xb08c5c, 'feather')
+    bone = [(1.2, -0.6, 0.2, 0, 0), (0, 0.2, 0.4, 2.6, 1.0), (-3.4, 1.0, -0.2, 3.9, 1.1), (-7.2, 0.6, -1.8, 3.5, 1.0), (-11, -1.6, -4.8, 2.0, 0.8), (-14.4, -4.0, -7.4, 0, 0)]
+    m = loft(a, [((x, y, z), w, d) for y, x, z, w, d in bone], 9, up=(1, 0, 0), uv=(2, 3))
+
+    def on(y, across, lift):
+        """A point on its outside: this high, this far across it (-1 to 1)"""
+        for p, q in zip(bone, bone[1:]):
+            if y >= q[0]:
+                t = (p[0] - y) / (p[0] - q[0])
+                x, z, w, d = (p[k] + t * (q[k] - p[k]) for k in range(1, 5))
+                return (x + d * math.sqrt(max(0, 1 - across * across)) + lift, y, z + w * across)
+    for mat, top, n in ((b, -1.6, 5), (c, -5.0, 5), (b, -8.4, 3)):
+        for k in range(n):
+            q = 0.72 - 1.44 * k / (n - 1)
+            m.add(loft(mat, [(on(top - 0.3 * k, q, -0.1), 0.7, 0.25), (on(top - 2.0 - 0.3 * k, q * 0.94, 0.15), 0.85, 0.3), (on(top - 3.9 - 0.3 * k, q * 0.8, 0.1), 0, 0)], 5, up=(1, 0, 0)))
+    return m
+
+
+def kick_boot():
+    """Kick Him When He's Down: a big old boot 17 long, its toe to +z, its sole at y 0, its shaft up to 17: laces, a heel, a turned-down top"""
+    l, s = Mat(0x985830, 0x542c10, 'leather', shine=0x907050), Mat(0x382818, 0x1c120a, 'ramp', shine=0x504840)
+    m = loft(l, [((0, 3.0, -6.0), 0, 0), ((0, 4.0, -5.2), 2.8, 2.6), ((0, 5.0, -2), 3.5, 3.9), ((0, 4.7, 2), 3.5, 3.4), ((0, 4.0, 5.6), 3.9, 2.8), ((0, 3.7, 8.8), 3.6, 2.5), ((0, 3.3, 11.0), 2.2, 1.7), ((0, 3.1, 11.9), 0, 0)], 12, uv=(2, 2))
+    m.add(loft(l, [((0, 5, -1.8), 3.4, 3.9), ((0, 9, -2.2), 3.3, 3.5), ((0, 13, -2.4), 3.6, 3.8), ((0, 16.4, -2.4), 4.1, 4.3)], 12, up=(0, 0, 1), uv=(2, 1)))
+    m.add(lathe(Mat(0xc89058, 0x7c5028, 'leather'), [(3.7, 17.4), (4.6, 17.4), (5.0, 15.8), (4.4, 14.4)], 14), (0, 0, -2.4))
+    m.add(lathe(Mat(0x201008), [(4.0, 16.8), (0, 15.6)], 12), (0, 0, -2.4))
+    flat = lambda a, i: (abs(sin(a)) ** 6 + abs(cos(a)) ** 6) ** (-1 / 6)
+    m.add(loft(s, [((0, 1.8, -6.2), 2.2, 0.6), ((0, 1.8, -5.4), 3.2, 0.7), ((0, 1.8, -1), 3.3, 0.7), ((0, 1.6, 2), 3.2, 0.7), ((0, 1.3, 5.6), 4.0, 0.8), ((0, 1.3, 9), 3.8, 0.8), ((0, 1.5, 11.4), 2.6, 0.7), ((0, 1.7, 12.5), 1.2, 0.5)], 12, shape=flat, closed=(True, True)))
+    m.add(loft(s, [((0, 0.6, -6.2), 2.4, 0.7), ((0, 0.6, -5.2), 3.2, 0.8), ((0, 0.6, -1.4), 3.2, 0.8)], 12, shape=flat, closed=(True, True)))
+    lace = Mat(0xf0e4c8, 0xb0a078)
+    for k in range(4):
+        y, z = 7.3 + 2.0 * k, 2.7 - 0.85 * k
+        for d in (1, -1):
+            m.add(tube(lace, [(-1.8 * d, y - 0.8, z - 0.7), (0, y, z + 0.1), (1.8 * d, y + 0.8, z - 0.9)], 0.32, 4))
+    m.both(tube(lace, [(0.2, 13.8, 1.4), (2.4, 14.8, 2.6), (3.0, 12.4, 2.8), (0.4, 13.6, 1.6)], 0.3, 4))
+    m.both(tube(lace, [(0.2, 13.6, 1.5), (1.6, 10.8, 2.8), (2.0, 9.0, 3.2)], 0.28, 4))
+    return m
+
+
+def trophy():
+    """One-Upper: a cup of gold 24 tall from the origin up: a stone foot with a plate, a knot, two big ears, a star in front, wine-dark inside"""
+    g = Mat(0xe0a020, 0x9c6408, 'ramp', shine=0xfff0a0)
+    m = Mesh().add(box(Mat(0x38303c, 0x1c181f, 'stone', shine=0x706878), 10, 4, 10, 0.6), (0, 2, 0))
+    m.add(box(g, 6, 2, 0.6, 0.15), (0, 2, 5))
+    m.add(lathe(g, [(3.6, 4), (3.6, 4.6), (2.2, 5.4), (1.1, 6.8), (1.0, 8), (1.8, 8.8), (1.0, 9.6), (1.4, 10.4), (4.2, 12), (5.8, 14.6), (6.4, 18), (6.6, 21.4), (7.2, 22.4), (6.4, 22.6)], 18, uv=(1, 1)))
+    m.add(lathe(Mat(0x7c4808, 0x3c1c04, 'ramp'), [(6.4, 22.6), (5.6, 17), (0, 13)], 14))
+    m.both(tube(g, [(6.2, 20.6, 0), (8.8, 21.6, 0), (10.6, 19.6, 0), (10.2, 16.4, 0), (7.8, 14.4, 0), (5.2, 13.8, 0)], [0.8, 0.9, 0.9, 0.9, 0.8, 0.7], 6))
+    star = [((3.0 if k % 2 == 0 else 1.25) * sin(k * pi / 5), (3.0 if k % 2 == 0 else 1.25) * cos(k * pi / 5)) for k in range(10)]
+    m.add(plate(Mat(0xfff4c0, shine=0xffffff), star, 1.0, 0.5), (0, 17.4, 6.4), (-5, 0, 0))
+    m.add(plate(Mat(0xd03028, shine=0xff9080), star, 1.0, 0.5), (0, 17.4, -6.4), (5, 180, 0))
+    return m
+
+
+def clock_hand():
+    """...its minute hand, from the origin 5 along +y: a pierced blade of brass"""
+    m = plate(BRASS, [(-0.28, -1.2), (0.28, -1.2), (0.28, 2.4), (0.9, 3.2), (0.3, 4.0), (0, 5.2), (-0.3, 4.0), (-0.9, 3.2), (-0.28, 2.4)], 0.3, 0.08)
+    m.add(ball(BRASS, (0.7, 0.7, 0.4), 8, 4))
+    return m
+
+
+def clock_swing():
+    """...the pendulum, hanging from the origin 24 down (-y): a wooden rod, a brass disc with a sun on it, a leaf over it"""
+    w = Mat(0x8c5020, 0x4c2408, 'wood', shine=0x604028)
+    m = tube(w, [(0, 0.8, 0), (0, -18, 0)], [0.55, 0.45], 6, closed=(True, False))
+    m.add(torus(BRASS, 0.8, 0.25, 8, 4), (0, 1.2, 0), (90, 0, 0))
+    m.add(lathe(BRASS, [(0, 1.0), (2.4, 0.8), (3.7, 0.25), (3.9, 0), (3.7, -0.25), (2.4, -0.8), (0, -1.0)], 18), (0, -20.4, 0), (90, 0, 0))
+    for s in (1, -1):
+        for k in range(8):
+            m.add(ball(Mat(0xffe088, shine=0xfff8d0), (0.35, 0.9, 0.2), 5, 3), (2.0 * sin(k * tau / 8), -20.4 + 2.0 * cos(k * tau / 8), s * 0.85), (0, 0, -k * 45))
+        m.add(ball(Mat(0xffe088, shine=0xfff8d0), (0.9, 0.9, 0.3), 9, 4), (0, -20.4, s * 0.95))
+    for s in (1, -1):
+        m.add(loft(Mat(0x5c8030, 0x284010, 'leaves'), [((0, -13.6, 0), 0.3, 0.2), ((s * 1.6, -14.8, 0.2), 1.3, 0.3), ((s * 3.4, -14.0, 0), 0, 0)], 7, up=(0, 0, 1)))
+    return m
+
+
+def clock_weight():
+    """...a weight on its chain: an iron fir cone, hanging from the origin 20 down (-y)"""
+    m = Mesh()
+    for k in range(6):
+        m.add(torus(BRASS, 0.62, 0.2, 7, 3, squash=1.0), (0, -0.9 - k * 1.7, 0), (90, 90 * (k % 2), 0))
+    c = Mat(0x6c4428, 0x2c1810, 'ridges', shine=0x806850)
+    m.add(lathe(c, [(0.4, -10.4), (1.5, -11.2), (2.4, -13.2), (2.5, -15), (1.8, -17.6), (0.8, -19.4), (0, -20)], 12, shape=lambda a, i: 1 + 0.12 * cos(6 * a + i * pi), uv=(3, 5)))
     return m
 
 
@@ -5502,56 +5699,90 @@ def beehive():
 
 
 def claw_base():
-    """Lobster Hands: a claw from the wrist at the origin along +x, 20 long: palm and the fixed finger (below, -y)"""
-    r = Mat(0xd83818, 0x8c1408, 'clay')
-    m = loft(r, [((-2, 0, 0), 2.4, 2.4), ((0, 0, 0), 3.4, 3.4), ((4.4, 0, 0), 5.0, 6.6), ((8.4, -0.6, 0), 4.6, 6.6), ((11, -3.4, 0), 3.4, 4.0), ((15, -5.0, 0), 2.4, 2.6), ((19.4, -3.4, 0), 1.0, 1.0), ((20.6, -2.2, 0), 0, 0)], 10, uv=(2, 2), closed=(True, False))
-    for x, y in ((11.4, 0.2), (13.6, -1.6), (15.8, -2.4)):
-        m.add(ball(Mat(0xfff0d8), (0.9, 0.9, 0.8), 6, 4), (x, y, 0))
-    for x, y in ((3.4, 6.4), (6.6, 6.0)):
-        m.add(ball(r, (1.0, 1.0, 0.9), 6, 4), (x, y, 0))
+    """Lobster Hands: a claw from the wrist at the origin along +x, 21 long: its joint, the swollen palm and the fixed finger (below, -y), blunt teeth along its edge, thorns outside"""
+    r, d = Mat(0xe04018, 0x90180c, 'clay', shine=0x904838), Mat(0x481008, 0x200404, 'ramp', shine=0x805048)
+    m = loft(Mat(0xc83010, 0x701008, 'clay', shine=0x804030), [((-4.4, 0, 0), 1.9, 1.9), ((-3.2, 0, 0), 2.9, 2.9), ((-1.4, 0.1, 0), 3.1, 3.1), ((-0.4, 0, 0), 2.2, 2.2)], 10, closed=(True, False))
+    m.add(loft(r, [((-1.0, 0, 0), 2.2, 2.4), ((0.8, 0.2, 0), 3.7, 4.2), ((3.4, 0.4, 0), 4.7, 6.2), ((6.2, 0.2, 0), 5.0, 7.0), ((8.8, -0.8, 0), 4.7, 6.4), ((11.0, -2.9, 0), 3.8, 4.5), ((13.4, -4.5, 0), 3.1, 3.3), ((16.2, -5.0, 0), 2.4, 2.5), ((18.6, -4.4, 0), 1.7, 1.7)], 14, uv=(3, 2), closed=(True, False)))
+    m.add(loft(d, [((18.4, -4.5, 0), 1.72, 1.72), ((20.2, -3.4, 0), 1.0, 1.0), ((21.4, -1.8, 0), 0, 0)], 9))
+    ivory = Mat(0xffe8c8, 0xd09860, 'ramp', shine=0x605040)
+    for k, (x, y, s) in enumerate(((10.4, 1.4, 1.35), (12.2, -0.3, 1.2), (13.9, -1.4, 1.35), (15.6, -2.1, 1.05), (17.2, -2.5, 0.95))):
+        m.add(ball(ivory, (s, s * 0.9, s), 7, 4), (x, y, 0))
+    # Thorns along its back and under it
+    for x, y, a in ((1.6, 4.4, 24), (4.6, 6.7, 12), (7.6, 6.4, -14), (3.4, -5.8, 160), (7.4, -6.9, 180), (11, -7.0, 200)):
+        m.add(tooth(2.4, 1.1, r), (x, y, 0), (0, 0, a))
+    # Lighter below, spots on its sides
+    for s in (1, -1):
+        for x, y, q in ((3.4, 2.0, 1.1), (6.4, 3.0, 0.9), (6.2, -1.6, 1.3), (9.6, -3.0, 0.9)):
+            m.add(ball(Mat(0xff8850, 0xe04818, 'ramp'), (q, q, 0.35), 7, 3), (x, y, s * (4.5 if x > 4 else 4.0) * (0.93 if y > 2 else 1)))
     return m
 
 
 def claw_thumb():
-    """...its other finger, hinged at the origin, 13 along +x, curving down"""
-    r = Mat(0xe04420, 0x90180c, 'clay')
-    m = loft(r, [((-1.4, -0.6, 0), 1.8, 1.8), ((1, 0.4, 0), 3.0, 3.2), ((5.6, 1.4, 0), 2.6, 2.8), ((10, 0.4, 0), 1.6, 1.8), ((13, -2.4, 0), 0, 0)], 9, uv=(2, 1), closed=(True, False))
-    for x, y in ((3.6, -1.6), (6.4, -1.6), (9, -1.6)):
-        m.add(ball(Mat(0xfff0d8), (0.8, 0.8, 0.7), 6, 4), (x, y, 0))
+    """...its other finger, hinged at the origin, 14 along +x, curving down, its tip dark"""
+    r, d = Mat(0xe84820, 0x98200c, 'clay', shine=0x904838), Mat(0x481008, 0x200404, 'ramp', shine=0x805048)
+    m = ball(Mat(0xc83010, 0x701008, 'clay', shine=0x804030), (2.3, 2.3, 3.0), 10, 6)
+    m.add(loft(r, [((-0.8, 0, 0), 2.0, 2.0), ((1.4, 0.8, 0), 3.2, 3.3), ((4.4, 1.9, 0), 3.0, 3.1), ((7.6, 1.8, 0), 2.4, 2.5), ((10.4, 0.6, 0), 1.7, 1.8)], 12, uv=(3, 1), closed=(True, False)))
+    m.add(loft(d, [((10.2, 0.7, 0), 1.75, 1.85), ((12.2, -0.9, 0), 1.0, 1.0), ((13.6, -3.0, 0), 0, 0)], 8))
+    ivory = Mat(0xffe8c8, 0xd09860, 'ramp', shine=0x605040)
+    for x, y, s in ((3.0, -1.3, 1.2), (5.0, -1.0, 1.1), (6.9, -0.7, 1.15), (8.7, -0.8, 0.9)):
+        m.add(ball(ivory, (s, s * 0.9, s), 7, 4), (x, y, 0))
+    for x, y, a in ((2.4, 3.8, 20), (5.4, 4.7, 4), (8.4, 3.8, -20)):
+        m.add(tooth(2.0, 0.9, r), (x, y, 0), (0, 0, a))
     return m
 
 
 def flea():
-    """Fleas: one, 6 long, facing +z, crouched to jump: a shiny brown back, big hind legs"""
-    b = Mat(0x6c3018, shine=0xc08050)
-    m = loft(b, [((0, 3.0, -3.2), 0, 0), ((0, 3.4, -2.0), 1.5, 1.8), ((0, 3.2, 0.4), 1.5, 1.7), ((0, 2.4, 2.2), 0.9, 1.0), ((0, 2.0, 3.0), 0, 0)], 8)
-    m.both(ball(BLACK, 0.4, 5, 3), (0.8, 2.8, 2.0))
-    m.both(tube(b, [(1.0, 2.6, -1.4), (2.4, 4.4, -0.6), (2.6, 1.6, -3.2), (2.8, 0, -1.8)], [0.6, 0.6, 0.35, 0.2], 4))
-    m.both(tube(b, [(0.8, 2.0, 1.0), (2.0, 1.6, 1.8), (2.2, 0, 2.4)], [0.35, 0.3, 0.15], 4))
+    """Fleas: one, 6 long, facing +z, crouched to jump: a shiny ringed brown back, big hind legs, six legs in all, a snout"""
+    b, d = Mat(0x7c3818, 0x401808, 'ridges', shine=0xc08050), Mat(0x582410, shine=0x906040)
+    m = loft(b, [((0, 2.6, -3.6), 0, 0), ((0, 3.0, -3.0), 1.0, 1.4), ((0, 3.6, -1.6), 1.5, 2.1), ((0, 3.6, 0.2), 1.35, 1.9), ((0, 3.0, 1.6), 0.95, 1.2), ((0, 2.6, 2.2), 0.8, 0.9)], 9, uv=(1, 3))
+    m.add(ball(d, (0.95, 1.05, 1.0), 8, 5), (0, 2.4, 2.6))
+    m.add(loft(d, [((0, 1.9, 3.2), 0.3, 0.3), ((0, 0.8, 3.7), 0, 0)], 4))
+    m.both(ball(Mat(0xffffff), 0.52, 6, 4), (0.62, 2.8, 3.2))
+    m.both(ball(BLACK, 0.26, 5, 3), (0.78, 2.8, 3.62))
+    m.both(tube(d, [(0.3, 3.2, 3.2), (0.7, 4.2, 4.0), (1.0, 4.5, 5.0)], [0.14, 0.11, 0.05], 3))
+    # The jumpers, folded; four small ones
+    m.both(loft(d, [((0.9, 2.6, -1.6), 0.7, 0.8), ((2.0, 4.6, -0.4), 0.7, 0.8), ((2.4, 4.7, -0.4), 0.4, 0.5), ((2.6, 1.6, -3.4), 0.32, 0.34), ((2.7, 0.2, -2.6), 0.2, 0.2), ((2.9, 0, -1.2), 0, 0)], 5))
+    for z, t in ((0.4, 0.2), (1.4, 1.6)):
+        m.both(tube(d, [(0.8, 2.0, z), (2.0, 2.1, z + t * 0.6), (2.4, 0, z + t)], [0.32, 0.26, 0.1], 4))
     return m
 
 
 def hungry_hat():
-    """Hungry Hat: his cap turned into a mouth: the upper half, its hinge behind the origin, its brow over +z, 15 across: eyes, teeth down, the tail of the cap to -z; the color given: its cloth"""
+    """Hungry Hat: his cap turned into a mouth: the upper half, its hinge behind the origin, its brow over +z, 15 across: heavy-lidded eyes, gums and teeth down, the tail of the cap to -z; the color given: its cloth"""
     c = Mat(None, tex='cloth')
-    m = loft(c, [((0, 0.4, 7.4), 7.0, 0.4), ((0, 3.6, 6.6), 7.4, 2.8), ((0, 5.4, 0), 8.0, 5.0), ((0, 5.0, -7), 6.2, 4.2), ((0, 3.4, -14), 4.0, 2.8), ((0, 0, -20), 2.2, 1.6), ((0, -5, -24), 0, 0)], 12, uv=(2, 3), closed=(True, False))
-    m.both(ball(Mat(0xffffff, shine=0x404040), (2.1, 2.5, 1.7), 8, 5), (3.2, 8.4, 5.6))
-    m.both(ball(BLACK, (0.9, 1.4, 0.7), 6, 4), (3.0, 8.4, 7.2))
-    m.both(loft(Mat(0x184820), [((0.8, 10.2, 7.0), 0, 0), ((3.2, 11.6, 6.8), 1.0, 0.7), ((5.8, 12.0, 5.6), 0, 0)], 5))
-    for k in range(7):
-        a = (k - 3) * 0.42
-        m.add(tooth(3.0, 1.0, Mat(0xfffbe8, shine=0x404030)), (7.0 * sin(a), 1.0, 1.4 + 6.2 * cos(a)), (180, 0, 0))
-    m.add(loft(Mat(0x581018), [((0, 0.9, 6.8), 6.0, 0.3), ((0, 1.2, 0), 6.6, 0.5), ((0, 1.4, -6), 5.0, 0.4)], 8, closed=(True, True)))
+    m = loft(c, [((0, 0.6, 8.2), 6.2, 0.5), ((0, 2.6, 8.0), 7.4, 2.4), ((0, 4.6, 5.4), 8.1, 4.4), ((0, 5.6, 1.0), 8.3, 5.2), ((0, 5.6, -4), 7.4, 4.9), ((0, 4.8, -9), 5.7, 3.9), ((0, 3.0, -14.4), 4.0, 2.8), ((0, -0.4, -19.4), 2.6, 1.9), ((0, -5.0, -23), 1.3, 1.0), ((0.4, -9.0, -24), 0, 0)], 14, uv=(3, 3), closed=(True, False))
+    # A rolled hem for a lip
+    rim = [(7.7 * sin(a), 0.9 + 0.5 * cos(a), 1.0 + 7.6 * cos(a)) for a in [(k - 5) * 0.36 for k in range(11)]]
+    m.add(tube(c, rim, 1.1, 6, uv=(1, 4), closed=(True, True)))
+    m.add(tube(Mat(0xc03858, 0x701828, 'veins', shine=0x804048), [(x * 0.86, y - 0.7, z * 0.88) for x, y, z in rim], 1.0, 5, closed=(True, True)))
+    ivory = Mat(0xfffbe8, 0xc8b480, 'ramp', shine=0x605840)
+    for k in range(9):
+        a = (k - 4) * 0.36
+        big = k in (2, 6)
+        m.add(tooth(4.4 if big else 2.7 + 0.5 * (k % 2), 1.25 if big else 0.95, ivory), (6.6 * sin(a), 0.6, 1.0 + 6.6 * cos(a)), (180, 0, 0))
+    # Eyes sunk into the brow, angry lids over them
+    for s in (1, -1):
+        m.add(ball(Mat(0xfffbe8, shine=0x606058), (2.5, 2.8, 2.2), 11, 7), (s * 3.2, 7.4, 5.6))
+        m.add(ball(Mat(0xe8a010, 0xa04808, 'ramp', shine=0xffe080), (1.3, 1.6, 0.6), 9, 4), (s * 2.7, 7.3, 7.5))
+        m.add(ball(BLACK, (0.55, 1.3, 0.5), 6, 4), (s * 2.6, 7.3, 7.95))
+        m.add(lathe(c, [(0, 3.1), (1.7, 2.6), (2.7, 1.2), (3.0, 0), (2.7, -0.3)], 11), (s * 3.2, 7.7, 5.5), (26, 0, -s * 24))
+    m.add(loft(Mat(0x581018, 0x300810, 'ramp'), [((0, 0.9, 6.4), 6.2, 0.3), ((0, 1.2, 0), 7.0, 0.5), ((0, 1.4, -6), 5.4, 0.4)], 8, closed=(True, True)))
     return m
 
 
 def hungry_jaw():
-    """...the lower half: the brim, teeth up, a tongue"""
-    m = loft(Mat(None, tex='cloth'), [((0, -1.6, 7.6), 6.4, 0.5), ((0, -1.8, 4), 7.4, 1.5), ((0, -1.6, -3), 7.6, 1.6), ((0, -1.2, -8), 5.0, 1.2)], 12, uv=(2, 1), closed=(True, True))
-    for k in range(6):
-        a = (k - 2.5) * 0.42
-        m.add(tooth(2.8, 1.0, Mat(0xfffbe8, shine=0x404030)), (6.6 * sin(a), -0.8, 1.6 + 5.8 * cos(a)))
-    m.add(loft(Mat(0xf06078, 0xc03050, 'ramp'), [((0, 0, -3), 2.6, 0.8), ((0, 0.6, 3), 2.8, 0.9), ((0, -0.4, 8), 2.4, 0.7), ((0, -2.6, 10.4), 0, 0)], 8))
+    """...the lower half: the brim, a lip and gums around it, teeth up, a long tongue"""
+    c = Mat(None, tex='cloth')
+    m = loft(c, [((0, -1.3, 8.4), 5.2, 0.5), ((0, -1.9, 6.6), 7.4, 1.3), ((0, -2.1, 2), 8.3, 1.8), ((0, -1.8, -3.6), 8.0, 1.8), ((0, -1.2, -8), 5.6, 1.3)], 14, uv=(3, 2), closed=(True, True))
+    rim = [(7.6 * sin(a), -1.0, 1.4 + 7.2 * cos(a)) for a in [(k - 5) * 0.36 for k in range(11)]]
+    m.add(tube(c, rim, 1.05, 6, uv=(1, 4), closed=(True, True)))
+    m.add(tube(Mat(0xc03858, 0x701828, 'veins', shine=0x804048), [(x * 0.86, y + 0.7, z * 0.88) for x, y, z in rim], [0.2, 0.6] + [0.8] * 7 + [0.6, 0.2], 5, closed=(True, True)))
+    for k in range(8):
+        a = (k - 3.5) * 0.38
+        m.add(tooth(3.8 if k in (1, 6) else 2.4 + 0.5 * (k % 2), 1.0, Mat(0xfffbe8, 0xc8b480, 'ramp', shine=0x605840)), (6.4 * sin(a), -0.4, 1.4 + 6.2 * cos(a)))
+    # Two humps with a groove between them, out over the lip
+    groove = lambda a, i: 1 - 0.34 * max(0.0, cos(a)) ** 6
+    m.add(loft(Mat(0xf46880, 0xb02848, 'ramp', shine=0xa06068), [((0, -0.4, -4), 2.6, 1.0), ((0, 0.6, 0), 3.2, 1.3), ((0, 0.9, 4), 3.4, 1.3), ((0, 0.4, 8), 3.2, 1.1), ((0.3, -1.8, 11), 2.9, 1.0), ((0.8, -5, 12), 2.2, 0.8), ((1.0, -7.4, 11.4), 0, 0)], 12, shape=groove))
     return m
 
 
@@ -5581,25 +5812,48 @@ def yoyo_half():
 
 
 def hamster_ball():
-    """Hamster Ball: 80 across around the origin: two ribs that cross, a round door in its side (+x) with a latch: the clear plastic itself is air_bubble's"""
+    """Hamster Ball: 80 across around the origin: two ribs that cross, rivets on them, a round door in its side (+x) with hinges and a latch, a paw on the other side: the clear plastic itself is air_bubble's"""
     m = Mesh()
-    p = Mat(0x40a0f0, shine=0xc0e8ff)
-    m.add(torus(p, 40, 1.5, 28, 5))
-    m.add(torus(p, 40, 1.5, 28, 5), rot=(90, 0, 0))
-    m.add(torus(Mat(0xf08020, shine=0xffd0a0), 15, 1.8, 18, 5), (37.0, 0, 0), (0, 0, 90))
-    m.add(box(Mat(0xf08020, shine=0xffd0a0), 3, 7, 5, 0.8), (38, 17, 0), (0, 0, 24))
+    p, o, w = Mat(0x40a0f0, shine=0xc0e8ff), Mat(0xf08020, shine=0xffd0a0), Mat(0xf8fcff, shine=0xffffff)
+    m.add(torus(p, 40, 1.7, 26, 5))
+    m.add(torus(p, 40, 1.7, 26, 5), rot=(90, 0, 0))
+    for k in range(8):
+        if k % 4 == 2:
+            continue
+        a = tau * k / 8
+        m.add(ball(w, (1.3, 1.3, 1.3), 5, 3), (41.2 * sin(a), 0, 41.2 * cos(a)))
+        m.add(ball(w, (1.3, 1.3, 1.3), 5, 3), (41.2 * sin(a), 41.2 * cos(a), 0))
+    m.add(torus(o, 15, 2.0, 18, 5), (37.0, 0, 0), (0, 0, 90))
+    m.add(torus(w, 12.4, 0.8, 16, 4), (38.0, 0, 0), (0, 0, 90))
+    for z in (-5, 5):
+        m.add(tube(CHROME, [(36.6, -15.6, z - 2), (36.6, -15.6, z + 2)], 1.6, 8, closed=(True, True)))
+    m.add(box(o, 3, 7, 5, 0.8), (38, 17, 0), (0, 0, 24))
+    m.add(ball(CHROME, (1.4, 1.4, 1.8), 8, 5), (39.8, 17, 0))
+    # A hamster was here
+    paw = Mesh()
+    paw.add(ball(o, (1.4, 5.0, 5.6), 10, 5))
+    for y, z, r in ((6.6, -5.0, 2.0), (8.4, -1.7, 2.2), (8.4, 1.9, 2.2), (6.6, 5.2, 2.0)):
+        paw.add(ball(o, (1.1, r * 1.2, r), 7, 4), (0, y, z), (0, 0, 0))
+    m.add(paw, (-40.6, -2, 0))
     return m
 
 
 def tutu():
-    """Ballet: a tutu around his waist, 34 across, flat around the origin (y up): three layers of tulle, a sash with a bow behind"""
+    """Ballet: a tutu around his waist, 36 across, flat around the origin (y up): four ruffled layers of tulle, light from below, beads around the edge, a satin sash with a bow behind"""
     m = Mesh()
-    for k, (r, y, c) in enumerate(((17, -1.4, 0xff90c0), (16, 0.0, 0xffb0d8), (14, 1.2, 0xffd8ec))):
-        t = Mat(c, 0xe070a8, 'hair', two=True)
-        m.add(lathe(t, [(4.6, 1.6), (r * 0.62, y + 1.0), (r, y - 0.6)], 26, shape=lambda a, i, k=k: 1 + 0.045 * i * cos(13 * a + k), uv=(9, 1)))
-    m.add(torus(Mat(0xf04890, shine=0xffb0d0), 4.9, 1.0, 14, 5), (0, 2.0, 0))
-    m.both(loft(Mat(0xf04890, 0xb02060, 'cloth'), [((0.4, 2.4, -5.4), 0.6, 0.8), ((3.6, 4.0, -6.4), 0.9, 2.4), ((6.4, 4.6, -6.0), 0, 0)], 7))
-    m.both(loft(Mat(0xf04890, 0xb02060, 'cloth'), [((0.6, 2.0, -5.8), 0.6, 0.6), ((1.8, -1.6, -8.8), 1.5, 0.4), ((2.8, -5, -11.6), 1.7, 0.3)], 5))
+    for k, (r, y, c, d) in enumerate(((18, -2.0, 0xff70b4, 0xf04898), (17, -0.6, 0xff98cc, 0xff70b4), (15.4, 0.9, 0xffc0e0, 0xff90c8), (13, 2.0, 0xffe4f4, 0xffb0d8))):
+        t = Mat(c, d, 'hair', glow=True, two=True)
+        wave = lambda a, i, k=k: 1 + 0.035 * i * cos(8 * a + k * 1.7)
+        l = lathe(t, [(4.4, 2.2), (r * 0.45, y + 1.3), (r * 0.75, y + 0.9), (r, y - 0.4)], 24, shape=wave, uv=(8, 1))
+        m.add(l.bend(lambda x, h, z, r=r, k=k: (x, h + 0.09 * max(0.0, math.hypot(x, z) - 6) * sin(8 * math.atan2(z, x) + k * 2.1), z)))
+    for k in range(12):
+        a = tau * k / 12
+        m.add(ball(Mat(0xffffff, shine=0xffffff), (0.5, 0.5, 0.5), 5, 3), (12.4 * sin(a), 2.5, 12.4 * cos(a)))
+    s = Mat(0xf03890, 0xb01860, 'cloth', shine=0xc06090)
+    m.add(lathe(s, [(4.7, 0.6), (5.7, 1.2), (5.8, 2.6), (5.2, 4.0), (4.6, 4.2)], 14, uv=(3, 1)))
+    m.both(loft(s, [((0.4, 3.0, -5.8), 0.8, 0.9), ((2.6, 4.4, -6.8), 1.3, 2.2), ((5.4, 5.6, -7.2), 1.3, 2.8), ((7.2, 5.2, -6.8), 0.7, 1.9), ((7.6, 4.8, -6.6), 0, 0)], 10, up=(0, 1, 0.2)))
+    m.add(ball(s, (1.3, 1.5, 1.1), 9, 5), (0, 3.0, -6.4))
+    m.both(loft(s, [((0.6, 2.6, -6.4), 0.7, 0.4), ((1.8, 0.4, -9.0), 1.7, 0.35), ((2.8, -2.4, -12), 1.9, 0.3), ((3.8, -6.4, -14.6), 2.2, 0.3)], 8, closed=(False, True)))
     return m
 
 
@@ -5629,11 +5883,13 @@ def horse_body():
 
 
 def horse_leg():
-    """...a leg of its, 34 long from the hip at the origin down, its hoof toward +z"""
-    h = Mat(0x8c5028, 0x5c3014, 'fur')
-    m = loft(h, [((0, 4, 0), 3.0, 4.6), ((0, -6, 0), 3.2, 4.4), ((0, -15, 0.6), 2.0, 2.4), ((0, -17, 0.8), 2.3, 2.6), ((0, -28, -0.4), 1.5, 1.7)], 9, up=(0, 0, 1), closed=(True, False))
-    m.add(loft(Mat(0xf0e8e0, 0xb0a8a0, 'fur'), [((0, -26.6, -0.4), 1.6, 1.8), ((0, -30, 0), 2.4, 2.6)], 8, up=(0, 0, 1)))
-    m.add(loft(Mat(0x282020, shine=0x505058), [((0, -29.8, 0.2), 2.3, 2.6), ((0, -34, 1.0), 3.0, 3.6)], 9, up=(0, 0, 1), closed=(False, True)))
+    """...a leg of its, 34 long from the hip at the origin down, its hoof toward +z: a strong thigh, a knee, a feathered fetlock"""
+    h = Mat(0x9c5a2c, 0x5c3014, 'fur')
+    m = loft(h, [((0, 6, -0.6), 0, 0), ((0, 4, -0.4), 3.4, 5.2), ((0, -3, 0), 3.5, 5.4), ((0, -10, 0.6), 2.5, 3.4), ((0, -14, 1.0), 2.0, 2.4), ((0, -16.4, 1.2), 2.5, 3.0), ((0, -19, 0.6), 1.8, 2.0), ((0, -25, -0.4), 1.5, 1.7), ((0, -28, -0.6), 1.7, 2.0)], 10, up=(0, 0, 1), uv=(2, 3))
+    m.add(loft(Mat(0xf4ece0, 0xb0a490, 'hair'), [((0, -24.6, -0.4), 1.6, 1.8), ((0, -27.6, -0.6), 2.2, 2.6), ((0, -30.6, -0.2), 3.0, 3.6)], 10, up=(0, 0, 1), uv=(3, 1)))
+    for k in (-1.4, 0, 1.4):
+        m.add(loft(Mat(0xf4ece0, 0xb0a490, 'hair'), [((k * 0.7, -27, -2.2), 1.0, 0.8), ((k, -31.6, -4.6), 0, 0)], 4))
+    m.add(loft(Mat(0x282020, shine=0x605868), [((0, -30.0, 0.2), 2.4, 2.8), ((0, -34, 1.2), 3.2, 4.0)], 11, up=(0, 0, 1), closed=(False, True)))
     return m
 
 
@@ -5714,10 +5970,12 @@ def roo_body():
 
 
 def roo_leg():
-    """...its left leg, from the hip at the origin down to 17, a long foot to +z"""
-    f = Mat(0xc07c48, 0x804c28, 'fur')
-    m = loft(f, [((0, 4, 0), 2.6, 4.0), ((1.2, 0, 1), 4.4, 6.8), ((1.0, -7, 3), 3.0, 4.2), ((0.6, -11, -2.4), 1.8, 2.2), ((0.6, -14.6, -5.6), 1.7, 2.0)], 9, up=(0, 0, 1), closed=(True, False))
-    m.add(loft(f, [((0.6, -15, -8), 0, 0), ((0.6, -14.8, -6.4), 1.9, 1.8), ((0.6, -15.2, 2), 2.2, 1.6), ((0.6, -15.6, 9), 2.4, 1.3), ((0.6, -16, 13), 0, 0)], 8))
+    """Boxing Kangaroo: its left leg, from the hip at the origin down to 17: a heavy thigh, a thin shank back to the heel, a long foot to +z with two claws"""
+    f, d = Mat(0xc07c48, 0x804c28, 'fur'), Mat(0x2c1c14, shine=0x806858)
+    m = loft(f, [((-0.6, 5.4, -0.4), 1.4, 2.0), ((0.4, 3.0, 0.2), 3.8, 5.6), ((1.2, -0.6, 1.4), 4.6, 6.8), ((1.4, -4.2, 3.2), 4.0, 5.4), ((1.2, -7.4, 4.0), 2.9, 3.6), ((0.9, -9.4, 1.6), 2.2, 2.6), ((0.7, -11.6, -2.0), 1.7, 1.9), ((0.6, -14.0, -5.6), 1.6, 1.8), ((0.6, -15.4, -7.2), 1.5, 1.5)], 12, up=(0, 0, 1), uv=(3, 3), closed=(True, True))
+    m.add(loft(f, [((0.6, -14.4, -8.6), 0, 0), ((0.6, -14.8, -7.6), 1.6, 1.7), ((0.6, -15.0, -3), 1.9, 1.6), ((0.6, -15.0, 3), 2.2, 1.7), ((0.6, -15.3, 9), 2.4, 1.5), ((0.6, -15.7, 12.4), 1.8, 1.1), ((0.6, -16, 14), 0, 0)], 11, uv=(2, 3)))
+    for x in (-0.6, 1.8):
+        m.add(loft(d, [((x, -15.4, 12), 0.8, 0.8), ((x * 1.05, -15.8, 14.4), 0.6, 0.6), ((x * 1.1, -17, 16.4), 0, 0)], 6))
     return m
 
 
@@ -5732,27 +5990,42 @@ def kick_sign():
 
 
 def ant():
-    """Ant Colony: one, 12 long, facing +z, walking: three parts, six legs, two feelers"""
-    b = Mat(0x301810, shine=0x906858)
+    """Ant Colony: one, 13 long, facing +z, walking: three parts and a waist, jointed legs, pincers, two bent feelers"""
+    b, d = Mat(0x3c1c12, 0x200c08, 'ramp', shine=0xa07860), Mat(0x28120c, shine=0x705040)
     m = Mesh()
-    m.add(ball(b, (1.9, 1.9, 2.7), 7, 5), (0, 3.0, -3.8))
-    m.add(ball(b, (1.1, 1.1, 1.7), 6, 4), (0, 2.6, 0))
-    m.add(ball(b, (1.6, 1.4, 1.5), 7, 4), (0, 3.0, 2.8))
-    for z, a in ((-0.9, -1.6), (0.1, 0.1), (1.0, 1.9)):
-        m.both(tube(b, [(0.7, 2.4, z), (2.6, 3.6, z + a * 0.5), (4.0, 0, z + a)], [0.3, 0.28, 0.15], 3))
-    m.both(tube(b, [(0.7, 3.8, 3.8), (1.4, 5.2, 4.8), (1.9, 4.6, 6.4)], 0.18, 3))
+    m.add(loft(b, [((0, 3.0, -1.7), 0.5, 0.5), ((0, 3.3, -2.9), 1.9, 1.7), ((0, 3.5, -4.6), 2.3, 2.1), ((0, 3.2, -6.4), 1.5, 1.4), ((0, 2.8, -7.6), 0, 0)], 8))
+    m.add(loft(b, [((0, 2.8, -1.8), 0.5, 0.5), ((0, 3.0, -0.6), 1.2, 1.2), ((0, 3.1, 0.7), 1.2, 1.2), ((0, 3.1, 1.6), 0.6, 0.6)], 7))
+    m.add(loft(b, [((0, 3.2, 1.5), 0.6, 0.6), ((0, 3.5, 2.4), 1.7, 1.4), ((0, 3.3, 3.6), 1.6, 1.3), ((0, 2.8, 4.8), 0.8, 0.6)], 8, closed=(False, True)))
+    m.both(ball(Mat(0x080808, shine=0xffffff), (0.4, 0.5, 0.5), 5, 3), (1.4, 3.9, 3.2))
+    for z, a in ((-0.7, -2.2), (0.2, 0.2), (1.0, 2.4)):
+        m.both(tube(d, [(0.8, 2.8, z), (2.5, 4.3, z + a * 0.4), (3.8, 1.6, z + a * 0.9), (4.7, 0, z + a * 1.2)], [0.34, 0.3, 0.22, 0.12], 3))
+    m.both(tube(d, [(0.5, 4.4, 3.8), (1.3, 6.0, 4.6), (2.0, 5.0, 6.8)], [0.2, 0.18, 0.24], 3))
+    m.both(tube(d, [(0.6, 2.7, 4.5), (1.2, 2.5, 5.5), (0.2, 2.3, 6.2)], [0.35, 0.26, 0.0001], 3))
     return m
 
 
 def vacuum():
-    """Vacuum Cleaner: worn on his back (the origin: his waist, he faces +z): a red canister 24 tall with a dust bag (its color given), a dial, two wheels, where the hose goes on at (-7, 12, -8)"""
-    r = Mat(0xd02838, shine=0xf09090)
-    m = lathe(r, [(0, 1), (5, 1.4), (6.8, 4), (6.8, 18), (5.4, 22), (0, 23.6)], 12).bend(lambda x, y, z: (x * 1.1, y, z - 10))
-    m.add(lathe(CHROME, [(7.6, 10), (7.8, 11), (7.6, 12.4)], 14), (0, 0, -10))
-    m.add(loft(Mat(None, tex='cloth'), [((0, 4, -14), 0, 0), ((0, 6, -16), 5.0, 3.4), ((0, 13, -18), 6.4, 5.0), ((0, 20, -16.6), 4.6, 3.4), ((0, 23, -13), 0, 0)], 10, up=(0, 0, 1), uv=(2, 2)))
-    m.add(ball(Mat(0xfff8e8), (1.8, 1.8, 0.7), 8, 4), (0, 17, -3.0))
-    m.both(tube(Mat(0x503020, 0x301810, 'leather'), [(4, 20, -5), (4.6, 22.6, 0), (4.8, 18, 5.4), (4.8, 6, 5.6), (4.4, 3, -5)], 0.7, 4))
-    m.both(tube(BLACK, [(4.4, 1.6, -13), (6.4, 1.6, -13)], [2.6, 2.6], 9, closed=(True, True)))
+    """Vacuum Cleaner: worn on his back (the origin: his waist, he faces +z): a red canister 24 tall with a chrome band, a motor cap with vents, a quilted dust bag (its color given) with a white badge, a gauge, two wheels with hubs, straps; the hose goes on at (-7, 12, -8)"""
+    r = Mat(0xd82838, shine=0xffa0a0)
+    m = lathe(r, [(0, 1), (4.6, 1.2), (6.4, 2.6), (7.0, 5), (7.0, 17), (6.2, 19)], 14).bend(lambda x, y, z: (x * 1.08, y, z - 10))
+    m.add(lathe(Mat(0x30343c, 0x181a20, 'ridges', shine=0x8890a0), [(6.6, 18.4), (6.7, 20.4), (5.2, 22.6), (2.4, 23.8), (0, 24)], 14, uv=(8, 1)).bend(lambda x, y, z: (x * 1.08, y, z - 10)))
+    for y in (6.4, 16.2):
+        m.add(lathe(CHROME, [(7.5, y), (7.9, y + 0.6), (7.9, y + 1.2), (7.5, y + 1.8)], 14), (0, 0, -10))
+    # The bag: seams that pull it in
+    quilt = lambda a, i: 1 + 0.05 * cos(7 * a)
+    m.add(loft(Mat(None, tex='cloth'), [((0, 3.6, -13), 1.6, 1.2), ((0, 5.0, -15.4), 4.4, 3.0), ((0, 8.4, -17.4), 6.0, 4.3), ((0, 13, -18.2), 6.7, 5.0), ((0, 17.4, -17.6), 6.0, 4.4), ((0, 21.0, -15.6), 3.8, 2.8), ((0, 22.8, -12.6), 2.0, 1.6)], 14, up=(0, 0, 1), uv=(5, 4), shape=quilt))
+    m.add(torus(CHROME, 2.2, 0.6, 12, 5), (0, 22.4, -12.6), (50, 0, 0))
+    m.add(ball(Mat(0xfff8e8, 0xd8d0b8, 'ramp', shine=0x606060), (3.0, 2.2, 0.8), 11, 4), (0, 13.4, -22.8))
+    m.add(plate(Mat(0xd82838), [(-1.7, 0.9), (-0.5, -0.9), (0.3, 0.4), (1.1, -0.9), (1.8, 0.9), (1.1, 0.9), (0.9, 0.1), (0.3, 1.2), (-0.4, 0.1), (-0.9, 0.9)], 0.3), (0, 13.4, -23.6), (0, 180, 0))
+    # A gauge on its side, the socket of the hose
+    m.add(lathe(CHROME, [(2.2, 0), (2.2, 1.0), (1.7, 1.3)], 12), (7.0, 12, -8), (0, 0, -90))
+    m.add(ball(Mat(0xfff8e8), (0.4, 1.7, 1.7), 10, 4), (8.0, 12, -8))
+    m.add(box(Mat(0xd02020), 0.3, 1.6, 0.35), (8.5, 12.6, -8), (28, 0, 0))
+    m.add(tube(BLACK, [(-6.6, 12, -8), (-8.6, 12, -8)], [2.0, 1.7], 8, closed=(True, True)))
+    m.both(tube(Mat(0x583420, 0x301810, 'leather'), [(4.0, 21, -5.4), (4.6, 23.4, -1.6), (5.0, 22.0, 3.6), (5.0, 15, 5.8), (5.0, 8, 5.6), (5.0, 3, -5)], 0.95, 5, uv=(1, 6)))
+    m.both(box(BRASS, 2.4, 1.8, 0.6, 0.2), (5.0, 13.6, 6.5))
+    m.both(tube(BLACK, [(5.2, 1.8, -13.4), (5.6, 1.8, -13.4), (7.4, 1.8, -13.4), (7.8, 1.8, -13.4)], [2.4, 3.0, 3.0, 2.4], 10, closed=(True, True)))
+    m.both(ball(CHROME, (0.7, 1.5, 1.5), 8, 3), (7.8, 1.8, -13.4))
     return m
 
 
@@ -5812,62 +6085,148 @@ def guitar():
     return m
 
 
+def _note_head(m, x, y, flip=1):
+    m.add(ball(Mat(None, shine=0xffffff), (2.7, 2.0, 1.3), 11, 6), (x, y, 0), (0, 0, 22 * flip))
+
+
+def music_note():
+    """Power Chord: a note 14 tall, facing +z, its middle at the origin, the color given: a head, a stem, a flag"""
+    m = Mesh()
+    c = Mat(None, shine=0xffffff)
+    _note_head(m, -1.6, -5.4)
+    m.add(tube(c, [(0.7, -5, 0), (0.7, 7.2, 0)], 0.55, 6, closed=(False, True)))
+    m.add(loft(c, [((0.7, 6.8, 0), 0.7, 1.4), ((2.2, 4.4, 0), 0.7, 1.1), ((4.6, 2.2, 0), 0.6, 0.9), ((4.8, -0.6, 0), 0.4, 0.6), ((3.8, -2.6, 0), 0, 0)], 6))
+    return m
+
+
+def music_notes():
+    """...two of them 14 tall under one beam"""
+    m = Mesh()
+    c = Mat(None, shine=0xffffff)
+    for x, y in ((-5.0, -5.8), (2.6, -4.4)):
+        _note_head(m, x, y)
+        m.add(tube(c, [(x + 2.3, y + 0.4, 0), (x + 2.3, y + 12, 0)], 0.55, 6, closed=(False, True)))
+    m.add(loft(c, [((-3.2, 5.6, 0), 0.8, 1.3), ((5.4, 7.0, 0), 0.8, 1.3)], 6, closed=(True, True)))
+    return m
+
+
 def spear_head():
     """Get Over Here: a barbed kunai 22 long flying to +z, a ring for its rope at -z"""
     m = Mesh()
-    s = Mat(0x707c90, shine=0xe0ecff)
-    m.add(loft(s, [((0, 0, 14), 0, 0), ((0, 0, 7), 2.4, 1.0), ((0, 0, 3), 3.6, 1.3), ((0, 0, 1), 1.6, 1.3)], 4))
-    m.both(loft(s, [((2.4, 0, 3.4), 0.8, 0.7), ((5.2, 0, -0.6), 0, 0)], 4))
-    m.add(tube(Mat(0xe0b020, 0x906010, 'bands'), [(0, 0, 1.4), (0, 0, -5.4)], [1.2, 1.1], 7, uv=(1, 3)))
-    m.add(torus(CHROME, 1.8, 0.5, 9, 4), (0, 0, -7.2), (0, 0, 90))
+    s, e = Mat(0x586478, shine=0xb8c8e0), CHROME
+    # A blade with a ridge down its middle, each side lighter toward its edge
+    for k in (-1, 1):
+        rim = [(0.9, 0.2), (3.9, 3.4), (3.0, 7.6), (0, 14.6)]
+        for (x0, z0), (x1, z1) in zip(rim, rim[1:]):
+            mid = lambda z: (0, k * (1.35 if z < 9 else 1.35 * (14.6 - z) / 5.6), z)
+            for side in (-1, 1):
+                q = [((side * x0, 0, z0), (0, 0)), ((side * x1, 0, z1), (0, 0)), (mid(z1), (0, 0)), (mid(z0), (0, 0))]
+                if side * k > 0:
+                    q = [q[0], q[1], q[2], q[3]]
+                else:
+                    q = [q[3], q[2], q[1], q[0]]
+                if x1 == 0:
+                    m.tri(e, *[p for p in q if p is not q[2]]) if False else m.quad(e, *q)
+                else:
+                    m.quad(e, *q)
+                m.next()
+    # Barbs that point back
+    m.both(loft(s, [((1.2, 0, 3.6), 1.1, 0.9), ((4.4, 0, 2.2), 0.9, 0.7), ((6.6, 0, -2.2), 0, 0)], 5))
+    m.add(loft(GOLD, [((0, 0, 1.6), 1.9, 1.7), ((0, 0, 0.2), 1.9, 1.7)], 8, closed=(True, True)))
+    m.add(tube(Mat(0xe0b020, 0x805010, 'bands'), [(0, 0, 0.6), (0, 0, -2.6), (0, 0, -5.8)], [1.15, 1.35, 1.1], 8, uv=(1, 4)))
+    m.add(torus(s, 2.0, 0.55, 12, 5), (0, 0, -7.6), (0, 0, 90))
     return m
 
 
 def gravity_gun():
-    """Gravity Gun: 34 long along +x from its grips at the origin: a bulky orange and gray body, a glowing core (the color given), three claws around its muzzle, wires"""
-    o, g = Mat(0xe07818, shine=0xffd090), Mat(0x586070, 0x343840, 'worn')
-    m = tube(g, [(-9, 2, 0), (-8, 2, 0), (2, 2, 0), (3, 2, 0)], [3.0, 4.2, 4.6, 3.6], 10, closed=(True, True))
-    m.add(tube(o, [(3, 2, 0), (5, 2, 0), (11, 2, 0), (12.4, 2, 0)], [4.4, 5.6, 5.2, 3.8], 10, closed=(True, True)))
-    m.add(tube(Mat(None, glow=True), [(12, 2, 0), (17, 2, 0)], [2.2, 1.6], 8, closed=(False, True)))
-    m.add(tube(g, [(-4, -1, 0), (-5, -6, 0)], [1.5, 1.6], 6, closed=(True, True)))
-    m.add(tube(g, [(6, -2, 0), (6, -6, 0)], [1.4, 1.5], 6, closed=(True, True)))
+    """Gravity Gun: 34 long along +x from its grips at the origin: a ribbed gray drum, an orange housing with vents, a coil and a glowing core (the color given), three jointed claws around its muzzle, cables, a dial"""
+    o, g, d = Mat(0xe87c18, 0xa84808, 'worn', shine=0xffd8a0), Mat(0x606878, 0x343840, 'worn', shine=0x9098a8), Mat(0x24262c, shine=0x606878)
+    glow = Mat(None, glow=True)
+    m = tube(g, [(-10.4, 2, 0), (-9.6, 2, 0), (-8.4, 2, 0), (1.6, 2, 0), (2.6, 2, 0)], [2.2, 3.6, 4.4, 4.7, 3.8], 11, uv=(3, 1), closed=(True, True))
+    for x in (-7, -2.4):
+        m.add(tube(d, [(x - 0.5, 2, 0), (x - 0.3, 2, 0), (x + 0.3, 2, 0), (x + 0.5, 2, 0)], [4.6, 5.0, 5.0, 4.6], 11))
+    m.add(tube(o, [(2.2, 2, 0), (3.2, 2, 0), (6, 2, 0), (10, 2, 0), (12.2, 2, 0), (12.8, 2, 0)], [4.0, 5.6, 6.0, 5.4, 4.2, 3.4], 12, uv=(3, 1), closed=(True, True)))
+    # Vents that glow, all around
+    for k in range(5):
+        a = 72 * k + 36
+        v = Mesh()
+        v.add(box(d, 4.6, 0.7, 1.9), (6.6, 5.7, 0))
+        v.add(box(glow, 3.6, 0.5, 0.9, 0.0), (6.6, 6.0, 0))
+        m.add(v, (0, 2, 0), (a, 0, 0))
+    # The coil and what it holds in
+    m.add(tube(d, [(12.4, 2, 0), (14.4, 2, 0)], [2.8, 2.4], 10, closed=(False, True)))
+    for x, r in ((13.8, 3.0), (15.6, 2.6)):
+        m.add(torus(Mat(0xc87830, shine=0xffd8a0), r, 0.42, 9, 3), (x, 2, 0), (0, 0, 90))
+    m.add(ball(glow, (2.0, 1.7, 1.7), 8, 5), (16.8, 2, 0))
+    m.add(tube(g, [(-4, -1.6, 0), (-4.6, -4.4, 0), (-5.4, -7.6, 0)], [1.5, 1.3, 1.7], 8, closed=(True, True)))
+    m.add(tube(d, [(-4.3, -3.0, 0), (-5.2, -6.8, 0)], [1.75, 1.75], 8, closed=(True, True)))
+    m.add(tube(g, [(6, -2.6, 0), (6.4, -7.4, 0)], [1.5, 1.7], 8, closed=(True, True)))
+    m.add(tube(d, [(6.1, -4.2, 0), (6.4, -6.9, 0)], [1.8, 1.8], 8, closed=(True, True)))
     for a in (90, 210, 330):
         c = Mesh()
-        c.add(tube(o, [(11, 4.2, 0), (16, 8.0, 0), (21, 7.2, 0), (24, 3.4, 0)], [1.3, 1.5, 1.1, 0.5], 5, closed=(False, True)))
-        m.add(c.bend(lambda x, y, z: (x, y, z)), (0, 2, 0), (a - 90, 0, 0))
-    m.add(tube(Mat(0xd02020), [(-6, 6, 1), (0, 8.4, 1.6), (6, 7.2, 1)], 0.5, 4))
-    m.add(tube(Mat(0x2050c0), [(-6, 6, -1), (0, 7.8, -1.8), (6, 7.2, -1)], 0.5, 4))
+        c.add(tube(o, [(10.4, 5.0, 0), (13.4, 8.2, 0), (17, 9.2, 0)], [1.5, 1.7, 1.2], 6, closed=(True, True)))
+        c.add(ball(g, (1.7, 1.7, 1.9), 9, 5), (17.2, 9.0, 0))
+        c.add(tube(o, [(17.2, 9.0, 0), (21.4, 7.6, 0), (24.2, 4.2, 0), (24.6, 2.6, 0)], [1.2, 1.3, 0.8, 0.0001], 6))
+        m.add(c, (0, 2, 0), (a - 90, 0, 0))
+    for z, k in ((1.2, 0xd82018), (0, 0xf0c020), (-1.2, 0x2058d0)):
+        m.add(tube(Mat(k, shine=0xa0a0a0), [(-8, 6.0, z), (-4, 8.4 + 0.3 * z, z * 1.5), (1, 8.8, z * 1.2), (5, 7.0, z * 0.8)], 0.42, 4))
+    m.add(ball(Mat(0xf0f4e0, shine=0xffffff), (1.3, 1.3, 0.4), 7, 3), (-0.4, 4.4, 4.0), (-30, 0, 0))
     return m
+
+
+def pillow(mat, w, h, d, seg=20, rim=2.2, hard=5.0, dent=0.0, uv=(4, 2)):
+    """A block with soft edges, w along x, h along y, d along z, its cut a rounded square; dent: how much its faces swell and sink"""
+    def cut(a, i):
+        k = (abs(sin(a)) ** hard + abs(cos(a)) ** hard) ** (-1 / hard)
+        return k * (1 + dent * sin(3 * a + i * 1.9) * sin(i * 1.3 + 2 * a))
+    x = w / 2
+    line = [(-x, 0.82), (-x + rim * 0.35, 0.93), (-x + rim, 1.0), (-x * 0.42, 1.0), (0, 0.99), (x * 0.42, 1.0), (x - rim, 1.0), (x - rim * 0.35, 0.93), (x, 0.82)]
+    # (A loft along x has its width along -z and its height along y)
+    return loft(mat, [((p, 0, 0), d / 2 * k, h / 2 * k) for p, k in line], seg, uv=uv, shape=cut, closed=(True, True))
 
 
 def spider_body():
     """Down Came the Spider: a giant spider, its head toward +y (the way it hangs is up to the frame), 70 long, its back to -z: a fat striped abdomen, eight eyes, fangs; its legs: spider_leg"""
-    f, d = Mat(0x382838, 0x181018, 'fur'), Mat(0xd84828, 0x701808, 'fur')
-    m = loft(f, [((0, -44, -4), 0, 0), ((0, -40, -4), 9, 9), ((0, -26, -6), 18, 17), ((0, -10, -4), 14, 13), ((0, -2, 0), 5, 5)], 13, up=(0, 0, 1), uv=(4, 3))
-    for y, r in ((-34, 11.6), (-24, 14.0), (-14, 11.0)):
-        m.add(ball(d, (r * 0.8, 3.0, 2.4), 8, 4), (0, y, -4 - r * 1.16))
-    m.add(loft(f, [((0, -7, -1), 4, 4), ((0, -2, 0), 6, 5.4), ((0, 6, 0), 11, 9), ((0, 16, 0), 10, 9), ((0, 23, 1), 6, 6), ((0, 25, 1), 0, 0)], 12, up=(0, 0, 1), uv=(3, 2)))
-    e = Mat(0xff3020, shine=0xffc0b0)
-    for x, y, z, r in ((3, 23, 5, 2.4), (6.6, 20, 5.4, 1.8), (2.2, 25.4, 1.6, 1.4), (5.6, 23.6, 0, 1.4)):
-        m.both(ball(e, r, 7, 5), (x, y, z))
-    m.both(loft(BLACK, [((2.8, 21, 8), 2.2, 2.0), ((3.4, 24, 13), 1.8, 1.6), ((1.8, 29, 14), 0, 0)], 6))
+    f, d = Mat(0x48304c, 0x181018, 'fur'), Mat(0xe85028, 0x801808, 'fur')
+    # The abdomen is widest at two thirds of its length; rings of orange fur across its back, spinnerets at its end
+    m = loft(f, [((0, -47, -3), 0, 0), ((0, -45, -3), 4, 4), ((0, -40, -4), 11, 11), ((0, -32, -6), 17, 17), ((0, -22, -7), 19, 18.4), ((0, -12, -5), 15, 14), ((0, -5, -1), 8, 8), ((0, -2, 0), 4.4, 4.4)], 16, up=(0, 0, 1), uv=(5, 4))
+    m.both(loft(BLACK, [((1.4, -45, -2), 1.3, 1.3), ((2.0, -50, -1), 0, 0)], 5))
+    for y, rx, rz, cz, w in ((-37, 14.4, 14.4, -5, 1.7), (-28, 18.0, 17.8, -6.4, 2.3), (-18, 17.6, 16.8, -6.2, 2.0)):
+        # (Chevrons, on the skin)
+        m.add(loft(d, [((x * rx, y + 3.0 - 5.4 * abs(x), cz - rz * math.sqrt(1 - x * x)), 1.6 * (1 - 1.1 * x * x), w * (1 - 1.1 * x * x) if abs(x) < 0.9 else 0) for x in (-0.86, -0.6, -0.3, 0, 0.3, 0.6, 0.86)], 7, up=(0, 1, 0), uv=(1, 4)))
+    # The red hourglass below
+    m.add(loft(Mat(0xff3018, 0xa81008, 'fur'), [((0, -34, 10.4), 3.6, 1.4), ((0, -26, 11.6), 1.0, 1.2), ((0, -18, 9.4), 3.4, 1.4)], 6, up=(0, 0, 1), closed=(True, True)))
+    m.add(loft(f, [((0, -7, -1), 4, 4), ((0, -2, 0), 7, 6), ((0, 6, 0), 12, 9.6), ((0, 14, 0), 11, 9.4), ((0, 21, 1), 8, 7.4), ((0, 25.4, 1.6), 4, 4), ((0, 27, 2), 0, 0)], 14, up=(0, 0, 1), uv=(4, 2)))
+    for x, y, z, r in ((3.2, 23.6, 6.2, 2.7), (7.4, 19.6, 5.6, 2.0), (2.6, 27.0, 2.6, 1.5), (6.2, 23.8, 0.6, 1.5)):
+        m.both(ball(Mat(0xff3020, shine=0xffc0b0), r, 9, 6), (x, y, z))
+    m.both(loft(f, [((2.8, 19, 6.6), 2.6, 2.6), ((4.0, 23, 11.4), 2.6, 2.4), ((3.8, 26, 13.4), 1.8, 1.8)], 8, uv=(1, 1)))
+    m.both(loft(Mat(0x201820, shine=0x908090), [((3.8, 25, 13.0), 1.7, 1.7), ((3.4, 30, 14.6), 1.1, 1.1), ((1.4, 34, 13.0), 0, 0)], 7))
+    # Feelers
+    m.both(tube(f, [(6.4, 18, 5), (10, 26, 9), (8, 33, 10)], [1.5, 1.5, 0.8], 6, closed=(False, True)))
     return m
 
 
 def spider_leg():
     """...a leg, from its body at the origin out along +x, up at the knee and down: 62 wide, 34 below"""
-    f = Mat(0x382838, 0x181018, 'fur')
-    m = loft(f, [((0, 0, 0), 2.6, 2.6), ((18, 14, 0), 2.6, 2.6), ((28, 18, 0), 3.0, 3.0), ((40, 4, 0), 2.0, 2.0), ((52, -18, 0), 1.6, 1.6), ((62, -34, 0), 0, 0)], 6, uv=(1, 4))
-    m.add(torus(Mat(0xd84828, 0x701808, 'fur'), 2.4, 1.0, 8, 4), (28.6, 17.4, 0), (0, 0, 60))
+    f, d = Mat(0x48304c, 0x181018, 'fur'), Mat(0xe85028, 0x801808, 'fur')
+    m = loft(f, [((0, 0, 0), 2.4, 2.6), ((9, 7.4, 0), 3.2, 3.4), ((20, 15.4, 0), 2.8, 3.0), ((28, 18.4, 0), 2.7, 2.7), ((34, 13, 0), 2.6, 2.7), ((43, -2, 0), 2.0, 2.0), ((52, -18, 0), 1.6, 1.6), ((60, -31, 0), 1.0, 1.0), ((62, -34, 0), 0, 0)], 7, uv=(1, 5))
+    for x, y, a, r in ((26.6, 18.2, 74, 2.9), (45.4, -6.4, 28, 2.1)):
+        m.add(torus(d, r, 0.9, 10, 5, uv=(4, 1)), (x, y, 0), (0, 0, a))
+    # Bristles
+    for x, y, k in ((14, 12.6, 1), (22, 18.4, 1), (37, 9, 1), (41, 2, -1), (49, -12, 1), (54, -21, -1)):
+        m.add(loft(Mat(0x281828), [((x, y, 0), 0.5, 0.5), ((x + k * 3.2, y + 3.4, k * 1.0), 0, 0)], 3))
     return m
 
 
 def cocoon():
     """...Link in its silk: a white bundle 50 tall around the origin's y, from y 0 to 50, wound around and around, his face free at (0, 40, 9)"""
-    s = Mat(0xf8f8ff, 0xb8b8cc, 'hair')
-    m = lathe(s, [(0, 0), (5, 1.4), (8.4, 8), (10, 18), (10.4, 28), (8.8, 34), (7.4, 37)], 13, uv=(1, 6))
-    for y, r, a in ((8, 8.8, 14), (15, 10.0, -12), (22, 10.6, 10), (29, 10.6, -14)):
-        m.add(torus(Mat(0xffffff, 0xc8c8dc, 'hair'), r, 1.0, 14, 4), (0, y, 0), (a, 0, a * 0.5))
+    s, t = Mat(0xf8f8ff, 0xa8a8c0, 'hair'), Mat(0xffffff, 0xc8c8dc, 'hair')
+    m = lathe(s, [(0, -1), (3.6, 0), (6.4, 3), (8.8, 9), (10.2, 17), (10.8, 25), (10.0, 31), (8.4, 35), (7.4, 38)], 15, uv=(6, 3), shape=lambda a, i: 1 + 0.03 * sin(3 * a + i * 1.9))
+    # Strands across each other, none level
+    for y, r, a, b in ((5, 7.8, 16, 6), (11, 9.5, -18, 10), (16, 10.3, 12, -20), (21, 10.8, -14, -12), (26, 10.9, 18, 14), (31, 10.2, -10, 16), (35, 8.8, 8, -14)):
+        m.add(torus(t, r, 0.75, 16, 5, uv=(3, 1)), (0, y, 0), (a, 0, b))
+    # A loose end
+    m.add(tube(Mat(0xffffff, two=True), [(6.4, 3, 2), (9.4, -1, 4), (8.6, -6, 6)], [0.8, 0.5, 0.2], 4))
     return m
 
 
@@ -5941,11 +6300,19 @@ def grave_pit():
 
 
 def sprinkler():
-    """Sprinklers: a lawn sprinkler's head 14 tall from the origin up: a brass post, two bent arms along x with nozzles"""
-    m = lathe(STEEL, [(4.4, 0), (4.0, 1.6), (1.9, 2.4), (1.7, 9)], 9)
-    m.add(lathe(BRASS, [(2.6, 8.4), (2.9, 10.4), (1.4, 12.6), (0, 13)], 9, closed=(True, False)))
+    """Sprinklers: a lawn sprinkler's head 15 tall from the origin up: a flange with bolts in torn-up turf, a ribbed riser, a brass hub with a spring, two bent arms along x with nozzles"""
+    m = lathe(Mat(0x4c7c28, 0x5c3c18, 'fur'), [(7.4, -0.6), (6.4, 0.9), (4.6, 1.4), (4.0, 0.8)], 14, shape=lambda a, i: 1 + 0.10 * sin(5 * a + i), uv=(6, 1))
+    m.add(lathe(STEEL, [(4.4, 0.4), (4.4, 1.8), (3.8, 2.2), (2.2, 2.5)], 14))
+    for k in range(6):
+        m.add(ball(CHROME, (0.6, 0.5, 0.6), 6, 3), (3.4 * sin(k * tau / 6), 2.2, 3.4 * cos(k * tau / 6)))
+    m.add(lathe(Mat(0x587890, 0x304858, 'ridges', shine=0xc0e0ff), [(2.3, 2.4), (1.8, 3.2), (1.8, 8.4), (2.3, 9)], 12, uv=(1, 6)))
+    m.add(lathe(BRASS, [(2.4, 8.8), (3.0, 9.6), (3.0, 11.2), (2.2, 12.4), (1.1, 12.8), (1.1, 14.0), (0.9, 14.8), (0, 15)], 14))
+    for y in (13.0, 13.5, 14.0):
+        m.add(torus(STEEL, 1.35, 0.2, 9, 3), (0, y, 0))
     for s in (1, -1):
-        m.add(tube(BRASS, [(0, 10.6, 0), (s * 6, 11, 0), (s * 9, 13, s * 1.6)], [0.9, 0.8, 1.0], 6, closed=(False, True)))
+        m.add(tube(BRASS, [(s * 2, 10.4, 0), (s * 5, 10.6, 0), (s * 7.6, 11.6, s * 0.5), (s * 9.6, 13.4, s * 1.4)], [1.2, 1.0, 1.0, 1.0], 9))
+        m.add(tube(Mat(0xd83020, shine=0xffa090), [(s * 9.0, 12.9, s * 1.1), (s * 9.4, 13.2, s * 1.3), (s * 10.8, 14.4, s * 2.0)], [1.2, 1.5, 1.0], 9, closed=(True, True)))
+        m.add(tube(STEEL, [(s * 6.4, 11.4, 0), (s * 6.4, 14.0, 0), (s * 9.6, 15.0, s * 1.2)], 0.35, 4))
     return m
 
 
@@ -6013,44 +6380,70 @@ def folk_boss():
 
 
 def iron_body():
-    """...the manager: an armored knight 84 tall without his arms (from (+-17, 60, 0)) and legs (from (+-7, 28, 0)), facing +z: a horned helmet with red eyes, a breastplate, a shirt collar and a red tie, a name tag"""
-    a, g = Mat(0x586478, shine=0xb0c4e8), GOLD
-    m = loft(a, [((0, 26, 0), 9, 8), ((0, 30, 0), 11.4, 9.6), ((0, 40, 0), 11.8, 10), ((0, 52, 0.6), 15.4, 12.4), ((0, 62, 0), 15.6, 11), ((0, 67, 0), 8, 7)], 13, up=(0, 0, 1), closed=(True, True))
-    m.add(torus(g, 10.8, 1.5, 14, 5, squash=0.86), (0, 32, 0))
-    m.both(ball(a, (7.4, 6.4, 8.2), 9, 6), (17.4, 62.4, 0), (0, 0, -16))
-    m.both(torus(g, 7.4, 1.0, 11, 4), (17.8, 59.4, 0), (0, 0, -16))
-    # Helmet
-    m.add(loft(a, [((0, 65, 0.6), 6.4, 6.4), ((0, 70, 0.8), 7.6, 7.8), ((0, 77, 0.2), 7.0, 7.4), ((0, 82, -0.6), 3.6, 4), ((0, 83.6, -0.8), 0, 0)], 11, up=(0, 0, 1)))
-    m.add(box(BLACK, 11, 2.8, 3, 0.6), (0, 74.6, 6.6))
-    m.both(ball(Mat(0xff3818, glow=True), (1.3, 0.9, 0.6), 7, 4), (2.6, 74.6, 8.2))
-    m.add(loft(g, [((0, 84.6, -4), 0, 0), ((0, 84.4, 2), 1.0, 1.4), ((0, 78, 7.8), 1.2, 1.2), ((0, 68, 8.6), 0.9, 0.9)], 5))
-    m.both(loft(Mat(0xf4e8c8, 0xb8a078, 'bands'), [((6.2, 78, 0), 2.0, 2.0), ((12.6, 82, 0), 1.6, 1.6), ((15, 89, 0.6), 0, 0)], 7))
-    # Collar and tie, a name tag
-    m.both(plate(Mat(0xffffff), [(0.4, 0), (6.4, 3.4), (6.0, -1.4), (1.8, -4.6)], 0.9, 0.2), (0, 63.6, 11.0), (-14, 0, 0))
-    m.add(plate(Mat(0xd01828, 0x880c18, 'cloth'), [(-1.6, 0), (1.6, 0), (1.2, -3), (3.4, -20), (0, -24), (-3.4, -20), (-1.2, -3)], 1.0, 0.3, uv=0.12), (0, 62, 12.4), (4, 0, 0))
-    m.add(box(Mat(0xf8f8f0), 7, 3.6, 0.7, 0.2), (-8.4, 54.4, 11.8), (0, -14, 0))
-    m.add(box(Mat(0x2040a0), 5, 0.7, 0.4), (-8.5, 54.4, 12.4), (0, -14, 0))
+    """...the manager: an armored knight 84 tall without his arms (from (+-17, 60, 0)) and legs (from (+-7, 28, 0)), facing +z: a horned helmet with red eyes, a breastplate, a shirt collar and a red tie, a name tag, a mug's ring of keys"""
+    a, dark, g = Mat(0x586478, shine=0xb0c4e8), Mat(0x343c4c, shine=0x8090a8), GOLD
+    m = loft(a, [((0, 25, 0), 9, 8), ((0, 30, 0), 11.4, 9.6), ((0, 36, 0), 10.6, 9.0), ((0, 42, 0), 12.4, 10.4), ((0, 52, 0.8), 16.0, 12.8), ((0, 60, 0.2), 16.4, 11.8), ((0, 65, 0), 11, 9), ((0, 67.4, 0), 7.6, 6.8)], 13, up=(0, 0, 1), closed=(True, True))
+    # Belt, its buckle; plates over his hips
+    m.add(torus(g, 11.0, 1.5, 13, 5, squash=0.86), (0, 33, 0))
+    m.add(box(g, 6.4, 5, 2, 0.8), (0, 33, 10.2))
+    for q in (-2.6, -1.57, -0.5, 0.5, 1.57, 2.6):
+        x, z = sin(q), cos(q)
+        m.add(loft(dark, [((10.6 * x, 32.4, 9.2 * z), 5.0, 1.0), ((12.6 * x, 26, 11.2 * z), 4.4, 1.0), ((13.4 * x, 21, 12 * z), 0, 0)], 5, up=(x, 0, z)))
+    # Shoulders in layers, a spike on each
+    m.both(ball(a, (7.8, 6.4, 8.4), 10, 6), (17.6, 62.6, 0), (0, 0, -16))
+    m.both(torus(g, 7.8, 1.0, 11, 4), (18.0, 59.6, 0), (0, 0, -16))
+    m.both(ball(dark, (6.6, 4.6, 7.2), 9, 4), (18.8, 57.6, 0), (0, 0, -16))
+    m.both(loft(Mat(0xf4e8c8, 0xb8a078, 'ramp'), [((21.6, 67, 0), 2.0, 2.0), ((26, 75, 0), 0, 0)], 6))
+    # Helmet: a dome, a face guard with a slit, a crest
+    m.add(loft(a, [((0, 64, 0.6), 6.6, 6.6), ((0, 70, 0.8), 7.8, 8.0), ((0, 77, 0.2), 7.4, 7.8), ((0, 81, -0.4), 5.2, 5.6), ((0, 83.4, -0.8), 2.4, 2.6), ((0, 84, -0.8), 0, 0)], 12, up=(0, 0, 1)))
+    m.add(loft(BLACK, [((-7.0, 74.6, 3.8), 0.6, 1.5), ((-4, 74.6, 7.2), 0.8, 1.7), ((0, 74.6, 8.4), 0.8, 1.7), ((4, 74.6, 7.2), 0.8, 1.7), ((7.0, 74.6, 3.8), 0.6, 1.5)], 6, closed=(True, True)))
+    m.both(ball(Mat(0xff3818, glow=True), (1.5, 0.95, 0.6), 8, 4), (2.9, 74.6, 8.3), (0, 18, 0))
+    m.both(box(BLACK, 3.0, 0.8, 0.8), (2.9, 69.6, 8.3), (0, 24, 0))
+    m.add(loft(g, [((0, 80, -8.0), 0, 0), ((0, 85.0, -4), 1.0, 1.8), ((0, 85.0, 2), 1.1, 1.8), ((0, 78, 8.2), 1.2, 1.3), ((0, 71.6, 9.0), 0.9, 0.9), ((0, 66, 8.0), 0, 0)], 5))
+    m.both(loft(Mat(0xf4e8c8, 0xb8a078, 'bands'), [((6.2, 77.6, 0), 2.3, 2.3), ((10.6, 79.6, 0), 2.1, 2.1), ((14.0, 84, 0.4), 1.6, 1.6), ((15, 91, 0.8), 0, 0)], 7))
+    # Shirt collar, a tie with its knot, a name tag
+    m.both(plate(Mat(0xffffff), [(0.2, 0), (6.6, 4.4), (7.0, -0.8), (2.6, -5.2)], 1.0, 0.3), (0, 64.6, 11.2), (-18, 0, 0))
+    m.add(loft(Mat(0xe02030, 0x901020, 'cloth'), [((0, 64.6, 11.8), 1.9, 1.3), ((0, 61.4, 12.8), 1.3, 1.1)], 7, up=(0, 0, 1), closed=(True, True)))
+    m.add(loft(Mat(0xe02030, 0x901020, 'stripe'), [((0, 61.6, 13.0), 1.2, 0.7), ((0, 55, 14.0), 2.2, 0.8), ((0, 47, 14.2), 3.3, 0.8), ((0, 41.6, 13.6), 3.8, 0.8), ((0, 37.6, 12.8), 0, 0)], 6, up=(0, 0, 1), uv=(1, 2)))
+    m.add(box(Mat(0xf8f8f0), 7.6, 4.4, 0.8, 0.2), (-8.6, 55.4, 12.6), (4, -22, 0))
+    m.add(box(Mat(0x2040a0), 7.6, 1.4, 1.0), (-8.6, 56.9, 12.65), (4, -22, 0))
+    m.add(box(BLACK, 5, 0.6, 1.0), (-8.6, 55.0, 12.65), (4, -22, 0))
     return m
 
 
 def iron_arm():
-    """...his right arm from the shoulder at the origin down, 30 long, a clipboard for an axe in its fist: a great double axe, its shaft along z, its blades at z 34"""
-    a = Mat(0x586478, shine=0xb0c4e8)
-    m = loft(a, [((0, 2, 0), 4.6, 4.6), ((0, -10, 0), 4.4, 4.4), ((0, -14, 0), 3.4, 3.4), ((0, -16, 0.6), 4.6, 4.8), ((0, -25, 1.4), 4.2, 4.4)], 9, up=(0, 0, 1), closed=(True, True))
-    m.add(ball(a, (4.4, 4.2, 4.8), 9, 6), (0, -28.4, 1.6))
-    m.add(tube(Mat(0x5c3014, 0x381c08, 'wood'), [(0, -28.4, -16), (0, -28.4, 42)], 1.6, 7, closed=(True, True)))
-    blade = [(2, 6), (9, 13), (17, 14), (20, 0), (17, -14), (9, -13), (2, -6)]
-    m.add(plate(CHROME, blade, 2.0, 0.8), (0, -28.4, 34), (0, 90, 90))
-    m.add(plate(CHROME, blade, 2.0, 0.8), (0, -28.4, 34), (0, 90, -90))
-    m.add(ball(GOLD, 3.0, 8, 5), (0, -28.4, 34))
+    """...his right arm from the shoulder at the origin down, 30 long, in its fist a great double axe, its shaft along z, its blades at z 34"""
+    a, dark = Mat(0x586478, shine=0xb0c4e8), Mat(0x343c4c, shine=0x8090a8)
+    m = loft(dark, [((0, 2, 0), 4.2, 4.2), ((0, -8, 0), 4.0, 4.0), ((0, -13, 0), 3.2, 3.2), ((0, -17, 0.6), 3.4, 3.6)], 10, up=(0, 0, 1), closed=(True, True))
+    # Elbow guard, a flared gauntlet with a gold hem, knuckles around the shaft
+    m.add(ball(a, (4.4, 3.8, 4.8), 11, 7), (0, -13.4, -0.8))
+    m.add(loft(a, [((0, -13, -4), 1.6, 1.6), ((0, -12, -9), 0, 0)], 6))
+    m.add(loft(a, [((0, -16, 0.6), 5.6, 5.8), ((0, -18.4, 0.8), 4.6, 4.8), ((0, -25, 1.4), 3.8, 4.0)], 11, up=(0, 0, 1), closed=(True, True)))
+    m.add(torus(GOLD, 5.5, 0.8, 12, 5), (0, -16, 0.6))
+    m.add(ball(a, (4.4, 4.0, 4.8), 10, 6), (0, -28.0, 1.6))
+    for z in (-1.8, 0.5, 2.8, 5.1):
+        m.add(loft(dark, [((-4.2, -27, z), 1.1, 1.1), ((-3.4, -31.4, z), 1.3, 1.3), ((0.6, -32.6, z), 1.2, 1.2), ((3.6, -30.6, z), 0.9, 0.9)], 6, up=(0, 0, 1), closed=(True, True)))
+    m.add(tube(Mat(0x6c3818, 0x381c08, 'wood'), [(0, -28.4, -18), (0, -28.4, 42)], 1.6, 8, closed=(True, True)))
+    m.add(ball(GOLD, 2.6, 8, 5), (0, -28.4, -18.6))
+    m.add(loft(GOLD, [((0, -28.4, 40), 2.2, 2.2), ((0, -28.4, 43), 2.0, 2.0), ((0, -28.4, 50), 0, 0)], 7))
+    # Two blades: thick at the shaft, their edges ground bright
+    for s in (-1, 1):
+        body = [(1.4, 5), (6, 5.4), (11, 11), (15, 14.4), (17.4, 8), (18.4, 0), (17.4, -8), (15, -14.4), (11, -11), (6, -5.4), (1.4, -5)]
+        edge = [(15.4, 14.6), (17.6, 15.6), (21, 8.4), (22, 0), (21, -8.4), (17.6, -15.6), (15.4, -14.6), (17.6, -8), (18.6, 0), (17.6, 8)]
+        m.add(plate(Mat(0x707c90, shine=0xc8d8f0), body, 2.6, 0.8), (0, -28.4, 34), (0, 90, 90 * s))
+        m.add(plate(CHROME, edge, 1.5, 0.6), (0, -28.4, 34), (0, 90, 90 * s))
+    m.add(ball(GOLD, (3.0, 3.0, 4.4), 10, 6), (0, -28.4, 34))
     return m
 
 
 def hex_tile():
-    """Disappearing Tiles: a six-sided tile 66 across its corners, 6 high, its top at y 0; the color given: its top, lighter in the middle"""
-    ring = lambda r: [(r * sin(tau * k / 6), r * cos(tau * k / 6)) for k in range(6)]
-    m = plate(Mat(None), ring(32.6), 6, 1.6).bend(lambda x, y, z: (x, z - 3, -y))
-    m.add(plate(Mat(0xffffff), [(p[0], p[1]) for p in ring(9)], 0.6).bend(lambda x, y, z: (x, z + 0.1, -y)))
+    """Disappearing Tiles: a six-sided tile 66 across its corners (they point along x), 6 high, its top at y 0: a slanted edge, a sunken groove, a raised middle with a light ring; the color given: its top"""
+    ring = lambda r: [(r * cos(tau * k / 6), r * sin(tau * k / 6)) for k in range(6)]
+    flat = lambda p, y: p.bend(lambda x, h, z: (x, z + y, -h))
+    m = flat(plate(Mat(None), ring(32.6), 6, 2.0), -3)
+    m.add(flat(plate(Mat(0xffffff), ring(23), 1.0, 0.4), 0.3))
+    m.add(flat(plate(Mat(None), ring(20.4), 1.4, 0.8), 1.0))
+    m.add(flat(plate(Mat(0xffffff), ring(6.4), 1.0, 0.4), 2.0))
     return m
 
 
@@ -6060,24 +6453,30 @@ def piranha_top():
 
 
 def _piranha(s):
-    r, w = Mat(0xc82878, 0x701048, 'leather'), Mat(0xfffaf0, 0xe0d8c8, 'ramp')
-    m = loft(r, [((0, 0.4 * s, -9), 0, 0), ((0, 2.0 * s, -8), 5, 4), ((0, 4.6 * s, 0), 11, 7.4), ((0, 4.6 * s, 9), 11.6, 7.6), ((0, 3.0 * s, 18), 7.8, 5.2), ((0, 1.2 * s, 23), 0, 0)], 11, uv=(2, 2))
+    r, w = Mat(0xe02880, 0x801050, 'leather'), Mat(0xfffaf0, 0xe0d8c8, 'ramp')
+    m = loft(r, [((0, 0.4 * s, -9.6), 0, 0), ((0, 1.6 * s, -8.8), 4, 3), ((0, 3.6 * s, -5), 9, 6.0), ((0, 4.6 * s, 1), 11.6, 7.8), ((0, 4.6 * s, 9), 11.8, 7.8), ((0, 3.6 * s, 15.6), 9.4, 6.2), ((0, 2.0 * s, 20.6), 5.6, 3.6), ((0, 0.9 * s, 23), 0, 0)], 14, uv=(3, 2))
     m = Mesh().add(m)
     # Cut flat where it meets the other: its lip goes over that
     m.bend(lambda x, y, z: (x, y if y * s > 0 else y * 0.12, z))
-    lip = [(12.0 * sin(q), 0.8 * s, 6 + 17.4 * cos(q)) for q in (-2.2, -1.6, -1.0, -0.5, 0, 0.5, 1.0, 1.6, 2.2)]
-    m.add(tube(w, lip, 1.8, 6, closed=(True, True)))
-    for x, z, k in ((5.4, 2, 2.6), (-6.2, 6, 3.0), (2.2, 13, 2.4), (-1.6, -3, 2.2)):
-        m.add(ball(w, (k, 2.4, k), 7, 4), (x, s * (10.6 - abs(x) * 0.42 - abs(z - 5) * 0.2), z), (0, 0, -x * 4 * s))
-    for q in (-1.3, -0.8, -0.3, 0.3, 0.8, 1.3):
-        m.add(tooth(4.6, 1.3, Mat(0xffffff, shine=0x404040)), (11 * sin(q), 0, 6 + 16 * cos(q)), (180 if s > 0 else 0, 0, 0))
+    # The mouth's inside, dark; its lip, thicker in front
+    m.add(ball(Mat(0x500828), (10.4, 0.9, 13.4), 12, 4), (0, 0, 6.6))
+    qs = (-2.4, -1.9, -1.4, -0.95, -0.5, 0, 0.5, 0.95, 1.4, 1.9, 2.4)
+    m.add(tube(w, [(12.0 * sin(q), 0.9 * s, 6 + 17.4 * cos(q)) for q in qs], [1.3, 1.7, 1.9, 2.1, 2.3, 2.4, 2.3, 2.1, 1.9, 1.7, 1.3], 7, uv=(1, 6), closed=(True, True)))
+    # Spots, on its skin
+    for q, t, k in ((0.0, 0.9, 2.9), (1.0, 0.75, 2.4), (-1.05, 0.7, 2.6), (2.2, 0.8, 2.3), (-2.3, 0.75, 2.1), (3.1, 0.35, 2.4), (0.5, 0.2, 2.2), (-0.75, 0.3, 2.0)):
+        a = t * 1.15
+        n = (sin(a) * sin(q), cos(a), sin(a) * cos(q))
+        m.add(ball(w, (k, 1.0, k), 9, 4), (11.6 * n[0], s * (4.6 + 7.6 * n[1]), 5.6 + 15.4 * n[2] * 0.96), (math.degrees(a * cos(q)) * s, 0, -math.degrees(a * sin(q)) * s))
+    for k, q in enumerate((-1.75, -1.25, -0.75, -0.25, 0.25, 0.75, 1.25, 1.75)):
+        m.add(tooth(5.4 if k in (3, 4) else 4.4, 1.4, Mat(0xffffff, shine=0x404040)), (10.8 * sin(q), 0, 6 + 16 * cos(q)), (180 if s > 0 else 0, 0, 0))
     return m
 
 
 def piranha_jaw():
     """...its lower one, a tongue in it"""
     m = _piranha(-1)
-    m.add(loft(Mat(0xf08098, 0xc04060, 'ramp'), [((0, 0.4, -4), 3.0, 0.8), ((0, 1.0, 8), 3.6, 0.9), ((0, 0.4, 16), 0, 0)], 7))
+    m.add(loft(Mat(0xf890a8, 0xc04060, 'ramp'), [((0, 0.6, -5), 3.0, 0.8), ((0, 1.8, 2), 4.0, 1.2), ((0, 2.0, 9), 4.2, 1.2), ((0, 1.2, 15), 3.0, 0.9), ((0, 0.8, 18), 0, 0)], 9))
+    m.add(loft(Mat(0xc04060), [((0, 2.0, -3), 0.4, 0.3), ((0, 3.1, 4), 0.5, 0.3), ((0, 2.6, 12), 0, 0)], 4))
     return m
 
 
@@ -6099,11 +6498,20 @@ def spiny():
 def weeper():
     """Don't Disturb Her: she sits on the ground, 34 tall, facing +z, her long pale hair over her face, a torn dress, her knees up, bony arms around them"""
     d, s, _ = _WEEPER
-    m = loft(d, [((0, 0, -4), 9, 8), ((0, 4, -5), 9, 8), ((0, 12, -5), 6.4, 5.4), ((0, 20, -2), 6.8, 4.6), ((0, 23, 0), 3, 2.6)], 11, up=(0, 0, 1), closed=(True, True))
-    m.both(tube(s, [(4, 4, -2), (4.6, 14, 8), (4.4, 1.4, 10.6), (4.4, 0.8, 15)], [2.6, 2.4, 1.6, 1.4], 7, closed=(False, True)))
-    m.both(tube(s, [(6.4, 20, -1), (8.4, 13, 5), (3.4, 11.6, 11.4)], [1.4, 1.2, 1.1], 6))
-    for x in (-3.6, -1.6, 1.6, 3.6):
-        m.add(loft(Mat(0x902020), [((x, 11.6, 11.6), 0.6, 0.6), ((x * 0.7, 8.4, 13.6), 0, 0)], 4))
+    m = loft(d, [((0, 0, -4), 10, 9), ((0, 3, -5), 9.4, 8.4), ((0, 9, -6), 7.0, 6.2), ((0, 15, -5), 5.8, 4.8), ((0, 20, -2.4), 6.8, 4.6), ((0, 23, 0), 3, 2.6)], 11, up=(0, 0, 1), closed=(True, True), uv=(2, 2))
+    # Her dress over her knees, its hem in rags on the ground
+    m.both(loft(d, [((3.4, 6, -4), 4.0, 4.0), ((4.4, 12, 3), 3.6, 3.4), ((4.6, 15.2, 8.4), 3.0, 2.8), ((4.5, 11, 10.6), 2.6, 1.6)], 9, uv=(1, 1)))
+    for k in range(9):
+        a = tau * (k + 0.5) / 9
+        m.add(loft(d, [((8.6 * sin(a), 1.6, -4 + 7.6 * cos(a)), 2.6, 0.8), ((12.4 * sin(a), 0.4, -4 + 11 * cos(a)), 1.8, 0.4), ((15.4 * sin(a), 0.2, -4 + (13 + k * 7 % 4) * cos(a)), 0, 0)], 4))
+    # Shins, bare feet
+    m.both(loft(s, [((4.5, 13.4, 9.6), 1.9, 2.1), ((4.5, 9, 10.4), 1.9, 2.2), ((4.4, 2.4, 10.8), 1.2, 1.3), ((4.4, 1.0, 11.4), 1.4, 1.3)], 8, up=(0, 0, 1)))
+    m.both(loft(s, [((4.4, 1.2, 10), 1.2, 1.1), ((4.6, 1.1, 13), 1.7, 1.0), ((4.8, 0.7, 16), 1.5, 0.7), ((4.8, 0.5, 17), 0, 0)], 7))
+    # Thin arms, an elbow each, long fingers with red nails
+    m.both(loft(s, [((6.4, 20.4, -1.4), 1.8, 1.8), ((8.2, 17, 1.6), 1.2, 1.3), ((9.0, 13.4, 5.0), 1.4, 1.4), ((6.4, 13.2, 9.6), 1.0, 1.0), ((3.0, 12.8, 13.0), 1.0, 0.8)], 7))
+    for x, y in ((-3.8, 12.4), (-2.6, 11.8), (-1.4, 11.6), (1.4, 12.2), (2.6, 11.8), (3.8, 12.2)):
+        m.add(tube(s, [(x, y + 0.6, 12.6), (x * 0.84, y - 0.2, 14.4), (x * 0.76, y - 2.6, 14.8)], [0.62, 0.52, 0.42], 4))
+        m.add(loft(Mat(0xa01818, shine=0x604040), [((x * 0.76, y - 2.4, 14.8), 0.46, 0.4), ((x * 0.72, y - 5.0, 14.4), 0, 0)], 3))
     return _weeper_head(m)
 
 
@@ -6112,10 +6520,14 @@ _WEEPER = Mat(0x8890a0, 0x505868, 'cloth'), Mat(0xc8d0c8, 0x8c9890, 'ramp'), Mat
 
 def _weeper_head(m):
     _, s, h = _WEEPER
-    m.add(ball(s, (5.0, 5.6, 5.2), 10, 6), (0, 26, 4))
-    m.add(loft(h, [((0, 33, 2), 0, 0), ((0, 32, 2.4), 4.4, 4.4), ((0, 28, 2.6), 6.4, 6.6), ((0, 22, 2), 6.6, 6.0), ((0, 14, -2), 6.2, 5.0), ((0, 6, -5.6), 0, 0)], 12, up=(0, 0, 1), uv=(5, 1)))
-    m.both(loft(h, [((1.8, 31, 6), 1.8, 1.4), ((3.2, 24, 9.4), 2.0, 1.4), ((3.2, 14, 10.4), 0, 0)], 6, up=(0, 0, 1)))
-    m.both(ball(Mat(0xff4020, glow=True), (0.8, 0.6, 0.5), 6, 4), (1.7, 26.4, 9.2))
+    m.add(ball(s, (4.8, 5.8, 5.2), 12, 8), (0, 25.8, 4))
+    # Hollow eyes that glow, a small mouth
+    m.both(ball(Mat(0x281820), (1.7, 1.5, 0.8), 8, 5), (1.9, 26.4, 8.3), (0, 16, 0))
+    m.both(ball(Mat(0xff4020, glow=True), (0.85, 0.7, 0.5), 7, 4), (1.9, 26.4, 8.9))
+    m.add(loft(h, [((0, 33.4, 2), 0, 0), ((0, 32.6, 2.2), 3.6, 3.8), ((0, 30.4, 2.0), 6.0, 6.0), ((0, 26, 0.8), 6.8, 6.2), ((0, 20, -0.4), 7.0, 5.4), ((0, 12, -3), 6.6, 4.8), ((0, 5, -6), 5.0, 3.6), ((0, 0, -8), 0, 0)], 13, up=(0, 0, 1), uv=(6, 2), shape=lambda a, i: 1 + (0.05 * (i & 1) + 0.03 * i / 4) * sin(5 * a)))
+    # Strands over her face, thick at the parting, none alike
+    for x, a, y, z, w in ((-4.6, -7.0, 13, 6.4, 1.7), (-2.9, -4.6, 9.6, 9.6, 1.6), (3.0, 4.2, 11.0, 9.8, 1.7), (4.7, 6.8, 7.4, 6.6, 1.8), (0.3, -0.9, 19.6, 10.4, 0.9)):
+        m.add(loft(h, [((x * 0.4, 32.2, 4.6), w * 0.8, 0.9), ((x * 0.8, 29.6, 8.0), w, 0.9), ((x, 24, 9.4), w * 0.95, 0.8), ((a, (24 + y) / 2, z + 0.6), w * 0.7, 0.7), ((a * 0.9, y, z), 0, 0)], 6, up=(0, 0, 1), uv=(1, 2)))
     return m
 
 
@@ -6123,24 +6535,34 @@ def weeper_up():
     """...the same, up and after him: head and torn dress, without arms (from (+-6.4, 36, 0)) and legs (from (+-3.4, 17, 0)), 50 tall"""
     d, s, _ = _WEEPER
     m = _weeper_head(Mesh())
-    m.add(ball(Mat(0x300808), (1.7, 2.6, 1.2), 7, 5), (0, 22.6, 8.4))
+    # She screams: a long jaw, teeth
+    m.add(loft(s, [((-2.8, 24, 6.4), 0.9, 0.9), ((-2.2, 19.4, 7.6), 0.9, 0.9), ((0, 17.6, 8.2), 1.0, 1.0), ((2.2, 19.4, 7.6), 0.9, 0.9), ((2.8, 24, 6.4), 0.9, 0.9)], 6))
+    m.add(ball(Mat(0x300808), (2.3, 3.4, 1.2), 9, 6), (0, 21.6, 7.8))
+    for x in (-1.2, -0.4, 0.4, 1.2):
+        m.add(loft(Mat(0xf0ecd8), [((x, 24.4, 8.8), 0.4, 0.3), ((x, 23.0, 9.0), 0, 0)], 4))
     m = m.bend(lambda x, y, z: (x, y + 16, z - 1))
-    m.add(loft(d, [((0, 17, 0), 6.2, 5.0), ((0, 28, 0), 5.0, 3.8), ((0, 37, 0), 6.6, 4.0), ((0, 40, 1), 2.6, 2.4)], 10, up=(0, 0, 1), closed=(False, True)))
-    # its hem in rags
-    for k in range(8):
-        a = tau * k / 8
-        x, z = 6.0 * sin(a), 4.8 * cos(a)
-        m.add(loft(d, [((x, 18, z), 2.6, 1.0), ((x * 1.25, 12, z * 1.25), 2.0, 0.7), ((x * 1.4, 5 + (k * 5) % 6, z * 1.4), 0, 0)], 4, up=(sin(a), 0, cos(a))))
+    m.add(loft(d, [((0, 15, 0), 7.0, 5.8), ((0, 21, 0), 5.8, 4.6), ((0, 28, 0), 4.6, 3.6), ((0, 34, 0), 6.0, 4.0), ((0, 38, 0), 6.6, 3.8), ((0, 40.6, 1), 2.6, 2.4)], 13, up=(0, 0, 1), closed=(False, True), uv=(2, 2)))
+    # Its hem in rags, longer and shorter
+    for k in range(11):
+        a = tau * k / 11
+        x, z, y = 6.6 * sin(a), 5.4 * cos(a), 3 + (k * 5) % 7
+        m.add(loft(d, [((x, 16.4, z), 2.3, 0.7), ((x * 1.2, 11, z * 1.24), 2.0, 0.5), ((x * 1.5, y, z * 1.5), 0, 0)], 4, up=(sin(a), 0, cos(a))))
+    # Ribs show through a tear
+    for y in (30.4, 32.4, 34.4):
+        m.add(tube(s, [(-3.4, y, 3.0), (0, y - 0.8, 4.6), (3.4, y, 3.0)], 0.5, 5))
     return m
 
 
 def weeper_arm():
     """...her left arm from the shoulder at the origin down, 21 long, long red claws at its end: bent a little"""
     _, s, _ = _WEEPER
-    m = tube(s, [(0, 0, 0), (0.8, -8, -1.2), (0, -16, 0.6)], [1.5, 1.1, 1.0], 6)
-    m.add(ball(s, (1.7, 2.0, 1.2), 7, 5), (0, -17, 0.8))
-    for x in (-1.3, -0.4, 0.5, 1.4):
-        m.add(loft(Mat(0xa01818, shine=0x604040), [((x, -18, 1), 0.55, 0.5), ((x * 1.5, -21.5, 1.6), 0.4, 0.4), ((x * 1.7, -25, 3.2), 0, 0)], 4))
+    m = loft(s, [((0, 1.4, 0), 0, 0), ((0, 0.6, 0), 1.6, 1.6), ((0.4, -4, -0.8), 1.1, 1.2), ((0.8, -8, -1.4), 1.45, 1.4), ((0.6, -10, -1.0), 1.1, 1.1), ((0, -15.6, 0.6), 0.85, 0.85)], 8, up=(0, 0, 1))
+    m.add(loft(s, [((0, -15, 0.5), 0.9, 0.9), ((0, -16.6, 0.8), 1.9, 1.0), ((0, -18.4, 1.0), 1.9, 0.9)], 8, up=(0, 0, 1), closed=(False, True)))
+    # Three joints to a finger, a thumb
+    for x, k in ((-1.5, 0.9), (-0.5, 1.0), (0.5, 1.0), (1.5, 0.92)):
+        m.add(tube(s, [(x, -18, 1.0), (x * 1.3, -18 - 2.6 * k, 0.6), (x * 1.4, -18 - 4.8 * k, 2.0)], [0.55, 0.5, 0.42], 5))
+        m.add(loft(Mat(0xb01818, shine=0x805050), [((x * 1.4, -18 - 4.4 * k, 1.8), 0.5, 0.45), ((x * 1.45, -18 - 6.4 * k, 3.0), 0.34, 0.32), ((x * 1.3, -18 - 8.0 * k, 4.8), 0, 0)], 5))
+    m.add(tube(s, [(1.6, -16.2, 1.2), (2.8, -17.6, 2.4), (2.6, -19.4, 3.4)], [0.6, 0.5, 0.2], 5))
     return m
 
 
@@ -6198,11 +6620,15 @@ def school_desk():
 
 
 def ruler():
-    """...a wooden ruler 30 long along +z from the hand at the origin, flat, marks on it"""
-    m = box(Mat(0xf0c878, 0xb88838, 'wood'), 4.4, 0.8, 32, 0.2, uv=0.08).bend(lambda x, y, z: (x, y, z + 13))
-    for k in range(9):
-        m.add(box(BLACK, 1.6 if k % 2 else 2.4, 0.2, 0.35), (1.4, 0.45, 1 + 3 * k))
-    return m
+    """...a wooden ruler 30 long along +z from the hand at the origin, flat: a brass edge let in, marks long and short, a hole at its end"""
+    m = Mesh().add(box(Mat(0xe8b860, 0xb07c30, 'wood', shine=0x806840), 4.4, 32, 0.8, 0.15, uv=0.12), (0, 14, 0))
+    m.add(box(BRASS, 0.35, 31.4, 0.95, 0.05), (2.15, 14, 0))
+    for s in (1, -1):
+        for k in range(15):
+            w = 2.4 if k % 4 == 0 else 1.5 if k % 2 == 0 else 1.0
+            m.add(box(BLACK, w, 0.28, 0.1), (1.9 - w / 2, 1.0 + k * 1.95, s * 0.42))
+        m.add(ball(Mat(0x503010, 0x281404, 'ramp'), (0.7, 0.7, 0.12), 9, 3), (-0.4, 28.6, s * 0.4))
+    return m.bend(lambda x, y, z: (x, -z, y))
 
 
 def bare_hair():
@@ -6317,25 +6743,38 @@ def loose_polygon():
 
 
 def alley_cat():
-    """Underfoot: a cat 13 to its ears without its legs (alley_legs at (0, 6, 4.6) and (0, 6, -4.6)), facing +z, its tail up; the color given: its fur"""
-    fur, white, eye = Mat(None), Mat(0xfffaf0), Mat(0xd8f060, glow=True)
-    m = loft(fur, [((0, 7.6, -7.4), 0, 0), ((0, 7.6, -6.6), 2.4, 2.6), ((0, 7.4, -3), 2.9, 3.0), ((0, 7.4, 2), 2.7, 2.8), ((0, 8.2, 5.4), 2.3, 2.6), ((0, 9.4, 6.8), 0, 0)], 8)
-    m.add(ball(fur, (3.2, 2.8, 2.8), 9, 6), (0, 11, 7.4))
-    m.add(tube(fur, [(0, 8.6, -6.8), (0.4, 11.4, -8.6), (0, 15, -8.2), (-0.6, 17.4, -9.6)], [0.8, 0.8, 0.75, 0.5], 5))
-    m.add(ball(white, (1.6, 1.2, 1.0), 7, 4), (0, 10.2, 9.8))
-    m.add(ball(white, (1.8, 2.0, 1.2), 7, 4), (0, 7.6, 6.7))
-    m.add(ball(Mat(0xf890a0), 0.4, 4, 3), (0, 10.9, 10.7))
+    """Underfoot: a cat 13 to its ears without its legs (alley_legs at (0, 6, 4.6) and (0, 6, -4.6)) and tail (alley_tail at (0, 8.6, -6.4)), facing +z; the color given: its fur, striped"""
+    fur, white = Mat(None, 0x382818, 'stripe'), Mat(0xfffaf0, 0xe0d4c4, 'fur')
+    head = Mat(None, 0x685848, 'fur')
+    m = loft(fur, [((0, 7.6, -7.6), 0, 0), ((0, 7.8, -6.6), 2.3, 2.6), ((0, 7.4, -4.2), 3.0, 3.2), ((0, 7.8, -0.4), 2.5, 2.6), ((0, 7.6, 3.0), 2.7, 2.9), ((0, 8.8, 5.4), 2.2, 2.6), ((0, 10.4, 6.6), 0, 0)], 8, uv=(2, 2))
+    # A round head with cheeks, a blunt muzzle, a white bib
+    m.add(blob(head, [(0, 11.2, 7.2, 2.9), (1.7, 10.4, 8.0, 1.9), (-1.7, 10.4, 8.0, 1.9)], 10, 6, uv=(3, 1), mid=(0, 11, 7.4)))
+    m.both(ball(white, (1.05, 0.85, 0.9), 6, 4), (0.75, 10.1, 9.8))
+    m.add(loft(white, [((0, 9.4, 8.2), 0, 0), ((0, 8.2, 7.6), 1.6, 0.9), ((0, 6.2, 6.0), 1.5, 0.8), ((0, 5.0, 4.0), 0, 0)], 6, up=(0, 0, 1)))
+    m.add(loft(Mat(0xf890a0), [((0, 10.9, 10.3), 0.55, 0.3), ((0, 10.3, 10.8), 0, 0)], 4, up=(0, 0, 1)))
     for s in (-1, 1):
-        m.add(loft(fur, [((0, 0, 0), 1.3, 0.7), ((s * 0.5, 2.9, 0), 0, 0)], 4, up=(0, 0, 1)), (s * 1.9, 13, 7.2))
-        m.add(ball(eye, (0.6, 0.7, 0.3), 5, 3), (s * 1.4, 11.7, 9.8), (0, s * 20, 0))
+        m.add(loft(head, [((0, -0.4, 0), 1.35, 0.7), ((s * 0.2, 1.4, 0), 0.9, 0.5), ((s * 0.7, 3.1, -0.1), 0, 0)], 5, up=(0, 0, 1)), (s * 1.75, 13, 7.0), (0, s * 16, 0))
+        m.add(loft(Mat(0xf8a0a8), [((0, 0, 0.55), 0.7, 0.2), ((s * 0.5, 2.0, 0.3), 0, 0)], 3, up=(0, 0, 1)), (s * 1.75, 13, 7.0), (0, s * 16, 0))
+        m.add(ball(Mat(0xc8f050, glow=True), (0.72, 0.78, 0.35), 7, 4), (s * 1.3, 11.9, 9.65), (0, s * 22, 0))
+        m.add(ball(Mat(0x101010, glow=True), (0.2, 0.66, 0.2), 4, 3), (s * 1.38, 11.9, 9.95))
+        m.add(tube(Mat(0xffffff, two=True), [(s * 1.0, 10.1, 10.1), (s * 4.0, 10.2, 9.8)], [0.16, 0.04], 3))
     return m
 
 
 def alley_legs():
     """...two of its legs, side by side, from the origin 6 down to white paws"""
+    fur, white = Mat(None, 0x685848, 'fur'), Mat(0xfffaf0, 0xe0d4c4, 'fur')
     m = Mesh()
-    m.both(tube(Mat(None), [(1.7, 0.6, 0), (1.7, -2.6, -0.2), (1.7, -4.6, 0)], [1.15, 0.85, 0.75], 5))
-    m.both(ball(Mat(0xfffaf0), (1.0, 0.9, 1.4), 6, 4), (1.7, -5.2, 0.4))
+    m.both(loft(fur, [((1.7, 1.4, 0), 0, 0), ((1.75, 0.4, 0), 1.35, 1.7), ((1.7, -2.0, -0.4), 0.95, 1.1), ((1.7, -4.4, 0), 0.8, 0.8)], 6, up=(0, 0, 1)))
+    m.both(loft(white, [((1.7, -3.9, 0), 0.9, 0.9), ((1.7, -5.0, 0.3), 1.0, 1.25), ((1.7, -5.9, 0.6), 1.05, 1.5)], 6, up=(0, 0, 1), closed=(False, True)))
+    return m
+
+
+def alley_tail():
+    """...its tail, from the origin back toward -z and up, 11 tall, a white tip"""
+    fur, white = Mat(None, 0x382818, 'stripe'), Mat(0xfffaf0, 0xe0d4c4, 'fur')
+    m = tube(fur, [(0, -0.6, 1.0), (0, 0.4, -1.4), (0, 3.0, -2.8), (0, 5.8, -2.6), (0, 8.2, -2.2)], [0.9, 0.95, 0.95, 1.0, 0.95], 6, uv=(1, 1))
+    m.add(loft(white, [((0, 7.8, -2.2), 1.0, 1.0), ((0, 9.8, -2.5), 0.8, 0.8), ((0, 11.4, -3.4), 0, 0)], 6, up=(0, 0, 1)))
     return m
 
 
@@ -6393,16 +6832,16 @@ MODELS = [bomb, hen, hen_wing, hen_head, carton, pogo, coil, rubber_foot, balloo
           vote_free, vote_guilty,
           big_fire, googly_eye,
           ice_block, plank, quicksand, hailstone,
-          detonator, bar_cap, bar_leg, kill_switch, kill_lever, race_flag, generator, fly_wheel, wire_post,
-          vending, pop_can, popcorn, moth_feeler, sponge_body, cuckoo_door, clock_face, beehive, claw_base,
+          brown_owl, brown_owl_head, owl_lids, owl_wing, owl_folded, kick_boot, trophy, rubber_stamp, contract, spent_shell, detonator, bar_cap, bar_leg, kill_switch, kill_lever, race_flag, generator, fly_wheel, wire_post,
+          vending, pop_can, popcorn, moth_feeler, sponge_body, cuckoo_door, clock_face, clock_hand, clock_swing, clock_weight, beehive, claw_base,
           claw_thumb, flea, hungry_hat, hungry_jaw, arm_knot, yoyo_half, hamster_ball, tutu, horse_body,
           horse_leg,
           fishing_rod, rocket_pack, war_drum, drum_stick, mover_cap, roo_body, roo_leg, kick_sign, ant,
-          vacuum, vac_nozzle, bomb_egg, chick, guitar, spear_head, gravity_gun, spider_body, spider_leg,
+          vacuum, vac_nozzle, bomb_egg, chick, guitar, music_note, music_notes, spear_head, gravity_gun, spider_body, spider_leg,
           cocoon, tumbleweed, beach_ball, gravestone, grave_pit, sprinkler, shark, shark_fin, well_hole,
           folk_boss, iron_body, iron_arm, hex_tile, piranha_top, piranha_jaw, spiny, weeper, weeper_up,
           weeper_arm, melon_half, citrus_half, apple_half, school_desk, ruler, dish, loose_polygon, alley_cat,
-          alley_legs, bare_hair, ice_floe, ice_cracks, ice_hole]
+          alley_legs, alley_tail, bare_hair, ice_floe, ice_cracks, ice_hole]
 
 
 # ---------------------------------------------------------------------------
@@ -6522,11 +6961,7 @@ def pack(nibbles):
 # Drawn by the dozen: not many more triangles than they were made with
 MANY = ('ice_block hailstone plank crack crack_glow neck wall_eye eye_iris cow_leg puddle flame dirt_mound frost_cap ball_patch ball_patch_far dove dove_wing butter_wing '
         'butter_body mud_splat boulder steam_plume straw_roll icicle slinky_ring chain_link spike_wall cobweb wave_foam '
-        'loose_polygon alley_cat alley_legs ant dish hex_tile popcorn flea ice_floe').split()
-
-
-# The ninth list's: rounded less, the ROM fills up
-NINTH = detonator
+        'spent_shell music_note music_notes loose_polygon alley_cat alley_legs alley_tail ant dish hex_tile popcorn flea ice_floe').split()
 
 
 def sculpt(name):
@@ -6534,8 +6969,11 @@ def sculpt(name):
     if name in MANY:
         parts = shaded(rounded(parts, 0, 1.2))
     else:
-        parts = shaded(rounded(parts, 460, 1.3) if MODELS.index(globals()[name]) >= MODELS.index(NINTH) else rounded(parts))
-    return name, parts, write_model(name, parts)
+        parts = shaded(rounded(parts))
+    try:
+        return name, parts, write_model(name, parts)
+    except SystemExit as why:
+        raise ValueError(why)       # (Pool waits forever for one that has left)
 
 
 def main():

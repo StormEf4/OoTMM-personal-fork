@@ -960,6 +960,7 @@ static void Moves_DrawWorld(PlayState* play)
     Player* link;
     MtxF f;
     Vec3f at;
+    f32 k;
 
     link = GET_PLAYER(play);
     if (!link)
@@ -977,7 +978,9 @@ static void Moves_DrawWorld(PlayState* play)
         at.z = sMoves.waist.zw;
         K3_Begin(play, 0);
         K3_Frame(&f, &at, (s16)(sMoves.leap ? 0x600 : 0), (s16)(link->actor.shape.rot.y + sMoves.twirlTurn), 0, 0.86f * THICK);
-        K3_Model(K3M_TUTU, &f, 0);
+        /* It flies up as he comes down, and swings on for a moment */
+        k = sMoves.leap ? Math_SinS((s16)(sMoves.frames * 0xe00)) * 0.6f : Math_SinS((s16)(sMoves.frames * 0x1000)) * 0.18f;
+        K3_ModelR(K3M_TUTU, &f, 0.f, k, 0.f, 0, 0, 0, 1.f - 0.06f * k, 1.f + k, 1.f - 0.06f * k, 0);
     }
     if (Moves_On(CHAOS_YO_YO_LINK))
         Moves_DrawYoYo(play, link);

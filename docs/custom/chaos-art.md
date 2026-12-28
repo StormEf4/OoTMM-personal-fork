@@ -84,14 +84,14 @@ ends early.
   the `wantsLink` of its part doesn't show at all.
 
 **Models** (`K3_Model(K3M_..., &frame, rgba)`, `K3_ModelR` to place, turn, size or mirror it): anything that is more than two
-or three shapes. 395 of them, sculpted by `scripts/chaos-models.py` with the tools of `scripts/chaos_mesh.py`: turned
+or three shapes. 411 of them, sculpted by `scripts/chaos-models.py` with the tools of `scripts/chaos_mesh.py`: turned
 (`lathe`), drawn along a line (`loft`, `tube`), cut from an outline (`plate`), lumps (`blob`), then joined, mirrored and bent.
 
 - Each is one smooth mesh with little textures (feathers, wood, cardboard, brushed metal...: 32x32, one shade each, between
   two colors of the material) and polished metal: `shine`, a picture of what is around it, which slides over it as the camera
   moves (`gSPLookAt`). Not on big flat faces: there all of it reflects one spot, often the darkest, and the face looks black.
-- `python3 scripts/chaos-models.py` writes `packages/generator/data/static/chaos_models.bin` (643
-  KB, in the ROM as it is: a row for each model, the textures, then each model packed; 4.5 MB in the game's memory if
+- `python3 scripts/chaos-models.py` writes `packages/generator/data/static/chaos_models.bin` (712
+  KB, in the ROM as it is: a row for each model, the textures, then each model packed; 5.3 MB in the game's memory if
   all were there) and the list `Custom_Chaos/chaos_models.h`. `python3 scripts/chaos-models.py out.png bomb hen`
   draws those models from four sides without building anything. What a model is stored as: `scripts/chaos_pack.py` and
   `Custom_Chaos_Reader/model.c`, one the other's mirror; why: `code-space.md`.
@@ -104,6 +104,7 @@ or three shapes. 395 of them, sculpted by `scripts/chaos-models.py` with the too
 - **Surfaces**: `fur`, `feather` (scales too), `hair`, `stone`, `lava` (its cracks lit), `leaves`, `veins`, `wood`, `clay`,
   `leather`, `cloth`, `worn` metal, `card`, `ripples` (water), `panes` (an insect's wing), `ridges`, `stripe`, `bands`,
   `ramp` (light above, dark below). A material with a `shine` doesn't show its `tex`: a cat is fur, not polished.
+- A model can't have the name of a surface (`stamp`, `card`...): both are functions of the same file, and the later one wins.
 - Helpers for things that come back: `chipped` (a broken rock: a ball that flat pieces were cut off), `eyeball` and `pupil`
   (a round on a ball, not a ball stuck through another: that edge is jagged), `wing` (an insect's), `fire_shell`, `tooth`.
 - To add one: a function that returns its `Mesh`, its docstring its comment in the header, at the end of `MODELS`. World
@@ -277,10 +278,27 @@ takes 24 KB, and Shattered Screen's first hit was more than what was left.
 Free in both games, with the bar on top, the hearts and the names of the effects on the left and the buttons on the right:
 between his magic and the buttons (x 82 to 157, y 28 to 45) for a small bar; below y 78 for a sign over somebody; under his
 feet (y 205 to 235, x 90 to 225) in Ocarina of Time only, as Majora's Mask has its clock there. The middle is Link's.
-`Pack_FloatText` and `Pack_Note` stay below y 78 by themselves.
+`Pack_FloatText` and `Pack_Note` stay below y 78 by themselves, beside the names of the effects and the panel of `Loony_Prompt`, and
+below one that is there already.
+
+What the player has to do (`Loony_Prompt` in `loony_local.h`: "Hold B!", with a bar) is under his feet in Ocarina of Time. In Majora's Mask
+that is the clock's place, and right over the clock is Link himself, so it goes on the right, beside him (`Pack_PromptAt`): a long
+one is written smaller there.
 
 ## Checking how something looks
 
 Nothing here can be judged from the code: take screenshots. In the emulator plugins that run without a graphics card, Rice
 draws soft edges with a dark fringe and thin bars too thick; `glide64mk2` is close to a real console. Chaos Test Mode
 (hold L) runs any effect at once.
+
+One picture doesn't show how something moves. What the ninth list's second look (2026-12-28) found came from strips: 12 to 18
+pictures of one effect, 8 frames apart, cut around Link and put side by side. Things to look for in them:
+
+- A thing that stands, hangs or hovers without a movement of its own looks like a sticker. A swing or a breath is enough (`Math_SinS` of the
+  effect's frames), with what hangs from it a little late.
+- What happens at once (a wing out, a tutu up, a claw open) looks better over 4 to 8 frames, a little too far and back.
+- An effect with only a name on the screen, as most meta effects had, isn't noticed. It gets something small near Link that shows
+  what it does and when: the trophy, the owl and the boots of `Custom_Chaos_LoonyMeta/rules.c`. `Rules_Follow` lets it come after him.
+- Right of him, not above: over his head are the names of the running effects.
+- Bursts, sounds, signs and floating words belong in the part's tick, not where it draws: drawing goes on while the game is paused.
+- `Loony_OnChest` and `K3_LimbFrame` of his chest: x is up, y forward, z to his left.

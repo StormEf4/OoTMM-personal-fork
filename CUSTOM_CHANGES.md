@@ -4,6 +4,24 @@ Every change made in this fork, newest first. Each entry says where the change s
 
 <!-- new entries go below this line -->
 
+## 2026-12-28: Chaos Mode: the ninth sheet's effects refined
+
+- Where in the app: nothing new to set. It is in how the 95 newest effects look and move in the game, in both games. They do what they did.
+- What it does: Elijah asked to "refine all effects models and animations made in this sheet 9 after". All 95 were filmed in motion, and what looked weak was made again.
+  - **Models**: 30 sculpted again (cats, the spider and its cocoon, the crying woman, the iron armor, the sponge, the cuckoo clock, lobster claws, the hungry hat, the vacuum, the gravity gun, piranha plants, the tutu, sprinklers, fleas, ants, the hamster ball and more) and 16 new ones, 411 in all. All 78 of the sheet are as round now as the older ones.
+  - **Movement**: cats swish their tails, and lash them when stepped on; lobster claws open slowly and clack twice; the cuckoo clock has a pendulum, weights and a minute hand that turns; the shaken soda foams up under his cap; the sponge drips and wobbles; the tutu flies up in a jump; the customer in Speak to the Manager taps a foot and crosses her arms while she waits; sprinklers send out jets of drops that splash; floor tiles give under his feet; Belly Floppers show where they land with a ring that closes; the power chord throws notes in 3D.
+  - **Meta effects you can see in the world**, which only had their name before: a trophy that follows him and leaps with each record (One-Upper), two lights around each other and a colored blade (Swing and Swap), shells that fly out and a spark that runs to the bar (Trigger Happy), an owl that sleeps on his head by day and flies around him at night (Night Owl), one to three boots that kick him (Kick Him When He's Down), a contract that unrolls and is stamped (Auto-Renewal), fire in his footsteps (Winning Streak), a detonator with a lamp and a ring that closes (Dead Man's Switch).
+- Fixed on the way:
+  - Sponge Link's sponge was turned on its side.
+  - Between the tiles of Disappearing Tiles were gaps, and their edges were frayed.
+  - The panel of Manual Breathing was over Link's legs (Ocarina of Time).
+  - Majora's Mask: the panels that say what to press ("Hold B!", "Stand on GREEN!", "Slap him") were over Link. They are beside him now, on the right.
+  - Two floating words at once ("WHACK!", "+5 seconds") ended up on top of each other. The later one stays below now, in every effect.
+  - `scripts/chaos-models.py` waited forever when a model was too big. It says so now.
+- How: `scripts/chaos-models.py`, which writes `data/static/chaos_models.bin` (712 KB, 643 before) and `Custom_Chaos/chaos_models.h`; `Custom_Chaos_LoonyMeta/rules.c`, `LoonyBody/body.c`, `LoonyLimbs/limbs.c`, `LoonyFolk/folk.c`, `LoonyMoves/moves.c` and `manager.c`, `LoonyFoes/foes.c`, `LoonyGames/games.c`, `LoonyGear/gear.c`, `LoonyWorld/world.c`, `LoonyLens/lens.c`, `LoonyDares/dares.c`; floating words and panels: `Custom_Chaos/packlib.c` (`Pack_PromptAt`), `Loony_Prompt` in `Custom_Chaos_Brawl/loony_local.h`, `LoonyLimbs/slap.c`. Notes: `docs/custom/chaos-art.md`, `docs/custom/code-space.md`.
+- Size: a seed with everything on has 1,027 KB of the ROM free, 1,107 before. About 280 more effects as detailed as these fit.
+- Checked: on an emulator: all 95 in motion in Ocarina of Time, and after the changes 36 of them again there and 30 in Majora's Mask; 8 random runs (3 in Ocarina of Time, 5 in Majora's Mask; a new effect every 5 seconds, random buttons) without a freeze; `pnpm typecheck`, `pnpm test`. Not checked: a real console, how it feels to play, the sounds by ear.
+
 ## 2026-12-28: Chaos Mode: over 1 MB of the ROM freed, for more effects
 
 - Where in the app: nothing new to set, and no effect does or looks different. It is in how much room Chaos Mode takes, in the ROM and in memory.

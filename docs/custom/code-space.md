@@ -184,6 +184,10 @@ An effect of the ninth list takes 2,950 bytes on average: 1,838 for its code in 
 its name and settings. So **about 380 more** of that kind fit in the seed with everything on. (Pack numbers go up to 91
 with the addresses as they are, `CHAOS_PACK_VROM`: past that the files after them have to move.)
 
+Later that day the ninth list's effects got better models and more movement (`chaos-art.md`): 411 models in 729,502 bytes and the packs
+in 717,757. The seed with everything on has **1,027 KB** free. An effect of that list takes 3,800 bytes on average now, half
+of it for its models, so **about 280 more** as detailed as these fit.
+
 What made the difference:
 
 - **Packs share their codes.** A zip brings its Huffman codes along in every file, and has one for all bytes. Here there are 64

@@ -607,6 +607,18 @@ static void Foe_Flop(PlayState* play, Player* link)
     }
 }
 
+/* A ring of light on the ground */
+static void Foe_Ring(const Vec3f* at, f32 r, f32 wide, u32 rgba)
+{
+    Vec3f p[17];
+
+    for (int i = 0; i < 17; ++i)
+        p[i] = Pack_Ahead(at, (s16)(i * 0x1000), r, 2.f);
+    K3_Glow(1);
+    K3_Ribbon(p, 17, wide, wide, rgba);
+    K3_Glow(0);
+}
+
 /* On the ground under whoever is up there: a shadow that grows, and a ring closing in */
 static void Foe_DrawFlopShadows(PlayState* play, Player* link)
 {
@@ -623,8 +635,8 @@ static void Foe_DrawFlopShadows(PlayState* play, Player* link)
         if (at.y < link->actor.world.pos.y - 200.f)
             continue;
         k = Wild_Clamp(1.f - (Foe_Pos(f)->y - at.y) / (FLOP_UP + 40.f), 0.1f, 1.f);
-        K3_Shadow(&at, 60.f + 90.f * k, (u8)(0x70 + 0x80 * k));
-        K3_Pool(&at, 110.f - 40.f * k, 0xff302000 | (u32)(0x50 + 0x60 * k));
+        K3_Shadow(&at, 60.f + 100.f * k, (u8)(0x80 + 0x78 * k));
+        Foe_Ring(&at, 150.f - 96.f * k, 5.f, f->state == FLOP_FALL ? 0xff4020e0 : 0xffd040b0);
     }
 }
 

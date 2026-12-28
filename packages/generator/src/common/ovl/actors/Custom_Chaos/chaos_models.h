@@ -322,6 +322,16 @@ enum
     K3M_PLANK,           /* A board of a crate that broke, 18 long along x, its ends splintered, its middle at the origin */
     K3M_QUICKSAND,       /* Quicksand: 100 across, flat on y 0: wet sand turning in toward its middle, ridges that wind down into it, a dry rim */
     K3M_HAILSTONE,       /* Hailstorm: a lump of ice 8 across, its middle at the origin */
+    K3M_BROWN_OWL,       /* Night Owl: a tawny owl 19 tall, facing +z, its feet at the origin: a speckled breast, a short tail behind; without its head (brown_owl_head at (0, 14, 0.4)) and wings (owl_wing from (+-4.6, 12, 0)) */
+    K3M_BROWN_OWL_HEAD,  /* ...its head, 11 across, sitting on the origin: a pale mask around each eye, eyes (the color given), a hooked beak, two tufts */
+    K3M_OWL_LIDS,        /* ...its eyes shut: two lids over them, a line where they meet the cheek */
+    K3M_OWL_WING,        /* ...its left wing, from its shoulder at the origin 17 along +x, three rows of feathers over each other, its front edge to +z */
+    K3M_OWL_FOLDED,      /* ...its left wing at rest: from the shoulder at the origin down along its side, the tips crossed over the tail */
+    K3M_KICK_BOOT,       /* Kick Him When He's Down: a big old boot 17 long, its toe to +z, its sole at y 0, its shaft up to 17: laces, a heel, a turned-down top */
+    K3M_TROPHY,          /* One-Upper: a cup of gold 24 tall from the origin up: a stone foot with a plate, a knot, two big ears, a star in front, wine-dark inside */
+    K3M_RUBBER_STAMP,    /* Auto-Renewal: a rubber stamp 20 tall, its face at y 0: a turned handle, a brass collar, a block with the arrow of what goes around under it */
+    K3M_CONTRACT,        /* ...what it stamps: a sheet of parchment 24 by 32, facing +z, its ends rolled up, lines of writing, a red seal with ribbons */
+    K3M_SPENT_SHELL,     /* Trigger Happy: an empty cartridge 6 long along +y from the origin: a rim, brass, a black mouth */
     K3M_DETONATOR,       /* Dead Man's Switch: held in a fist at the origin, 11 tall, its button up (+x is up, as in his hand); the color given: its button */
     K3M_BAR_CAP,         /* Runaway Bar: its gilded right end, from x 0 (the glass) out to 9, a curl on it */
     K3M_BAR_LEG,         /* Its left leg, 17 long from the hip at the origin down: striped stockings and a big boot, its toe to +z */
@@ -335,37 +345,42 @@ enum
     K3M_POP_CAN,         /* ...a can lying along x, 12 long, its middle at the origin; the color given: its label */
     K3M_POPCORN,         /* Popcorn Belly: one, 7 across, its middle at the origin: four white puffs around a brown hull */
     K3M_MOTH_FEELER,     /* Moth Brain: a moth's left feeler, 13 long from the origin up and out (+x), combed on both sides */
-    K3M_SPONGE_BODY,     /* Sponge Link: a block of sponge 17 wide, 20 tall, 11 deep around his chest at the origin (x is up his body, as in LIMB_UPPER's frame): holes all over, a scrubbing side; the color given */
+    K3M_SPONGE_BODY,     /* Sponge Link: a block of sponge 17 wide, 20 tall, 11 deep around his chest at the origin (x is up his body, as in LIMB_UPPER's frame; +z his back): soft edges, holes all over, a scrubbing side in front, suds on its shoulders; the color given */
     K3M_CUCKOO_DOOR,     /* Cuckoo Clock: a carved door leaf 5 wide, 8 tall, hinged along the origin's y, reaching +x: planks, a heart cut in it */
-    K3M_CLOCK_FACE,      /* ...the clock he is for it, 13 across, facing +z: a carved ring, twelve marks, both hands */
+    K3M_CLOCK_FACE,      /* Cuckoo Clock: the clock on his chest, 13 across, facing +z: a carved ring, a cream dial with a brass rim, twelve marks, its hour hand, a wreath of leaves with two cones */
+    K3M_CLOCK_HAND,      /* ...its minute hand, from the origin 5 along +y: a pierced blade of brass */
+    K3M_CLOCK_SWING,     /* ...the pendulum, hanging from the origin 24 down (-y): a wooden rod, a brass disc with a sun on it, a leaf over it */
+    K3M_CLOCK_WEIGHT,    /* ...a weight on its chain: an iron fir cone, hanging from the origin 20 down (-y) */
     K3M_BEEHIVE,         /* Beehive Hat: a straw hive 26 across and 24 tall, its rim at the origin, its door toward +z, honey running out */
-    K3M_CLAW_BASE,       /* Lobster Hands: a claw from the wrist at the origin along +x, 20 long: palm and the fixed finger (below, -y) */
-    K3M_CLAW_THUMB,      /* ...its other finger, hinged at the origin, 13 along +x, curving down */
-    K3M_FLEA,            /* Fleas: one, 6 long, facing +z, crouched to jump: a shiny brown back, big hind legs */
-    K3M_HUNGRY_HAT,      /* Hungry Hat: his cap turned into a mouth: the upper half, its hinge behind the origin, its brow over +z, 15 across: eyes, teeth down, the tail of the cap to -z; the color given: its cloth */
-    K3M_HUNGRY_JAW,      /* ...the lower half: the brim, teeth up, a tongue */
+    K3M_CLAW_BASE,       /* Lobster Hands: a claw from the wrist at the origin along +x, 21 long: its joint, the swollen palm and the fixed finger (below, -y), blunt teeth along its edge, thorns outside */
+    K3M_CLAW_THUMB,      /* ...its other finger, hinged at the origin, 14 along +x, curving down, its tip dark */
+    K3M_FLEA,            /* Fleas: one, 6 long, facing +z, crouched to jump: a shiny ringed brown back, big hind legs, six legs in all, a snout */
+    K3M_HUNGRY_HAT,      /* Hungry Hat: his cap turned into a mouth: the upper half, its hinge behind the origin, its brow over +z, 15 across: heavy-lidded eyes, gums and teeth down, the tail of the cap to -z; the color given: its cloth */
+    K3M_HUNGRY_JAW,      /* ...the lower half: the brim, a lip and gums around it, teeth up, a long tongue */
     K3M_ARM_KNOT,        /* Knotted Arms: two sleeves tied into a pretzel in front of his chest, 18 wide in the plane of x and y around the origin, both hands sticking out; the color given: the sleeves */
     K3M_YOYO_HALF,       /* Yo-Yo Link: its half toward +z, 46 across, the axle's end at the origin; the color given: its shell, a gold star on it */
-    K3M_HAMSTER_BALL,    /* Hamster Ball: 80 across around the origin: two ribs that cross, a round door in its side (+x) with a latch: the clear plastic itself is air_bubble's */
-    K3M_TUTU,            /* Ballet: a tutu around his waist, 34 across, flat around the origin (y up): three layers of tulle, a sash with a bow behind */
+    K3M_HAMSTER_BALL,    /* Hamster Ball: 80 across around the origin: two ribs that cross, rivets on them, a round door in its side (+x) with hinges and a latch, a paw on the other side: the clear plastic itself is air_bubble's */
+    K3M_TUTU,            /* Ballet: a tutu around his waist, 36 across, flat around the origin (y up): four ruffled layers of tulle, light from below, beads around the edge, a satin sash with a bow behind */
     K3M_HORSE_BODY,      /* Dragged Along: a horse 56 at the shoulder, galloping to +z, without legs (horse_leg at (+-7, 34, 20) and (+-7, 34, -20)): wild eyes, a flying mane, a saddle with a rope ring behind */
-    K3M_HORSE_LEG,       /* ...a leg of its, 34 long from the hip at the origin down, its hoof toward +z */
+    K3M_HORSE_LEG,       /* ...a leg of its, 34 long from the hip at the origin down, its hoof toward +z: a strong thigh, a knee, a feathered fetlock */
     K3M_FISHING_ROD,     /* Gone Fishing: a rod 60 long, its cork grip at the origin, bending up and away along +z, a reel under it, its tip at (0, 34, 46) */
     K3M_ROCKET_PACK,     /* Rocket Packs: two rockets side by side, 26 tall, their nozzles down at y -13, straps to +z; the color given: their noses and fins */
     K3M_WAR_DRUM,        /* On the Beat: a great war drum 60 across and 44 tall on y 0, a pale skin on top, rope laced around it, red and gold */
     K3M_DRUM_STICK,      /* ...what beats it: a stick from the origin along +z, 34 long, its felt head at the end */
     K3M_MOVER_CAP,       /* Moving Day: a mover's cap on a folk's head (its frame: feet at the origin): blue, a peak to +z, a badge */
     K3M_ROO_BODY,        /* Boxing Kangaroo: 64 tall, facing +z, a pouch in front, a heavy tail down to the ground behind, ears up; without its legs (roo_leg at (+-7, 17, -2)) and arms (from (+-7, 41, 4)) */
-    K3M_ROO_LEG,         /* ...its left leg, from the hip at the origin down to 17, a long foot to +z */
+    K3M_ROO_LEG,         /* Boxing Kangaroo: its left leg, from the hip at the origin down to 17: a heavy thigh, a thin shank back to the heel, a long foot to +z with two claws */
     K3M_KICK_SIGN,       /* Kick Me: a sheet of paper 13 wide, 13 tall, facing +z, its middle at the origin, two strips of tape: KICK ME! */
-    K3M_ANT,             /* Ant Colony: one, 12 long, facing +z, walking: three parts, six legs, two feelers */
-    K3M_VACUUM,          /* Vacuum Cleaner: worn on his back (the origin: his waist, he faces +z): a red canister 24 tall with a dust bag (its color given), a dial, two wheels, where the hose goes on at (-7, 12, -8) */
+    K3M_ANT,             /* Ant Colony: one, 13 long, facing +z, walking: three parts and a waist, jointed legs, pincers, two bent feelers */
+    K3M_VACUUM,          /* Vacuum Cleaner: worn on his back (the origin: his waist, he faces +z): a red canister 24 tall with a chrome band, a motor cap with vents, a quilted dust bag (its color given) with a white badge, a gauge, two wheels with hubs, straps; the hose goes on at (-7, 12, -8) */
     K3M_VAC_NOZZLE,      /* ...its pipe, from the hand at the origin along +x to a wide mouth at 26, bristles in it */
     K3M_BOMB_EGG,        /* Egg Bombs: an egg 20 tall standing around the origin (its middle), speckled, a lit fuse's stub on top; the color given: its shell */
     K3M_CHICK,           /* ...what hatches: a chick 11 tall on y 0, facing +z, fat and yellow, an egg shell for a hat with a fuse */
     K3M_GUITAR,          /* Power Chord: an electric guitar 46 long along +x, held by its neck near the origin, its body from 22 on: a flying V in red, white edges, strings toward +z */
+    K3M_MUSIC_NOTE,      /* Power Chord: a note 14 tall, facing +z, its middle at the origin, the color given: a head, a stem, a flag */
+    K3M_MUSIC_NOTES,     /* ...two of them 14 tall under one beam */
     K3M_SPEAR_HEAD,      /* Get Over Here: a barbed kunai 22 long flying to +z, a ring for its rope at -z */
-    K3M_GRAVITY_GUN,     /* Gravity Gun: 34 long along +x from its grips at the origin: a bulky orange and gray body, a glowing core (the color given), three claws around its muzzle, wires */
+    K3M_GRAVITY_GUN,     /* Gravity Gun: 34 long along +x from its grips at the origin: a ribbed gray drum, an orange housing with vents, a coil and a glowing core (the color given), three jointed claws around its muzzle, cables, a dial */
     K3M_SPIDER_BODY,     /* Down Came the Spider: a giant spider, its head toward +y (the way it hangs is up to the frame), 70 long, its back to -z: a fat striped abdomen, eight eyes, fangs; its legs: spider_leg */
     K3M_SPIDER_LEG,      /* ...a leg, from its body at the origin out along +x, up at the knee and down: 62 wide, 34 below */
     K3M_COCOON,          /* ...Link in its silk: a white bundle 50 tall around the origin's y, from y 0 to 50, wound around and around, his face free at (0, 40, 9) */
@@ -373,14 +388,14 @@ enum
     K3M_BEACH_BALL,      /* Beach Ball: 100 across around the origin: six bright stripes, white caps, a valve */
     K3M_GRAVESTONE,      /* Open Grave: a mossy headstone 44 tall, 34 wide, 8 deep on y 0, facing +z: RIP LINK, a crack, grass at its foot */
     K3M_GRAVE_PIT,       /* ...the grave before it: a hole 34 wide, 68 long (its head at z -34) seen from above, flat on y 0: dark walls, earth heaped along its edges */
-    K3M_SPRINKLER,       /* Sprinklers: a lawn sprinkler's head 14 tall from the origin up: a brass post, two bent arms along x with nozzles */
+    K3M_SPRINKLER,       /* Sprinklers: a lawn sprinkler's head 15 tall from the origin up: a flange with bolts in torn-up turf, a ribbed riser, a brass hub with a spring, two bent arms along x with nozzles */
     K3M_SHARK,           /* Shark in the Grass: 110 long, its nose toward +z, its middle at the origin: gray over white, its mouth open with two rows of teeth, small black eyes; its fin is on it */
     K3M_SHARK_FIN,       /* ...its fin alone, as it cuts through the ground: 24 tall from y 0, 28 long, its slant to -z, torn earth in front of it */
     K3M_WELL_HOLE,       /* This Is Hyrule!: a round well level with the ground, 84 across: a rim of worn blocks, the shaft going dark */
     K3M_FOLK_BOSS,       /* Speak to the Manager: a furious customer: blonde hair cut short behind and long in front, big sunglasses up on it, a white blouse, a pearl necklace, her mouth wide open */
-    K3M_IRON_BODY,       /* ...the manager: an armored knight 84 tall without his arms (from (+-17, 60, 0)) and legs (from (+-7, 28, 0)), facing +z: a horned helmet with red eyes, a breastplate, a shirt collar and a red tie, a name tag */
-    K3M_IRON_ARM,        /* ...his right arm from the shoulder at the origin down, 30 long, a clipboard for an axe in its fist: a great double axe, its shaft along z, its blades at z 34 */
-    K3M_HEX_TILE,        /* Disappearing Tiles: a six-sided tile 66 across its corners, 6 high, its top at y 0; the color given: its top, lighter in the middle */
+    K3M_IRON_BODY,       /* ...the manager: an armored knight 84 tall without his arms (from (+-17, 60, 0)) and legs (from (+-7, 28, 0)), facing +z: a horned helmet with red eyes, a breastplate, a shirt collar and a red tie, a name tag, a mug's ring of keys */
+    K3M_IRON_ARM,        /* ...his right arm from the shoulder at the origin down, 30 long, in its fist a great double axe, its shaft along z, its blades at z 34 */
+    K3M_HEX_TILE,        /* Disappearing Tiles: a six-sided tile 66 across its corners (they point along x), 6 high, its top at y 0: a slanted edge, a sunken groove, a raised middle with a light ring; the color given: its top */
     K3M_PIRANHA_TOP,     /* Piranha Pots: a plant's upper jaw, hinged at the origin, 24 to +z, opening up: magenta with cream spots, a white lip, teeth down */
     K3M_PIRANHA_JAW,     /* ...its lower one, a tongue in it */
     K3M_SPINY,           /* Cloud Rider: what he throws: a violet shell full of spikes, 20 across, on y 0, facing +z, small feet and a yellow face */
@@ -391,11 +406,12 @@ enum
     K3M_CITRUS_HALF,     /* ...half an orange, 26 across, cut the same: eight segments */
     K3M_APPLE_HALF,      /* ...half an apple, 26 across, cut the same: its core, two pips, a stalk */
     K3M_SCHOOL_DESK,     /* Detention: a desk with its chair in one piece, around who sits there (his hips at (0, 17, 0), facing +z): the top 26 up in front of him, a book, a groove, steel tubes, carved: 44 wide */
-    K3M_RULER,           /* ...a wooden ruler 30 long along +z from the hand at the origin, flat, marks on it */
+    K3M_RULER,           /* ...a wooden ruler 30 long along +z from the hand at the origin, flat: a brass edge let in, marks long and short, a hole at its end */
     K3M_DISH,            /* Tower of Plates: a china plate 20 across, 2.4 high, its foot at the origin, two blue rings */
     K3M_LOOSE_POLYGON,   /* Moving Day: one polygon of the ground, half of a square 60 wide around the origin (its square corner at (-30, 0, -30)), flat on y 0, seen from both sides, its edges and corners marked; the color given: it */
-    K3M_ALLEY_CAT,       /* Underfoot: a cat 13 to its ears without its legs (alley_legs at (0, 6, 4.6) and (0, 6, -4.6)), facing +z, its tail up; the color given: its fur */
+    K3M_ALLEY_CAT,       /* Underfoot: a cat 13 to its ears without its legs (alley_legs at (0, 6, 4.6) and (0, 6, -4.6)) and tail (alley_tail at (0, 8.6, -6.4)), facing +z; the color given: its fur, striped */
     K3M_ALLEY_LEGS,      /* ...two of its legs, side by side, from the origin 6 down to white paws */
+    K3M_ALLEY_TAIL,      /* ...its tail, from the origin back toward -z and up, 11 tall, a white tip */
     K3M_BARE_HAIR,       /* What is under Link's hat, on his head (Loony_OnHead): blond hair pressed flat, tufts at his neck, one standing up on top */
     K3M_ICE_FLOE,        /* Thin Ice: a sheet of lake ice, 6-sided, 104 across its corners (along x), 90 across its sides, flat on y 0: frost along its edge, old cracks, bubbles under it */
     K3M_ICE_CRACKS,      /* ...it cracks: white cracks 80 across, flat on y 0, chips of ice come up */

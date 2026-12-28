@@ -12,6 +12,7 @@
 
 #define SLEEPERS        10
 #define SWAP_WAIT       8
+#define SWAP_SHOWS      FPS
 #define HEAD_MIN        (4 * FPS)       /* Cut Off One Head: shorter ones don't grow back */
 #define ONE_UP          (5 * FPS)
 #define ONE_UP_MAX      (300 * FPS)
@@ -21,7 +22,14 @@
 #define GRACE           (4 * FPS)       /* ...and before it counts at all */
 #define ASK_FRAMES      (3 * FPS)       /* Needy Bar */
 #define PAIR_FRAMES     (4 * FPS)
+#define SPARK_FLIES     10              /* Trigger Happy */
 #define BARS            4
+#define SHELLS          8
+#define TRAIL           7               /* Winning Streak: fires behind him */
+#define KICK_LANDS      0.8f            /* Kick Him When He's Down */
+#define STREAK_BURNS    (3 * FPS / 2)
+#define RENEW_FRAMES    40
+#define STAMP_HITS      16
 #define DAWN            0x4000          /* 6:00 */
 #define DUSK            0xc000          /* 18:00 */
 
@@ -67,6 +75,15 @@ static struct
     Vec3f   slipPos;
     s16     slipYaw;
     s16     limp;
+    /* What there is to see of the others, in the world */
+    Vec3f   by;                     /* One-Upper's cup, Night Owl's owl: where it is, on its way to where it belongs */
+    s16     byYaw;
+    u8      bySet;
+    u8      wins;
+    LoonyBit shells[SHELLS];
+    Vec3f   trail[TRAIL];
+    u8      burns[TRAIL];           /* Frames left of each */
+    u8      trailAt;
 }
 sRules;
 
@@ -84,6 +101,17 @@ static void Rules_Level(f32 to)
 static void Rules_Speed(void* arg, f32 most)
 {
     *(int*)arg = (int)(2.f + sRules.level * 2.f * (most - 1.f) + 0.5f);
+}
+
+/* Something of the effect's own that keeps near him: drawn toward `to` */
+static void Rules_Follow(const Vec3f* to, f32 k)
+{
+    if (!sRules.bySet || Pack_Dist(&sRules.by, to) > 400.f)
+        sRules.by = *to;
+    sRules.bySet = 1;
+    sRules.by.x += (to->x - sRules.by.x) * k;
+    sRules.by.y += (to->y - sRules.by.y) * k;
+    sRules.by.z += (to->z - sRules.by.z) * k;
 }
 
 /* One of the running main effects */
@@ -119,7 +147,8 @@ static ChaosSlot* Rules_NextToEnd(void)
 }
 
 /*
- * One-Upper: each lasts longer than the one before
+ * One-Upper: each lasts longer than the one before. A cup follows him, a
+ * little bigger with every record
  */
 static int Rules_OneUpper(PlayState* play, int what, void* arg)
 {
@@ -130,6 +159,8 @@ static int Rules_OneUpper(PlayState* play, int what, void* arg)
     if (what != META_NEW)
         return 0;
     slot = arg;
+    if (sRules.wins < 12)
+        sRules.wins++;
     if (sRules.count)
     {
         frames = sRules.count + ONE_UP;
@@ -141,7 +172,43 @@ static int Rules_OneUpper(PlayState* play, int what, void* arg)
     }
     sRules.count = slot->total;
     sRules.show = FPS;
+    if (sRules.bySet)
+        Pack_Confetti(&sRules.by, 14, 5.f);
     return 0;
+}
+
+static void Rules_DrawCup(PlayState* play)
+{
+    MtxF f;
+    Vec3f to;
+    f32 up;
+    f32 size;
+    f32 tall;
+    s16 yaw;
+
+    if (!sRules.wins)
+        return;
+    yaw = Wild_Yaw(&play->view.eye, &GET_PLAYER(play)->actor.world.pos);
+    to = Pack_Ahead(&GET_PLAYER(play)->actor.world.pos, yaw - 0x4000, 30.f, TALL * 0.72f);
+    Rules_Follow(&to, 0.18f);
+    /* A new record: it squats, leaps, turns once and lands on its foot */
+    size = 0.5f + 0.05f * sRules.wins;
+    up = 0.f;
+    tall = 1.f + 0.03f * Math_SinS((s16)(sRules.frames * 0x700));
+    if (sRules.show)
+    {
+        f32 k = 1.f - sRules.show / (f32)FPS;
+        up = Math_SinS((s16)(k * 0x8000)) * 26.f;
+        tall = 1.f + 0.35f * Math_SinS((s16)(k * 0x18000)) * (1.f - k);
+        yaw += (s16)(s32)(k * 0x10000);
+    }
+    to = sRules.by;
+    to.y += up + Math_SinS((s16)(sRules.frames * 0x500)) * 2.f;
+    K3_Begin(play, 1);
+    K3_Halo(&to, 60.f * size, sRules.show & 2 ? 0xfff0a0b0 : 0xffc04050);
+    K3_Begin(play, 0);
+    K3_Frame(&f, &to, 0, (s16)(yaw + 0x8000 + Math_SinS((s16)(sRules.frames * 0x280)) * 0x1800), 0, size);
+    K3_ModelR(K3M_TROPHY, &f, 0.f, -10.f, 0.f, 0, 0, 0, 2.f - tall, tall, 2.f - tall, 0);
 }
 
 /*
@@ -178,11 +245,53 @@ static int Rules_SwingAndSwap(PlayState* play, int what, void* arg)
         return 0;
     Chaos_End(play, s);
     Chaos_Pick(play, 0, 0);
+    sRules.show = SWAP_SHOWS;
+    sRules.spot = at;
     Pack_FloatText(&at, "Swap!", 0x80f0ffff, 1);
     Pack_Burst(&at, PART_STAR, 8, 5.f, 0x60e0ffff);
     Pack_Burst(&at, PART_STAR, 8, 5.f, 0xff70e0ff);
     PlaySound(SFX_BOX);
     return 0;
+}
+
+/* The old one and the new one, around each other: one shrinks to nothing, the other takes its place */
+static void Rules_DrawSwap(PlayState* play)
+{
+    static const u32 kColors[2] = { 0x50e0ffff, 0xff60e0ff };
+    Player* link;
+    Vec3f p[7];
+    f32 k;
+    f32 size;
+    s16 way;
+
+    link = GET_PLAYER(play);
+    K3_Begin(play, 1);
+    if (link->meleeWeaponState > 0)
+    {
+        /* His blade has a color for each side */
+        K3_Ray(&link->meleeWeaponInfo[0].base, &link->meleeWeaponInfo[0].tip, 9.f, 0x50e0ff90);
+        K3_Halo(&link->meleeWeaponInfo[0].tip, 34.f, 0xff60e0a0);
+    }
+    if (!sRules.show || sRules.spot.y < -20000.f)
+        return;
+    k = 1.f - sRules.show / (f32)SWAP_SHOWS;
+    for (int side = 0; side < 2; ++side)
+    {
+        for (int i = 0; i < 7; ++i)
+        {
+            f32 then = k - i * 0.025f;
+            way = (s16)(s32)(then * then * 0x28000 + side * 0x8000);
+            p[i] = Pack_Ahead(&sRules.spot, way, 26.f * Math_SinS((s16)(Wild_Clamp(then, 0.f, 1.f) * 0x7800)), 34.f * then);
+        }
+        size = side ? 0.3f + k : 1.15f - k;
+        K3_Glow(1);
+        K3_Ribbon(p, 7, 9.f * size, 0.f, (kColors[side] & 0xffffff00) | 0xb0);
+        K3_Halo(&p[0], 44.f * size, (kColors[side] & 0xffffff00) | 0x90);
+        K3_At(K3_BALL, &p[0], 12.f * size, kColors[side]);
+        K3_At(K3_BALL, &p[0], 7.f * size, 0xffffffff);
+    }
+    if (sRules.show < 4)
+        K3_Halo(&p[0], 90.f, 0xffc0f0c0);
 }
 
 /*
@@ -209,7 +318,49 @@ static int Rules_TriggerHappy(PlayState* play, int what, void* arg)
     gChaosState.fed = FPS / 2;
     Pack_FloatText(&((Player*)arg)->actor.focus.pos, "+10%", 0xd080ffff, 0);
     PlaySound(SFX_CURSOR);
+    /* An empty shell jumps out of his hand, and a spark flies up to the bar */
+    Loony_Toss(sRules.shells, SHELLS, &((Player*)arg)->bodyPartsPos[BP_L_HAND], ((Player*)arg)->actor.shape.rot.y + 0x5000, 0x1800, 4.f, 9.f, 0);
+    Pack_Burst(&((Player*)arg)->bodyPartsPos[BP_L_HAND], PART_SMOKE, 2, 1.5f, 0xe0d8f0a0);
+    sRules.show = SPARK_FLIES;
+    sRules.spot = ((Player*)arg)->bodyPartsPos[BP_L_HAND];
     return 0;
+}
+
+static void Rules_DrawShells(PlayState* play)
+{
+    MtxF f;
+
+    K3_Begin(play, 0);
+    for (int i = 0; i < SHELLS; ++i)
+    {
+        const LoonyBit* b = &sRules.shells[i];
+
+        if (!b->left || (b->left < 12 && (b->left & 1)))
+            continue;
+        /* Tumbling in the air, flat on its side when it lies */
+        K3_Frame(&f, &b->pos, (s16)(b->vel.y != 0.f ? b->left * 0x1a00 : 0x4000), (s16)(b->yaw + (b->vel.y != 0.f ? b->left * 0x700 : 0)), 0, 1.5f);
+        K3_ModelR(K3M_SPENT_SHELL, &f, 0.f, -3.f, 0.f, 0, 0, 0, 1.f, 1.f, 1.f, 0);
+    }
+}
+
+static void Rules_DrawSpark(PlayState* play, Gfx** dl)
+{
+    f32 x;
+    f32 y;
+    f32 w;
+    f32 k;
+    f32 to;
+
+    if (!sRules.show || !Pack_Project(play, &sRules.spot, &x, &y, &w))
+        return;
+    to = 14.f + Loony_BarFill() * 292.f;
+    for (int i = 4; i >= 0; --i)
+    {
+        k = 1.f - (sRules.show + i * 0.7f) / SPARK_FLIES;
+        if (k < 0.f)
+            continue;
+        Art_Glow(dl, x + (to - x) * k * k, y + (7.f - y) * (1.f - (1.f - k) * (1.f - k)), 13.f - i * 2.2f, i ? 0xb060ff90 : 0xf0c0ffff);
+    }
 }
 
 /*
@@ -222,6 +373,7 @@ static int Rules_IsNight(void)
 
 static int Rules_NightOwl(PlayState* play, int what, void* arg)
 {
+    Vec3f at;
     u16 now;
     u16 step;
     u16 extra;
@@ -229,7 +381,16 @@ static int Rules_NightOwl(PlayState* play, int what, void* arg)
     switch (what)
     {
     case META_TICK:
-        Rules_Level(Rules_IsNight() ? 1.f : 0.f);
+        if ((sRules.level > 0.3f) != Rules_IsNight() && (sRules.state != Rules_IsNight() || !sRules.age))
+            PlaySound(NA_SE_EN_OWL_FLUTTER);
+        sRules.state = Rules_IsNight();
+        Rules_Level(sRules.state ? 1.f : 0.f);
+        if (sRules.age % (sRules.state ? 100 : 40) == 39)
+        {
+            at = sRules.by;
+            at.y += 18.f;
+            Pack_FloatText(&at, sRules.state ? "Hoo!" : "z", sRules.state ? 0xffe080ff : 0xc0d0ffff, 0);
+        }
         now = CLOCK;
         /* What the game moved it by, not a jump (songs, a new day) */
         step = now - sRules.lastClock;
@@ -253,55 +414,149 @@ static int Rules_NightOwl(PlayState* play, int what, void* arg)
     return 0;
 }
 
-static void Rules_DrawOwl(Gfx** dl)
+/* An owl: asleep on his head by day; at night it flies around him, and looks at whoever plays */
+static void Rules_DrawOwl(PlayState* play)
 {
-    f32 x;
-    f32 y;
-    f32 blink;
-    int night;
+    Player* link;
+    MtxF f;
+    Vec3f to;
+    Vec3f eye;
+    f32 k;
+    f32 flap;
+    s16 way;
+    s16 yaw;
+    s16 look;
+    s16 nod;
 
-    /* An owl on the bar: asleep by day, at night his eyes follow it */
-    night = Rules_IsNight();
-    x = 138.f;
-    y = 28.f;
-    Art_Glow(dl, x, y, 20.f, night ? 0x6080ff50 : 0xffe08050);
-    Art_Oval(dl, x, y + 2.f, 9.f, 10.5f, 0x4a3020ff);
-    Art_Oval(dl, x, y + 5.f, 5.6f, 6.6f, 0xc8a070ff);
-    Art_Triangle(dl, x - 5.5f, y - 11.f, 3.f, 7.f, 0x4a3020ff);
-    Art_Triangle(dl, x + 5.5f, y - 11.f, 3.f, 7.f, 0x4a3020ff);
-    blink = night && (sRules.frames % 60) > 3 ? 1.f : 0.12f;
-    for (int i = -1; i <= 1; i += 2)
+    link = GET_PLAYER(play);
+    if (!Wild_Visible(link))
+        return;
+    k = sRules.level;
+    way = (s16)(sRules.frames * 0x240);
+    to = link->bodyPartsPos[BP_HEAD];
+    to.y += GROWN ? 15.f : 13.f;
+    if (k > 0.3f)
     {
-        Art_Circle(dl, x + i * 3.9f, y - 1.f, 4.2f, 0xe8d0a0ff);
-        Art_Oval(dl, x + i * 3.9f, y - 1.f, 3.2f, 3.2f * blink + 0.3f, night ? 0xffd020ff : 0x4a3020ff);
-        if (night)
-            Art_Circle(dl, x + i * 3.9f + (Loony_BarFill() - 0.5f) * 2.4f, y - 1.f, 1.6f, 0x101018ff);
-        Art_Oval(dl, x + i * 8.6f, y + 4.f, 2.4f, 7.f, 0x38241aff);
+        to = Pack_Ahead(&link->actor.world.pos, way, 58.f * k, TALL + 12.f + Math_SinS((s16)(sRules.frames * 0x500)) * 7.f);
+        Rules_Follow(&to, 0.16f);
     }
-    Art_Triangle(dl, x, y + 4.6f, 1.6f, -4.f, 0xffa030ff);
-    if (!night)
+    else
+        Rules_Follow(&to, k > 0.1f ? 0.2f : 0.8f);
+    yaw = k > 0.3f ? (s16)(way + 0x4000) : link->actor.shape.rot.y;
+    sRules.byYaw += (s16)((s16)(yaw - sRules.byYaw) * 0.25f);
+    nod = k > 0.3f ? 0 : (s16)(0x700 + Math_SinS((s16)(sRules.frames * 0x300)) * 0x500);
+    /* Three beats of its wings, then it glides */
+    flap = k <= 0.3f ? 0.f : (sRules.frames & 63) < 30 ? Math_SinS((s16)(sRules.frames * 0x1999)) : 0.16f;
+    K3_Begin(play, 0);
+    K3_Frame(&f, &sRules.by, (s16)(k > 0.3f ? 0x2400 : nod / 4), sRules.byYaw, (s16)(k > 0.3f ? -0xc00 : 0), 0.82f);
+    K3_ModelR(K3M_BROWN_OWL, &f, 0.f, k > 0.3f ? -flap * 1.5f : 0.f, 0.f, 0, 0, 0, 1.f, 1.f + (k > 0.3f ? 0.f : 0.03f * Math_SinS((s16)(sRules.frames * 0x300))), 1.f, 0);
+    for (int side = -1; side <= 1; side += 2)
     {
-        for (int i = 0; i < 3; ++i)
-        {
-            f32 k = ((sRules.frames + i * 20) % 60) / 60.f;
-            Art_Text(dl, x + 10.f + k * 12.f, y - 6.f - k * 10.f, "z", 0xffffff00 | (u32)(255.f * (1.f - k)), 8.f + 5.f * k, ART_SHADOW);
-        }
+        if (k > 0.3f)
+            K3_ModelR(K3M_OWL_WING, &f, side * 4.2f, 12.f - flap * 1.5f, 0.f, -0x2000, 0, (s16)(side * flap * 0x2400), side * 1.3f, 1.3f, 1.3f, 0);
+        else
+            K3_ModelR(K3M_OWL_FOLDED, &f, side * 4.4f, 12.6f, 0.f, 0, 0, 0, side, 1.f, 1.f, 0);
     }
+    /* His head turns all the way around */
+    eye = play->view.eye;
+    look = k > 0.3f ? (s16)(Wild_Yaw(&sRules.by, &eye) - sRules.byYaw) : 0;
+    K3_ModelR(K3M_BROWN_OWL_HEAD, &f, 0.f, 13.6f - flap * 1.5f, k > 0.3f ? 1.6f : 0.4f, (s16)(k > 0.3f ? -0x2000 : nod), look, 0, 1.f, 1.f, 1.f, 0xffd020ff);
+    if (k > 0.3f)
+    {
+        /* His eyes light up the dark */
+        K3_Begin(play, 1);
+        to.x = f.xy * 17.f + f.xz * 6.f + f.xw;
+        to.y = f.yy * 17.f + f.yz * 6.f + f.yw;
+        to.z = f.zy * 17.f + f.zz * 6.f + f.zw;
+        K3_Halo(&to, 26.f, 0xffd87058);
+        K3_Begin(play, 0);
+    }
+    if (k <= 0.3f || (sRules.frames % 70) < 4)
+        K3_ModelR(K3M_OWL_LIDS, &f, 0.f, 13.6f - flap * 1.5f, k > 0.3f ? 1.6f : 0.4f, (s16)(k > 0.3f ? -0x2000 : nod), look, 0, 1.f, 1.f, 1.f, 0);
 }
 
 /*
  * Kick Him When He's Down: the fewer hearts, the faster
  */
+
+/* How many boots there are now, and how far each is with its kick, from 0 to 1 (`before`: a frame ago) */
+static int Rules_Boots(void)
+{
+    return sRules.level < 0.05f ? 0 : 1 + (sRules.level > 0.45f) + (sRules.level > 0.8f);
+}
+
+static f32 Rules_Boot(int i, int before)
+{
+    int every;
+
+    every = 46 - (int)(26.f * sRules.level);
+    return ((sRules.frames + every - before + i * every / Rules_Boots()) % every) / (f32)every;
+}
+
+static s16 Rules_BootYaw(const Player* link, int i)
+{
+    /* From both sides first: one right behind him hides him */
+    return (s16)(link->actor.shape.rot.y + (i < 2 ? (i ? 0x1e00 : -0x1e00) : 0));
+}
+
 static int Rules_KickHim(PlayState* play, int what, void* arg)
 {
+    Vec3f at;
     s16 most;
 
     most = gSave.info.playerData.healthCapacity;
     if (what == META_TICK)
+    {
         Rules_Level(1.f - (gSave.info.playerData.health - 4) / (f32)(most > 16 ? most - 4 : 16));
+        for (int i = 0; i < Rules_Boots(); ++i)
+        {
+            if (Rules_Boot(i, 0) < KICK_LANDS || Rules_Boot(i, 1) >= KICK_LANDS)
+                continue;
+            at = Pack_Ahead(&((Player*)arg)->actor.world.pos, Rules_BootYaw((Player*)arg, i) + 0x8000, 8.f, TALL * 0.42f);
+            Pack_Burst(&at, PART_STAR, 3, 3.f, 0xffd060ff);
+            Zany_SoundAt(play, &at, SFX_THUD);
+        }
+    }
     else if (what == META_STEP)
         Rules_Speed(arg, 6.f);
     return 0;
+}
+
+/* Old boots kick him from behind: the worse off he is, the more of them, the bigger and the faster */
+static void Rules_DrawBoots(PlayState* play)
+{
+    Player* link;
+    MtxF f;
+    Vec3f at;
+    f32 k;
+    f32 swing;
+    f32 size;
+    s16 yaw;
+
+    link = GET_PLAYER(play);
+    if (!Wild_Visible(link))
+        return;
+    size = 0.5f + 0.25f * sRules.level;
+    for (int i = 0; i < Rules_Boots(); ++i)
+    {
+        k = Rules_Boot(i, 0);
+        /* Back slowly, a moment still, and in with it */
+        if (k < 0.55f)
+            swing = -Math_SinS((s16)(k / 0.55f * 0x4000));
+        else if (k < 0.7f)
+            swing = -1.f;
+        else if (k < KICK_LANDS)
+            swing = -1.f + (k - 0.7f) * 18.f;
+        else
+            swing = 0.8f * (1.f - (k - 0.8f) * 5.f);
+        yaw = Rules_BootYaw(link, i);
+        at = Pack_Ahead(&link->actor.world.pos, yaw + 0x8000, 20.f + (swing < 0.f ? 6.f : 0.f), TALL * 0.26f + 28.f * size);
+        K3_Begin(play, 1);
+        K3_Halo(&at, 40.f * size, 0xa060ff60);
+        K3_Begin(play, 0);
+        K3_Frame(&f, &at, (s16)(-swing * 0x2400), yaw, 0, size);
+        K3_ModelR(K3M_KICK_BOOT, &f, 0.f, -28.f, 0.f, 0, 0, 0, 1.f, swing > 0.4f ? 0.92f : 1.f, swing > 0.4f ? 1.1f : 1.f, 0);
+    }
 }
 
 /*
@@ -626,11 +881,18 @@ static int Rules_Renewal(PlayState* play, int what, void* arg)
         s->left = s->total;
         Pack_Note(play, "Renewed!", 0x80c0ffff);
         PlaySound(SFX_RUPEE_COUNT);
+        if (!sRules.show)
+            sRules.show = RENEW_FRAMES;
         return 1;
     }
     if (what != META_TICK)
         return 0;
     link = arg;
+    if (sRules.show == RENEW_FRAMES - STAMP_HITS)
+    {
+        PlaySound(SFX_THUD);
+        Pack_Burst(&sRules.by, PART_SMOKE, 4, 3.f, 0xf0e0c0a0);
+    }
     s = Rules_NextToEnd();
     sRules.state = s && Pack_Standing(link) && fabsf(LINK_SPEED(link)) < 0.6f;
     if (!sRules.state || !(Wild_Input(play)->cur.button & L_TRIG))
@@ -644,9 +906,72 @@ static int Rules_Renewal(PlayState* play, int what, void* arg)
         return 0;
     sRules.count = 0;
     Chaos_End(play, s);
+    sRules.show = 0;
+    Wild_Shards(&link->actor.focus.pos, 14, 5.f, 0xf8e8bcff, 0xd0202aff);
     Pack_Note(play, "Cancelled", 0x80ff90ff);
     PlaySound(SFX_CHIME);
     return 0;
+}
+
+#if defined(GAME_MM)
+# define CONTRACT_SIDE  -0x4000
+# define CONTRACT_UP    (TALL * 0.5f)
+#else
+# define CONTRACT_SIDE  0x4000
+# define CONTRACT_UP    (TALL + 2.f)
+#endif
+
+/* The contract unrolls beside him, a stamp comes down on it, and an arrow goes around */
+static void Rules_DrawContract(PlayState* play)
+{
+    MtxF f;
+    Vec3f to;
+    Vec3f p[12];
+    f32 open;
+    f32 k;
+    f32 far;
+    f32 up;
+    s16 yaw;
+    int t;
+
+    if (!sRules.show || sRules.show > RENEW_FRAMES)
+        return;
+    t = RENEW_FRAMES - sRules.show;
+    /* Beside him, where its prompt isn't: above him are the names */
+    to = GET_PLAYER(play)->actor.world.pos;
+    to = Pack_Ahead(&to, (s16)(Wild_Yaw(&to, &play->view.eye) + CONTRACT_SIDE), 40.f, CONTRACT_UP);
+    Rules_Follow(&to, 0.3f);
+    open = t < 9 ? 0.12f + 0.88f * Math_SinS((s16)(t * 0x4000 / 9)) : sRules.show < 7 ? sRules.show / 7.f : 1.f;
+    yaw = Wild_Yaw(&sRules.by, &play->view.eye);
+    /* It gives a little under the stamp */
+    k = t >= STAMP_HITS && t < STAMP_HITS + 6 ? (STAMP_HITS + 6 - t) / 6.f : 0.f;
+    K3_Begin(play, 0);
+    K3_Frame(&f, &sRules.by, (s16)(-0x300 - k * 0x900), (s16)(yaw + Math_SinS((s16)(sRules.frames * 0x500)) * 0x300), 0, 1.05f);
+    K3_ModelR(K3M_CONTRACT, &f, 0.f, 0.f, -k * 5.f, 0, 0, 0, 1.f, open, 1.f, 0);
+    if (t > 8 && t < STAMP_HITS + 10)
+    {
+        far = t < STAMP_HITS ? (STAMP_HITS - t) / 8.f : (t - STAMP_HITS) / 10.f;
+        far *= far;
+        up = t < STAMP_HITS ? far * 34.f : far * 24.f;
+        /* Its face to the paper */
+        K3_ModelR(K3M_RUBBER_STAMP, &f, -2.f + far * 18.f, -3.f + up, 2.f + far * 26.f - k * 5.f, (s16)(0x4000 - far * 0x1000), 0, (s16)(far * -0x1000), 0.85f, 0.85f * (1.f - k * 0.18f), 0.85f, 0);
+    }
+    if (t >= STAMP_HITS + 2)
+    {
+        K3_Begin(play, 1);
+        K3_Glow(1);
+        for (int i = 0; i < 12; ++i)
+        {
+            s16 a = (s16)(i * 0x1180 - sRules.frames * 0x380);
+            f32 x = -2.f + Math_SinS(a) * 7.5f;
+            f32 y = -3.f + Math_CosS(a) * 7.5f;
+            p[i].x = f.xx * x + f.xy * y * open + f.xz * 2.4f + f.xw;
+            p[i].y = f.yx * x + f.yy * y * open + f.yz * 2.4f + f.yw;
+            p[i].z = f.zx * x + f.zy * y * open + f.zz * 2.4f + f.zw;
+        }
+        K3_Ribbon(p, 12, 0.6f, 5.f, 0xe02038f0);
+        K3_Glow(0);
+    }
 }
 
 static void Rules_DrawRenewal(Gfx** dl)
@@ -830,8 +1155,41 @@ static void Rules_DrawAilments(Gfx** dl)
 }
 
 /*
- * Winning Streak: the longer unhurt, the faster
+ * Winning Streak: the longer unhurt, the faster. He leaves fire where he runs
  */
+static void Rules_Burn(Player* link)
+{
+    const Vec3f* last;
+
+    for (int i = 0; i < TRAIL; ++i)
+    {
+        if (sRules.burns[i])
+            sRules.burns[i]--;
+    }
+    last = &sRules.trail[(sRules.trailAt + TRAIL - 1) % TRAIL];
+    if (sRules.level < 0.04f || !(link->actor.bgCheckFlags & 1))
+        return;
+    if (Pack_DistXZ(last, &link->actor.world.pos) < 26.f && sRules.burns[(sRules.trailAt + TRAIL - 1) % TRAIL])
+        return;
+    sRules.trail[sRules.trailAt] = Pack_Ahead(&link->actor.world.pos, link->actor.shape.rot.y + 0x8000, 9.f, 0.f);
+    sRules.burns[sRules.trailAt] = STREAK_BURNS;
+    sRules.trailAt = (sRules.trailAt + 1) % TRAIL;
+}
+
+static void Rules_DrawStreak(PlayState* play)
+{
+    f32 k;
+
+    K3_Begin(play, 1);
+    for (int i = 0; i < TRAIL; ++i)
+    {
+        if (!sRules.burns[i])
+            continue;
+        k = sRules.burns[i] > STREAK_BURNS - 5 ? (STREAK_BURNS - sRules.burns[i]) / 5.f : sRules.burns[i] / (STREAK_BURNS - 5.f);
+        Zany_Fire(&sRules.trail[i], k * (0.1f + 0.24f * sRules.level), sRules.frames + i * 9, i * 0x2300);
+    }
+}
+
 static int Rules_Streak(PlayState* play, int what, void* arg)
 {
     if (what == META_TICK)
@@ -845,6 +1203,13 @@ static int Rules_Streak(PlayState* play, int what, void* arg)
             }
             sRules.count = 0;
             sRules.level = 0.f;
+            /* All of it goes out at once */
+            for (int i = 0; i < TRAIL; ++i)
+            {
+                if (sRules.burns[i])
+                    Pack_Burst(&sRules.trail[i], PART_SMOKE, 3, 2.f, 0x909098b0);
+                sRules.burns[i] = 0;
+            }
         }
         else if (sRules.count < 0x7000)
             sRules.count++;
@@ -854,6 +1219,7 @@ static int Rules_Streak(PlayState* play, int what, void* arg)
             sRules.show = FPS;
         }
         Rules_Level(sRules.count / (60.f * FPS));
+        Rules_Burn((Player*)arg);
     }
     else if (what == META_STEP)
         Rules_Speed(arg, 8.f);
@@ -952,8 +1318,35 @@ static int Rules_DeadMan(PlayState* play, int what, void* arg)
     }
     if (!held && sRules.wait && sRules.wait <= 3 * FPS && sRules.wait % FPS == 0)
         PlaySound(SFX_TICK);
+    if (!held)
+    {
+        /* A ring closes in on him, and the wires spit */
+        Pack_SignAt(&((Player*)arg)->actor.world.pos, SIGN_WAVE, 18.f + 90.f * sRules.wait / RELEASE_STEP, (s16)(sRules.frames * 0x600), 0x801008ff, 0xff5030ff);
+        if (sRules.frames % 3 == 0)
+            Pack_Burst(&((Player*)arg)->bodyPartsPos[BP_L_HAND], PART_STAR, 1, 3.f, 0xffc060ff);
+    }
     sRules.state = held;
     return 0;
+}
+
+/* The lamp on it, and what is coming when it isn't held */
+static void Rules_DrawLamp(PlayState* play)
+{
+    const Vec3f* at;
+
+    at = &GET_PLAYER(play)->bodyPartsPos[BP_L_HAND];
+    K3_Begin(play, 1);
+    if (sRules.state)
+    {
+        K3_Halo(at, 34.f + 6.f * Math_SinS((s16)(sRules.frames * 0x700)), 0x40ff6080);
+        return;
+    }
+    if (sRules.age < GRACE && !sRules.count)
+    {
+        K3_Halo(at, sRules.frames & 8 ? 44.f : 20.f, 0xffc04090);
+        return;
+    }
+    K3_Halo(at, sRules.frames & 2 ? 64.f : 34.f, 0xff3020b0);
 }
 
 static void Rules_DrawDeadMan(Gfx** dl)
@@ -1253,6 +1646,9 @@ static void Rules_NewScene(void)
     if (Rules_On(CHAOS_SNOWBALL_EFFECT))
         sRules.state = 0;
     sRules.spot.y = -30000.f;
+    sRules.bySet = 0;
+    memset(sRules.burns, 0, sizeof(sRules.burns));
+    memset(sRules.shells, 0, sizeof(sRules.shells));
     if (Rules_On(CHAOS_CUT_OFF_ONE_HEAD))
         sRules.show = 0;
     sRules.slip = 0;
@@ -1261,6 +1657,8 @@ static void Rules_NewScene(void)
 static void Rules_Update(PlayState* play, Player* link)
 {
     sRules.frames++;
+    if (Rules_On(CHAOS_TRIGGER_HAPPY))
+        Loony_Bits(play, sRules.shells, SHELLS, 0.45f);
 }
 
 static void Rules_PreDraw(PlayState* play)
@@ -1282,7 +1680,9 @@ static void Rules_PreDraw(PlayState* play)
 static int Rules_WantsLink(void)
 {
     return (Rules_On(CHAOS_SNOWBALL_EFFECT) && sRules.state) || (Rules_On(CHAOS_CUT_OFF_ONE_HEAD) && sRules.show)
-        || Rules_On(CHAOS_SIDE_EFFECTS) || Rules_On(CHAOS_DEAD_MANS_SWITCH);
+        || Rules_On(CHAOS_SIDE_EFFECTS) || Rules_On(CHAOS_DEAD_MANS_SWITCH) || Rules_On(CHAOS_ONE_UPPER) || Rules_On(CHAOS_SWING_AND_SWAP)
+        || Rules_On(CHAOS_TRIGGER_HAPPY) || Rules_On(CHAOS_NIGHT_OWL) || Rules_On(CHAOS_KICK_HIM_WHEN_DOWN) || Rules_On(CHAOS_WINNING_STREAK)
+        || (Rules_On(CHAOS_AUTO_RENEWAL) && sRules.show);
 }
 
 static void Rules_LinkMatrix(Actor* link, PlayState* play)
@@ -1311,7 +1711,7 @@ static void Rules_Limb(PlayState* play, int limb, Gfx** dl, Vec3f* pos, Vec3s* r
         Gear_EmptyHand(GET_PLAYER(play), dl);
         K3_LimbFrame(&f, pos, rot);
         K3_Begin(play, 0);
-        K3_ModelR(K3M_DETONATOR, &f, 300.f, 0.f, 0.f, 0, 0, 0, 100.f, 100.f, 100.f, sRules.state ? 0x40e060ff : sRules.frames & 4 ? 0xffffffff : 0xff3020ff);
+        K3_ModelR(K3M_DETONATOR, &f, 300.f, 0.f, 0.f, 0, 0, 0, 135.f, sRules.state ? 118.f : 135.f, 135.f, sRules.state ? 0x40e060ff : sRules.frames & 4 ? 0xffffffff : 0xff3020ff);
     }
     else if (Rules_On(CHAOS_SIDE_EFFECTS) && sRules.slip)
         Gear_EmptyHand(GET_PLAYER(play), dl);
@@ -1325,6 +1725,22 @@ static void Rules_DrawWorld(PlayState* play)
         Rules_DrawHeads(play);
     else if (Rules_On(CHAOS_SIDE_EFFECTS))
         Rules_DrawSlip(play);
+    else if (Rules_On(CHAOS_ONE_UPPER))
+        Rules_DrawCup(play);
+    else if (Rules_On(CHAOS_SWING_AND_SWAP))
+        Rules_DrawSwap(play);
+    else if (Rules_On(CHAOS_TRIGGER_HAPPY))
+        Rules_DrawShells(play);
+    else if (Rules_On(CHAOS_NIGHT_OWL))
+        Rules_DrawOwl(play);
+    else if (Rules_On(CHAOS_KICK_HIM_WHEN_DOWN))
+        Rules_DrawBoots(play);
+    else if (Rules_On(CHAOS_AUTO_RENEWAL))
+        Rules_DrawContract(play);
+    else if (Rules_On(CHAOS_WINNING_STREAK))
+        Rules_DrawStreak(play);
+    else if (Rules_On(CHAOS_DEAD_MANS_SWITCH))
+        Rules_DrawLamp(play);
 }
 
 static void Rules_DrawHud(PlayState* play, Gfx** dl)
@@ -1336,8 +1752,10 @@ static void Rules_DrawHud(PlayState* play, Gfx** dl)
         Loony_Count(text, "To beat: ", sRules.count / FPS, " s");
         Loony_Plaque(dl, 116.f, GLYPH_STAR, text, sRules.show & 2 ? 0xffffffff : 0xffc040ff);
     }
+    else if (Rules_On(CHAOS_TRIGGER_HAPPY))
+        Rules_DrawSpark(play, dl);
     else if (Rules_On(CHAOS_NIGHT_OWL))
-        Rules_DrawOwl(dl);
+        Loony_Plaque(dl, 116.f, Rules_IsNight() ? GLYPH_EYE : GLYPH_SUN, Rules_IsNight() ? "Night: fast" : "Day: slow", Rules_IsNight() ? 0x8090ffff : 0xffc850ff);
     else if (Rules_On(CHAOS_KICK_HIM_WHEN_DOWN) && sRules.level > 0.05f)
     {
         Loony_Count(text, "Speed x", 1 + (int)(sRules.level * 5.f + 0.5f), "");

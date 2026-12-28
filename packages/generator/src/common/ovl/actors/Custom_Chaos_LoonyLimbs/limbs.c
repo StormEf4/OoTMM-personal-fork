@@ -351,14 +351,17 @@ static void Limbs_DrawClaws(PlayState* play)
     MtxF g;
     f32 k;
     s16 open;
+    int t;
 
     if (sLimbs.handSet != 3)
         return;
-    k = 62.f * THICK;
+    k = 78.f * THICK;
     K3_Begin(play, 0);
     for (int i = 0; i < 2; ++i)
     {
-        open = (s16)(0x1000 + Math_SinS((s16)(sLimbs.frames * 0x500 + i * 0x5000)) * 0x500);
+        /* They open slowly, and clack shut twice */
+        t = (sLimbs.frames + i * 23) % 52;
+        open = (s16)(t < 34 ? 0x700 + t * 0x48 : t < 37 || (t > 40 && t < 43) ? 0x40 : 0xd00);
         if (i == 0 && (sLimbs.held || sLimbs.snap))
             open = sLimbs.snap > 5 ? 0x2200 : sLimbs.held ? 0x900 : 0;
         Zany_Sub(&g, &sLimbs.hand[i], 40.f, 0.f, 0.f, i ? 0x4000 : -0x4000, 0, 0, 1.f);

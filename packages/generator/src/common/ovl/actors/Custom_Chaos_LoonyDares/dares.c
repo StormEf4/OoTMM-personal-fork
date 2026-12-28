@@ -20,7 +20,7 @@
 #define BREATH_LATE     9               /* Frames he may be late */
 #if defined(GAME_OOT)
 # define LUNGS_X        108.f
-# define LUNGS_Y        188.f
+# define LUNGS_Y        208.f
 #else
 # define LUNGS_X        34.f            /* Beside him: under him is the clock */
 # define LUNGS_Y        150.f
