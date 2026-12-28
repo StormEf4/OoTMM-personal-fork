@@ -1509,13 +1509,15 @@ const char* Chaos_Name(int effect)
     comboDmaLoadFilePartial(&at, CHAOS_NAMES_VROM, effect * sizeof(at), sizeof(at));
     comboDmaLoadFilePartial(text, CHAOS_NAMES_VROM, at.name, NAME_ENTRY);
 
-    /* Its icon, its name and its hint come right after each other: the hint to its place, then the name */
+    /* Its icon, its name and its hint come right after each other: the hint to its place (which can be where the name ends
+     * now), then the name */
     sNameGlyph[i] = (u8)text[0] % GLYPH_MAX;
     for (end = 1; text[end]; ++end)
         ;
     memmove(text + CHAOS_NAME_SIZE, text + end + 1, CHAOS_HINT_SIZE - 1);
     text[NAME_ENTRY - 1] = 0;
-    memmove(text, text + 1, end);
+    memmove(text, text + 1, end - 1);
+    text[end - 1] = 0;
 #if defined(GAME_MM)
     /* The fairy is Tatl here (FAIRY_NAME) */
     for (int k = 0; text[k] && text[k + 1] && text[k + 2] && text[k + 3]; ++k)
