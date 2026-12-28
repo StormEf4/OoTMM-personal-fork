@@ -491,7 +491,7 @@ static inline void Wild_SitLimb(int limb, Vec3s* rot, s16 knees)
     {
         rot->x = 0;
         rot->y = 0;
-        rot->z = 0x4400;
+        rot->z = -0x4400;
     }
     else if (limb == LIMB_L_SHIN || limb == LIMB_R_SHIN)
     {

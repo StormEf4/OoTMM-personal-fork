@@ -116,7 +116,28 @@ void Pack_End(int effect)
 
     slot = Pack_Slot(effect);
     if (slot)
+    {
         slot->left = 1;
+        slot->marks |= MARK_DONE;
+    }
+}
+
+void Pack_Tone(u16 sfx, int semitones)
+{
+    /* The game reads it for as long as the sound lasts: here, which never leaves memory */
+    static f32 sTones[25];
+
+    if (sTones[0] == 0.f)
+    {
+        sTones[0] = 0.5f;
+        for (int i = 1; i < 25; ++i)
+            sTones[i] = sTones[i - 1] * 1.0594631f;
+    }
+#if defined(GAME_OOT)
+    Audio_PlaySfxGeneral(sfx, &gSfxDefaultPos, 4, &sTones[semitones + 12], &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb);
+#else
+    AudioSfx_PlaySfx(sfx, &gSfxDefaultPos, 4, &sTones[semitones + 12], &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb);
+#endif
 }
 
 void Pack_Explode(PlayState* play, const Vec3f* pos)
@@ -1014,6 +1035,23 @@ void PackLib_DrawWorld(PlayState* play)
     gfx->polyXlu.append = dl;
 }
 
+/* Where the names of the running effects are, and how far each line goes */
+static struct
+{
+    s16 y;
+    s16 end;
+}
+sNames[LIST_LINES];
+
+void PackLib_NameAt(int line, int y, int end)
+{
+    if (line < LIST_LINES)
+    {
+        sNames[line].y = y;
+        sNames[line].end = end;
+    }
+}
+
 /* Numbers and words that fly up, on the screen */
 void PackLib_DrawFloats(PlayState* play, Gfx** dl)
 {
@@ -1035,7 +1073,19 @@ void PackLib_DrawFloats(PlayState* play, Gfx** dl)
         /* Never up behind the bar, the hearts, the buttons and the names */
         if (y - size < 78.f)
             y = 78.f + size;
-        Art_Text(dl, x - Art_TextWidth(f->text, size) * 0.5f, y - size, f->text, Pack_Fade(f->color, f->life, 30), size, ART_TITLE);
+        w = Art_TextWidth(f->text, size);
+        x -= w * 0.5f;
+        /* Beside the names, or below them: not behind */
+        for (int j = 0; j < LIST_LINES; ++j)
+        {
+            if (x > sNames[j].end + 3.f || y < sNames[j].y || y - size > sNames[j].y + 19.f)
+                continue;
+            if (sNames[j].end + w < SCREEN_W - 8.f)
+                x = sNames[j].end + 3.f;
+            else
+                y = sNames[j].y + 21.f + size;
+        }
+        Art_Text(dl, x, y - size, f->text, Pack_Fade(f->color, f->life, 30), size, ART_TITLE);
     }
 }
 

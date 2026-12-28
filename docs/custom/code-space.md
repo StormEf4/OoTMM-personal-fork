@@ -171,6 +171,9 @@ run over all of them). `python3 scripts/chaos-size.py` still shows them before t
 Since 2026-12-27 the models are rounder, shaded and have more surfaces (`chaos-art.md`): 1,058 KB instead of 807. The
 seed with everything on has 592 KB free with them.
 
+The ninth list (2026-12-28, 95 effects) made it 68 packs with the test one (1,375 KB in memory added up, none over 31.2 KB; packed
+1,057 KB for both games) and 395 models (1,268 KB packed). The seed with everything on has 113 KB free.
+
 Measuring: `python3 scripts/chaos-size.py mm` (memory, code and data, file, for the module and each pack). The
 instructions were counted in an emulator, around the module's three calls a frame, 16 frames an effect. When the sound's
 thread cuts in just there it is counted too (about 110,000), so a single effect can look three times as costly as it is:

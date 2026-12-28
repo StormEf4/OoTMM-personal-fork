@@ -44,24 +44,23 @@ type SettingDataNumber = SettingDataCommon & {
   readonly max?: number | ((s: any) => number);
 };
 
-type InputToShape<T> = T extends SettingDataEnum ? { [K in T['key']]: T['values'][number]['value'] }
-  : T extends SettingDataSet ? { [K in T['key']]:
+type SettingValue<T> = T extends SettingDataEnum ? T['values'][number]['value']
+  : T extends SettingDataSet ?
     { type: 'all' | 'none' | 'random' }
     | { type: 'specific', values: T['values'][number]['value'][] }
     | { type: 'random-mixed', set: T['values'][number]['value'][], unset: T['values'][number]['value'][] }
-  }
-  : T extends SettingDataBoolean ? { [K in T['key']]: boolean }
-  : T extends SettingDataNumber ? { [K in T['key']]: number }
+  : T extends SettingDataBoolean ? boolean
+  : T extends SettingDataNumber ? number
   : never;
 
 type SettingDataEntry = typeof SETTINGS[number];
 
-type SettingShapes = InputToShape<SettingDataEntry>;
-
-type UnionToIntersection<U> =
-  (U extends any ? (k: U)=>void : never) extends ((k: infer I)=>void) ? I : never
-
-export type SettingsBase = UnionToIntersection<SettingShapes>;
+/*
+ * One property per setting, all in one mapped type. An intersection of one
+ * shape per setting ran into TypeScript's limit ("Excessive complexity
+ * comparing types") past 2,000 settings, and checked far slower.
+ */
+export type SettingsBase = { [E in SettingDataEntry as E['key']]: SettingValue<E> };
 
 type SettingsPlando = {
   enemyTargets?: Partial<Record<'oot' | 'mm', string>>;

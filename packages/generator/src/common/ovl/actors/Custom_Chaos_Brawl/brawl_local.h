@@ -70,6 +70,22 @@ extern const ChaosPart kZanyGames;
 extern const ChaosPart kZanyDares;
 extern const ChaosPart kZanyCrowd;
 extern const ChaosPart kZanyTrials;
+/* The packs of the ninth list (loony_local.h) */
+extern const ChaosPart kLoonyMeta;
+extern const ChaosPart kLoonyThings;
+extern const ChaosPart kLoonyBody;
+extern const ChaosPart kLoonyLimbs;
+extern const ChaosPart kLoonyMoves;
+extern const ChaosPart kLoonyFoes;
+extern const ChaosPart kLoonyFolk;
+extern const ChaosPart kLoonyGear;
+extern const ChaosPart kLoonyWorld;
+extern const ChaosPart kLoonyLens;
+extern const ChaosPart kLoonyMemes;
+extern const ChaosPart kLoonyManager;
+extern const ChaosPart kLoonySlap;
+extern const ChaosPart kLoonyGames;
+extern const ChaosPart kLoonyDares;
 
 #define QUARTER_HEART   0x04
 #define HALF_HEART      0x08

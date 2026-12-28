@@ -4,6 +4,32 @@ Every change made in this fork, newest first. Each entry says where the change s
 
 <!-- new entries go below this line -->
 
+## 2026-12-28: Chaos Mode: 95 new effects from the ninth sheet
+
+- Where in the app: Custom > Chaos has a row for each new effect (switch, and length where it lasts). The 25 about Chaos Mode itself are in its group **Chaos Itself (Meta)**, on the meta timer.
+- What it does: every effect Elijah marked Yes on the ninth sheet, as he worded it, in both games. Chaos Mode has 844 effects now.
+  - **Meta effects**: Runaway Bar, Kill Switch, One-Upper, Musical Chairs, Swing and Swap, Raining Chaos, Deadline, Trigger Happy, Night Owl, Kick Him When He's Down, Cut Off One Head, Sleeper Agents, Perfect Pairs, Chaos Generator, Snowball Effect, No Loitering, Tripwires, Auto-Renewal, Side Effects, Winning Streak, Four Little Bars, Dead Man's Switch, Vending Machine, Needy Bar, False Alarms.
+  - **Link's body**: Popcorn Belly, Top-Heavy, Moth Brain, Sponge Link, Cuckoo Clock, Inchworm, Beehive Hat, Goldfish Brain, Shaken Soda, Lobster Hands, Fleas, Mole Rolls, Two Left Feet, Hungry Hat, Buried to the Neck, Knotted Arms.
+  - **Getting around**: Yo-Yo Link, Hamster Ball, Skipping Stone, Ballet, Dragged Along, Hopscotch.
+  - **Enemies**: Wrestlers, Gone Fishing, Belly Floppers, Bad Breath, Rocket Packs, On the Beat.
+  - **People and animals**: Moving Day, Boxing Kangaroo, Underfoot, Kick Me, Ant Colony.
+  - **Weapons and items**: Vacuum Cleaner, Egg Bombs, Power Chord, Reactive Shield.
+  - **The world**: Down Came the Spider, Tumbleweeds, Spring Cleaning, Thin Ice, Beach Ball, Open Grave, Sprinklers.
+  - **Screen and camera**: Kaleidoscope, Glass Floor, Swing Set, Stolen Camera, Map Only, Periscope, Boring!.
+  - **Memes**: Shark in the Grass, It's Raining Links, This Is Hyrule!, Hyrule Man, Speak to the Manager, Slap Contest.
+  - **Borrowed**: Get Over Here, Disappearing Tiles, Piranha Pots, Cloud Rider, Don't Disturb Her, Gravity Gun, Pong, Fruit Slicer.
+  - **Dares**: Jump Rope, Manual Breathing, Detention, Tower of Plates, Color Call.
+  - 78 new 3D models of our own for them (395 in all).
+  - "Kick Him While He's Down" from the sheet is named Kick Him When He's Down: a name has room for 23 letters.
+- Fixed on the way:
+  - **Bombs in Ocarina of Time**: every effect that lights a bomb with a fuse of its own (Sticky Bombs, Bomb Garden, Bomb Juggler, Exploding Doors and others) set the wrong place in the bomb there, since the first list, so the bomb blew up after the game's own time instead. The same for grass that is cut in Grass Bombs. Both are right now.
+  - Link's legs pointed backward when he sat in Office Chair, This Is Fine and Bonfire. They point forward now.
+  - The parts of a model that take a color from an effect could get the color of the part before them.
+  - The floating words of an effect ("Two more!") could be hidden behind the names of the running effects. They stay beside or below the names now.
+- How: 13 new groups of effects, `Custom_Chaos_Loony*` (what they share: `loony_local.h`, `loony_foe.h` and `loony_taken.h` in `Custom_Chaos_Brawl`); a meta effect can be in a group now and is asked what the bar does (`ChaosPart.meta`, `Chaos_Ask` in `Custom_Chaos/chaos.c`, `META_...` in `Custom_Chaos/chaos_local.h`); notes of a tune (`Pack_Tone` in `Custom_Chaos/packlib.c`); the bomb's fuse in `Custom_Chaos/chaos_lib.h`, the grass in `Custom_Chaos_PlusFoes/foes.c`, sitting in `Custom_Chaos_Brawl/wild_local.h` and `Custom_Chaos_ZanyGames/games.c`; `include/combo/chaos.h`; `lib/combo/randomizer/custom-chaos.ts`; the settings in `packages/core/src/settings/custom.ts`; the models: `scripts/chaos-models.py`, `scripts/chaos_mesh.py`, `data/static/chaos_models.bin`; `packages/logic/tests/custom/chaos.test.ts`. Tables, choices and limits: `docs/custom/chaos-mode.md`; drawing: `docs/custom/chaos-art.md`; sizes: `docs/custom/code-space.md`.
+- The type checker: the list of settings had grown past what TypeScript could compare; the type of all settings (`packages/core/src/settings/type.ts`) is built another way now. Same settings, and checking takes a quarter of the time.
+- Checked: `pnpm typecheck`, `pnpm test`; on an emulator every new effect on its own (the 70 main ones in both games, the 25 meta ones in Ocarina of Time and 18 of them in Majora's Mask), and 17 random runs without a freeze. Not checked: a real console, how it feels to play, the sounds by ear.
+
 ## 2026-12-27: Chaos Mode: every 3D model and effect refined
 
 - Where in the app: nothing new to set. It is in how Chaos Mode's effects look in the game, in both games. The effects do what they did.

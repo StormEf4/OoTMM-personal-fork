@@ -1435,7 +1435,7 @@ static void Games_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, 
     /* On the ground, his knees up */
     Wild_SitLimb(limbIndex, rot, 0x7000);
     if (limbIndex == LIMB_L_THIGH || limbIndex == LIMB_R_THIGH)
-        rot->z = 0x5800;
+        rot->z = -0x6400;
 }
 
 static void Games_DrawWorld(PlayState* play)

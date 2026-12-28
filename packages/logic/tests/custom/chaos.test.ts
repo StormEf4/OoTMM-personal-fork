@@ -267,14 +267,14 @@ test('A seed only has the packs of the effects that can be picked', () => {
   const none = Object.fromEntries(CHAOS_EFFECTS.map(e => [chaosToggleKey(e.key), false]));
   const with_ = (more: object) => ({ ...DEFAULT_SETTINGS, chaosMode: true, ...none, ...more }) as Settings;
   /* The packs as if by the tens of the effects' numbers: effects 0 to 9 are the module's own, 10 to 19 in pack 0... */
-  const packOf = Uint8Array.from(CHAOS_EFFECTS, (_, i) => i < 10 ? 0xff : Math.min(Math.floor(i / 10) - 1, 53));
+  const packOf = Uint8Array.from(CHAOS_EFFECTS, (_, i) => i < 10 ? 0xff : Math.min(Math.floor(i / 10) - 1, 66));
   const toggle = (i: number) => chaosToggleKey(CHAOS_EFFECTS[i].key);
 
   expect(chaosPacks(with_({}), packOf)).toEqual([]);
   expect(chaosPacks(with_({ [toggle(3)]: true }), packOf), 'the module does these itself').toEqual([]);
   expect(chaosPacks(with_({ [toggle(3)]: true, [toggle(55)]: true, [toggle(51)]: true, [toggle(12)]: true }), packOf)).toEqual([0, 4]);
-  expect(chaosPacks({ ...DEFAULT_SETTINGS, chaosMode: true } as Settings, packOf)).toEqual([...Array(54).keys()]);
-  expect(chaosPacks(with_({ chaosTestMode: true }), packOf), 'Chaos Test Mode runs every effect, and has its own').toEqual([...Array(55).keys()]);
+  expect(chaosPacks({ ...DEFAULT_SETTINGS, chaosMode: true } as Settings, packOf)).toEqual([...Array(67).keys()]);
+  expect(chaosPacks(with_({ chaosTestMode: true }), packOf), 'Chaos Test Mode runs every effect, and has its own').toEqual([...Array(68).keys()]);
 
   const other = packOf.map((pack, i) => i === 55 ? 20 : pack);
   expect(chaosPacks(with_({ [toggle(55)]: true }), packOf, other), 'an effect in another pack in the other game: both games get both').toEqual([4, 20]);
@@ -366,7 +366,9 @@ test('The generator, the Chaos module and each effect pack agree on the packs', 
     /* Every effect its files name is listed as in this pack (the module loads that pack for it) */
     const named = new Set<string>();
     for (const file of files.filter(f => f !== entry)) {
-      for (const [, effect] of read(dir + file).matchAll(/\b(CHAOS_[A-Z0-9_]+)\b/g)) {
+      /* (Perfect Pairs starts others, two that make each other worse: a table of them, checked below) */
+      const code = read(dir + file).replace(/kPairs\[\]\[2\] = \{[^;]*\};/, '');
+      for (const [, effect] of code.matchAll(/\b(CHAOS_[A-Z0-9_]+)\b/g)) {
         named.add(effect);
         if (!packOf.has(effect) || (def.name === 'CHAOS_PACK_DARE_GEAR' && file === 'crossover.c' && borrowed.includes(effect)))
           continue;
@@ -378,4 +380,14 @@ test('The generator, the Chaos module and each effect pack agree on the packs', 
     for (const t of table.filter(t => t.pack === def.name))
       expect(named.has(t.effect), `${t.effect} is listed in ${def.dir} but none of its files names it`).toBe(true);
   }
+});
+
+test("Perfect Pairs' effects: main ones, and never the same pair twice", () => {
+  const rules = read('src/common/ovl/actors/Custom_Chaos_LoonyMeta/rules.c');
+  const pairs = [...rules.match(/kPairs\[\]\[2\] = \{([^;]*)\};/)![1].matchAll(/\{ CHAOS_([A-Z0-9_]+), CHAOS_([A-Z0-9_]+) \}/g)].map(m => [m[1], m[2]]);
+  expect(pairs.length).toBeGreaterThan(20);
+  const module = moduleEffects();
+  for (const effect of pairs.flat())
+    expect(module.get(effect), `CHAOS_${effect} is a main effect`).toMatchObject({ meta: false });
+  expect(new Set(pairs.map(p => [...p].sort().join())).size).toBe(pairs.length);
 });

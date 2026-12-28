@@ -61,7 +61,6 @@
 #define SCREEN_W        320
 #define LIST_X          6               /* Left edge of the list of effects... */
 #define LIST_Y          56              /* ...under the hearts and the magic meter, clear of the buttons */
-#define LIST_LINES      7
 
 /*
  * Each effect's kind and group, in the order of chaos.h. Their names are in
@@ -822,6 +821,102 @@ const ChaosEffect kChaosEffects[CHAOS_MAX] = {
     [CHAOS_NO_REST]             = { F_TIMED | F_META, G_NONE },
     [CHAOS_CHAOS_FORECAST]      = { F_TIMED | F_META, G_NONE },
     [CHAOS_STUCK_ON_REPEAT]     = { F_TIMED | F_META, G_NONE },
+    /* The ninth list (packs Loony...) */
+    [CHAOS_RUNAWAY_BAR]         = { F_TIMED | F_META, G_CHAOS_SPEED },
+    [CHAOS_KILL_SWITCH]         = { F_TIMED | F_META, G_NONE },
+    [CHAOS_ONE_UPPER]           = { F_TIMED | F_META, G_DURATION },
+    [CHAOS_MUSICAL_CHAIRS]      = { F_TIMED | F_META, G_NONE },
+    [CHAOS_SWING_AND_SWAP]      = { F_TIMED | F_META, G_NONE },
+    [CHAOS_RAINING_CHAOS]       = { F_TIMED | F_META, G_NONE },
+    [CHAOS_DEADLINE]            = { F_TIMED | F_META, G_NONE },
+    [CHAOS_TRIGGER_HAPPY]       = { F_TIMED | F_META, G_CHAOS_SPEED },
+    [CHAOS_NIGHT_OWL]           = { F_TIMED | F_META, G_CHAOS_SPEED },
+    [CHAOS_KICK_HIM_WHEN_DOWN]  = { F_TIMED | F_META, G_CHAOS_SPEED },
+    [CHAOS_CUT_OFF_ONE_HEAD]    = { F_TIMED | F_META, G_NONE },
+    [CHAOS_SLEEPER_AGENTS]      = { F_TIMED | F_META, G_NONE },
+    [CHAOS_PERFECT_PAIRS]       = { F_TIMED | F_META, G_NONE },
+    [CHAOS_CHAOS_GENERATOR]     = { F_TIMED | F_META, G_NONE },
+    [CHAOS_SNOWBALL_EFFECT]     = { F_TIMED | F_META, G_NONE },
+    [CHAOS_NO_LOITERING]        = { F_TIMED | F_META, G_CHAOS_SPEED },
+    [CHAOS_TRIPWIRES]           = { F_TIMED | F_META, G_NONE },
+    [CHAOS_AUTO_RENEWAL]        = { F_TIMED | F_META, G_NONE },
+    [CHAOS_SIDE_EFFECTS]        = { F_TIMED | F_META, G_NONE },
+    [CHAOS_WINNING_STREAK]      = { F_TIMED | F_META, G_CHAOS_SPEED },
+    [CHAOS_FOUR_LITTLE_BARS]    = { F_TIMED | F_META, G_CHAOS_SPEED },
+    [CHAOS_DEAD_MANS_SWITCH]    = { F_TIMED | F_META, G_NONE },
+    [CHAOS_VENDING_MACHINE]     = { F_TIMED | F_META, G_NONE },
+    [CHAOS_NEEDY_BAR]           = { F_TIMED | F_META, G_NONE },
+    [CHAOS_FALSE_ALARMS]        = { F_TIMED | F_META, G_NONE },
+    [CHAOS_POPCORN_BELLY]       = { F_TIMED,          G_NONE },
+    [CHAOS_TOP_HEAVY]           = { F_TIMED,          G_BODY },
+    [CHAOS_MOTH_BRAIN]          = { F_TIMED,          G_NONE },
+    [CHAOS_SPONGE_LINK]         = { F_TIMED,          G_BODY },
+    [CHAOS_CUCKOO_CLOCK]        = { F_TIMED,          G_NONE },
+    [CHAOS_INCHWORM]            = { F_TIMED,          G_BODY },
+    [CHAOS_BEEHIVE_HAT]         = { F_TIMED,          G_HEAD },
+    [CHAOS_GOLDFISH_BRAIN]      = { F_TIMED,          G_NONE },
+    [CHAOS_SHAKEN_SODA]         = { F_TIMED,          G_NONE },
+    [CHAOS_LOBSTER_HANDS]       = { F_TIMED,          G_SWORD },
+    [CHAOS_FLEAS]               = { F_TIMED,          G_NONE },
+    [CHAOS_MOLE_ROLLS]          = { F_TIMED,          G_NONE },
+    [CHAOS_TWO_LEFT_FEET]       = { F_TIMED,          G_NONE },
+    [CHAOS_HUNGRY_HAT]          = { F_TIMED,          G_HEAD },
+    [CHAOS_BURIED_TO_THE_NECK]  = { F_TIMED,          G_BODY },
+    [CHAOS_YO_YO_LINK]          = { F_TIMED,          G_NONE },
+    [CHAOS_KNOTTED_ARMS]        = { F_TIMED,          G_NONE },
+    [CHAOS_HAMSTER_BALL]        = { F_TIMED,          G_STEER },
+    [CHAOS_SKIPPING_STONE]      = { F_TIMED,          G_NONE },
+    [CHAOS_BALLET]              = { F_TIMED,          G_BODY },
+    [CHAOS_DRAGGED_ALONG]       = { F_TIMED,          G_BODY },
+    [CHAOS_HOPSCOTCH]           = { F_TIMED,          G_NONE },
+    [CHAOS_WRESTLERS]           = { F_TIMED,          G_NONE },
+    [CHAOS_GONE_FISHING]        = { F_TIMED,          G_NONE },
+    [CHAOS_BELLY_FLOPPERS]      = { F_TIMED,          G_NONE },
+    [CHAOS_BAD_BREATH]          = { F_TIMED,          G_NONE },
+    [CHAOS_ROCKET_PACKS]        = { F_TIMED,          G_NONE },
+    [CHAOS_ON_THE_BEAT]         = { F_TIMED,          G_NONE },
+    [CHAOS_MOVING_DAY]          = { F_TIMED,          G_NONE },
+    [CHAOS_BOXING_KANGAROO]     = { F_TIMED,          G_NONE },
+    [CHAOS_UNDERFOOT]           = { F_TIMED,          G_NONE },
+    [CHAOS_KICK_ME]             = { F_TIMED,          G_NONE },
+    [CHAOS_ANT_COLONY]          = { F_TIMED,          G_NONE },
+    [CHAOS_VACUUM_CLEANER]      = { F_TIMED,          G_SWORD },
+    [CHAOS_EGG_BOMBS]           = { F_TIMED,          G_BOMBS },
+    [CHAOS_POWER_CHORD]         = { F_TIMED,          G_SWORD },
+    [CHAOS_REACTIVE_SHIELD]     = { F_TIMED,          G_NONE },
+    [CHAOS_DOWN_CAME_THE_SPIDER]= { F_TIMED,          G_NONE },
+    [CHAOS_TUMBLEWEEDS]         = { F_TIMED,          G_NONE },
+    [CHAOS_SPRING_CLEANING]     = { F_TIMED,          G_NONE },
+    [CHAOS_THIN_ICE]            = { F_TIMED,          G_NONE },
+    [CHAOS_BEACH_BALL]          = { F_TIMED,          G_NONE },
+    [CHAOS_OPEN_GRAVE]          = { F_TIMED,          G_NONE },
+    [CHAOS_SPRINKLERS]          = { F_TIMED,          G_NONE },
+    [CHAOS_KALEIDOSCOPE]        = { F_TIMED,          G_NONE },
+    [CHAOS_GLASS_FLOOR]         = { F_TIMED,          G_CAMERA },
+    [CHAOS_SWING_SET]           = { F_TIMED,          G_CAMERA },
+    [CHAOS_STOLEN_CAMERA]       = { F_TIMED,          G_CAMERA },
+    [CHAOS_MAP_ONLY]            = { F_TIMED,          G_LIGHT },
+    [CHAOS_PERISCOPE]           = { F_TIMED,          G_CAMERA },
+    [CHAOS_BORING]              = { F_TIMED,          G_CAMERA },
+    [CHAOS_SHARK_IN_THE_GRASS]  = { F_TIMED,          G_NONE },
+    [CHAOS_ITS_RAINING_LINKS]   = { F_TIMED,          G_NONE },
+    [CHAOS_THIS_IS_HYRULE]      = { F_TIMED,          G_SWORD },
+    [CHAOS_HYRULE_MAN]          = { F_TIMED,          G_NONE },
+    [CHAOS_SPEAK_TO_THE_MANAGER]= { F_TIMED,          G_NONE },
+    [CHAOS_SLAP_CONTEST]        = { F_TIMED,          G_GAME },
+    [CHAOS_GET_OVER_HERE]       = { F_TIMED,          G_SWORD },
+    [CHAOS_DISAPPEARING_TILES]  = { F_TIMED,          G_NONE },
+    [CHAOS_PIRANHA_POTS]        = { F_TIMED,          G_POTS },
+    [CHAOS_CLOUD_RIDER]         = { F_TIMED,          G_NONE },
+    [CHAOS_DONT_DISTURB_HER]    = { F_TIMED,          G_NONE },
+    [CHAOS_GRAVITY_GUN]         = { F_TIMED,          G_SWORD },
+    [CHAOS_PONG]                = { F_TIMED,          G_NONE },
+    [CHAOS_FRUIT_SLICER]        = { F_TIMED,          G_NONE },
+    [CHAOS_JUMP_ROPE]           = { F_TIMED,          G_NONE },
+    [CHAOS_MANUAL_BREATHING]    = { F_TIMED,          G_NONE },
+    [CHAOS_DETENTION]           = { F_TIMED,          G_GAME },
+    [CHAOS_TOWER_OF_PLATES]     = { F_TIMED,          G_NONE },
+    [CHAOS_COLOR_CALL]          = { F_TIMED,          G_NONE },
 };
 
 ChaosState gChaosState;
@@ -852,7 +947,6 @@ static struct
 }
 sMeta;
 
-static void Chaos_Pick(PlayState* play, int meta, u16 frames);
 static void Chaos_MetaEnd(PlayState* play, int effect);
 static void Chaos_Sound(PlayState* play, int effect);
 
@@ -1189,6 +1283,9 @@ static int Chaos_CanPick(PlayState* play, int effect)
 {
     if (!Chaos_Allowed(effect) || Chaos_Listed(effect) || Chaos_IsAhead(effect))
         return 0;
+    /* Both take his hands off the controls */
+    if ((effect == CHAOS_HYRULE_MAN && Pack_Running(CHAOS_SLAP_CONTEST)) || (effect == CHAOS_SLAP_CONTEST && Pack_Running(CHAOS_HYRULE_MAN)))
+        return 0;
     return Chaos_CanRun(play, effect);
 }
 
@@ -1216,7 +1313,22 @@ static u16 Chaos_Length(int effect)
     return CLAMP(gChaosState.config.length[effect], 1, 600) * FPS;
 }
 
-/* frames: how long a timed effect lasts, 0 for its length on the Chaos page */
+/* A meta effect that is in a pack is asked (META_...): 0 without one */
+static int Chaos_Ask(PlayState* play, int what, void* arg)
+{
+    const ChaosSlot* slot;
+
+    slot = &gChaosState.slots[META_SLOT];
+    if (slot->state != SLOT_TIMED)
+        return 0;
+    for (const ChaosPart* const* p = Chaos_PartsOf(slot->effect); *p; ++p)
+    {
+        if ((*p)->meta)
+            return (*p)->meta(play, what, arg);
+    }
+    return 0;
+}
+
 void Chaos_Start(PlayState* play, int effect, u16 frames)
 {
     ChaosSlot* slot;
@@ -1239,6 +1351,7 @@ void Chaos_Start(PlayState* play, int effect, u16 frames)
     {
         slot->left = slot->total;
         slot->age = 0;
+        slot->marks &= ~MARK_DONE;
         return;
     }
 
@@ -1302,6 +1415,8 @@ void Chaos_Start(PlayState* play, int effect, u16 frames)
                 (*p)->start(play, effect);
         }
         Chaos_Sound(play, effect);
+        if (!Chaos_IsMeta(effect))
+            Chaos_Ask(play, META_NEW, slot);
     }
     else
     {
@@ -1325,7 +1440,7 @@ int Chaos_PackCanPick(PlayState* play, int effect)
 }
 
 /* One of the effects that can happen now, a meta one or a main one, with its pack loaded. CHAOS_NONE: none can */
-static u16 Chaos_Choose(PlayState* play, int meta)
+u16 Chaos_Choose(PlayState* play, int meta)
 {
     u32 list[CHAOS_WORDS];
     int count;
@@ -1358,13 +1473,19 @@ static u16 Chaos_Choose(PlayState* play, int meta)
     return CHAOS_NONE;
 }
 
-static void Chaos_Pick(PlayState* play, int meta, u16 frames)
+u16 Chaos_Pick(PlayState* play, int meta, u16 frames)
 {
     u16 effect;
 
     effect = Chaos_Choose(play, meta);
     if (effect != CHAOS_NONE)
         Chaos_Start(play, effect, frames);
+    return effect;
+}
+
+int Chaos_Ready(PlayState* play, int effect)
+{
+    return Chaos_CanPick(play, effect) && Chaos_PackCanPick(play, effect);
 }
 
 /*
@@ -1556,6 +1677,18 @@ static void Chaos_WillReturn(const ChaosSlot* slot)
     }
 }
 
+void Chaos_Later(u16 delay)
+{
+    for (int i = 0; i < AFTERS; ++i)
+    {
+        if (sMeta.after[i].left)
+            continue;
+        sMeta.after[i].effect = CHAOS_NONE;
+        sMeta.after[i].left = delay;
+        break;
+    }
+}
+
 /* The aftershocks on their way: they come even once the meta effect is over */
 static void Chaos_Aftershocks(PlayState* play)
 {
@@ -1567,6 +1700,13 @@ static void Chaos_Aftershocks(PlayState* play)
         if (!sMeta.after[i].left || --sMeta.after[i].left)
             continue;
         effect = sMeta.after[i].effect;
+        if (effect == CHAOS_NONE)
+        {
+            /* Chaos_Later */
+            Chaos_Pick(play, 0, 0);
+            Pack_Note(play, "Awake!", 0xff6050ff);
+            continue;
+        }
         if (!Chaos_CanPick(play, effect) || !Chaos_PackCanPick(play, effect))
             continue;
         Chaos_Start(play, effect, AFTER_LENGTH);
@@ -1726,10 +1866,11 @@ static int Chaos_GlitchStep(void)
 }
 
 /* How far the bar goes this frame, in half frames (2: its normal speed) */
-static int Chaos_BarStep(Player* link)
+static int Chaos_BarStep(PlayState* play, Player* link)
 {
     static Vec3f sLast;
     f32 moved;
+    int step;
 
     moved = Math_Vec3f_DistXYZ(&sLast, &link->actor.world.pos);
     sLast = link->actor.world.pos;
@@ -1750,7 +1891,9 @@ static int Chaos_BarStep(Player* link)
     /* It has other things to do (Custom_Chaos_ZanyMeta/bar.c) */
     if (Pack_Running(CHAOS_BAR_BITES_BACK))
         return 1;
-    return 2;
+    step = 2;
+    Chaos_Ask(play, META_STEP, &step);
+    return step;
 }
 
 /* Bribe: the next effect is named, with a price; L held long enough pays it */
@@ -1801,6 +1944,8 @@ static void Chaos_Next(PlayState* play)
     u16 effect;
 
     gChaosState.timer = 0;
+    if (Chaos_Ask(play, META_FULL, NULL))
+        return;
     if (Pack_Running(CHAOS_STUCK_ON_REPEAT))
     {
         Chaos_Again(play);
@@ -1961,6 +2106,8 @@ static void Chaos_MetaUpdate(PlayState* play, Player* link)
             Pack_Note(play, "One down!", 0x80ffa0ff);
         }
     }
+    /* Those with a pack of their own */
+    Chaos_Ask(play, META_TICK, link);
 }
 
 /* Returns 0 to try again in a later frame */
@@ -2027,6 +2174,7 @@ static void Chaos_ModUpdate(PlayState* play)
 {
     Player* link;
     ChaosSlot* slot;
+    ChaosSlot ended;
     u32 interval;
     int step;
 
@@ -2060,7 +2208,7 @@ static void Chaos_ModUpdate(PlayState* play)
     {
         /* The bar, in half frames, and Bribe's offer before the next effect */
         interval = (u32)gChaosState.config.interval * FPS * 2;
-        step = Chaos_BarStep(link);
+        step = Chaos_BarStep(play, link);
         gChaosState.timer = step < 0 && gChaosState.timer < (u32)-step ? 0 : gChaosState.timer + step;
         if (gChaosState.offerLeft)
             Chaos_OfferUpdate(play);
@@ -2104,14 +2252,20 @@ static void Chaos_ModUpdate(PlayState* play)
             /* Fight It Off: the others don't end by themselves (one that is done, Pack_End, still does) */
             if (slot->left > 1 && i != META_SLOT && Pack_Running(CHAOS_FIGHT_IT_OFF))
                 continue;
+            if (slot->left > 1 && i != META_SLOT && Chaos_Ask(play, META_HOLD, slot))
+                continue;
             if (slot->left)
                 slot->left--;
-            if (slot->left)
+            if (slot->left || (i != META_SLOT && !(slot->marks & MARK_DONE) && Chaos_Ask(play, META_OVER, slot)))
                 continue;
             Chaos_WillReturn(slot);
+            ended = *slot;
             Chaos_End(play, slot);
             if (i != META_SLOT)
+            {
                 sMeta.ended++;
+                Chaos_Ask(play, META_ENDED, &ended);
+            }
             else if (slot->effect == CHAOS_DAM_BREAK)
                 Chaos_DamBreaks(play);
         }
@@ -2250,7 +2404,7 @@ static void Chaos_DrawTimer(Gfx** dl)
     else if (Pack_Running(CHAOS_DAM_BREAK))
         accent = 0x40a0ffff;
     else
-        accent = 0xa850ffff;
+        accent = gChaosState.barColor ? gChaosState.barColor : 0xa850ffff;
     beat = 0.f;
     if (gChaosState.fed)
     {
@@ -2266,8 +2420,8 @@ static void Chaos_DrawTimer(Gfx** dl)
         accent = Art_Shade(accent, 0.45f * beat);
     }
     Art_Panel(dl, 8.f, BAR_Y0 - 1.5f, 313.f, BAR_Y1 + 1.5f, 0x08060ef0, 0x1c1630f0, 0x9890b0e0);
-    /* The Bar Bites Back: what filled it is out there */
-    if (x > BAR_X0 + 0.5f && !Pack_Running(CHAOS_BAR_BITES_BACK))
+    /* The Bar Bites Back: what filled it is out there. barFace: a pack fills it */
+    if (x > BAR_X0 + 0.5f && !Pack_Running(CHAOS_BAR_BITES_BACK) && !gChaosState.barFace)
     {
         Art_Gradient(dl, BAR_X0, BAR_Y0, x, BAR_Y1, Art_Shade(accent, 0.2f), Art_Shade(accent, -0.5f));
         Art_Flow(dl, ART_LIQUID, BAR_X0, BAR_Y0, x, BAR_Y1, (f32)((-(int)gChaosState.ticks) & 31), 4.f, 1.f, (Art_Shade(accent, 0.6f) & 0xffffff00) | 0x70);
@@ -2324,7 +2478,7 @@ static void Chaos_DrawTimer(Gfx** dl)
         for (int i = 0; i < 5; ++i)
             Art_Icon(dl, ART_SPARK, i ? Pack_RandF(BAR_X0, BAR_X1) : x, Pack_RandF(3.f, 9.f), Pack_RandF(3.f, 8.f), i & 1 ? 0xffffffd0 : (Art_Shade(accent, 0.5f) & 0xffffff00) | 0xd0);
     }
-    else if (fill > 0.02f && !Pack_Running(CHAOS_BAR_BITES_BACK))
+    else if (fill > 0.02f && !Pack_Running(CHAOS_BAR_BITES_BACK) && !gChaosState.barFace)
     {
         /* A spark where it is */
         Art_Glow(dl, x, 6.f, 9.f, (Art_Shade(accent, 0.5f) & 0xffffff00) | 0x90);
@@ -2334,7 +2488,7 @@ static void Chaos_DrawTimer(Gfx** dl)
 
 /* An effect in the list: its coin, its name on a plate, how long it lasts
  * along the plate's foot, and what to do on a tab beside it */
-static void Chaos_DrawEntry(Gfx** dl, const ChaosSlot* slot, f32 x, f32 y)
+static f32 Chaos_DrawEntry(Gfx** dl, const ChaosSlot* slot, f32 x, f32 y)
 {
     const char* name;
     u32 color;
@@ -2423,7 +2577,9 @@ static void Chaos_DrawEntry(Gfx** dl, const ChaosSlot* slot, f32 x, f32 y)
         Art_Panel(dl, end + 1.f, y + 3.f, end + 9.f + hint + slide, y + 16.f, 0x453868c0, 0x181034d0, (accent & 0xffffff00) | 0x58);
         if (slide > -4.f)
             Chaos_Hint(dl, end + 5.f, y + 9.5f, name + CHAOS_NAME_SIZE, 0xece4ffff);
+        end += 9.f + hint;
     }
+    return end;
 }
 
 /* Bribe's offer, under the bar: the effect about to come, what it costs to
@@ -2510,7 +2666,8 @@ static void Chaos_DrawList(PlayState* play, Gfx** dlp)
     dl = *dlp;
     if (Pack_Running(CHAOS_CHANNEL_SURFING))
         Chaos_DrawChannel(&dl);
-    Chaos_DrawTimer(&dl);
+    if (!gChaosState.barHidden)
+        Chaos_DrawTimer(&dl);
     test = Chaos_Picker();
     if (test)
         test->drawUnder(play, &dl);
@@ -2525,8 +2682,7 @@ static void Chaos_DrawList(PlayState* play, Gfx** dlp)
     slot = &gChaosState.slots[META_SLOT];
     if (slot->state != SLOT_FREE)
     {
-        Chaos_DrawEntry(&dl, slot, listX, y);
-        lines++;
+        PackLib_NameAt(lines++, y, Chaos_DrawEntry(&dl, slot, listX, y));
         y += 25;
     }
     for (int i = 0; i < SLOTS && lines < LIST_LINES; ++i)
@@ -2544,10 +2700,11 @@ static void Chaos_DrawList(PlayState* play, Gfx** dlp)
                 continue;
             late.age = slot->state == SLOT_FLASH ? FLASH_FRAMES - slot->left : slot->age - LATE_FRAMES;
         }
-        lines++;
-        Chaos_DrawEntry(&dl, &late, listX, y);
+        PackLib_NameAt(lines++, y, Chaos_DrawEntry(&dl, &late, listX, y));
         y += 22;
     }
+    for (; lines < LIST_LINES; ++lines)
+        PackLib_NameAt(lines, 0, -400);
     *dlp = dl;
 }
 
@@ -2644,6 +2801,8 @@ static void Chaos_ModDraw(PlayState* play, int hud)
     if (play->pauseCtx.state)
         return;
 
+    gChaosState.barHidden = gChaosState.barFace = 0;
+    gChaosState.barColor = 0;
     /* The camera's view first, then what changes only for the picture */
     CALL_PARTS(view, play, NULL);
     CALL_PARTS(preDraw, play, NULL);

@@ -27,7 +27,7 @@
 
 /* Vanilla EnKusa: its collider, and whether it was cut */
 #if defined(GAME_OOT)
-# define KUSA_AC_FLAGS(a)   (*((u8*)(a) + 0x150 + 0x11))
+# define KUSA_AC_FLAGS(a)   (*((u8*)(a) + 0x140 + 0x11))
 # define KUSA_CUT(a)        (((a)->flags & ACTOR_FLAG_GRASS_DESTROYED) != 0)
 #else
 # define KUSA_AC_FLAGS(a)   (*((u8*)(a) + 0x148 + 0x11))

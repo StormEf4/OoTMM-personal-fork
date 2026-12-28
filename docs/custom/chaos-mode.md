@@ -19,7 +19,8 @@ the screen, dares, Link's body; 79 Yes, none reworded), and all 79 were added, f
 and Brawl). After it came rounds of fixing and polishing. On 2026-12-26 he marked a seventh list, of 200 (105 Yes, 12
 reworded), and all 105 were added, for 638, in twelve more effect packs (Wild). The same day he marked an eighth, of 200
 (111 Yes, 18 reworded, 10 of the Yes about the bar itself), and all 111 were added, for 749, in fifteen more effect packs
-(Zany); a ninth is waiting for his marks. The lists he marks are Claude Docs; which list each effect came from is in the change log.
+(Zany). On 2026-12-28 he marked a ninth, of 200 with 50 about Chaos Mode itself (95 Yes, 11 reworded, 25 of the Yes meta
+effects), and all 95 were added, for 844, in thirteen more effect packs (Loony). The lists he marks are Claude Docs; which list each effect came from is in the change log.
 
 Polish, first round (2026-12-20): Elijah asked to "make them as stated not simple", for the effects that had been
 built simpler than pitched. Things the pitches put in the world are now real 3D objects drawn in the scene (a small
@@ -116,7 +117,7 @@ The settings are in the spoiler log's settings like other customs, only while Ch
 (`lib/combo/randomizer/custom-chaos.ts`) writes them to a file of their own in the ROM, `custom/chaos` at vrom
 `0xf1600000` (`ChaosConfig` in `include/combo/chaos.h`: a u32 effect mask per 32 effects, u16 interval,
 u16 meta interval (0: none), a u16 length
-per effect, 1,600 bytes with 749 effects), which the module reads the first time it runs.
+per effect, 1,800 bytes with 844 effects), which the module reads the first time it runs.
 
 ## How it plays
 
@@ -138,7 +139,7 @@ per effect, 1,600 bytes with 749 effects), which the module reads the first time
   Ganon roar in place of the moon. Ocarina of Time's clock effects (Time Skip, Rewind Hour, Day/Night Flip) only happen
   where time goes by.
 
-### Effects (749)
+### Effects (844)
 
 Lengths are the defaults; each can be changed on the Chaos page.
 
@@ -185,7 +186,7 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Old Man Link | 45 s | Link gets a long white beard, a bent back and a slow shuffle. Swinging his sword too fast throws his back out for a second. |
 | Baby Link | 40 s | Link is tiny with a huge head and crawls on all fours. Any hit makes him sit down and cry fountains, which push enemies away. |
 
-**Movement** (74)
+**Movement** (84)
 
 | Effect | Length | What it does |
 | --- | --- | --- |
@@ -263,8 +264,18 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Rope Swing | 60 s | Every jump grabs a rope hanging from nowhere. Link swings on it until he lets go with A. |
 | Shuffleboard | 45 s | Link stands still until you hold A for power, then slides across the area like a puck and knocks everything aside. |
 | Falling Up | 45 s | Every 10 seconds gravity turns around for 3 seconds. Link, enemies and pots fall up, then all come down again. |
+| Inchworm | 40 s | Link gets around like an inchworm: he folds up, stretches out flat and folds up again, one lurch at a time. |
+| Mole Rolls | 45 s | Every roll takes Link underground. He digs on as a moving heap of dirt and pops up where he least wants to be. |
+| Two Left Feet | 45 s | Both of Link's feet are left ones. He walks in curves and trips over himself whenever he turns right. |
+| Buried to the Neck | 45 s | Only Link's head sticks out of the ground, plowing along. Every enemy wants to kick it. |
+| Yo-Yo Link | 45 s | Link is on the end of a giant's yo-yo. He runs out as far as the string goes, spins on the spot and gets reeled back. |
+| Hamster Ball | 45 s | Link runs inside a big clear ball. It picks up speed downhill, flattens enemies, and takes him around with it when he stops. |
+| Skipping Stone | 45 s | Every jump and every fall skips Link across the ground like a flat stone, four or five bounces far. |
+| Ballet | 45 s | Link gets around in twirls and leaps. They look lovely, take him too far and kick whoever is in the way. |
+| Dragged Along | 40 s | A rope ties Link's ankle to a bolting horse that drags him around the area on his back until he cuts it. |
+| Hopscotch | 45 s | A chalk court draws itself in front of Link wherever he goes. Stepping on a line trips him. |
 
-**Link's Look** (26)
+**Link's Look** (28)
 
 | Effect | Length | What it does |
 | --- | --- | --- |
@@ -294,8 +305,10 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Toy Brick Link | 50 s | Link is a toy brick figure. A hit bursts him into bricks that snap back together, and stepping on a loose brick hurts. |
 | Giant Hands | 45 s | Link's hands are as big as he is. They drag on the floor and slap enemies flat, but he can't use items or the ocarina with them. |
 | Skeleton Link | 50 s | Link is nothing but bones. A hit scatters them all over, and he has to wait while they crawl back together. |
+| Sponge Link | 50 s | Link is a sponge. Water swells him into a heavy, dripping block, and a hit squeezes it out in a jet that throws him backward. |
+| Lobster Hands | 45 s | Link has claws instead of hands. He can't hold a thing, but whatever he pinches he won't let go of. |
 
-**Screen and Sound** (66)
+**Screen and Sound** (68)
 
 | Effect | Length | What it does |
 | --- | --- | --- |
@@ -365,8 +378,10 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Cat in the Way | 45 s | A cat strolls in front of the picture, sits down and presses a button with its paw now and then. |
 | Mosaic | 45 s | The picture breaks up into bigger and bigger squares until Link is four blobs, then clears up again. |
 | Hand-Crank Lamp | 50 s | The picture keeps getting darker. Every roll cranks the light back up. |
+| Kaleidoscope | 40 s | The picture breaks into six mirrored pieces that turn slowly. One of them is the real one. |
+| Map Only | 40 s | The picture goes dark and only a hand-drawn map is left, with Link and the enemies as little crosses. |
 
-**Camera** (30)
+**Camera** (35)
 
 | Effect | Length | What it does |
 | --- | --- | --- |
@@ -400,6 +415,11 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Sword Cam | 35 s | The camera sits on the tip of Link's sword, so every swing whips the picture around. |
 | Wrong Hero | 45 s | The camera decides that a nearby pot, rock, bush or box is the hero and films that instead. Break it and it picks another one. |
 | Fairy Cam | 40 s | You see through Navi's eyes as she flutters off to look at whatever is interesting. |
+| Glass Floor | 35 s | The camera looks up from under the ground, so all you see are the soles of everyone's feet. |
+| Swing Set | 45 s | The camera sits on a swing, going far out over Link and all the way back. |
+| Stolen Camera | 45 s | An enemy or NPC grabs the camera and runs off with it, filming itself. Hit it to get the picture back. |
+| Periscope | 45 s | Link is watched through a periscope. It turns whenever it likes and dips under water every few seconds. |
+| Boring! | 60 s | If nothing happens for 5 seconds, the camera gets bored and flies off to watch something better. A fight brings it back. |
 
 **Health, Magic and Items** (16)
 
@@ -467,7 +487,7 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Anti-Magic | once | The magic meter is emptied. |
 | Ouch! | once | Link loses one and a half hearts, never below a quarter heart, and is knocked over. |
 
-**Bombs, Enemies and Rupees** (21)
+**Bombs, Enemies and Rupees** (28)
 
 | Effect | Length | What it does |
 | --- | --- | --- |
@@ -492,6 +512,13 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Loose Portals | 45 s | Pairs of glowing portals open and close. Whatever goes in one comes out of the other: Link, enemies, bombs and arrows. |
 | Something in the Fog | 50 s | A wall of fog creeps across the area. Inside it, something big and unseen grabs Link and throws him back out. |
 | Ball Pit | 45 s | The area fills waist-deep with colored balls. Link wades through them, and he can't see what else is in there. |
+| Down Came the Spider | 45 s | A giant spider lets itself down on a thread over Link, wraps him up and hangs him from the sky until he wriggles free. |
+| Tumbleweeds | 45 s | Huge thorny tumbleweeds roll in on the wind. Whoever they hit sticks to them and rolls along. |
+| Spring Cleaning | 50 s | A giant broom sweeps the area every 10 seconds. Everything ends up in a heap in the corner, Link included. |
+| Thin Ice | 45 s | The ground is thin ice that cracks under Link when he stops. If it breaks he falls into freezing water. |
+| Beach Ball | 45 s | A beach ball the size of a house bounces around the area and bowls over everything in its way. |
+| Open Grave | 50 s | Graves with Link's name on the stone open up in front of him. If he falls in he gets buried and has to dig himself out. |
+| Sprinklers | 45 s | Lawn sprinklers pop out of the ground, and their jets shove Link around. Now and then one sprays something green. |
 
 **Things That Appear** (11)
 
@@ -509,7 +536,7 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Fish Rain | once | Fish fall from the sky and flop around. |
 | Bees | once | A swarm of bees chases Link and stings. In Majora's Mask the beehives' own bees, where there are beehives; Ocarina of Time has no bees, so five of our own chase him for 12 seconds (a quarter heart a sting; a sword swing or anything he shoots swats them). |
 
-**Enemies** (71)
+**Enemies** (77)
 
 | Effect | Length | What it does |
 | --- | --- | --- |
@@ -584,8 +611,14 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Grabby Shadows | 45 s | Enemies' shadows stretch across the floor and hold Link's feet until he hits the shadow. |
 | Jack-in-the-Box | 45 s | Striped boxes drop around Link and wind up with a little tune. Some hold an enemy, some a boxing glove, some nothing. |
 | Tax Collectors | 60 s | Enemies don't hurt Link. Each touch takes a tenth of his rupees instead, and once he is broke, they take hearts. |
+| Wrestlers | 50 s | Enemies grab Link, lift him over their heads, slam him into the ground and pose for the crowd. |
+| Gone Fishing | 50 s | Enemies cast fishing lines at Link. They reel in his hat, his rupees or all of him. |
+| Belly Floppers | 45 s | Enemies leap high into the air and come down on Link belly first. |
+| Bad Breath | 50 s | A green cloud hangs in front of every enemy. Inside it Link coughs, staggers and walks the wrong way. |
+| Rocket Packs | 40 s | Enemies strap rockets to their backs. They fly in wild loops trailing smoke, and blow up where they land. |
+| On the Beat | 50 s | Enemies only move on the beat of a drum, all at once. The drum gets faster and faster. |
 
-**People and Animals** (26)
+**People and Animals** (31)
 
 | Effect | Length | What it does |
 | --- | --- | --- |
@@ -615,6 +648,11 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Pushy Salesman | 50 s | A salesman pops up every few seconds. Every "No" makes the offer worse, "Yes" costs 50 rupees for a rock, and the two keep trading places. |
 | Mistaken Identity | 50 s | Everyone takes Link for someone who owes them money. Each one asks for 20 rupees, or throws a punch. |
 | Skunked | 50 s | A skunk got Link. People run from him, shops won't serve him, and a cloud of flies hides the view. |
+| Moving Day | 60 s | Movers carry the area away piece by piece: pots, signs, chests, enemies, textures, polygons and finally Link. |
+| Boxing Kangaroo | 50 s | A kangaroo in boxing gloves hops in, boxes Link around the area and stuffs him into its pouch. |
+| Underfoot | 45 s | A dozen cats rub against Link's legs. If he treads on a tail, all of them go for his face. |
+| Kick Me | 50 s | Someone has stuck a sign on Link's back. Everybody who can read it, enemies, townspeople and Cuccos, comes and kicks him. |
+| Ant Colony | 50 s | A trail of ants carries off everything that lies on the ground, and Link too if he stands still for 2 seconds. |
 
 **Pots and Crates** (2)
 
@@ -649,7 +687,7 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Loading Screen | 3 s | A fake "Loading..." screen with a spinner and a useless tip. Everything stops while it shows. |
 | Buffering | 2 s | The game freezes under a spinning buffering wheel. |
 
-**Chaos Itself (Meta)** (33)
+**Chaos Itself (Meta)** (58)
 
 | Effect | Length | What it does |
 | --- | --- | --- |
@@ -686,8 +724,33 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | No Rest | 90 s | The moment an effect ends, another one takes its place. |
 | Chaos Forecast | 150 s | The bar shows the next three effects in advance. |
 | Stuck on Repeat | 150 s | The bar keeps picking the same effect, a little longer each time, until this ends. |
+| Runaway Bar | 90 s | The chaos bar grows legs, jumps off the screen and runs around the area, filling twice as fast while it's loose. Catch it to hang it back up. |
+| Kill Switch | 120 s | A big red switch stands somewhere in the area. Hitting it ends every running effect, but the bar gets faster each time and the switch moves. |
+| One-Upper | 120 s | Each new effect has to beat the last one: it runs 5 seconds longer, and so does the next. |
+| Musical Chairs | 120 s | Five effects circle Link like chairs while music plays. When it stops, the one he is closest to starts. |
+| Swing and Swap | 90 s | Every hit with the sword swaps one running effect for a different one. |
+| Raining Chaos | 75 s | Glowing balls fall from the sky, each with an effect inside. If one lands near Link its effect starts. |
+| Deadline | 120 s | Each time the bar starts over, a flag goes up somewhere in the area. If Link doesn't touch it before the bar is full, two effects start instead of one. |
+| Trigger Happy | 90 s | Every swing of the sword and every item Link uses fills the bar by a tenth. |
+| Night Owl | 120 s | The bar crawls by day and races at night, and the clock runs fast while this is on. |
+| Kick Him When He's Down | 90 s | The fewer hearts Link has left, the faster the bar fills. |
+| Cut Off One Head | 90 s | Every effect that ends grows back as two others, each half as long. |
+| Sleeper Agents | 150 s | New effects do nothing at first. Each one wakes up at some random moment in the next two minutes. |
+| Perfect Pairs | 120 s | Effects only come in pairs that make each other worse, like ice floors with strong wind or giant enemies with a tiny Link. |
+| Chaos Generator | 60 s | A rattling machine lands in the area and pumps out an effect every 3 seconds until Link smashes it. |
+| Snowball Effect | 150 s | The next effect picks up another one every 10 seconds as it rolls along. They all end together. |
+| No Loitering | 90 s | The longer Link stays in one spot, the faster the bar fills. Moving on slows it down again. |
+| Tripwires | 90 s | Thin wires are stretched all over the area. Every one that Link walks into starts an effect. |
+| Auto-Renewal | 120 s | Every effect renews itself when its time is up, unless Link stands still and holds L for 3 seconds to cancel it. |
+| Side Effects | 120 s | Every main effect gives Link a small ailment for as long as it lasts: hiccups, a limp, slippery hands or a sneeze. |
+| Winning Streak | 90 s | The longer Link goes without getting hurt, the faster the bar fills. One hit and it's back to normal. |
+| Four Little Bars | 90 s | The chaos bar breaks into four small ones. Each fills at its own speed and starts effects that last 10 seconds. |
+| Dead Man's Switch | 60 s | Hold B and don't let go. When Link does, an effect starts, and another one every 5 seconds until he holds it again. |
+| Vending Machine | 150 s | Effects no longer end by themselves. A vending machine in the area sells the endings for 40 rupees each, and now and then it gets stuck and needs a kick. |
+| Needy Bar | 90 s | The bar whines for attention. Press the button it asks for within 3 seconds, or it throws a tantrum and sets off an effect. |
+| False Alarms | 180 s | Most of the time a full bar does nothing at all. Every fourth, fifth or sixth time, four to eight effects start at once. |
 
-**Link's Antics** (29)
+**Link's Antics** (37)
 
 | Effect | Length | What it does |
 | --- | --- | --- |
@@ -720,8 +783,16 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Runaway Legs | 50 s | Link's legs run off without him. The top half pulls itself along on its hands until it catches them, and then they bolt again. |
 | Gotta Go | 75 s | Link really has to go. He hops from foot to foot and gets slower and slower until he finds a bush, a pot or some water. |
 | Stop Hitting Yourself | 45 s | Whenever Link stands still, his own hand starts slapping him, harder each time. |
+| Popcorn Belly | 45 s | Link swallowed a sack of corn. When he runs too long or gets near a fire, popcorn bursts out of him and shoves him around. |
+| Top-Heavy | 45 s | Link's head is full of sand. Whenever he stops he tips over onto it, and he has to rock himself back up. |
+| Moth Brain | 45 s | Link can't resist a light. Torches, fairies and open flames pull him straight in. |
+| Cuckoo Clock | 60 s | Every 10 seconds a little door in Link's chest opens and a Cucco on a spring shoots out. It knocks over whatever is in front, and then Link. |
+| Goldfish Brain | 50 s | Every 8 seconds Link forgets what he was doing. He stops, looks around and strolls off in some other direction. |
+| Shaken Soda | 50 s | Every roll shakes Link up like a can of soda. On the third he blows his top and rides a jet of foam across the area. |
+| Fleas | 50 s | Link keeps stopping to scratch himself. The fleas jump to anyone who comes close, and then they have to scratch too. |
+| Knotted Arms | 45 s | Every sword swing ties Link's arms into a knot. Wiggle the stick to untie them. |
 
-**Dress-Up** (6)
+**Dress-Up** (8)
 
 | Effect | Length | What it does |
 | --- | --- | --- |
@@ -731,6 +802,8 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Upside-Down World | 20 s | Every enemy and person is drawn upside down. |
 | Huge Navi | 30 s | Navi (Tatl in Majora's Mask) is drawn ten times bigger. |
 | Clingy Fairy | 20 s | Navi (Tatl in Majora's Mask) hovers right in front of the camera. |
+| Beehive Hat | 50 s | Link wears a beehive instead of his hat. Rolls and hits shake the bees out, and they know who did it. |
+| Hungry Hat | 50 s | Link's hat has teeth. It snaps up rupees and hearts before he gets them, and when it finds nothing it chews on him. |
 
 **On-Screen Gags** (9)
 
@@ -775,7 +848,7 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Bomb Juggler | 30 s | Link juggles three lit bombs. Tap A each time one comes down, or it goes off in his hands. |
 | Sumo Ring | 45 s | A ring appears around Link and an enemy. Swords only shove, and whoever leaves the ring gets a boulder on the head. |
 
-**Zelda's Items and Magic** (48)
+**Zelda's Items and Magic** (52)
 
 | Effect | Length | What it does |
 | --- | --- | --- |
@@ -827,6 +900,10 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Leaf Blower | 40 s | B blows a storm of leaves instead of swinging. Everything in front flies away, and so does Link, backward. |
 | Backfire | 45 s | Arrows, seeds and bombs all go off behind Link instead of in front of him. |
 | Haunted Backpack | 45 s | Link's items float out of his bag and use themselves: arrows fly, bombs drop, the hookshot fires. |
+| Vacuum Cleaner | 45 s | Holding B sucks in pots, rupees and small enemies. When the bag is full it bursts and everything comes back out. |
+| Egg Bombs | 60 s | Link's bombs are eggs. They hatch into chicks that run after him, ticking. |
+| Power Chord | 45 s | Link's sword is an electric guitar. Every chord throws back everyone in front of him and slides him the other way. |
+| Reactive Shield | 50 s | Link's shield blows up with every blow it stops and throws both sides back. |
 
 **Places and Weather** (23)
 
@@ -856,7 +933,7 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Lightning Rod | 35 s | Lightning keeps hitting the spot where Link stood a second ago, so he has to keep running. |
 | Icicles | 45 s | Icicles grow overhead and drop when Link walks under them. They stay stuck in the ground as walls. |
 
-**Borrowed from Other Games** (50)
+**Borrowed from Other Games** (58)
 
 | Effect | Length | What it does |
 | --- | --- | --- |
@@ -910,6 +987,14 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Bonfire | 60 s | A bonfire lights up nearby. Resting at it fills Link's hearts and brings back every enemy he has beaten in the area. (Dark Souls) |
 | Thwomps | 45 s | Big stone blocks with angry faces hover over the area and slam down when Link walks under them. (Super Mario Bros. 3) |
 | Sanity Meter | 75 s | Being without a fire, like a Deku Stick or a torch, drains Link's sanity. The lower it gets, the more things show up that aren't there. (Eternal Darkness) |
+| Get Over Here | 45 s | B throws a spear on a chain. It drags small enemies in for an uppercut and drags Link to the big ones. (Mortal Kombat) |
+| Disappearing Tiles | 45 s | The ground is made of tiles. Each one Link steps on shakes, then drops away a second later. (Fall Guys) |
+| Piranha Pots | 50 s | Toothy plants grow out of every pot. They snap at Link and spit fire. (Super Mario) |
+| Cloud Rider | 50 s | A little fellow in a smiling cloud follows Link and drops spiny things on him. An arrow brings him down. (Super Mario) |
+| Don't Disturb Her | 60 s | A crying figure sits somewhere in the area. Light, noise or coming too close sends her running at Link. (Left 4 Dead) |
+| Gravity Gun | 50 s | B picks up pots, signs, bombs, NPCs and enemies from a distance. Press it again to shoot them off. (Half-Life 2) |
+| Pong | 45 s | Two giant paddles stand at either end of the area, and Link is the ball. (Pong) |
+| Fruit Slicer | 45 s | Giant fruit gets thrown at Link from all sides. Slice it before it splats on him, but don't slice the bombs. (Fruit Ninja) |
 
 **Pots, Grass and Bushes** (6)
 
@@ -932,7 +1017,7 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Toll Booth | 120 s | Every door and loading zone costs 40 rupees. If Link can't pay, he pays with 3 hearts. |
 | Running Out of Air | 50 s | Link holds his breath while an air meter runs down. Air bubbles appear around the area, and each one he reaches refills it. |
 
-**Memes** (32)
+**Memes** (38)
 
 | Effect | Length | What it does |
 | --- | --- | --- |
@@ -968,8 +1053,14 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Toast Cat | 40 s | A cat in a slice of toast flies around and around on a rainbow. Whatever touches the rainbow is carried off. |
 | Ghost Pepper Challenge | 40 s | Link has to eat hotter and hotter peppers. Each one is a button to press in time, and each miss sets him on fire. |
 | Do Not Press | 60 s | A big red button sits in the area with a sign: "Do not press". Enemies and people run to press it, and something terrible happens when one does. |
+| Shark in the Grass | 50 s | A fin cuts through the ground and circles Link while two low notes get faster. Then the shark jumps. |
+| It's Raining Links | 45 s | Links fall out of the sky, land flat on their faces, get up and run around in a panic. |
+| This Is Hyrule! | 50 s | Swords are off and kicks are on. A bottomless well opens behind whoever gets kicked, Link too. |
+| Hyrule Man | 60 s | Headlines keep popping up, like "Hyrule Man Picks Fight With Cucco", and Link goes and does it. |
+| Speak to the Manager | 75 s | A furious customer follows Link and complains about everything he does. After the third complaint the manager comes, an Iron Knuckle in a tie. |
+| Slap Contest | 45 s | An enemy sits down across a table from Link and they take turns slapping. Time it well or fly out of the picture. |
 
-**Dares and Punishments** (37)
+**Dares and Punishments** (42)
 
 | Effect | Length | What it does |
 | --- | --- | --- |
@@ -1010,6 +1101,11 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Butterfly Effect | 50 s | Butterflies flutter all around. Touch or hit one and a disaster strikes, a different one each time. |
 | Hold Your Fire | 45 s | A lit firework is stuck to the end of the sword. Swinging fans it, and after 2 swings it goes off with Link in the air. |
 | Hot Shower | 50 s | A shower follows Link and switches between freezing and boiling. Step out when the steam or the ice comes: ice freezes him, steam sets him on fire and burns a Deku Shield. |
+| Jump Rope | 45 s | Two ghosts swing a long rope through the area. Jump in time or get whipped off your feet. |
+| Manual Breathing | 50 s | Link has forgotten how to breathe on his own. Hold and release L in a fixed breathing pace or he turns blue and faints. |
+| Detention | 10 s | A school desk drops over Link and he has to sit still for 10 seconds, enemies or not. Getting up early adds 5 more and a ruler to the knuckles. |
+| Tower of Plates | 45 s | Link carries a tall stack of plates. It sways with every step, and each plate that breaks costs a heart. |
+| Color Call | 45 s | A color gets called and Link has 3 seconds to stand on it. After that the floor is electric everywhere else. |
 
 **Fake Cutscenes** (12)
 
@@ -1088,7 +1184,8 @@ From the fourth list (Elijah's Yes picks), left for later:
 
 From the fifth list, all 82 of Elijah's Yes picks were built (some drawn more simply than pitched: see Fifth-list
 choices below). From the sixth list, all 79 were built too (see Sixth-list choices below), from the seventh all
-105 (see Seventh-list choices below), and from the eighth all 111 (see Eighth-list choices below).
+105 (see Seventh-list choices below), from the eighth all 111 (see Eighth-list choices below), and from the ninth all 95
+(see Ninth-list choices below).
 
 ## How it is built
 
@@ -1143,10 +1240,10 @@ choices below). From the sixth list, all 79 were built too (see Sixth-list choic
   `PACK_OF(effect, pack)` line per effect) says which pack has each effect; `PACK_BORROWED` sends Bees in Ocarina of Time
   and Arwing Attack in Majora's Mask (which have nothing of their own in that game) to DareGear, in that game only.
   - Nine families of packs, one per list (Basic: first and second lists; Fun: third; Plus: fourth; Meme and Dare:
-    fifth; Show and Brawl: sixth, and Trivia Time; Wild: seventh; Zany: eighth), their effects in files by kind.
+    fifth; Show and Brawl: sixth, and Trivia Time; Wild: seventh; Zany: eighth; Loony: ninth), their effects in files by kind.
     Until 2026-12-21 each family was one pack (55 to 80 KB); none of them fit in MM's heap beside the module (see the
     playtest below), so each family is split along its files. Since 2026-12-22 (the module grew with the art kit) in
-    27 packs, 39 with the Wild ones, 54 with the Zany ones, 6 to 31 KB each in MM (`python3 scripts/chaos-size.py mm`), so that MM still runs effects of three packs
+    27 packs, 39 with the Wild ones, 54 with the Zany ones, 67 with the Loony ones, 6 to 31 KB each in MM (`python3 scripts/chaos-size.py mm`), so that MM still runs effects of three packs
     at once most of the time:
 
     | # | Pack | Files | MM size |
@@ -1205,8 +1302,21 @@ choices below). From the sixth list, all 79 were built too (see Sixth-list choic
     | 51 | `Custom_Chaos_ZanyDares` | dares.c | 16.6 KB |
     | 52 | `Custom_Chaos_ZanyCrowd` | crowd.c | 27.4 KB |
     | 53 | `Custom_Chaos_ZanyTrials` | trials.c | 17.7 KB |
+    | 54 | `Custom_Chaos_LoonyMeta` | rules.c | 22.0 KB |
+    | 55 | `Custom_Chaos_LoonyThings` | things.c | 21.7 KB |
+    | 56 | `Custom_Chaos_LoonyBody` | body.c | 24.7 KB |
+    | 57 | `Custom_Chaos_LoonyLimbs` | limbs.c, slap.c | 27.3 KB |
+    | 58 | `Custom_Chaos_LoonyMoves` | moves.c, manager.c | 27.0 KB |
+    | 59 | `Custom_Chaos_LoonyFoes` | foes.c | 29.8 KB |
+    | 60 | `Custom_Chaos_LoonyFolk` | folk.c | 28.9 KB |
+    | 61 | `Custom_Chaos_LoonyGear` | gear.c | 19.9 KB |
+    | 62 | `Custom_Chaos_LoonyWorld` | world.c | 30.4 KB |
+    | 63 | `Custom_Chaos_LoonyLens` | lens.c | 31.7 KB |
+    | 64 | `Custom_Chaos_LoonyMemes` | memes.c | 26.8 KB |
+    | 65 | `Custom_Chaos_LoonyGames` | games.c | 31.2 KB |
+    | 66 | `Custom_Chaos_LoonyDares` | dares.c | 20.8 KB |
 
-    `Custom_Chaos_Test` (number 54, 3.4 KB) has no effects: it is Chaos Test Mode's picker. The sizes are what a pack takes
+    `Custom_Chaos_Test` (number 67, 3.4 KB) has no effects: it is Chaos Test Mode's picker. The sizes are what a pack takes
     in memory while it is loaded.
 
     The Basic packs are numbered first so they run first each frame (the pad is changed before any other pack reads
@@ -1219,9 +1329,11 @@ choices below). From the sixth list, all 79 were built too (see Sixth-list choic
     Brawl family, with more helpers in `Custom_Chaos_Brawl/wild_local.h` (Link or an actor drawn once more somewhere else,
     his limbs one by one, the camera for one frame, things on the picture's glass...), and so are the Zany ones, with more
     again in `zany_local.h` (Link carried, thrown or held still, chores with their buttons, soft shadows...), `zany_folk.h`
-    (people of our own, who walk and talk in bubbles) and `zany_imp.h` (the imp). Each effect is in
-    exactly one file, and so in
-    exactly one pack (the test checks every `CHAOS_` name a part file uses against `chaos_packs.h`, and that every
+    (people of our own, who walk and talk in bubbles) and `zany_imp.h` (the imp). The Loony packs, of the same family, have
+    theirs in `loony_local.h` (a button to press with its time, a plaque with a count, the camera from the side...),
+    `loony_foe.h` (people of our own that Link can fight) and `loony_taken.h` (an enemy that something holds or carries).
+    Two of them have two part files (`#define BRAWL_PARTS &kA, &kB` in the entry file). Each effect is in
+    exactly one file, and so in exactly one pack (the test checks every `CHAOS_` name a part file uses against `chaos_packs.h`, and that every
     effect listed in a pack is named by one of its files: Fireworks was listed and never built until 2026-12-21). A
     pack can't ask about another pack's effect either: what an effect does, all of it, is in its own pack (Earthquake's
     stumbles are in screen.c with its shaking, not with link.c's pushes).
@@ -1474,6 +1586,19 @@ the MM decomp. Fixed in the fork (with `Quake_GetTimeLeft` 0x8012a940 added). Up
   - The new file format (code-space.md): every pack and every model unpacked with the module's own code on the computer,
     byte for byte what went in; a seed with everything on (enemy, item and entrance randomizers too) fits again.
   - `pnpm typecheck`, `pnpm test` (272 tests). Not checked: a real console, GLideN64 itself, how it feels to play.
+- The ninth list (2026-12-28), on an emulator in both games:
+  - Each of the 70 new main effects started on its own in both games, and each of the 25 meta effects in Ocarina of Time (18 of
+    them in Majora's Mask too), with pictures looked at, and with the buttons, enemies, pots or people that it needs.
+  - Found by the pictures, and fixed: the fuse of a bomb was written to the wrong place in Ocarina of Time (`BOMB_TIMER` in
+    `chaos_lib.h`: the sizes in the decompilation's comments are those of another version), so every effect with a fuse
+    of its own had the game's instead; sitting poses had the legs backward; floating words were hidden behind the names of the
+    running effects (`PackLib_NameAt`); captions under the clock of Majora's Mask.
+  - Random runs of Chaos Mode as it is played, a new effect every 5 seconds and random buttons, 17 of them (9 in Ocarina of
+    Time, 8 in Majora's Mask, 11 with only the new effects on): no freeze. In Majora's Mask the memory kept its 16 KB free.
+  - `pnpm typecheck`, `pnpm test` (273 tests). Past 2,000 settings (two for most effects) TypeScript gave up on the type
+    of all settings ("Excessive complexity comparing types"): it is one mapped type now (`packages/core/src/settings/type.ts`)
+    instead of an intersection of one shape each, and is checked in a quarter of the time.
+  - Not checked: a real console, GLideN64 itself, how it feels to play, the sounds by ear.
 
 ## Known limits and ideas
 
@@ -1621,6 +1746,26 @@ the MM decomp. Fixed in the fork (with `Quake_GetTimeLeft` 0x8012a940 added). Up
     designs, named for what they do; the games they come from are only in the app's descriptions.
   - Dam Break, Aftershocks, New Room New Rules, Salt in the Wound and No Rest are meta effects: they are on the meta timer
     and never picked by the bar.
+- Ninth-list choices made while building (Elijah can change any of them):
+  - Kick Him While He's Down is named "Kick Him When He's Down": a name has room for 23 letters.
+  - Chaos Generator and Kill Switch stand where Link can walk to and hit them; the machine takes five hits.
+  - Auto-Renewal, Vending Machine and Winning Streak are over when their own time is: everything ends by itself again then.
+  - Four Little Bars and Chaos Generator start effects that last 10 seconds at most, so that they come and go.
+  - False Alarms: a bar takes 20 seconds at most while it lasts, or the real one would hardly ever come.
+  - Moving Day carries off what is there: pots, signs, chests and enemies, then patches of the ground and walls (their
+    textures, as he asked), then loose polygons, and Link last. All but what was broken is back when it ends.
+  - Get Over Here and Gravity Gun pull and throw what `Pack_LiveEnemy` and the pot check allow: no bosses, no people.
+  - Kaleidoscope mirrors the finished picture (`Pack_FrameBuffer`). Where a plugin can't read that back, it is six panes of
+    colored glass that turn.
+  - Map Only draws its paper map from the floor around Link: hills as strokes, trees, people, enemies as red crosses.
+  - Hyrule Man draws one of eight headlines, and then Link really does it.
+  - Don't Disturb Her: she cries somewhere in the area. Bombs, broken pots, the sword and running past make her angry.
+  - Pong is played on a court laid over the ground around Link; when he is out, the other side has a point and he
+    starts again in the middle. Nothing ends early.
+  - Manual Breathing takes L away from the game's own use while it lasts (the minimap), and it can't be tried with
+    Chaos Test Mode's picker open, which is on L too.
+  - Detention never adds up to more than 45 seconds.
+  - Tower of Plates: twelve plates. When all are broken it is over.
 - Polish choices (2026-12-20, "make them as stated not simple"):
   - Trivia Time: 25 questions about both games; the answers are on C-left, C-down and C-right in a random order;
     everything waits while it is shown. Right: +50 rupees. Wrong, or the effect's time running out: after 1.5 s the
@@ -1631,7 +1776,7 @@ the MM decomp. Fixed in the fork (with `Quake_GetTimeLeft` 0x8012a940 added). Up
   - None of the rebuilt effects has been played in a game yet: the parts on Link's head and hands, the sitting pose,
     FINISH HIM!'s halves, Victory Pose on the forms, Helicopter and Stop Motion are the likeliest to need a fix.
 - Ideas for later: a Versus version where effects hit the rival (through the Sabotage Shop's path), a Twitch-style
-  vote. A ninth list of 200 pitches (2026-12-26, 50 of them meta) waits for Elijah's marks.
+  vote. A tenth list of 200 pitches (2026-12-28) waits for Elijah's marks.
 
 ## Adding an effect
 
@@ -1639,11 +1784,12 @@ Elijah's rule (2026-12-19): every new effect also goes on the Chaos page, with i
 The row in step 3 does that; the test fails without it.
 
 1. Add `CHAOS_<NAME>` before `CHAOS_MAX` in `include/combo/chaos.h` and raise `CHAOS_MAX` by one (it is the number
-   of effects, 749 now; the test checks it). Slots keep the effect in a u16 (0xffff, `CHAOS_NONE`, meaning none).
+   of effects, 844 now; the test checks it). Slots keep the effect in a u16 (0xffff, `CHAOS_NONE`, meaning none).
    `CHAOS_WORDS` and the settings file grow with it; the generator pads it the same way.
 2. Add it to `kChaosEffects` in the module's `chaos.c` (`F_TIMED` or `F_SAFE`, `F_OOT`/`F_MM` for one game only,
    `F_META` if it changes the bar or the other effects: then it happens on the meta timer, its group on the page is
-   `custom.chaos.meta`, and its work is in `Chaos_Meta` in `chaos.c`; group; its name is only in `custom.ts`, step 3) and do its work in
+   `custom.chaos.meta`, and its work is in its part's `.meta`, which is asked about the bar, each new effect and each
+   one that ends: `META_...` in `chaos_local.h`, as `Custom_Chaos_LoonyMeta/rules.c`; group; its name is only in `custom.ts`, step 3) and do its work in
    an effect pack: in a file of a pack (or a new file in a pack folder, with a `const ChaosPart` at its end that its entry
    file names in `CHAOS_PACK`): `.start`/`.end`/`.update` for a timed effect, `.fire` for one that happens once, and a
    `.canPick` rule if it can't always do something. Add its `PACK_OF(CHAOS_<NAME>, CHAOS_PACK_<PACK>)` line at the end of

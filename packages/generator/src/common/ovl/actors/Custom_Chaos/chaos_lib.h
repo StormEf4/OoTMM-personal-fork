@@ -72,7 +72,7 @@ f32 BgCheck_EntityRaycastFloor1(CollisionContext* colCtx, CollisionPoly** outPol
 
 /* Vanilla EnBom: the frames to its explosion */
 #if defined(GAME_OOT)
-# define BOMB_TIMER(a)  (*(s16*)((u8*)(a) + 0x1f8))
+# define BOMB_TIMER(a)  (*(s16*)((u8*)(a) + 0x1e8))
 #else
 # define BOMB_TIMER(a)  (*(s16*)((u8*)(a) + 0x1f0))
 #endif
@@ -161,6 +161,7 @@ void        Pack_Heal(s16 amount);
 void        Pack_SetHealth(s16 health);         /* Health set by an effect: not damage for Double Damage */
 void        Pack_AddRupees(s16 n);              /* Rupees added at once, not counted as rupees he got */
 void        Pack_Voice(Player* link, u16 sfx);
+void        Pack_Tone(u16 sfx, int semitones);  /* A sound, that much higher or lower (-12 to 12): notes of a tune */
 int         Pack_Standing(Player* link);         /* On his own feet, on the ground, out of water */
 int         Pack_Free(Player* link);             /* Not climbing, riding, talking... */
 f32         Pack_Floor(PlayState* play, const Vec3f* pos);
@@ -406,6 +407,8 @@ void        PackLib_Update(PlayState* play, Player* link);     /* Every frame wh
 void        PackLib_Idle(void);                                 /* Every frame while none is: the next frame seen starts afresh */
 void        PackLib_NewScene(void);
 void        PackLib_DrawFloats(PlayState* play, Gfx** dl);     /* Before the packs' drawHud: the floating words */
+#define LIST_LINES  7                                              /* How many names of effects fit on the screen */
+void        PackLib_NameAt(int line, int y, int end);          /* Where one of them is: the floating words stay beside it */
 int         PackLib_FullScreen(void);                           /* Something covers the screen this frame */
 void        PackLib_ShowHud(PlayState* play);                   /* After the drawing: undoes Pack_HideHud */
 void        PackLib_ApplyPush(Player* link);                   /* After the packs' update: this frame's pushes, on Link's own pushed speed */

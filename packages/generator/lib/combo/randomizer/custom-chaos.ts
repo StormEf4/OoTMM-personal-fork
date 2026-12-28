@@ -26,20 +26,20 @@ const OVL_TYPE_CHAOS = 0x11;
 const OVL_TYPE_CHAOS_PACK = 0x12;
 
 /* CHAOS_PACKS in include/combo/chaos.h, and CHAOS_PACK_NONE in Custom_Chaos/chaos_local.h: an effect the module does itself */
-const CHAOS_PACKS = 54;
+const CHAOS_PACKS = 67;
 const CHAOS_PACK_NONE = 0xff;
 
 /* CHAOS_PACK_TEST in include/combo/chaos.h: Chaos Test Mode's picker */
 const CHAOS_PACK_TEST = CHAOS_PACKS;
 
 /* CHAOS_MODULE_VROM in include/combo/chaos.h, and how far from it the packs are (CHAOS_PACK_VROM), each this far from the last */
-const CHAOS_MODULE_VROM: Record<Game, number> = { oot: 0xf1800000, mm: 0xf1a00000 };
+const CHAOS_MODULE_VROM: Record<Game, number> = { oot: 0xf1800000, mm: 0xf1b00000 };
 const CHAOS_PACKS_AT = 0x20000;
 const CHAOS_PACK_ROOM = 0x8000;
 
 /* CHAOS_ART_VROM and CHAOS_MODELS_VROM in include/combo/chaos.h */
-const CHAOS_ART_VROM = 0xf1c00000;
-const CHAOS_MODELS_VROM = 0xf1d00000;
+const CHAOS_ART_VROM = 0xf1e00000;
+const CHAOS_MODELS_VROM = 0xf1e80000;
 
 /* CHAOS_CONFIG_VROM in include/combo/chaos.h */
 const CHAOS_CONFIG_VROM = 0xf1600000;
@@ -165,101 +165,103 @@ const CHAOS_GLYPHS: Record<string, number> = {
  * games (its name in their decompilations, NA_SE_...), and the effects that play it. One that plays once, never one that
  * the game repeats by itself. 0x6800 to 0x681f are Link's voice: said in the one he has (child, adult, or his form) */
 const CHAOS_SOUNDS: [number, string[]][] = [
+  [0x083e, ['kickHimWhenDown']], /* PL_BODY_HIT */
   [0x1801, ['dodgeMaster', 'paperPlane', 'golfLink', 'flySwatter']], /* IT_SWORD_SWING */
   [0x1802, ['noSword', 'propSword']], /* IT_SWORD_PUTAWAY */
-  [0x1803, ['rainbowSword', 'honorableDuel', 'dinnerTable', 'swordCam']], /* IT_SWORD_PICKOUT */
+  [0x1803, ['rainbowSword', 'honorableDuel', 'dinnerTable', 'swordCam', 'fruitSlicer']], /* IT_SWORD_PICKOUT */
   [0x1804, ['spreadShot']], /* IT_ARROW_SHOT */
-  [0x1805, ['orbitCam', 'speedLines', 'yeet', 'boomerangThrows', 'rubberBand', 'shieldThrow', 'slinkyLink', 'rubberArm', 'rubberSword']], /* IT_BOOMERANG_THROW */
-  [0x1806, ['thickSkin', 'bombProof', 'bucketHead']], /* IT_SHIELD_BOUND */
+  [0x1805, ['orbitCam', 'speedLines', 'yeet', 'boomerangThrows', 'rubberBand', 'shieldThrow', 'slinkyLink', 'rubberArm', 'rubberSword', 'yoYoLink', 'knottedArms', 'goneFishing']], /* IT_BOOMERANG_THROW */
+  [0x1806, ['thickSkin', 'bombProof', 'bucketHead', 'reactiveShield']], /* IT_SHIELD_BOUND */
   [0x180a, ['sensitiveTouch', 'gettingOverIt', 'orderInTheCourt']], /* IT_HAMMER_HIT */
   [0x180c, ['unoReverse']], /* IT_SHIELD_REFLECT_MG */
   [0x180f, ['mineField', 'timeBombEnemies', 'chainReaction', 'firecrackerShoes', 'backfire', 'crossBlast', 'saltInTheWound']], /* IT_BOMB_UNEXPLOSION */
   [0x1811, ['hitStop']], /* IT_SWORD_STRIKE */
   [0x1812, ['rocketJump', 'heavySword', 'bonkJail', 'squeakyHammer']], /* IT_HAMMER_SWING */
-  [0x1818, ['giantSword', 'overgrownSword', 'swingingAxes']], /* IT_SWORD_SWING_HARD */
-  [0x181a, ['rustySword', 'stuckSword', 'fryingPan']], /* IT_WALL_HIT_HARD */
+  [0x1818, ['giantSword', 'overgrownSword', 'swingingAxes', 'springCleaning']], /* IT_SWORD_SWING_HARD */
+  [0x181a, ['rustySword', 'stuckSword', 'fryingPan', 'lobsterHands']], /* IT_WALL_HIT_HARD */
   [0x181d, ['weaponDurability', 'wrongWayJoints', 'skeletonLink']], /* IT_WOODSTICK_BROKEN */
   [0x1823, ['spinCycle']], /* IT_ROLLING_CUT */
   [0x1824, ['damageNumbers']], /* IT_SWORD_STRIKE_HARD */
-  [0x1827, ['longestHookshot']], /* IT_HOOKSHOT_READY */
+  [0x1827, ['longestHookshot', 'getOverHere']], /* IT_HOOKSHOT_READY */
   [0x182e, ['helicopter']], /* IT_ROLLING_CUT_LV1 */
   [0x182f, ['spinDash']], /* IT_ROLLING_CUT_LV2 */
-  [0x1830, ['itchyTrigger', 'megaArrows', 'rideTheArrow']], /* IT_BOW_FLICK */
+  [0x1830, ['itchyTrigger', 'megaArrows', 'rideTheArrow', 'triggerHappy']], /* IT_BOW_FLICK */
   [0x1839, ['swordBeam']], /* IT_MAGIC_ARROW_SHOT */
-  [0x1840, ['galeForce', 'dustDevils', 'kiteLink', 'flyingCarpet', 'leafBlower']], /* IT_DM_FLYING_GOD_PASS */
+  [0x1840, ['galeForce', 'dustDevils', 'kiteLink', 'flyingCarpet', 'leafBlower', 'tumbleweeds']], /* IT_DM_FLYING_GOD_PASS */
   [0x1841, ['upsideDown']], /* IT_DM_FLYING_GOD_DASH */
-  [0x1847, ['superJump', 'cartoonLedge', 'doubleJump', 'ropeSwing']], /* IT_KAKASHI_JUMP */
-  [0x184d, ['famous', 'studioAudience', 'onStrike', 'stopHittingYourself', 'sumoRing', 'congaLine']], /* IT_HAND_CLAP */
-  [0x2812, ['cuccoCannon', 'giantCucco', 'cuccoCavalry', 'angryCuccos']], /* EV_CHICKEN_CRY_A */
+  [0x1847, ['superJump', 'cartoonLedge', 'doubleJump', 'ropeSwing', 'bellyFloppers', 'boxingKangaroo']], /* IT_KAKASHI_JUMP */
+  [0x184d, ['famous', 'studioAudience', 'onStrike', 'stopHittingYourself', 'sumoRing', 'congaLine', 'musicalChairs', 'wrestlers', 'kickMe', 'slapContest']], /* IT_HAND_CLAP */
+  [0x2812, ['cuccoCannon', 'giantCucco', 'cuccoCavalry', 'angryCuccos', 'eggBombs']], /* EV_CHICKEN_CRY_A */
   [0x281a, ['slipNSlide', 'slipperyGrip', 'shuffleboard']], /* EV_HORSE_SLIP */
   [0x2822, ['deepFried', 'geysers', 'bonfire']], /* EV_FLAME_IGNITION */
   [0x282e, ['filmNoir', 'lightningRod']], /* EV_LIGHTNING */
-  [0x2844, ['momentum', 'eponaMode']], /* EV_KID_HORSE_NEIGH */
-  [0x2851, ['stuckDirection', 'stilts', 'crushingWalls']], /* EV_TRAP_BOUND */
-  [0x2859, ['tankControls', 'officeChair', 'wreckingBall', 'flail', 'chainedTogether', 'backToBack', 'steamroller', 'handCrankLamp']], /* EV_METALDOOR_OPEN */
+  [0x2844, ['momentum', 'eponaMode', 'draggedAlong']], /* EV_KID_HORSE_NEIGH */
+  [0x2851, ['stuckDirection', 'stilts', 'crushingWalls', 'tripwires', 'disappearingTiles', 'towerOfPlates']], /* EV_TRAP_BOUND */
+  [0x2859, ['tankControls', 'officeChair', 'wreckingBall', 'flail', 'chainedTogether', 'backToBack', 'steamroller', 'handCrankLamp', 'killSwitch', 'chaosGenerator', 'vacuumCleaner', 'periscope']], /* EV_METALDOOR_OPEN */
   [0x287f, ['invincible']], /* EV_GREAT_FAIRY_APPEAR */
-  [0x2887, ['stuckInAPot', 'endlessPots', 'snailShell']], /* EV_POT_BROKEN */
-  [0x2896, ['bellyFlop', 'accordionLink', 'overpacked', 'fishSlap', 'toyBrickLink', 'boneless']], /* EV_HUMAN_BOUND */
+  [0x2887, ['stuckInAPot', 'endlessPots', 'snailShell', 'piranhaPots']], /* EV_POT_BROKEN */
+  [0x2896, ['bellyFlop', 'accordionLink', 'overpacked', 'fishSlap', 'toyBrickLink', 'boneless', 'topHeavy', 'twoLeftFeet', 'skippingStone']], /* EV_HUMAN_BOUND */
   [0x28b1, ['headstand', 'crabWalk', 'sidehops', 'frogHops']], /* EV_FROG_JUMP */
   [0x28ba, ['disco']], /* EV_DIAMOND_SWITCH */
-  [0x28c8, ['katamari', 'patchworkFloor', 'burrowers', 'bombGarden', 'overgrown']], /* EV_DIG_UP */
+  [0x28c8, ['katamari', 'patchworkFloor', 'burrowers', 'bombGarden', 'overgrown', 'moleRolls', 'buriedToTheNeck', 'antColony', 'openGrave', 'sharkInTheGrass']], /* EV_DIG_UP */
   [0x28d8, ['walkTheDog']], /* EV_SMALL_DOG_BARK */
-  [0x28e1, ['tvStatic', 'brokenTimer']], /* EV_ELECTRIC_EXPLOSION */
-  [0x3874, ['fog', 'lag', 'hesAPhantom', 'ben', 'grabbyShadows', 'somethingInTheFog', 'soulChain']], /* EN_PO_DISAPPEAR */
+  [0x28e1, ['tvStatic', 'brokenTimer', 'powerChord', 'gravityGun']], /* EV_ELECTRIC_EXPLOSION */
+  [0x3874, ['fog', 'lag', 'hesAPhantom', 'ben', 'grabbyShadows', 'somethingInTheFog', 'soulChain', 'downCameTheSpider', 'jumpRope']], /* EN_PO_DISAPPEAR */
   [0x3878, ['lightsOut', 'lowRender', 'fireflyNight', 'nightShift']], /* EN_EXTINCT */
-  [0x3879, ['heavyGravity', 'rollingEnemies', 'giantHands', 'cowStampede']], /* EN_GOLON_LAND_BIG */
+  [0x3879, ['heavyGravity', 'rollingEnemies', 'giantHands', 'cowStampede', 'snowballEffect']], /* EN_GOLON_LAND_BIG */
   [0x388b, ['oneHitKo']], /* EN_LAST_DAMAGE */
-  [0x38e4, ['survivalHorror', 'sanityMeter']], /* EN_REDEAD_CRY */
-  [0x38ec, ['noHealing', 'vengefulGhosts', 'poltergeist', 'mimics', 'hauntedBackpack', 'powerPellet', 'cursedIdol', 'barBitesBack']], /* EN_PO_LAUGH */
-  [0x3926, ['birdsEye', 'ceilingCrawlers', 'angrySun', 'doveJump', 'catToy', 'butterflyEffect']], /* EN_OWL_FLUTTER */
-  [0x3948, ['bubbles', 'slimeTrails', 'eyesEverywhere', 'fishTank', 'poisoned', 'runningOutOfAir', 'bubblegum', 'leakyBalloon', 'bouncyCastle', 'plunger', 'ballPit', 'hotShower']], /* EN_AWA_BOUND */
-  [0x3949, ['confettiSword', 'snowballLink', 'badBeans', 'windshield', 'logRolling', 'foodFight', 'skunked', 'gasLeak']], /* EN_AWA_BREAK */
+  [0x38e4, ['survivalHorror', 'sanityMeter', 'dontDisturbHer']], /* EN_REDEAD_CRY */
+  [0x38ec, ['noHealing', 'vengefulGhosts', 'poltergeist', 'mimics', 'hauntedBackpack', 'powerPellet', 'cursedIdol', 'barBitesBack', 'cutOffOneHead', 'hungryHat']], /* EN_PO_LAUGH */
+  [0x3926, ['birdsEye', 'ceilingCrawlers', 'angrySun', 'doveJump', 'catToy', 'butterflyEffect', 'nightOwl', 'mothBrain', 'cloudRider']], /* EN_OWL_FLUTTER */
+  [0x3948, ['bubbles', 'slimeTrails', 'eyesEverywhere', 'fishTank', 'poisoned', 'runningOutOfAir', 'bubblegum', 'leakyBalloon', 'bouncyCastle', 'plunger', 'ballPit', 'hotShower', 'popcornBelly', 'spongeLink', 'inchworm', 'goldfishBrain', 'hamsterBall', 'beachBall']], /* EN_AWA_BOUND */
+  [0x3949, ['confettiSword', 'snowballLink', 'badBeans', 'windshield', 'logRolling', 'foodFight', 'skunked', 'gasLeak', 'sideEffects', 'fourLittleBars', 'beehiveHat', 'shakenSoda', 'badBreath', 'sprinklers']], /* EN_AWA_BREAK */
   [0x39ae, ['cameraShake', 'giantFoot', 'volcano', 'sinkholes', 'tyrant', 'thwomps', 'damBreak', 'aftershocks']], /* EN_IRONNACK_HIT_GND */
-  [0x4801, ['hiddenChaos', 'blankWorld', 'echolocation']], /* SY_WIN_CLOSE */
-  [0x4803, ['goldenHour', 'payToWin', 'tollBooth', 'bribe', 'taxCollectors', 'catchOfTheDay', 'payPerStep']], /* SY_GET_RUPY */
-  [0x4804, ['fakeChat', 'specialDelivery', 'pushySalesman', 'lateNotice', 'chaosForecast']], /* SY_MESSAGE_WOMAN */
-  [0x4806, ['thatsIllegal', 'strictGrandma', 'libraryRules']], /* SY_ERROR */
-  [0x4807, ['gruntBirthday', 'shapeshifters', 'boardGame', 'damageDice', 'whoKnowsHowLong', 'mimeAttack']], /* SY_TRE_BOX_APPEAR */
+  [0x4801, ['hiddenChaos', 'blankWorld', 'echolocation', 'mapOnly']], /* SY_WIN_CLOSE */
+  [0x4802, ['winningStreak', 'ballet']], /* SY_CORRECT_CHIME */
+  [0x4803, ['goldenHour', 'payToWin', 'tollBooth', 'bribe', 'taxCollectors', 'catchOfTheDay', 'payPerStep', 'autoRenewal', 'vendingMachine']], /* SY_GET_RUPY */
+  [0x4804, ['fakeChat', 'specialDelivery', 'pushySalesman', 'lateNotice', 'chaosForecast', 'movingDay', 'hyruleMan', 'colorCall']], /* SY_MESSAGE_WOMAN */
+  [0x4806, ['thatsIllegal', 'strictGrandma', 'libraryRules', 'noLoitering', 'speakToTheManager', 'detention']], /* SY_ERROR */
+  [0x4807, ['gruntBirthday', 'shapeshifters', 'boardGame', 'damageDice', 'whoKnowsHowLong', 'mimeAttack', 'perfectPairs']], /* SY_TRE_BOX_APPEAR */
   [0x480f, ['noZ']], /* SY_LOCK_OFF */
   [0x4810, ['homingBombchus']], /* SY_LOCK_ON_HUMAN */
-  [0x4813, ['tunnelVision', 'helmetCam', 'gettingCloser', 'yoYoCam', 'freakAccidents']], /* SY_CAMERA_ZOOM_UP */
+  [0x4813, ['tunnelVision', 'helmetCam', 'gettingCloser', 'yoYoCam', 'freakAccidents', 'glassFloor']], /* SY_CAMERA_ZOOM_UP */
   [0x4814, ['fisheye', 'skyInvaders']], /* SY_CAMERA_ZOOM_DOWN */
-  [0x4818, ['wingdings', 'substitution', 'catInTheWay']], /* SY_MESSAGE_PASS */
-  [0x4819, ['halfDuration', 'speedingTicket', 'twoButtons']], /* SY_WARNING_COUNT_N */
+  [0x4818, ['wingdings', 'substitution', 'catInTheWay', 'fleas', 'hopscotch', 'underfoot']], /* SY_MESSAGE_PASS */
+  [0x4819, ['halfDuration', 'speedingTicket', 'twoButtons', 'deadMansSwitch']], /* SY_WARNING_COUNT_N */
   [0x481a, ['instantChaos']], /* SY_WARNING_COUNT_E */
-  [0x481b, ['heartbeat']], /* SY_HITPOINT_ALARM */
+  [0x481b, ['heartbeat', 'falseAlarms']], /* SY_HITPOINT_ALARM */
   [0x481d, ['letterbox', 'portraitMode']], /* SY_DEMO_CUT */
   [0x4823, ['rollCredits']], /* SY_PIECE_OF_HEART */
   [0x4825, ['buttonShuffle', 'longNose', 'slidingPuzzle']], /* SY_WIN_SCROLL_LEFT */
-  [0x4826, ['itemRoulette', 'wheelOfMisfortune', 'noRest']], /* SY_WIN_SCROLL_RIGHT */
+  [0x4826, ['itemRoulette', 'wheelOfMisfortune', 'noRest', 'swingAndSwap']], /* SY_WIN_SCROLL_RIGHT */
   [0x4827, ['inputLag', 'forbiddenButton', 'doNotPress']], /* SY_OCARINA_ERROR */
   [0x4828, ['camcorder', 'arrowCam', 'wrongHero']], /* SY_CAMERA_ZOOM_UP_2 */
-  [0x4829, ['laggyCamera', 'clumsyCameraman']], /* SY_CAMERA_ZOOM_DOWN_2 */
-  [0x482a, ['wobbleVision', 'nightVision', 'doubleVision', 'glassLink']], /* SY_GLASSMODE_ON */
+  [0x4829, ['laggyCamera', 'clumsyCameraman', 'swingSet']], /* SY_CAMERA_ZOOM_DOWN_2 */
+  [0x482a, ['wobbleVision', 'nightVision', 'doubleVision', 'glassLink', 'kaleidoscope']], /* SY_GLASSMODE_ON */
   [0x482b, ['magicDrain', 'heartsForAmmo']], /* SY_GLASSMODE_OFF */
-  [0x482c, ['stopAndStare', 'cageMatch', 'reinforcements', 'fightItOff', 'angryParents', 'dogpile', 'loudmouth', 'mistakenIdentity']], /* SY_FOUND */
+  [0x482c, ['stopAndStare', 'cageMatch', 'reinforcements', 'fightItOff', 'angryParents', 'dogpile', 'loudmouth', 'mistakenIdentity', 'stolenCamera', 'thisIsHyrule']], /* SY_FOUND */
   [0x4830, ['forcedZ']], /* SY_LOCK_ON */
   [0x4834, ['fullbright', 'silhouette']], /* SY_WHITE_OUT_T */
-  [0x4835, ['sideScroller', 'grandEntrance', 'newRoomNewRules']], /* SY_START_SHOT */
-  [0x4836, ['slowdown', 'windUpLink', 'karma', 'motionMeter', 'jackInTheBox', 'turntable']], /* SY_METRONOME */
-  [0x4839, ['phantomButtons']], /* SY_FSEL_CURSOR */
+  [0x4835, ['sideScroller', 'grandEntrance', 'newRoomNewRules', 'deadline']], /* SY_START_SHOT */
+  [0x4836, ['slowdown', 'windUpLink', 'karma', 'motionMeter', 'jackInTheBox', 'turntable', 'cuckooClock', 'onTheBeat']], /* SY_METRONOME */
+  [0x4839, ['phantomButtons', 'pong']], /* SY_FSEL_CURSOR */
   [0x483c, ['crtScanlines', 'spotlightHog']], /* SY_FSEL_CLOSE */
   [0x483d, ['glitchyLink', 'backwardsDay']], /* SY_FSEL_ERROR */
-  [0x483e, ['heatVision', 'laserEyes', 'hotSauce', 'sunburn', 'magnifyingGlass', 'litFuse', 'thisIsFine', 'holdYourFire']], /* SY_SET_FIRE_ARROW */
-  [0x483f, ['snow', 'icicles']], /* SY_SET_ICE_ARROW */
+  [0x483e, ['heatVision', 'laserEyes', 'hotSauce', 'sunburn', 'magnifyingGlass', 'litFuse', 'thisIsFine', 'holdYourFire', 'rocketPacks']], /* SY_SET_FIRE_ARROW */
+  [0x483f, ['snow', 'icicles', 'thinIce']], /* SY_SET_ICE_ARROW */
   [0x4840, ['rainbowTunic']], /* SY_SET_LIGHT_ARROW */
   [0x4841, ['bloodMagic']], /* SY_SYNTH_MAGIC_ARROW */
   [0x4842, ['loadingScreen', 'buffering', 'mosaic', 'stuckOnRepeat']], /* SY_METRONOME_2 */
   [0x4844, ['explodingRupees']], /* SY_FIVE_COUNT_LUPY */
-  [0x4845, ['reInvoke', 'staminaBar', 'feedTheChaos', 'toastCat']], /* SY_CARROT_RECOVER */
+  [0x4845, ['reInvoke', 'staminaBar', 'feedTheChaos', 'toastCat', 'oneUpper']], /* SY_CARROT_RECOVER */
   [0x5801, ['blackHole', 'dollyZoom']], /* OC_ABYSS */
-  [0x5803, ['squareOne', 'loosePortals']], /* OC_SECRET_WARP_IN */
+  [0x5803, ['squareOne', 'loosePortals', 'rainingChaos']], /* OC_SECRET_WARP_IN */
   [0x5804, ['moonGravity', 'fallingUp']], /* OC_SECRET_WARP_OUT */
-  [0x6808, ['dramaQueen']], /* VO_LI_FALL_L */
-  [0x6809, ['soTired', 'sleepyLink', 'oldManLink']], /* VO_LI_BREATH_REST */
-  [0x6816, ['everyoneIsLink', 'hideAndSeek', 'runawayLegs', 'gottaGo']], /* VO_LI_SURPRISE */
+  [0x6808, ['dramaQueen', 'itsRainingLinks']], /* VO_LI_FALL_L */
+  [0x6809, ['soTired', 'sleepyLink', 'oldManLink', 'sleeperAgents', 'boring', 'manualBreathing']], /* VO_LI_BREATH_REST */
+  [0x6816, ['everyoneIsLink', 'hideAndSeek', 'runawayLegs', 'gottaGo', 'runawayBar']], /* VO_LI_SURPRISE */
   [0x6843, ['hugeNavi', 'hugItOut', 'fairyCam']], /* VO_NAVY_CALL */
-  [0x6851, ['panicMode']], /* VO_TA_SURPRISE */
+  [0x6851, ['panicMode', 'needyBar']], /* VO_TA_SURPRISE */
 ];
 
 /* The sound an effect starts with (0: none, it makes its own) */

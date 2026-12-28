@@ -84,14 +84,14 @@ ends early.
   the `wantsLink` of its part doesn't show at all.
 
 **Models** (`K3_Model(K3M_..., &frame, rgba)`, `K3_ModelR` to place, turn, size or mirror it): anything that is more than two
-or three shapes. 317 of them, sculpted by `scripts/chaos-models.py` with the tools of `scripts/chaos_mesh.py`: turned
+or three shapes. 395 of them, sculpted by `scripts/chaos-models.py` with the tools of `scripts/chaos_mesh.py`: turned
 (`lathe`), drawn along a line (`loft`, `tube`), cut from an outline (`plate`), lumps (`blob`), then joined, mirrored and bent.
 
 - Each is one smooth mesh with little textures (feathers, wood, cardboard, brushed metal...: 32x32, one shade each, between
   two colors of the material) and polished metal: `shine`, a picture of what is around it, which slides over it as the camera
   moves (`gSPLookAt`). Not on big flat faces: there all of it reflects one spot, often the darkest, and the face looks black.
-- `python3 scripts/chaos-models.py` writes `packages/generator/data/static/chaos_models.bin` (1,058
-  KB, in the ROM as it is: a row for each model, the textures, then each model compressed; 3.8 MB in the game's memory if
+- `python3 scripts/chaos-models.py` writes `packages/generator/data/static/chaos_models.bin` (1,268
+  KB, in the ROM as it is: a row for each model, the textures, then each model compressed; 4.5 MB in the game's memory if
   all were there) and the list `Custom_Chaos/chaos_models.h`. `python3 scripts/chaos-models.py out.png bomb hen`
   draws those models from four sides without building anything. What a model is stored as: `write_model` there and
   `K3_ModelUnpack` in `chaos_3d.inc`, one the other's mirror; why: `code-space.md`.
@@ -107,7 +107,8 @@ or three shapes. 317 of them, sculpted by `scripts/chaos-models.py` with the too
 - Helpers for things that come back: `chipped` (a broken rock: a ball that flat pieces were cut off), `eyeball` and `pupil`
   (a round on a ball, not a ball stuck through another: that edge is jagged), `wing` (an insect's), `fire_shell`, `tooth`.
 - To add one: a function that returns its `Mesh`, its docstring its comment in the header, at the end of `MODELS`. World
-  units, facing +z, up +y; on Link's head, `to_head`. `Mat(None, ...)` leaves the color to the call. Keep it
+  units, facing +z, up +y; on Link's head, `to_head`. `Mat(None, ...)` leaves the color to the call; the parts that do are
+  drawn first (`finish`), or they would take the color of the part before them. Keep it
   under about 700 triangles; 32 KB is the most the generator takes.
 - In the game a model is read from the ROM the first time it is drawn and given back 2 seconds after the last (sooner when
   a pack needs the room), at most 20 at once and 3 read in a frame. Without memory for it, a plain ball of its size and color is drawn.
@@ -142,6 +143,13 @@ to win clears `view->unk_124` (OoT) or `view->unk164` (MM) after it changed the 
 forward and 0x8000 hanging; its y turns the arm out to the side (-0x4000 left, 0x4000 right). A forearm's z of about -0x3000
 bends it forward. A thigh's z of -0x4000 is forward. Both hands before his chest, as if carrying something: shoulders z
 0x7400, forearms z -0x3000. In his hand's own frame the sword runs along +x and the grip is at (350, 350, 0).
+A thigh hangs straight down at z 0 and a shin bends back over 0 (0x4000: a right angle), so sitting is thighs z -0x4400 and
+shins z 0x4400 (`Wild_SitLimb`); squatting thighs -0x5000, shins 0x7000 and he 900 lower. The chest leans forward with its y
+under 0, the head nods with its z over 0. Lying down is `Loony_Lay` in `linkMatrix` (`loony_local.h`): face down (350, -2300,
+0x4000), on his back (620, 2200, -0x4000). A sign at the bottom of the screen covers him there: put it at y 94.
+
+**Tunes**: `Pack_Tone(sfx, semitones)` plays a sound up to an octave higher or lower, `Loony_Play` (`loony_local.h`) a tune of
+them. Take a sound with a clear pitch; the number has to be the same in both games (`include/combo/sfx_id.h`).
 
 **On Link's head**: `Pack_HeadFrame` (`chaos_pack.h`) gives a frame on his head: +x out of his face, -y up, z across.
 Measured on his head's model in both games (the same face): chin's tip 830 forward and 96 below, mouth 680 forward at 0,
