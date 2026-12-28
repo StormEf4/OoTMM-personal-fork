@@ -35,12 +35,12 @@ sSlap;
 
 static Vec3f Slap_RivalSeat(void)
 {
-    return Wild_Ahead(&sSlap.seat, sSlap.slapYaw, TABLE * 2.f * (GROWN ? 1.3f : 1.f), 0.f);
+    return Pack_Ahead(&sSlap.seat, sSlap.slapYaw, TABLE * 2.f * (GROWN ? 1.3f : 1.f), 0.f);
 }
 
 static void Slap_Stop(PlayState* play)
 {
-    if (sSlap.rivalIs && Brawl_EnemyOk(play, sSlap.rivalIs))
+    if (sSlap.rivalIs && Pack_EnemyOk(play, sSlap.rivalIs))
         sSlap.rivalIs->freezeTimer = 0;
     if (sSlap.slap && !sSlap.rivalIs && sSlap.rival.on)
         Imp_Out(&sSlap.rival);
@@ -84,10 +84,10 @@ static void Slap_Contest(PlayState* play, Player* link)
         {
             if (i == 4)
                 return;
-            sSlap.slapYaw = (s16)(Brawl_CamYaw(play) + 0x3800 + i * 0x4000);
+            sSlap.slapYaw = (s16)(Pack_CamYaw(play) + 0x3800 + i * 0x4000);
             to = Slap_RivalSeat();
-            to.y = Brawl_FloorAt(play, &to, 40.f);
-            if (fabsf(to.y - sSlap.seat.y) < 16.f && !Brawl_Blocked(play, &sSlap.seat, &to))
+            to.y = Pack_FloorAt(play, &to, 40.f);
+            if (fabsf(to.y - sSlap.seat.y) < 16.f && !Pack_Blocked(play, &sSlap.seat, &to))
                 break;
         }
         a = Brawl_NearestEnemy(play, &sSlap.seat, 420.f);
@@ -104,7 +104,7 @@ static void Slap_Contest(PlayState* play, Player* link)
         sSlap.slapTime = sSlap.slapped = 0;
         return;
     }
-    if (sSlap.rivalIs && !Brawl_EnemyOk(play, sSlap.rivalIs))
+    if (sSlap.rivalIs && !Pack_EnemyOk(play, sSlap.rivalIs))
     {
         sSlap.rivalIs = NULL;
         Slap_Stop(play);
@@ -175,7 +175,7 @@ static void Slap_Contest(PlayState* play, Player* link)
                 Brawl_Knock(sSlap.rivalIs, sSlap.slapYaw, 200.f);
                 Brawl_Defeat(play, sSlap.rivalIs, 0);
             }
-            Brawl_Quake(play, 5, 10);
+            Pack_Quake(play, 5, 10);
             Brawl_Banner("KNOCKOUT!", 0x80ff90ff, 30);
             break;
         }
@@ -200,7 +200,7 @@ static void Slap_Contest(PlayState* play, Player* link)
             Pack_Hurt(play, link, ONE_HEART, 0);
             ChaosBase_Fling((s16)(sSlap.slapYaw + 0x8000 - 0x1000), 24.f, 16);
             Zany_Launch(link, 14.f);
-            Brawl_Quake(play, 6, 12);
+            Pack_Quake(play, 6, 12);
             Slap_Stop(play);
             break;
         }
@@ -210,8 +210,8 @@ static void Slap_Contest(PlayState* play, Player* link)
     case SLAP_OUT:
         if (!sSlap.rivalIs && sSlap.rival.on)
         {
-            to = Wild_Ahead(&sSlap.rival.w.pos, sSlap.slapYaw, 17.f, 0.f);
-            if (!Brawl_Blocked(play, &sSlap.rival.w.pos, &to))
+            to = Pack_Ahead(&sSlap.rival.w.pos, sSlap.slapYaw, 17.f, 0.f);
+            if (!Pack_Blocked(play, &sSlap.rival.w.pos, &to))
                 sSlap.rival.w.pos = to;
             if (Imp_Fall(&sSlap.rival))
                 Imp_Out(&sSlap.rival);
@@ -332,8 +332,8 @@ static void Slap_View(PlayState* play)
         sSlap.eyeSet = 0;
         return;
     }
-    mid = Wild_Ahead(&sSlap.seat, sSlap.slapYaw, TABLE * (GROWN ? 1.3f : 1.f), TALL * 0.7f);
-    eye = Wild_Ahead(&mid, (s16)(sSlap.slapYaw - 0x3400), 150.f, 34.f);
+    mid = Pack_Ahead(&sSlap.seat, sSlap.slapYaw, TABLE * (GROWN ? 1.3f : 1.f), TALL * 0.7f);
+    eye = Pack_Ahead(&mid, (s16)(sSlap.slapYaw - 0x3400), 150.f, 34.f);
     Pack_Camera(play, &mid, &eye, 1);
     if (!sSlap.eyeSet)
         sSlap.eye = view->eye;

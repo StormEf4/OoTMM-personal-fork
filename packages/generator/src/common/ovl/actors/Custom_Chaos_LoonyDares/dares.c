@@ -129,7 +129,7 @@ static int Dares_On(int effect)
  */
 static Vec3f Dares_Ghost(int side, f32 more)
 {
-    return Wild_Ahead(&sDares.ropeMid, (s16)(sDares.ropeYaw + (side < 0 ? 0x8000 : 0)), ROPE_HALF + more, 0.f);
+    return Pack_Ahead(&sDares.ropeMid, (s16)(sDares.ropeYaw + (side < 0 ? 0x8000 : 0)), ROPE_HALF + more, 0.f);
 }
 
 static f32 Dares_RopeHigh(void)
@@ -153,7 +153,7 @@ static void Dares_Rope(PlayState* play, Player* link)
         sDares.ropeTurn = ROPE_SLOW;
         sDares.ropeAngle = 0x4000;
         sDares.ropeMid = link->actor.world.pos;
-        sDares.ropeYaw = (s16)(Brawl_CamYaw(play) + 0x4000);
+        sDares.ropeYaw = (s16)(Pack_CamYaw(play) + 0x4000);
         for (int s = -1; s <= 1; s += 2)
         {
             at = Dares_Ghost(s, 30.f);
@@ -178,7 +178,7 @@ static void Dares_Rope(PlayState* play, Player* link)
             Pack_Voice(link, NA_SE_VO_LI_AUTO_JUMP);
             PlaySound(SFX_SKIP);
         }
-        Brawl_Release(input, A_BUTTON);
+        Pack_Release(input, A_BUTTON);
     }
     if (sDares.ropeWait)
     {
@@ -250,7 +250,7 @@ static void Dares_DrawRope(PlayState* play)
         /* The hands go round with it */
         at = Dares_Ghost(s, 30.f);
         bob = 4.f * Math_SinS((s16)(sDares.frames * 0x500 + s * 0x3000));
-        at.y = Brawl_FloorAt(play, &at, 60.f);
+        at.y = Pack_FloorAt(play, &at, 60.f);
         if (at.y < sDares.ropeMid.y - 60.f)
             at.y = sDares.ropeMid.y;
         at.y += high - 14.f + bob;
@@ -267,8 +267,8 @@ static void Dares_DrawRope(PlayState* play)
     {
         t = i * 2.f / ROPE_BITS - 1.f;
         r = (high - 1.5f) * (1.f - t * t);
-        p[i] = Wild_Ahead(&sDares.ropeMid, sDares.ropeYaw, t * ROPE_HALF, high - r * Math_CosS(sDares.ropeAngle));
-        p[i] = Wild_Ahead(&p[i], (s16)(sDares.ropeYaw + 0x4000), r * Math_SinS(sDares.ropeAngle) * (sDares.ropeWait ? 0.5f : 1.f), 0.f);
+        p[i] = Pack_Ahead(&sDares.ropeMid, sDares.ropeYaw, t * ROPE_HALF, high - r * Math_CosS(sDares.ropeAngle));
+        p[i] = Pack_Ahead(&p[i], (s16)(sDares.ropeYaw + 0x4000), r * Math_SinS(sDares.ropeAngle) * (sDares.ropeWait ? 0.5f : 1.f), 0.f);
     }
     for (int i = 0; i < ROPE_BITS; ++i)
         K3_Beam(&p[i], &p[i + 1], 3.4f, i & 1 ? 0xf8f0e0ff : i & 2 ? 0xf04878ff : 0x30a0e8ff);
@@ -299,7 +299,7 @@ static void Dares_Breathe(PlayState* play, Player* link)
 
     input = Wild_Input(play);
     sDares.held = (input->cur.button & L_TRIG) != 0;
-    Brawl_Release(input, L_TRIG);
+    Pack_Release(input, L_TRIG);
     if (sDares.faint)
     {
         Zany_Carry(play, link, &link->actor.world.pos);
@@ -436,7 +436,7 @@ static void Dares_Detention(PlayState* play, Player* link)
         Pack_Burst(&at, PART_SMOKE, 14, 6.f, 0xe0d8c8c0);
         PlaySound(SFX_HAMMER);
         PlaySound(SFX_THUD);
-        Brawl_Quake(play, 5, 9);
+        Pack_Quake(play, 5, 9);
         Brawl_Banner("DETENTION!", 0xffc850ff, 34);
         return;
     case DESK_SITS:
@@ -522,8 +522,8 @@ static void Dares_DrawDesk(PlayState* play)
     if (sDares.desk == DESK_FALLS)
         return;
     /* The teacher, at his right hand, and her ruler */
-    at = Wild_Ahead(&sDares.seat, (s16)(sDares.seatYaw - 0x2300), 47.f * k, 0.f);
-    at.y = Brawl_FloorAt(play, &at, 50.f);
+    at = Pack_Ahead(&sDares.seat, (s16)(sDares.seatYaw - 0x2300), 47.f * k, 0.f);
+    at.y = Pack_FloorAt(play, &at, 50.f);
     if (fabsf(at.y - sDares.seat.y) > 40.f)
         at.y = sDares.seat.y;
     K3_Frame(&f, &at, 0, (s16)(sDares.seatYaw + 0x6400), (s16)(Math_SinS((s16)(sDares.frames * 0x300)) * 0x100), k);
@@ -546,7 +546,7 @@ static Vec3f Dares_PlateAt(Player* link, int n)
     at.x = (link->bodyPartsPos[BP_L_HAND].x + link->bodyPartsPos[BP_R_HAND].x) * 0.5f;
     at.y = (link->bodyPartsPos[BP_L_HAND].y + link->bodyPartsPos[BP_R_HAND].y) * 0.5f + 2.f;
     at.z = (link->bodyPartsPos[BP_L_HAND].z + link->bodyPartsPos[BP_R_HAND].z) * 0.5f;
-    at = Wild_Ahead(&at, link->actor.shape.rot.y, 3.f, 0.f);
+    at = Pack_Ahead(&at, link->actor.shape.rot.y, 3.f, 0.f);
     k = (f32)n / PLATES;
     /* Bent more and more toward its top */
     at.x += sDares.leanX * k * (0.4f + k) * 13.f;
@@ -608,7 +608,7 @@ static void Dares_Plates(PlayState* play, Player* link)
         p->pos.y += p->vel.y;
         p->pos.z += p->vel.z;
         p->tilt += 0x900;
-        floor = Brawl_FloorAt(play, &p->pos, 30.f);
+        floor = Pack_FloorAt(play, &p->pos, 30.f);
         if (p->left && p->pos.y > floor + 1.f)
             continue;
         p->left = 0;
@@ -705,7 +705,7 @@ static const LoonyPad* Dares_PadUnder(Player* link)
 
     for (p = sDares.pad; p < sDares.pad + PADS; ++p)
     {
-        if (p->there && Wild_DistXZ(&p->at, &link->actor.world.pos) < PAD_REACH && fabsf(p->at.y - link->actor.world.pos.y) < 50.f)
+        if (p->there && Pack_DistXZ(&p->at, &link->actor.world.pos) < PAD_REACH && fabsf(p->at.y - link->actor.world.pos.y) < 50.f)
             return p;
     }
     return NULL;
@@ -727,13 +727,13 @@ static void Dares_LayPads(PlayState* play, Player* link)
         for (int t = 0; t < 6 && !p->there; ++t)
         {
             yaw = (s16)(first + i * (0x10000 / PADS) + Pack_Rand(0x1000));
-            p->at = Wild_Ahead(&sDares.padMid, yaw, Pack_RandF(i & 1 ? 150.f : 88.f, i & 1 ? 210.f : 130.f) - t * 8.f, 0.f);
-            if (Brawl_Blocked(play, &sDares.padMid, &p->at) || !Zany_Lie(play, &p->at, &p->pitch, &p->roll) || fabsf(p->at.y - sDares.padMid.y) > 60.f)
+            p->at = Pack_Ahead(&sDares.padMid, yaw, Pack_RandF(i & 1 ? 150.f : 88.f, i & 1 ? 210.f : 130.f) - t * 8.f, 0.f);
+            if (Pack_Blocked(play, &sDares.padMid, &p->at) || !Zany_Lie(play, &p->at, &p->pitch, &p->roll) || fabsf(p->at.y - sDares.padMid.y) > 60.f)
                 continue;
             p->there = 1;
             for (int j = 0; j < i; ++j)
             {
-                if (sDares.pad[j].there && Wild_DistXZ(&sDares.pad[j].at, &p->at) < 80.f)
+                if (sDares.pad[j].there && Pack_DistXZ(&sDares.pad[j].at, &p->at) < 80.f)
                     p->there = 0;
             }
         }
@@ -756,7 +756,7 @@ static void Dares_Call(PlayState* play, Player* link)
     case CALL_WAIT:
         if (sDares.callTime < FPS || !Pack_Free(link))
             return;
-        if (Wild_DistXZ(&sDares.padMid, &link->actor.world.pos) > 130.f || !sDares.pad[0].there)
+        if (Pack_DistXZ(&sDares.padMid, &link->actor.world.pos) > 130.f || !sDares.pad[0].there)
         {
             Dares_LayPads(play, link);
             under = Dares_PadUnder(link);
@@ -800,7 +800,7 @@ static void Dares_Call(PlayState* play, Player* link)
             PlaySound(NA_SE_EN_BIRI_SPARK);
         EACH_ACTOR(a, play, ACTORCAT_ENEMY)
         {
-            if (Wild_DistXZ(&a->world.pos, &sDares.padMid) < 420.f && Pack_LiveEnemy(a))
+            if (Pack_DistXZ(&a->world.pos, &sDares.padMid) < 420.f && Pack_LiveEnemy(a))
                 Wild_Stun(a, 5);
         }
         if (!sDares.zapped && gPackEv.ground && Pack_Free(link) && (!under || under->color != sDares.color))
@@ -838,7 +838,7 @@ static void Dares_DrawCall(PlayState* play)
     for (int i = 0; i < PADS; ++i)
     {
         p = &sDares.pad[i];
-        if (!p->there || Brawl_Outside(play, &p->at, 70.f))
+        if (!p->there || Pack_Outside(play, &p->at, 70.f))
             continue;
         rgba = kColors[p->color];
         right = sDares.call != CALL_WAIT && p->color == sDares.color;
@@ -858,10 +858,10 @@ static void Dares_DrawCall(PlayState* play)
     {
         u32 h = Wild_Hash(i, sDares.frames / 2, 843);
 
-        a = Wild_Ahead(&sDares.padMid, (s16)(h & 0xffff), 40.f + (h >> 16) % 200, 0.f);
-        b = Wild_Ahead(&a, (s16)(h >> 9), 90.f, 0.f);
-        a.y = Brawl_FloorAt(play, &a, 60.f) + 3.f;
-        b.y = Brawl_FloorAt(play, &b, 60.f) + 3.f + (h >> 27);
+        a = Pack_Ahead(&sDares.padMid, (s16)(h & 0xffff), 40.f + (h >> 16) % 200, 0.f);
+        b = Pack_Ahead(&a, (s16)(h >> 9), 90.f, 0.f);
+        a.y = Pack_FloorAt(play, &a, 60.f) + 3.f;
+        b.y = Pack_FloorAt(play, &b, 60.f) + 3.f + (h >> 27);
         if (fabsf(a.y - sDares.padMid.y) > 90.f || fabsf(b.y - a.y) > 60.f)
             continue;
         K3_Bolt(&a, &b, 5.f, i & 1 ? 0xffff90ff : 0x90e0ffff, h);

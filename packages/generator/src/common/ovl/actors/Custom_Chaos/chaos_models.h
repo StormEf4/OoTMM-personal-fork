@@ -403,7 +403,10 @@ enum
     K3M_MAX,
 };
 
-/* What their display lists are made of (write_model, K3_ModelUnpack in chaos_3d.inc) */
+/* The textures they share */
+#define K3M_TEXTURES 29
+
+/* What their display lists are made of (write_model, Reader_Model in Custom_Chaos_Reader/model.c) */
 enum
 {
     K3M_DL_PLAIN,
@@ -418,9 +421,7 @@ enum
     K3M_DL_END,
     K3M_DL_PRIM,
     K3M_DL_ENV,
-    K3M_DL_VERTICES,
-    K3M_DL_TRIANGLE,
-    K3M_DL_TWO,
+    K3M_DL_PART,
 };
 
 /* The commands of those that are always the same, up to K3M_DL_END: how many, and them */

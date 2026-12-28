@@ -156,7 +156,7 @@ static void Limbs_Bees(PlayState* play, Player* link)
         b->left--;
         if (b->sting)
             b->sting--;
-        if (b->foe && !Brawl_EnemyOk(play, b->foe))
+        if (b->foe && !Pack_EnemyOk(play, b->foe))
         {
             b->foe = NULL;
             b->left = b->left > FPS ? FPS : b->left;
@@ -180,7 +180,7 @@ static void Limbs_Bees(PlayState* play, Player* link)
         to.x += Math_SinS((s16)(sLimbs.frames * 0x900 + i * 0x3000)) * 16.f;
         to.y += Math_CosS((s16)(sLimbs.frames * 0xb00 + i * 0x2000)) * 9.f;
         to.z += Math_CosS((s16)(sLimbs.frames * 0x700 + i * 0x4000)) * 16.f;
-        d = Wild_Dist(&b->pos, &to) + 1.f;
+        d = Pack_Dist(&b->pos, &to) + 1.f;
         k = b->left < FPS ? 1.6f : 0.85f;
         b->vel.x = (b->vel.x + (to.x - b->pos.x) / d * k) * 0.92f;
         b->vel.y = (b->vel.y + (to.y - b->pos.y) / d * k) * 0.92f;
@@ -241,7 +241,7 @@ static void Limbs_DrawHive(PlayState* play, Player* link)
             continue;
         /* Those at home keep an eye on things */
         a = (s16)(sLimbs.frames * 0x600 + i * 0x5555);
-        at = Wild_Ahead(&link->bodyPartsPos[BP_HEAD], a, 17.f * THICK, 15.f * THICK + 5.f * Math_SinS((s16)(sLimbs.frames * 0x480 + i * 0x4000)));
+        at = Pack_Ahead(&link->bodyPartsPos[BP_HEAD], a, 17.f * THICK, 15.f * THICK + 5.f * Math_SinS((s16)(sLimbs.frames * 0x480 + i * 0x4000)));
         Limbs_DrawBee(&at, (s16)(a + 0x4000));
     }
 }
@@ -251,7 +251,7 @@ static void Limbs_DrawHive(PlayState* play, Player* link)
  */
 static void Limbs_LetGo(PlayState* play)
 {
-    if (sLimbs.held && Brawl_ActorOk(play, sLimbs.held, sLimbs.heldCat))
+    if (sLimbs.held && Pack_ActorOk(play, sLimbs.held, sLimbs.heldCat))
     {
         Pack_Burst(&sLimbs.held->world.pos, PART_SMOKE, 5, 3.f, 0xd0c8c0b0);
         if (sLimbs.heldCat == ACTORCAT_NPC)
@@ -276,10 +276,10 @@ static void Limbs_Claws(PlayState* play, Player* link)
         sLimbs.snap--;
     if (!gChaosState.ctrl)
         return;
-    at = Wild_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, 30.f, 0.f);
+    at = Pack_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, 30.f, 0.f);
     if (sLimbs.held)
     {
-        if (!Brawl_ActorOk(play, sLimbs.held, sLimbs.heldCat) || !Pack_Free(link))
+        if (!Pack_ActorOk(play, sLimbs.held, sLimbs.heldCat) || !Pack_Free(link))
         {
             Limbs_LetGo(play);
             return;
@@ -288,7 +288,7 @@ static void Limbs_Claws(PlayState* play, Player* link)
         sLimbs.heldFor--;
         if (sLimbs.heldCat == ACTORCAT_ENEMY)
             Brawl_Hold(sLimbs.held);
-        if (!Brawl_Blocked(play, &link->actor.world.pos, &at))
+        if (!Pack_Blocked(play, &link->actor.world.pos, &at))
         {
             sLimbs.held->world.pos.x += (at.x - sLimbs.held->world.pos.x) * 0.6f;
             sLimbs.held->world.pos.z += (at.z - sLimbs.held->world.pos.z) * 0.6f;
@@ -322,7 +322,7 @@ static void Limbs_Claws(PlayState* play, Player* link)
             {
                 if (kCats[c] == ACTORCAT_ENEMY ? !Pack_LiveEnemy(a) : kCats[c] == ACTORCAT_PROP ? !Wild_IsPot(a) : !Pack_Person(a))
                     continue;
-                d = Wild_Dist(&a->world.pos, &at);
+                d = Pack_Dist(&a->world.pos, &at);
                 if (d < near)
                 {
                     near = d;
@@ -342,7 +342,7 @@ static void Limbs_Claws(PlayState* play, Player* link)
         }
     }
     /* Nothing stays in them: no sword, no items */
-    Brawl_Release(input, B_BUTTON | L_CBUTTONS | D_CBUTTONS | R_CBUTTONS | R_TRIG);
+    Pack_Release(input, B_BUTTON | L_CBUTTONS | D_CBUTTONS | R_CBUTTONS | R_TRIG);
     Pack_SignButtons(L_CBUTTONS | D_CBUTTONS | R_CBUTTONS);
 }
 
@@ -379,7 +379,7 @@ static void Limbs_PassOn(PlayState* play, Player* link)
     {
         EACH_ACTOR(a, play, kCats[c])
         {
-            if (!(kCats[c] == ACTORCAT_ENEMY ? Pack_LiveEnemy(a) : Pack_Person(a)) || Wild_Dist(&a->world.pos, &link->actor.world.pos) > 74.f)
+            if (!(kCats[c] == ACTORCAT_ENEMY ? Pack_LiveEnemy(a) : Pack_Person(a)) || Pack_Dist(&a->world.pos, &link->actor.world.pos) > 74.f)
                 continue;
             v = NULL;
             for (int i = 0; i < VICTIMS; ++i)
@@ -421,7 +421,7 @@ static void Limbs_Fleas(PlayState* play, Player* link)
         v = &sLimbs.itchy[i];
         if (!v->actor)
             continue;
-        if (!Brawl_ActorOk(play, v->actor, v->cat))
+        if (!Pack_ActorOk(play, v->actor, v->cat))
         {
             v->actor = NULL;
             continue;
@@ -543,11 +543,11 @@ static void Limbs_DrawFleas(PlayState* play, Player* link)
             /* On the others */
             const Itchy* v = &sLimbs.itchy[i % VICTIMS];
 
-            if (!v->actor || !Brawl_ActorOk(play, v->actor, v->cat))
+            if (!v->actor || !Pack_ActorOk(play, v->actor, v->cat))
                 continue;
             from = v->actor->world.pos;
             a = (s16)(n * 0x5a00 + i * 0x2800);
-            from = Wild_Ahead(&from, a, 9.f, 14.f + (n * 7 + i * 5) % 18);
+            from = Pack_Ahead(&from, a, 9.f, 14.f + (n * 7 + i * 5) % 18);
             at = from;
             on = &at;
         }
@@ -651,7 +651,7 @@ static void Limbs_Mole(PlayState* play, Player* link)
         Pack_Burst(&link->actor.world.pos, PART_SMOKE, 1, 2.5f, 0x806848c0);
     if (sLimbs.frames % 7 == 0)
         PlaySound(NA_SE_EN_DODO_M_MOVE);
-    d = foe ? Wild_DistXZ(&foe->world.pos, &link->actor.world.pos) : 999.f;
+    d = foe ? Pack_DistXZ(&foe->world.pos, &link->actor.world.pos) : 999.f;
     if (sLimbs.dig && !(sLimbs.dig < DIG_FRAMES / 2 && d < 30.f))
         return;
     Limbs_PopUp(play, link, d < 140.f);
@@ -742,7 +742,7 @@ static void Limbs_Hat(PlayState* play, Player* link)
     {
         if (!Limbs_Food(a))
             continue;
-        d = Wild_Dist(&a->world.pos, &to);
+        d = Pack_Dist(&a->world.pos, &to);
         if (d > 150.f)
             continue;
         if (d > 34.f)
@@ -853,7 +853,7 @@ static void Limbs_Buried(PlayState* play, Player* link)
     if (!gChaosState.ctrl)
         return;
     input = Wild_Input(play);
-    Brawl_Release(input, A_BUTTON | B_BUTTON | R_TRIG | L_CBUTTONS | D_CBUTTONS | R_CBUTTONS);
+    Pack_Release(input, A_BUTTON | B_BUTTON | R_TRIG | L_CBUTTONS | D_CBUTTONS | R_CBUTTONS);
     if (gPackEv.ground && LINK_SPEED(link) > 4.2f)
         LINK_SPEED(link) = 4.2f;
     if (LINK_SPEED(link) > 1.f || sLimbs.kicked > FPS)
@@ -869,13 +869,13 @@ static void Limbs_Buried(PlayState* play, Player* link)
     {
         if (!Pack_LiveEnemy(a))
             continue;
-        d = Wild_DistXZ(&a->world.pos, &link->actor.world.pos);
+        d = Pack_DistXZ(&a->world.pos, &link->actor.world.pos);
         if (d > 420.f || fabsf(a->world.pos.y - link->actor.world.pos.y) > 90.f)
             continue;
         foes++;
         a->shape.rot.y = a->world.rot.y = Wild_Yaw(&a->world.pos, &link->actor.world.pos);
         if (d > 40.f)
-            Brawl_StepToward(play, a, &link->actor.world.pos, 4.4f);
+            Pack_StepToward(play, a, &link->actor.world.pos, 4.4f);
         else if (!sLimbs.kicked)
             Limbs_Kick(play, link, &a->world.pos);
     }
@@ -885,7 +885,7 @@ static void Limbs_Buried(PlayState* play, Player* link)
         if (!m->on)
         {
             /* Nobody around? They have heard about it */
-            if (!foes && sLimbs.frames % (2 * FPS) == i * FPS && Wild_Spot(play, &link->actor.world.pos, 160.f, 300.f, &mid))
+            if (!foes && sLimbs.frames % (2 * FPS) == i * FPS && Pack_Spot(play, &link->actor.world.pos, 160.f, 300.f, &mid))
             {
                 Imp_Set(m, &mid, Wild_Yaw(&mid, &link->actor.world.pos), 1.f, 2);
                 Pack_Burst(&mid, PART_SMOKE, 7, 3.f, 0xc0a0e0c0);
@@ -922,7 +922,7 @@ static void Limbs_DrawBuried(PlayState* play, Player* link)
         Vec3f pos;
         s16 step;
 
-        if (!m->on || Brawl_Outside(play, &m->w.pos, 60.f))
+        if (!m->on || Pack_Outside(play, &m->w.pos, 60.f))
             continue;
         pos = m->w.pos;
         pos.y += m->up;
@@ -969,7 +969,7 @@ static void Limbs_Knot(PlayState* play, Player* link)
             Pack_Burst(&link->bodyPartsPos[BP_WAIST], PART_STAR, 9, 4.f, 0xa0ff90ff);
         }
     }
-    Brawl_Release(input, B_BUTTON | R_TRIG | L_CBUTTONS | D_CBUTTONS | R_CBUTTONS);
+    Pack_Release(input, B_BUTTON | R_TRIG | L_CBUTTONS | D_CBUTTONS | R_CBUTTONS);
     if (LINK_SPEED(link) > 3.6f)
         LINK_SPEED(link) = 3.6f;
 }

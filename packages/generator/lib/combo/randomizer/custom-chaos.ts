@@ -37,8 +37,14 @@ const CHAOS_MODULE_VROM: Record<Game, number> = { oot: 0xf1800000, mm: 0xf1b0000
 const CHAOS_PACKS_AT = 0x20000;
 const CHAOS_PACK_ROOM = 0x8000;
 
-/* CHAOS_ART_VROM and CHAOS_MODELS_VROM in include/combo/chaos.h */
+/* CHAOS_READER_VROM in include/combo/chaos.h: what reads the packs and the models, and its type (__meta in
+ * Custom_Chaos_Reader/reader.c) */
+const CHAOS_READER_VROM: Record<Game, number> = { oot: 0xf1e40000, mm: 0xf1e50000 };
+const OVL_TYPE_CHAOS_READER = 0x13;
+
+/* CHAOS_ART_VROM, CHAOS_CODES_VROM and CHAOS_MODELS_VROM in include/combo/chaos.h */
 const CHAOS_ART_VROM = 0xf1e00000;
+const CHAOS_CODES_VROM = 0xf1e70000;
 const CHAOS_MODELS_VROM = 0xf1e80000;
 
 /* CHAOS_CONFIG_VROM in include/combo/chaos.h */
@@ -93,10 +99,11 @@ async function chaosCode(fileResolver: FileResolver, game: Game) {
     return { name, vram: bufReadU32BE(raw, 0x00), type: bufReadU32BE(raw, 0x08), id: bufReadU32BE(raw, 0x0c), data: raw.subarray(64) };
   }));
   const core = modules.find(m => m.type === OVL_TYPE_CHAOS);
-  if (!core)
+  const reader = modules.find(m => m.type === OVL_TYPE_CHAOS_READER);
+  if (!core || !reader)
     throw new Error(`The Chaos module is missing from the ${game} overlays`);
   const packs = new Map(modules.filter(m => m.type === OVL_TYPE_CHAOS_PACK).map(m => [m.id, m]));
-  return { game, core, packs, packOf: core.data.subarray(core.id - core.vram, core.id - core.vram + CHAOS_EFFECTS.length) };
+  return { game, core, reader, packs, packOf: core.data.subarray(core.id - core.vram, core.id - core.vram + CHAOS_EFFECTS.length) };
 }
 
 /* Everything the effects need in the ROM, in seeds with Chaos Mode on */
@@ -105,10 +112,11 @@ export async function addChaosModules(settings: Settings, patchfile: Patchfile, 
     return;
   const code = await Promise.all(GAMES.map(game => chaosCode(fileResolver, game)));
   const packs = chaosPacks(settings, ...code.map(c => c.packOf));
-  for (const { game, core, packs: files } of code) {
+  for (const { game, core, reader, packs: files } of code) {
     if (core.data.length > CHAOS_PACKS_AT)
       throw new Error(`${core.name} is over the ${CHAOS_PACKS_AT} bytes that include/combo/chaos.h keeps for it`);
     patchfile.addNewFile({ name: core.name, vrom: CHAOS_MODULE_VROM[game], data: core.data, compressed: true });
+    patchfile.addNewFile({ name: reader.name, vrom: CHAOS_READER_VROM[game], data: reader.data, compressed: true });
     for (const pack of packs) {
       const file = files.get(pack);
       if (!file)
@@ -117,11 +125,15 @@ export async function addChaosModules(settings: Settings, patchfile: Patchfile, 
     }
   }
 
+  /* What the packs are written with, made with them (lib/build/pack-chaos.ts) */
+  const codes = await fileResolver.fetch('chaos_codes.bin');
+  patchfile.addNewFile({ name: 'custom/chaos-codes', vrom: CHAOS_CODES_VROM, data: codes, compressed: false });
+
   /* The little textures (scripts/chaos-art.py), which the module reads one at a time */
   const art = await fileResolver.fetch('chaos_art.bin');
   patchfile.addNewFile({ name: 'custom/chaos-art', vrom: CHAOS_ART_VROM, data: art, compressed: false });
 
-  /* The models (scripts/chaos-models.py), one after the other, compressed: the module reads one when it is first drawn */
+  /* The models (scripts/chaos-models.py), one after the other, packed: the module reads one when it is first drawn */
   const models = await fileResolver.fetch('chaos_models.bin');
   patchfile.addNewFile({ name: 'custom/chaos-models', vrom: CHAOS_MODELS_VROM, data: models, compressed: false });
 }
@@ -279,29 +291,32 @@ export function chaosHint(hint: string): number[] {
   return bytes;
 }
 
-/* The effects' names, CHAOS_NAME_SIZE bytes each in CHAOS_EFFECTS' order, each with its hint after
- * it (CHAOS_HINT_SIZE), whose last byte is its icon: the module reads one only when it shows it (its list, Chaos Test
- * Mode). After them all, the sound each effect starts with, 2 bytes each: read when it starts */
+/* The effects' names, in CHAOS_EFFECTS' order: first where each one is and the sound it starts with (ChaosNameAt), then
+ * its icon, its name and its hint, right after each other. The module reads one only when it shows it (its list, Chaos
+ * Test Mode), or when it starts */
 export function chaosNames(settings: Settings): Uint8Array {
-  const size = CHAOS_NAME_SIZE + CHAOS_HINT_SIZE;
-  const sounds = size * CHAOS_EFFECTS.length;
-  const names = new Uint8Array((sounds + 2 * CHAOS_EFFECTS.length + 0xf) & ~0xf);
+  const at = new Uint8Array(4 * CHAOS_EFFECTS.length);
+  const names: number[] = [];
   CHAOS_EFFECTS.forEach((e, i) => {
     if (!/^[ -~]*$/.test(e.name) || e.name.length >= CHAOS_NAME_SIZE)
       throw new Error(`Chaos effect name "${e.name}": the game shows ${CHAOS_NAME_SIZE - 1} plain characters at most`);
-    for (let k = 0; k < e.name.length; ++k)
-      names[i * size + k] = e.name.charCodeAt(k);
-    if (settings.chaosHints && 'hint' in e)
-      names.set(chaosHint(e.hint), i * size + CHAOS_NAME_SIZE);
-    /* The last byte, past any hint */
     const glyph = CHAOS_GLYPHS[e.section.split('.')[2]];
     if (glyph === undefined)
       throw new Error(`Chaos effect group "${e.section}": no icon for it`);
-    names[(i + 1) * size - 1] = glyph;
+    bufWriteU16BE(at, 4 * i, at.length + names.length);
     if (settings.chaosSounds)
-      bufWriteU16BE(names, sounds + 2 * i, chaosSound(e.key));
+      bufWriteU16BE(at, 4 * i + 2, chaosSound(e.key));
+    names.push(glyph, ...Array.from(e.name, c => c.charCodeAt(0)), 0);
+    if (settings.chaosHints && 'hint' in e)
+      names.push(...chaosHint(e.hint));
+    names.push(0);
+    /* (The game can only read from an even place) */
+    if (names.length & 1)
+      names.push(0);
   });
-  return names;
+  if (at.length + names.length > 0xffff)
+    throw new Error('Chaos Mode has too many names for its file');
+  return Uint8Array.from([...at, ...names]);
 }
 
 export function patchChaos(settings: Settings, patchfile: Patchfile) {

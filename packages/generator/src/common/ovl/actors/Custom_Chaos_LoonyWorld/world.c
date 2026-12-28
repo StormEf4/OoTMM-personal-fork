@@ -199,7 +199,7 @@ static void World_Spider(PlayState* play, Player* link)
     }
     if (!gChaosState.ctrl)
         return;
-    d = Wild_DistXZ(&sWorld.spiderAt, &link->actor.world.pos);
+    d = Pack_DistXZ(&sWorld.spiderAt, &link->actor.world.pos);
     switch (sWorld.spider)
     {
     case SPIDER_AWAY:
@@ -215,7 +215,7 @@ static void World_Spider(PlayState* play, Player* link)
         /* Over him all the way down, but not as fast as he runs */
         if (d > 3.f)
         {
-            to = Wild_Ahead(&sWorld.spiderAt, Wild_Yaw(&sWorld.spiderAt, &link->actor.world.pos), d < 4.6f ? d : 4.6f, 0.f);
+            to = Pack_Ahead(&sWorld.spiderAt, Wild_Yaw(&sWorld.spiderAt, &link->actor.world.pos), d < 4.6f ? d : 4.6f, 0.f);
             to.y = link->actor.world.pos.y;
             sWorld.spiderAt = to;
         }
@@ -272,7 +272,7 @@ static void World_Spider(PlayState* play, Player* link)
         if (sWorld.hung < HANG_UP)
         {
             to.y += sWorld.hung + 26.f;
-            if (!Brawl_Blocked(play, &link->actor.world.pos, &to))
+            if (!Pack_Blocked(play, &link->actor.world.pos, &to))
                 sWorld.hung += 5.f;
             to.y = floor;
         }
@@ -356,7 +356,7 @@ static void World_DrawSpider(PlayState* play, Player* link)
         {
             for (int i = 0; i < 3; ++i)
             {
-                top = Wild_Ahead(&link->actor.world.pos, (s16)(sWorld.frames * 0x1c00 + i * 0x5555), 13.f * k, (8.f + 11.f * i) * k);
+                top = Pack_Ahead(&link->actor.world.pos, (s16)(sWorld.frames * 0x1c00 + i * 0x5555), 13.f * k, (8.f + 11.f * i) * k);
                 K3_Beam(&top, &mid, 0.7f, 0xf0f0ffff);
             }
         }
@@ -381,9 +381,9 @@ static void World_Unstick(PlayState* play, int weed)
         s = &sWorld.stuck[i];
         if (!s->actor || (weed >= 0 && s->weed != weed))
             continue;
-        if (Brawl_ActorOk(play, s->actor, s->cat) && s->actor->id == s->id)
+        if (Pack_ActorOk(play, s->actor, s->cat) && s->actor->id == s->id)
         {
-            y = Brawl_FloorAt(play, &s->actor->world.pos, 60.f);
+            y = Pack_FloorAt(play, &s->actor->world.pos, 60.f);
             if (y > s->actor->world.pos.y - 260.f)
                 s->actor->world.pos.y = y;
             else
@@ -437,10 +437,10 @@ static void World_NewWeed(PlayState* play, Player* link, LoonyWeed* w)
 
     for (int i = 0; i < 5; ++i)
     {
-        at = Wild_Ahead(&link->actor.world.pos, (s16)(sWorld.wind + 0x8000), Pack_RandF(240.f, 520.f), 0.f);
-        at = Wild_Ahead(&at, (s16)(sWorld.wind + 0x4000), Pack_RandF(-170.f, 170.f), 0.f);
-        y = Brawl_FloorAt(play, &at, 90.f);
-        if (y < link->actor.world.pos.y - 200.f || y > link->actor.world.pos.y + 90.f || Brawl_Blocked(play, &link->actor.world.pos, &at))
+        at = Pack_Ahead(&link->actor.world.pos, (s16)(sWorld.wind + 0x8000), Pack_RandF(240.f, 520.f), 0.f);
+        at = Pack_Ahead(&at, (s16)(sWorld.wind + 0x4000), Pack_RandF(-170.f, 170.f), 0.f);
+        y = Pack_FloorAt(play, &at, 90.f);
+        if (y < link->actor.world.pos.y - 200.f || y > link->actor.world.pos.y + 90.f || Pack_Blocked(play, &link->actor.world.pos, &at))
             continue;
         memset(w, 0, sizeof(*w));
         w->pos = at;
@@ -480,7 +480,7 @@ static void World_Weeds(PlayState* play, Player* link)
                 World_NewWeed(play, link, w);
             continue;
         }
-        if (Wild_DistXZ(&w->pos, &link->actor.world.pos) > 760.f)
+        if (Pack_DistXZ(&w->pos, &link->actor.world.pos) > 760.f)
         {
             World_Unstick(play, i);
             w->on = 0;
@@ -488,11 +488,11 @@ static void World_Weeds(PlayState* play, Player* link)
         }
         Math_ScaledStepToS(&w->yaw, sWorld.wind, 0x40);
         speed = WEED_SPEED * (1.f + 0.2f * Math_SinS((s16)(sWorld.frames * 0x180 + i * 0x4000)));
-        next = Wild_Ahead(&w->pos, w->yaw, speed, 0.f);
-        floor = Brawl_FloorAt(play, &next, 60.f);
+        next = Pack_Ahead(&w->pos, w->yaw, speed, 0.f);
+        floor = Pack_FloorAt(play, &next, 60.f);
         mid = next;
         mid.y += 20.f;
-        if (floor < w->pos.y - 400.f || Brawl_Blocked(play, &w->pos, &mid))
+        if (floor < w->pos.y - 400.f || Pack_Blocked(play, &w->pos, &mid))
         {
             /* Around it, or that was that */
             w->yaw += 0x2800;
@@ -520,7 +520,7 @@ static void World_Weeds(PlayState* play, Player* link)
             continue;
         }
         /* Who is in its way sticks to it */
-        if (sWorld.ride < 0 && !sWorld.rideFree && !World_LinkBusy() && Pack_Free(link) && Wild_DistXZ(&w->pos, &link->actor.world.pos) < w->r * 0.75f && fabsf(link->actor.world.pos.y - w->pos.y - w->up) < w->r * 1.2f)
+        if (sWorld.ride < 0 && !sWorld.rideFree && !World_LinkBusy() && Pack_Free(link) && Pack_DistXZ(&w->pos, &link->actor.world.pos) < w->r * 0.75f && fabsf(link->actor.world.pos.y - w->pos.y - w->up) < w->r * 1.2f)
         {
             sWorld.ride = i;
             sWorld.rideLeft = WEED_RIDE;
@@ -535,7 +535,7 @@ static void World_Weeds(PlayState* play, Player* link)
             {
                 if (c == 0 ? !Pack_LiveEnemy(a) || Wild_Middle(a) > 40.f : c == 1 ? !Pack_Person(a) : !Taken_Loose(link, a, LOOSE_SMALL))
                     continue;
-                if (Wild_DistXZ(&w->pos, &a->world.pos) > w->r * 0.9f || fabsf(a->world.pos.y - w->pos.y) > w->r * 1.4f)
+                if (Pack_DistXZ(&w->pos, &a->world.pos) > w->r * 0.9f || fabsf(a->world.pos.y - w->pos.y) > w->r * 1.4f)
                     continue;
                 slot = -1;
                 for (int j = 0; j < STUCK; ++j)
@@ -578,7 +578,7 @@ static void World_Weeds(PlayState* play, Player* link)
         s = &sWorld.stuck[i];
         if (!s->actor)
             continue;
-        if (!Brawl_ActorOk(play, s->actor, s->cat) || s->actor->id != s->id)
+        if (!Pack_ActorOk(play, s->actor, s->cat) || s->actor->id != s->id)
         {
             s->actor = NULL;
             continue;
@@ -586,7 +586,7 @@ static void World_Weeds(PlayState* play, Player* link)
         w = &sWorld.weed[s->weed];
         s->actor->freezeTimer = 3;
         slot = (s16)(w->spin + s->at);
-        s->actor->world.pos = Wild_Ahead(&w->pos, w->yaw, Math_SinS((s16)slot) * w->r * 0.8f, w->r + w->up + Math_CosS((s16)slot) * w->r * 0.8f);
+        s->actor->world.pos = Pack_Ahead(&w->pos, w->yaw, Math_SinS((s16)slot) * w->r * 0.8f, w->r + w->up + Math_CosS((s16)slot) * w->r * 0.8f);
         s->actor->shape.rot.x = (s16)slot;
         s->actor->shape.rot.y = w->yaw;
     }
@@ -602,12 +602,12 @@ static void World_DrawWeeds(PlayState* play)
     for (int i = 0; i < WEEDS; ++i)
     {
         w = &sWorld.weed[i];
-        if (!w->on || Brawl_Outside(play, &w->pos, w->r * 1.5f))
+        if (!w->on || Pack_Outside(play, &w->pos, w->r * 1.5f))
             continue;
         mid = w->pos;
         mid.y += w->r + w->up;
         /* Not all over the picture when it comes past the camera */
-        if (Wild_Dist(&mid, &play->view.eye) < w->r + 60.f)
+        if (Pack_Dist(&mid, &play->view.eye) < w->r + 60.f)
             continue;
         K3_Frame(&f, &mid, w->spin, w->yaw, 0, w->r / 40.f);
         K3_Model(K3M_TUMBLEWEED, &f, 0);
@@ -616,7 +616,7 @@ static void World_DrawWeeds(PlayState* play)
     for (int i = 0; i < WEEDS; ++i)
     {
         w = &sWorld.weed[i];
-        if (w->on && !Brawl_Outside(play, &w->pos, w->r * 1.5f))
+        if (w->on && !Pack_Outside(play, &w->pos, w->r * 1.5f))
             Zany_Shadow(&w->pos, w->r * 1.7f, 130);
     }
 }
@@ -634,9 +634,9 @@ static f32 World_Way(PlayState* play, const Vec3f* from, s16 yaw, f32 far, Vec3f
     *out = *from;
     for (d = 0.f; d < far; d += 40.f)
     {
-        next = Wild_Ahead(out, yaw, 40.f, 0.f);
-        y = Brawl_FloorAt(play, &next, 45.f);
-        if (y < out->y - 50.f || Brawl_Blocked(play, out, &next))
+        next = Pack_Ahead(out, yaw, 40.f, 0.f);
+        y = Pack_FloorAt(play, &next, 45.f);
+        if (y < out->y - 50.f || Pack_Blocked(play, out, &next))
             break;
         next.y = y;
         *out = next;
@@ -693,11 +693,11 @@ static void World_Sweep(PlayState* play, Player* link)
                 Pack_Tone(SFX_FOUND, -4);
             return;
         }
-        if (!sWorld.cornerSet || Wild_DistXZ(&sWorld.corner, &link->actor.world.pos) < 170.f || Wild_DistXZ(&sWorld.corner, &link->actor.world.pos) > 700.f || fabsf(sWorld.corner.y - link->actor.world.pos.y) > 150.f)
+        if (!sWorld.cornerSet || Pack_DistXZ(&sWorld.corner, &link->actor.world.pos) < 170.f || Pack_DistXZ(&sWorld.corner, &link->actor.world.pos) > 700.f || fabsf(sWorld.corner.y - link->actor.world.pos.y) > 150.f)
             World_Corner(play, link);
         sWorld.sweepYaw = Wild_Yaw(&link->actor.world.pos, &sWorld.corner);
         World_Way(play, &link->actor.world.pos, (s16)(sWorld.sweepYaw + 0x8000), 230.f, &sWorld.sweepFrom);
-        sWorld.sweepTo = Wild_DistXZ(&sWorld.sweepFrom, &sWorld.corner);
+        sWorld.sweepTo = Pack_DistXZ(&sWorld.sweepFrom, &sWorld.corner);
         sWorld.sweepGo = -40.f;
         sWorld.sweeping = 1;
         sWorld.dusted = 0;
@@ -710,14 +710,14 @@ static void World_Sweep(PlayState* play, Player* link)
         PlaySound(SFX_LOOP(NA_SE_EV_SAND_STORM));
     if (sWorld.frames % 12 == 3)
         PlaySound(NA_SE_IT_SWORD_SWING_HARD);
-    front = Wild_Ahead(&sWorld.sweepFrom, sWorld.sweepYaw, sWorld.sweepGo + 60.f, 0.f);
-    front.y = Brawl_FloorAt(play, &front, 80.f);
+    front = Pack_Ahead(&sWorld.sweepFrom, sWorld.sweepYaw, sWorld.sweepGo + 60.f, 0.f);
+    front.y = Pack_FloorAt(play, &front, 80.f);
     if (front.y < sWorld.sweepFrom.y - 200.f)
         front.y = sWorld.sweepFrom.y;
     /* Dust before it, all the way across */
     for (int i = 0; i < 3; ++i)
     {
-        to = Wild_Ahead(&front, (s16)(sWorld.sweepYaw + 0x4000), Pack_RandF(-150.f, 150.f), 6.f);
+        to = Pack_Ahead(&front, (s16)(sWorld.sweepYaw + 0x4000), Pack_RandF(-150.f, 150.f), 6.f);
         Pack_Burst(&to, PART_SMOKE, 1, 4.f, 0xc8b898c0);
     }
     x = link->actor.world.pos.x - sWorld.sweepFrom.x;
@@ -764,8 +764,8 @@ static void World_Sweep(PlayState* play, Player* link)
             to.x = sWorld.sweepFrom.x + along * s + across * c;
             to.z = sWorld.sweepFrom.z + along * c - across * s;
             to.y = a->world.pos.y;
-            to.y = Brawl_FloorAt(play, &to, 60.f);
-            if (to.y > a->world.pos.y - 120.f && !Brawl_Blocked(play, &a->world.pos, &to))
+            to.y = Pack_FloorAt(play, &to, 60.f);
+            if (to.y > a->world.pos.y - 120.f && !Pack_Blocked(play, &a->world.pos, &to))
                 a->world.pos = to;
             a->shape.rot.y += 0x1200;
             n++;
@@ -782,8 +782,8 @@ static void World_Sweep(PlayState* play, Player* link)
     Pack_Burst(&to, PART_CONFETTI, 10, 7.f, 0x90805cff);
     Zany_SoundAt(play, &to, SFX_THUD);
     Zany_SoundAt(play, &to, NA_SE_EV_WOODBOX_BREAK);
-    Brawl_Quake(play, 4, 8);
-    if (!sWorld.dusted || Wild_DistXZ(&sWorld.corner, &link->actor.world.pos) > 150.f)
+    Pack_Quake(play, 4, 8);
+    if (!sWorld.dusted || Pack_DistXZ(&sWorld.corner, &link->actor.world.pos) > 150.f)
         return;
     Pack_Trip(play, link);
     if (Pack_Rand(2))
@@ -802,10 +802,10 @@ static void World_DrawBroom(PlayState* play)
         return;
     /* From side to side as it comes, its bristles on the ground (its stick is along its x) */
     stroke = (s16)(sWorld.frames * 0xa00);
-    at = Wild_Ahead(&sWorld.sweepFrom, sWorld.sweepYaw, sWorld.sweepGo + 24.f * Math_CosS((s16)(stroke * 2)), 0.f);
-    at = Wild_Ahead(&at, (s16)(sWorld.sweepYaw + 0x4000), 120.f * Math_SinS(stroke), 0.f);
+    at = Pack_Ahead(&sWorld.sweepFrom, sWorld.sweepYaw, sWorld.sweepGo + 24.f * Math_CosS((s16)(stroke * 2)), 0.f);
+    at = Pack_Ahead(&at, (s16)(sWorld.sweepYaw + 0x4000), 120.f * Math_SinS(stroke), 0.f);
     top = at;
-    lift = Brawl_FloorAt(play, &at, 90.f);
+    lift = Pack_FloorAt(play, &at, 90.f);
     at.y = lift > at.y - 200.f ? lift : sWorld.sweepFrom.y;
     lift = 9.f * fabsf(Math_CosS(stroke));
     at.y += lift;
@@ -880,7 +880,7 @@ static void World_Ice(PlayState* play, Player* link)
             return;
         sWorld.sunk = 0;
         d = 64.f;
-        link->actor.world.pos = Wild_Ahead(&sWorld.crackAt, link->actor.shape.rot.y, 0.f, 1.f);
+        link->actor.world.pos = Pack_Ahead(&sWorld.crackAt, link->actor.shape.rot.y, 0.f, 1.f);
         ChaosBase_Fling(link->actor.shape.rot.y, d / 9.f, 9);
         Pack_Note(play, "BRRRR!", 0xa0e0ffff);
         Zany_Ice(play, link, HALF_HEART);
@@ -902,11 +902,11 @@ static void World_Ice(PlayState* play, Player* link)
         Wild_Glide(link, &sWorld.slip, 0.93f, 0.4f);
     if (LINK_SPEED(link) > 1.5f && (d > 20.f || Pack_Rolling(link)))
     {
-        if (sWorld.crack && Wild_DistXZ(&sWorld.crackAt, &link->actor.world.pos) > 34.f)
+        if (sWorld.crack && Pack_DistXZ(&sWorld.crackAt, &link->actor.world.pos) > 34.f)
             sWorld.crack = 0;
         return;
     }
-    if (!sWorld.crack || Wild_DistXZ(&sWorld.crackAt, &link->actor.world.pos) > 34.f)
+    if (!sWorld.crack || Pack_DistXZ(&sWorld.crackAt, &link->actor.world.pos) > 34.f)
     {
         sWorld.crackAt = link->actor.world.pos;
         sWorld.crackYaw = (s16)Pack_Rand(0x10000);
@@ -949,7 +949,7 @@ static void World_DrawIce(PlayState* play)
     for (int i = 0; i < FLOES * FLOES; ++i)
     {
         e = &sWorld.floe[i];
-        if (!e->set || !e->there || Brawl_Outside(play, &e->at, 70.f))
+        if (!e->set || !e->there || Pack_Outside(play, &e->at, 70.f))
             continue;
         K3_Frame(&f, &e->at, e->pitch, 0, e->roll, 1.f);
         K3_ModelR(K3M_ICE_FLOE, &f, 0.f, 0.5f, 0.f, 0, (s16)(((e->x * 5 + e->z * 3) % 6) * 0x2aab), 0, 1.f, 1.f, 1.f, 0);
@@ -984,9 +984,9 @@ static void World_BallHits(PlayState* play, Player* link)
     at.y += TALL * 0.5f;
     if (sWorld.ballWait)
         sWorld.ballWait--;
-    else if (Wild_Dist(&mid, &at) < BALL_R + 8.f && !World_LinkBusy())
+    else if (Pack_Dist(&mid, &at) < BALL_R + 8.f && !World_LinkBusy())
     {
-        d = Wild_DistXZ(&mid, &at);
+        d = Pack_DistXZ(&mid, &at);
         yaw = d < 20.f ? sWorld.ballYaw : Wild_Yaw(&mid, &at);
         sWorld.ballWait = FPS;
         PlaySound(SFX_BOUND);
@@ -1012,13 +1012,13 @@ static void World_BallHits(PlayState* play, Player* link)
                 continue;
             at = a->world.pos;
             at.y += 14.f;
-            if (Wild_Dist(&mid, &at) > BALL_R + 6.f)
+            if (Pack_Dist(&mid, &at) > BALL_R + 6.f)
                 continue;
             yaw = Wild_Yaw(&mid, &at);
             if (c == 1)
             {
-                to = Wild_Ahead(&a->world.pos, yaw, 60.f, 0.f);
-                Brawl_StepToward(play, a, &to, 24.f);
+                to = Pack_Ahead(&a->world.pos, yaw, 60.f, 0.f);
+                Pack_StepToward(play, a, &to, 24.f);
                 continue;
             }
             if (sWorld.frames % 8 == 0)
@@ -1039,7 +1039,7 @@ static void World_Ball(PlayState* play, Player* link)
 
     if (!gChaosState.ctrl)
         return;
-    if (sWorld.ballOn && (Wild_DistXZ(&sWorld.ball, &link->actor.world.pos) > 900.f || sWorld.ball.y < link->actor.world.pos.y - 700.f))
+    if (sWorld.ballOn && (Pack_DistXZ(&sWorld.ball, &link->actor.world.pos) > 900.f || sWorld.ball.y < link->actor.world.pos.y - 700.f))
         sWorld.ballOn = 0;
     if (!sWorld.ballOn)
     {
@@ -1065,9 +1065,9 @@ static void World_Ball(PlayState* play, Player* link)
     speed = sqrtf(sWorld.ballVel.x * sWorld.ballVel.x + sWorld.ballVel.z * sWorld.ballVel.z);
     if (speed > 0.5f)
     {
-        Vec3f side = Wild_Ahead(&mid, sWorld.ballYaw, 90.f, 0.f);
+        Vec3f side = Pack_Ahead(&mid, sWorld.ballYaw, 90.f, 0.f);
 
-        if (Brawl_Blocked(play, &mid, &side))
+        if (Pack_Blocked(play, &mid, &side))
         {
             sWorld.ballYaw += (s16)(0x8000 + Pack_Rand(0x3000) - 0x1800);
             sWorld.ballVel.x = Math_SinS(sWorld.ballYaw) * speed;
@@ -1094,7 +1094,7 @@ static void World_Ball(PlayState* play, Player* link)
         PlaySound(SFX_STRIKE);
         Pack_Tone(SFX_BOUND, -8);
     }
-    floor = Brawl_FloorAt(play, &sWorld.ball, 90.f);
+    floor = Pack_FloorAt(play, &sWorld.ball, 90.f);
     if (floor < link->actor.world.pos.y - 600.f)
         floor = sWorld.ball.y - 100.f;
     if (sWorld.ball.y <= floor && sWorld.ballVel.y < 0.f)
@@ -1104,13 +1104,13 @@ static void World_Ball(PlayState* play, Player* link)
         sWorld.ballFlat = 7;
         sWorld.ballVel.y = Pack_RandF(12.f, 17.f);
         sWorld.ballYaw = (s16)(Wild_Yaw(&sWorld.ball, &link->actor.world.pos) + Pack_Rand(0x4000) - 0x2000);
-        speed = Wild_Clamp(Wild_DistXZ(&sWorld.ball, &link->actor.world.pos) / 26.f, 6.f, 13.f);
+        speed = Wild_Clamp(Pack_DistXZ(&sWorld.ball, &link->actor.world.pos) / 26.f, 6.f, 13.f);
         sWorld.ballVel.x = Math_SinS(sWorld.ballYaw) * speed;
         sWorld.ballVel.z = Math_CosS(sWorld.ballYaw) * speed;
         Zany_SoundAt(play, &sWorld.ball, SFX_BOUND);
         Pack_Tone(SFX_BOUND, -9);
         Pack_Burst(&sWorld.ball, PART_SMOKE, 12, 9.f, 0xe0d4b8b0);
-        Brawl_Quake(play, 4, 6);
+        Pack_Quake(play, 4, 6);
     }
     World_BallHits(play, link);
 }
@@ -1127,7 +1127,7 @@ static void World_DrawBall(PlayState* play)
         return;
     mid = sWorld.ball;
     mid.y += BALL_R;
-    if (Wild_Dist(&mid, &play->view.eye) < BALL_R * 1.12f || Brawl_Outside(play, &mid, BALL_R * 1.3f))
+    if (Pack_Dist(&mid, &play->view.eye) < BALL_R * 1.12f || Pack_Outside(play, &mid, BALL_R * 1.3f))
         return;
     flat = 1.f - 0.2f * Math_SinS((s16)(sWorld.ballFlat * 0x1249));
     K3_Begin(play, 0);
@@ -1143,7 +1143,7 @@ static void World_DrawBall(PlayState* play)
     Matrix_Pop();
     K3_Model(K3M_BEACH_BALL, &f, 0);
     shadow = sWorld.ball;
-    y = Brawl_FloorAt(play, &shadow, 60.f);
+    y = Pack_FloorAt(play, &shadow, 60.f);
     if (y < shadow.y - 900.f)
         return;
     shadow.y = y;
@@ -1194,11 +1194,11 @@ static void World_Graves(PlayState* play, Player* link)
         }
         if (g->age < 60)
             g->age++;
-        if (g->age == 60 && g != sWorld.in && Wild_DistXZ(&g->pos, &link->actor.world.pos) > 320.f)
+        if (g->age == 60 && g != sWorld.in && Pack_DistXZ(&g->pos, &link->actor.world.pos) > 320.f)
             g->going = 12;
         if (g->age < 12)
         {
-            at = Wild_Ahead(&g->pos, (s16)Pack_Rand(0x10000), 24.f, 2.f);
+            at = Pack_Ahead(&g->pos, (s16)Pack_Rand(0x10000), 24.f, 2.f);
             Pack_Burst(&at, PART_SMOKE, 1, 3.f, 0x806040c0);
             continue;
         }
@@ -1208,7 +1208,7 @@ static void World_Graves(PlayState* play, Player* link)
             if (!Pack_LiveEnemy(a) || Wild_Middle(a) > 32.f || !World_InGrave(g, &a->world.pos))
                 continue;
             Wild_Hit(play, a);
-            a->world.pos = Wild_Ahead(&a->world.pos, g->yaw, 60.f, 0.f);
+            a->world.pos = Pack_Ahead(&a->world.pos, g->yaw, 60.f, 0.f);
             Pack_Burst(&a->world.pos, PART_SMOKE, 6, 4.f, 0x806040c0);
         }
         if (!sWorld.in && gPackEv.ground && Pack_Free(link) && !World_LinkBusy() && !sWorld.dug && World_InGrave(g, &link->actor.world.pos))
@@ -1269,14 +1269,14 @@ static void World_Graves(PlayState* play, Player* link)
     if (sWorld.frames % GRAVE_EVERY || !free || !gPackEv.ground || !Pack_Free(link))
         return;
     /* Right where he is going */
-    at = Wild_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, LINK_SPEED(link) > 3.f ? 150.f : 85.f, 0.f);
-    y = Brawl_FloorAt(play, &at, 40.f);
-    if (fabsf(y - link->actor.world.pos.y) > 45.f || Brawl_Blocked(play, &link->actor.world.pos, &at))
+    at = Pack_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, LINK_SPEED(link) > 3.f ? 150.f : 85.f, 0.f);
+    y = Pack_FloorAt(play, &at, 40.f);
+    if (fabsf(y - link->actor.world.pos.y) > 45.f || Pack_Blocked(play, &link->actor.world.pos, &at))
         return;
     at.y = y;
     for (g = sWorld.grave; g < sWorld.grave + GRAVES; ++g)
     {
-        if (g->on && Wild_DistXZ(&g->pos, &at) < 90.f)
+        if (g->on && Pack_DistXZ(&g->pos, &at) < 90.f)
             return;
     }
     memset(free, 0, sizeof(*free));
@@ -1297,7 +1297,7 @@ static void World_DrawGraves(PlayState* play)
     K3_Begin(play, 0);
     for (g = sWorld.grave; g < sWorld.grave + GRAVES; ++g)
     {
-        if (!g->on || Brawl_Outside(play, &g->pos, 90.f))
+        if (!g->on || Pack_Outside(play, &g->pos, 90.f))
             continue;
         k = g->going ? g->going / 12.f : Wild_Clamp(g->age / 12.f, 0.05f, 1.f);
         if (!Zany_FlatFrame(play, &f, &g->pos, g->yaw, 0.6f, 1.f))
@@ -1341,14 +1341,14 @@ static void World_Sprinkle(PlayState* play, Player* link)
     for (int i = 0; i < SPRINKLERS; ++i)
     {
         s = &sWorld.sprinkler[i];
-        d = Wild_DistXZ(&s->pos, &link->actor.world.pos);
+        d = Pack_DistXZ(&s->pos, &link->actor.world.pos);
         if (!s->on)
         {
-            if (sWorld.frames % 20 != i * 4 || !Wild_Spot(play, &link->actor.world.pos, 90.f, 260.f, &s->pos))
+            if (sWorld.frames % 20 != i * 4 || !Pack_Spot(play, &link->actor.world.pos, 90.f, 260.f, &s->pos))
                 continue;
             for (int j = 0; j < SPRINKLERS; ++j)
             {
-                if (j != i && sWorld.sprinkler[j].on && Wild_DistXZ(&sWorld.sprinkler[j].pos, &s->pos) < 110.f)
+                if (j != i && sWorld.sprinkler[j].on && Pack_DistXZ(&sWorld.sprinkler[j].pos, &s->pos) < 110.f)
                     d = -1.f;
             }
             if (d < 0.f)
@@ -1388,7 +1388,7 @@ static void World_Sprinkle(PlayState* play, Player* link)
         }
         at = s->pos;
         at.y += 12.f;
-        if (s->age > 14 && link->meleeWeaponState && Wild_Dist(&at, &link->bodyPartsPos[BP_L_HAND]) < 44.f)
+        if (s->age > 14 && link->meleeWeaponState && Pack_Dist(&at, &link->bodyPartsPos[BP_L_HAND]) < 44.f)
         {
             s->broken = 3 * FPS;
             PlaySound(SFX_STRIKE);
@@ -1434,7 +1434,7 @@ static void World_DrawSprinklers(PlayState* play)
     for (int i = 0; i < SPRINKLERS; ++i)
     {
         s = &sWorld.sprinkler[i];
-        if (!s->on || s->broken || Brawl_Outside(play, &s->pos, 30.f))
+        if (!s->on || s->broken || Pack_Outside(play, &s->pos, 30.f))
             continue;
         k = Wild_Clamp(s->age / 12.f, 0.f, 1.f);
         from = s->pos;
@@ -1446,7 +1446,7 @@ static void World_DrawSprinklers(PlayState* play)
     for (int i = 0; i < SPRINKLERS; ++i)
     {
         s = &sWorld.sprinkler[i];
-        if (!s->on || Brawl_Outside(play, &s->pos, JET))
+        if (!s->on || Pack_Outside(play, &s->pos, JET))
             continue;
         water = s->green ? 0x60d01000 : 0x90d0ff00;
         thick = s->green ? 0xc8ff6000 : 0xf0fcff00;
@@ -1471,7 +1471,7 @@ static void World_DrawSprinklers(PlayState* play)
             {
                 f32 t = p / 6.f * k;
 
-                jet[p] = Wild_Ahead(&s->pos, (s16)(s->yaw + side * 0x8000 - s->turn * 5.f * t), 14.f + (JET - 14.f) * t, 22.f + 92.f * t * (1.f - t) - 18.f * t);
+                jet[p] = Pack_Ahead(&s->pos, (s16)(s->yaw + side * 0x8000 - s->turn * 5.f * t), 14.f + (JET - 14.f) * t, 22.f + 92.f * t * (1.f - t) - 18.f * t);
             }
             K3_Ribbon(jet, 7, 7.f, 40.f, water | 0x90);
             K3_Ribbon(jet, 7, 3.f, 14.f, thick | 0xe0);
@@ -1480,7 +1480,7 @@ static void World_DrawSprinklers(PlayState* play)
     for (int i = 0; i < SPRINKLERS; ++i)
     {
         s = &sWorld.sprinkler[i];
-        if (s->on && s->age > 20 && !Brawl_Outside(play, &s->pos, 90.f))
+        if (s->on && s->age > 20 && !Pack_Outside(play, &s->pos, 90.f))
             K3_Pool(&s->pos, 110.f, s->green ? 0x50a01070 : 0x4080b060);
     }
 }
@@ -1511,7 +1511,7 @@ static void World_Start(PlayState* play, int effect)
         memset(sWorld.weed, 0, sizeof(sWorld.weed));
         memset(sWorld.stuck, 0, sizeof(sWorld.stuck));
         /* Across the picture, a little toward us */
-        sWorld.wind = (s16)(Brawl_CamYaw(play) + (Pack_Rand(2) ? 0x5800 : -0x5800));
+        sWorld.wind = (s16)(Pack_CamYaw(play) + (Pack_Rand(2) ? 0x5800 : -0x5800));
         sWorld.rideFree = FPS;
         break;
     case CHAOS_SPRING_CLEANING:

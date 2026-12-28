@@ -156,7 +156,7 @@ WILD_SHARED void Loony_Bits(PlayState* play, LoonyBit* bits, int count, f32 boun
         b->pos.z += b->vel.z;
         if (b->vel.y > 0.f)
             continue;
-        floor = Brawl_FloorAt(play, &b->pos, 40.f);
+        floor = Pack_FloorAt(play, &b->pos, 40.f);
         if (b->pos.y > floor + 2.f)
             continue;
         if (b->pos.y < floor - 60.f)
@@ -206,7 +206,7 @@ WILD_SHARED void Loony_Flats(PlayState* play, LoonyFlat* list, int count, int ov
     {
         if (!f->left)
             continue;
-        if (!Brawl_EnemyOk(play, f->actor))
+        if (!Pack_EnemyOk(play, f->actor))
         {
             f->left = 0;
             continue;
@@ -264,7 +264,7 @@ WILD_SHARED void Loony_Count(char* out, const char* before, int n, const char* a
     char num[12];
 
     Brawl_Copy(out, before);
-    Brawl_Number(num, n);
+    Pack_Number(num, n);
     Brawl_Cat(out, num);
     Brawl_Cat(out, after);
 }
@@ -275,7 +275,7 @@ WILD_SHARED void Loony_Solid(Player* link, const Vec3f* at, f32 r)
     f32 d;
     s16 yaw;
 
-    d = Wild_DistXZ(at, &link->actor.world.pos);
+    d = Pack_DistXZ(at, &link->actor.world.pos);
     if (d >= r || fabsf(at->y - link->actor.world.pos.y) > 100.f)
         return;
     yaw = d < 1.f ? link->actor.shape.rot.y : Wild_Yaw(at, &link->actor.world.pos);

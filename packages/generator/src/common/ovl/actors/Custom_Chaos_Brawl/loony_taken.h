@@ -39,7 +39,7 @@ WILD_SHARED int Taken_Add(LoonyTaken* list, int count, Actor* a)
 
 WILD_SHARED int Taken_Ok(PlayState* play, const LoonyTaken* t)
 {
-    return t->actor && Brawl_ActorOk(play, t->actor, t->cat) && t->actor->id == t->id;
+    return t->actor && Pack_ActorOk(play, t->actor, t->cat) && t->actor->id == t->id;
 }
 
 WILD_SHARED int Taken_Is(const LoonyTaken* list, int count, const Actor* a)

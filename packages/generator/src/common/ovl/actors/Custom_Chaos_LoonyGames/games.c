@@ -195,7 +195,7 @@ static void Games_Tiles(PlayState* play, Player* link)
             t->state = 0xff;
             t->back = TILE_BACK / 10;
         }
-        d = Wild_DistXZ(&t->at, &link->actor.world.pos);
+        d = Pack_DistXZ(&t->at, &link->actor.world.pos);
         if (d < near)
         {
             near = d;
@@ -259,7 +259,7 @@ static void Games_DrawTiles(PlayState* play)
     for (int i = 0; i < TILES * TILES; ++i)
     {
         t = &sGames.tile[i];
-        if (!t->set || !t->there || Brawl_Outside(play, &t->at, 60.f))
+        if (!t->set || !t->there || Pack_Outside(play, &t->at, 60.f))
             continue;
         K3_Frame(&f, &t->at, t->pitch, 0, t->roll, TILE_SIZE);
         if (t->state > TILE_SHAKES)
@@ -295,7 +295,7 @@ static void Games_DrawTiles(PlayState* play)
  */
 static int Games_PlantOk(PlayState* play, const LoonyPlant* p)
 {
-    return p->pot && Brawl_ActorOk(play, p->pot, ACTORCAT_PROP) && p->pot->id == p->id && p->pot->draw && Wild_IsPot(p->pot);
+    return p->pot && Pack_ActorOk(play, p->pot, ACTORCAT_PROP) && p->pot->id == p->id && p->pot->draw && Wild_IsPot(p->pot);
 }
 
 static void Games_Spit(PlayState* play, Player* link, const Vec3f* from)
@@ -309,7 +309,7 @@ static void Games_Spit(PlayState* play, Player* link, const Vec3f* from)
             continue;
         to = link->actor.world.pos;
         to.y += TALL * 0.5f;
-        d = Wild_Dist(from, &to) + 1.f;
+        d = Pack_Dist(from, &to) + 1.f;
         sGames.fire[i].pos = *from;
         sGames.fire[i].vel.x = (to.x - from->x) * 7.5f / d;
         sGames.fire[i].vel.y = (to.y - from->y) * 7.5f / d;
@@ -334,7 +334,7 @@ static void Games_Plants(PlayState* play, Player* link)
     {
         EACH_ACTOR(a, play, ACTORCAT_PROP)
         {
-            if (!Wild_IsPot(a) || !a->draw || Wild_DistXZ(&a->world.pos, &link->actor.world.pos) > 560.f)
+            if (!Wild_IsPot(a) || !a->draw || Pack_DistXZ(&a->world.pos, &link->actor.world.pos) > 560.f)
                 continue;
             spare = NULL;
             for (p = sGames.plant; p < sGames.plant + PLANTS; ++p)
@@ -361,7 +361,7 @@ static void Games_Plants(PlayState* play, Player* link)
     {
         if (!p->pot)
             continue;
-        if (!Games_PlantOk(play, p) || Wild_DistXZ(&p->pot->world.pos, &link->actor.world.pos) > 700.f)
+        if (!Games_PlantOk(play, p) || Pack_DistXZ(&p->pot->world.pos, &link->actor.world.pos) > 700.f)
         {
             if (p->up > 5)
                 Pack_Burst(&p->head, PART_SMOKE, 8, 4.f, 0xc040a0d0);
@@ -386,12 +386,12 @@ static void Games_Plants(PlayState* play, Player* link)
             p->wait--;
         if (p->spit)
             p->spit--;
-        d = Wild_DistXZ(&p->pot->world.pos, &link->actor.world.pos);
+        d = Pack_DistXZ(&p->pot->world.pos, &link->actor.world.pos);
         Math_ScaledStepToS(&p->yaw, Wild_Yaw(&p->pot->world.pos, &link->actor.world.pos), 0xa00);
         /* Swaying over its pot, drawn back a little before it bites */
         k = p->snap > 9 ? -10.f : 6.f;
-        rest = Wild_Ahead(&p->pot->world.pos, p->yaw, k + 5.f * Math_SinS((s16)(sGames.frames * 0x500 + p->pot->world.pos.x)), 14.f + (STEM - 6.f) * p->up / 20.f);
-        rest = Wild_Ahead(&rest, (s16)(p->yaw + 0x4000), 8.f * Math_SinS((s16)(sGames.frames * 0x3a0 + p->pot->world.pos.z)), 0.f);
+        rest = Pack_Ahead(&p->pot->world.pos, p->yaw, k + 5.f * Math_SinS((s16)(sGames.frames * 0x500 + p->pot->world.pos.x)), 14.f + (STEM - 6.f) * p->up / 20.f);
+        rest = Pack_Ahead(&rest, (s16)(p->yaw + 0x4000), 8.f * Math_SinS((s16)(sGames.frames * 0x3a0 + p->pot->world.pos.z)), 0.f);
         if (p->snap && p->snap <= 9)
             rest = p->to;
         p->head.x += (rest.x - p->head.x) * (p->snap ? 0.6f : 0.25f);
@@ -413,10 +413,10 @@ static void Games_Plants(PlayState* play, Player* link)
             if (--p->snap == 9)
             {
                 /* As far as its stem lets it */
-                p->to = Wild_Ahead(&p->pot->world.pos, p->yaw, d < 78.f ? d : 78.f, TALL * 0.55f);
+                p->to = Pack_Ahead(&p->pot->world.pos, p->yaw, d < 78.f ? d : 78.f, TALL * 0.55f);
                 Zany_SoundAt(play, &p->head, NA_SE_EN_DODO_J_EAT);
             }
-            if (p->snap == 6 && Wild_Dist(&p->head, &mid) < 34.f && !Games_Busy(link))
+            if (p->snap == 6 && Pack_Dist(&p->head, &mid) < 34.f && !Games_Busy(link))
             {
                 Pack_Hurt(play, link, HALF_HEART, 0);
                 ChaosBase_Fling(p->yaw, 9.f, 8);
@@ -448,19 +448,19 @@ static void Games_Plants(PlayState* play, Player* link)
         b->pos.z += b->vel.z;
         if (sGames.frames % 3 == 0)
             Pack_Burst(&b->pos, PART_FLAME, 1, 1.f, 0xff8030ff);
-        if (Zany_Struck(play, link, &b->pos, 24.f) || ((link->stateFlags1 & P1_SHIELDING) && Wild_Dist(&b->pos, &mid) < 30.f))
+        if (Zany_Struck(play, link, &b->pos, 24.f) || ((link->stateFlags1 & P1_SHIELDING) && Pack_Dist(&b->pos, &mid) < 30.f))
         {
             Pack_Burst(&b->pos, PART_FLAME, 6, 4.f, 0xffa040ff);
             PlaySound(SFX_STRIKE);
             b->left = 0;
         }
-        else if (Wild_Dist(&b->pos, &mid) < 24.f && !Games_Busy(link))
+        else if (Pack_Dist(&b->pos, &mid) < 24.f && !Games_Busy(link))
         {
             Zany_Burn(play, link, QUARTER_HEART);
             sGames.calm = 6 * FPS;
             b->left = 0;
         }
-        else if (Brawl_Blocked(play, &rest, &b->pos) || b->pos.y < Brawl_FloorAt(play, &b->pos, 30.f))
+        else if (Pack_Blocked(play, &rest, &b->pos) || b->pos.y < Pack_FloorAt(play, &b->pos, 30.f))
         {
             Pack_Burst(&b->pos, PART_SMOKE, 5, 3.f, 0x504848c0);
             b->left = 0;
@@ -483,7 +483,7 @@ static void Games_DrawPlants(PlayState* play)
     K3_Begin(play, 0);
     for (p = sGames.plant; p < sGames.plant + PLANTS; ++p)
     {
-        if (!p->pot || p->up < 2 || Brawl_Outside(play, &p->pot->world.pos, 100.f))
+        if (!p->pot || p->up < 2 || Pack_Outside(play, &p->pot->world.pos, 100.f))
             continue;
         size = p->up / 20.f;
         foot = p->pot->world.pos;
@@ -564,7 +564,7 @@ static void Games_Spinies(PlayState* play, Player* link)
             s->pos.x += s->vel.x;
             s->pos.y += s->vel.y;
             s->pos.z += s->vel.z;
-            floor = Brawl_FloorAt(play, &s->pos, 40.f);
+            floor = Pack_FloorAt(play, &s->pos, 40.f);
             if (s->vel.y < 0.f && s->pos.y <= floor + 1.f)
             {
                 s->pos.y = floor;
@@ -579,12 +579,12 @@ static void Games_Spinies(PlayState* play, Player* link)
         {
             /* On its way, not very fast */
             Math_ScaledStepToS(&s->yaw, Wild_Yaw(&s->pos, &link->actor.world.pos), 0x180);
-            to = Wild_Ahead(&s->pos, s->yaw, 1.9f, 0.f);
-            to.y = Brawl_FloorAt(play, &to, 30.f);
-            if (to.y > s->pos.y - 50.f && !Brawl_Blocked(play, &s->pos, &to))
+            to = Pack_Ahead(&s->pos, s->yaw, 1.9f, 0.f);
+            to.y = Pack_FloorAt(play, &to, 30.f);
+            if (to.y > s->pos.y - 50.f && !Pack_Blocked(play, &s->pos, &to))
                 s->pos = to;
         }
-        if (sGames.pricked || Games_Busy(link) || Wild_DistXZ(&s->pos, &link->actor.world.pos) > 21.f || link->actor.world.pos.y > s->pos.y + 20.f || s->pos.y > link->actor.world.pos.y + TALL)
+        if (sGames.pricked || Games_Busy(link) || Pack_DistXZ(&s->pos, &link->actor.world.pos) > 21.f || link->actor.world.pos.y > s->pos.y + 20.f || s->pos.y > link->actor.world.pos.y + TALL)
             continue;
         sGames.pricked = FPS * 3 / 2;
         Pack_Hurt(play, link, HALF_HEART, 0);
@@ -613,7 +613,7 @@ static void Games_Rider(PlayState* play, Player* link)
             Pack_Burst(&sGames.rider.w.pos, PART_SMOKE, 8, 5.f, 0xc8b898d0);
         }
         /* And off he runs, on foot */
-        to = Wild_Ahead(&sGames.rider.w.pos, Wild_Yaw(&link->actor.world.pos, &sGames.rider.w.pos), 100.f, 0.f);
+        to = Pack_Ahead(&sGames.rider.w.pos, Wild_Yaw(&link->actor.world.pos, &sGames.rider.w.pos), 100.f, 0.f);
         if (sGames.rider.up <= 0.f)
             Zany_Walk(play, &sGames.rider.w, &to, 6.f, 0x1000);
         if (sGames.cloudWait < 8 * FPS)
@@ -627,7 +627,7 @@ static void Games_Rider(PlayState* play, Player* link)
         {
             sGames.cloudOn = 1;
             sGames.throws = 3 * FPS;
-            sGames.cloud = Wild_Ahead(&link->actor.world.pos, (s16)(Wild_Yaw(&play->view.eye, &link->actor.world.pos) + 0x1800), 260.f, 330.f);
+            sGames.cloud = Pack_Ahead(&link->actor.world.pos, (s16)(Wild_Yaw(&play->view.eye, &link->actor.world.pos) + 0x1800), 260.f, 330.f);
             Pack_Tone(SFX_LAUGH, 8);
         }
         return;
@@ -637,11 +637,11 @@ static void Games_Rider(PlayState* play, Player* link)
     to = link->actor.world.pos;
     low = to;
     low.y += 30.f;
-    to.x += 96.f * Math_SinS((s16)(sGames.frames * 0x160)) * Math_CosS(Brawl_CamYaw(play));
-    to.z += -96.f * Math_SinS((s16)(sGames.frames * 0x160)) * Math_SinS(Brawl_CamYaw(play));
-    to = Wild_Ahead(&to, Brawl_CamYaw(play), 128.f, up + 10.f * Math_SinS((s16)(sGames.frames * 0x400)));
-    if (Brawl_Blocked(play, &low, &to))
-        to = Wild_Ahead(&link->actor.world.pos, 0, 0.f, 96.f);
+    to.x += 96.f * Math_SinS((s16)(sGames.frames * 0x160)) * Math_CosS(Pack_CamYaw(play));
+    to.z += -96.f * Math_SinS((s16)(sGames.frames * 0x160)) * Math_SinS(Pack_CamYaw(play));
+    to = Pack_Ahead(&to, Pack_CamYaw(play), 128.f, up + 10.f * Math_SinS((s16)(sGames.frames * 0x400)));
+    if (Pack_Blocked(play, &low, &to))
+        to = Pack_Ahead(&link->actor.world.pos, 0, 0.f, 96.f);
     sGames.cloud.x += (to.x - sGames.cloud.x) * 0.07f;
     sGames.cloud.y += (to.y - sGames.cloud.y) * 0.09f;
     sGames.cloud.z += (to.z - sGames.cloud.z) * 0.07f;
@@ -655,7 +655,7 @@ static void Games_Rider(PlayState* play, Player* link)
         Pack_Burst(&sGames.cloud, PART_SMOKE, 24, 7.f, 0xffffffe0);
         Pack_FloatText(&low, "WAAAH!", 0xffe070ff, 1);
         to = sGames.cloud;
-        to.y = Brawl_FloorAt(play, &to, 30.f);
+        to.y = Pack_FloorAt(play, &to, 30.f);
         if (to.y > sGames.cloud.y - 400.f)
         {
             Imp_Set(&sGames.rider, &to, sGames.cloudYaw, 1.f, 1);
@@ -669,7 +669,7 @@ static void Games_Rider(PlayState* play, Player* link)
     }
     if (sGames.throws)
         sGames.throws--;
-    if (sGames.throws || Wild_DistXZ(&sGames.cloud, &link->actor.world.pos) > 170.f)
+    if (sGames.throws || Pack_DistXZ(&sGames.cloud, &link->actor.world.pos) > 170.f)
         return;
     for (s = sGames.spiny; s < sGames.spiny + SPINIES; ++s)
     {
@@ -709,7 +709,7 @@ static void Games_DrawRider(PlayState* play)
     }
     if (sGames.rider.on)
         Imp_Draw(play, &sGames.rider);
-    if (!sGames.cloudOn || Brawl_Outside(play, &sGames.cloud, 130.f))
+    if (!sGames.cloudOn || Pack_Outside(play, &sGames.cloud, 130.f))
         return;
     K3_Frame(&f, &sGames.cloud, 0, sGames.cloudYaw, (s16)(Math_SinS((s16)(sGames.frames * 0x380)) * 0x300), 1.f);
     K3_Model(K3M_THUNDERCLOUD, &f, 0xffffffff);
@@ -752,7 +752,7 @@ static void Games_Her(PlayState* play, Player* link)
         sGames.claws--;
     mid = sGames.she.pos;
     mid.y += 26.f;
-    d = Wild_DistXZ(&sGames.she.pos, &link->actor.world.pos);
+    d = Pack_DistXZ(&sGames.she.pos, &link->actor.world.pos);
     if (sGames.her != HER_AWAY && d > 900.f)
     {
         sGames.her = HER_AWAY;
@@ -802,7 +802,7 @@ static void Games_Her(PlayState* play, Player* link)
         /* Bangs, and what lights up the place */
         EACH_ACTOR(a, play, ACTORCAT_EXPLOSIVE)
         {
-            if (Wild_DistXZ(&a->world.pos, &sGames.she.pos) < 420.f)
+            if (Pack_DistXZ(&a->world.pos, &sGames.she.pos) < 420.f)
                 add += 0.03f;
         }
         if (Zany_Struck(play, link, &mid, 46.f))
@@ -814,7 +814,7 @@ static void Games_Her(PlayState* play, Player* link)
         sGames.herTime = 0;
         PlaySound(NA_SE_EN_REDEAD_CRY);
         Pack_Tone(NA_SE_EN_PO_BIG_CRY, 10);
-        Brawl_Quake(play, 4, 16);
+        Pack_Quake(play, 4, 16);
         break;
     case HER_RISES:
         sGames.she.speed = 0.f;
@@ -854,7 +854,7 @@ static void Games_Her(PlayState* play, Player* link)
         sGames.herTime = 0;
         break;
     case HER_LEAVES:
-        to = Wild_Ahead(&sGames.she.pos, Wild_Yaw(&link->actor.world.pos, &sGames.she.pos), 120.f, 0.f);
+        to = Pack_Ahead(&sGames.she.pos, Wild_Yaw(&link->actor.world.pos, &sGames.she.pos), 120.f, 0.f);
         Zany_Walk(play, &sGames.she, &to, 9.f, 0x1800);
         if (sGames.herTime < 2 * FPS)
             break;
@@ -876,7 +876,7 @@ static void Games_DrawHer(PlayState* play)
     s16 s;
     s16 arms;
 
-    if (sGames.her == HER_AWAY || Brawl_Outside(play, &sGames.she.pos, 100.f))
+    if (sGames.her == HER_AWAY || Pack_Outside(play, &sGames.she.pos, 100.f))
         return;
     size = GROWN ? 1.35f : 1.1f;
     pos = sGames.she.pos;
@@ -916,8 +916,8 @@ static Vec3f Games_CourtAt(f32 x, f32 z)
 {
     Vec3f p;
 
-    p = Wild_Ahead(&sGames.court, sGames.courtYaw, x, 0.f);
-    return Wild_Ahead(&p, (s16)(sGames.courtYaw + 0x4000), z, 0.f);
+    p = Pack_Ahead(&sGames.court, sGames.courtYaw, x, 0.f);
+    return Pack_Ahead(&p, (s16)(sGames.courtYaw + 0x4000), z, 0.f);
 }
 
 static void Games_Serve(Player* link)
@@ -947,7 +947,7 @@ static void Games_Pong(PlayState* play, Player* link)
             return;
         /* The court is where he is */
         sGames.court = link->actor.world.pos;
-        sGames.courtYaw = (s16)(Brawl_CamYaw(play) - 0x4000);
+        sGames.courtYaw = (s16)(Pack_CamYaw(play) - 0x4000);
         sGames.paddle[0] = sGames.paddle[1] = 0.f;
         Games_Serve(link);
         return;
@@ -998,11 +998,11 @@ static void Games_Pong(PlayState* play, Player* link)
     }
     to = Games_CourtAt(sGames.ballX, sGames.ballZ);
     to.y = link->actor.world.pos.y;
-    y = Brawl_FloorAt(play, &to, 60.f);
+    y = Pack_FloorAt(play, &to, 60.f);
     from = link->actor.world.pos;
     from.y += 22.f;
     to.y = y + 22.f;
-    if (y < link->actor.world.pos.y - 90.f || Brawl_Blocked(play, &from, &to))
+    if (y < link->actor.world.pos.y - 90.f || Pack_Blocked(play, &from, &to))
     {
         /* A wall, or a drop: off that too */
         sGames.ballX -= sGames.ballVx;
@@ -1030,7 +1030,7 @@ static void Games_DrawPong(PlayState* play, Player* link)
     for (int side = 0; side < 2; ++side)
     {
         a = Games_CourtAt((side ? 1.f : -1.f) * (COURT_LONG + 12.f), sGames.paddle[side]);
-        a.y = Brawl_FloorAt(play, &a, 90.f);
+        a.y = Pack_FloorAt(play, &a, 90.f);
         if (a.y < sGames.court.y - 200.f)
             a.y = sGames.court.y;
         K3_Frame(&f, &a, 0, (s16)(sGames.courtYaw + 0x4000), 0, 1.f);
@@ -1047,15 +1047,15 @@ static void Games_DrawPong(PlayState* play, Player* link)
         {
             a = Games_CourtAt(x, side * (COURT_WIDE + 16.f));
             b = Games_CourtAt(x + COURT_LONG / 4.f, side * (COURT_WIDE + 16.f));
-            a.y = Brawl_FloorAt(play, &a, 60.f) + 2.f;
-            b.y = Brawl_FloorAt(play, &b, 60.f) + 2.f;
+            a.y = Pack_FloorAt(play, &a, 60.f) + 2.f;
+            b.y = Pack_FloorAt(play, &b, 60.f) + 2.f;
             if (fabsf(a.y - b.y) < 60.f)
                 K3_Beam(&a, &b, 4.f, 0xffffffc0);
         }
         a = Games_CourtAt(0.f, i * 34.f + 4.f);
         b = Games_CourtAt(0.f, i * 34.f + 24.f);
-        a.y = Brawl_FloorAt(play, &a, 60.f) + 2.f;
-        b.y = Brawl_FloorAt(play, &b, 60.f) + 2.f;
+        a.y = Pack_FloorAt(play, &a, 60.f) + 2.f;
+        b.y = Pack_FloorAt(play, &b, 60.f) + 2.f;
         if (fabsf(a.y - b.y) < 40.f)
             K3_Beam(&a, &b, 5.f, 0xffffffc0);
     }
@@ -1106,14 +1106,14 @@ static void Games_Fruit(PlayState* play, Player* link)
             if (t->left)
                 continue;
             /* From before him more often than from behind */
-            yaw = (s16)(Brawl_CamYaw(play) + (Pack_Rand(3) ? Pack_Rand(0x8000) - 0x4000 : Pack_Rand(0x10000)));
+            yaw = (s16)(Pack_CamYaw(play) + (Pack_Rand(3) ? Pack_Rand(0x8000) - 0x4000 : Pack_Rand(0x10000)));
             t->state = Pack_Rand(4);
-            t->pos = Wild_Ahead(&mid, yaw, 330.f, 30.f);
+            t->pos = Pack_Ahead(&mid, yaw, 330.f, 30.f);
             to = mid;
             if (t->state == FRUIT_BOMB)
-                to = Wild_Ahead(&mid, (s16)(yaw + 0x4000), Pack_Rand(2) ? 46.f : -46.f, 0.f);
+                to = Pack_Ahead(&mid, (s16)(yaw + 0x4000), Pack_Rand(2) ? 46.f : -46.f, 0.f);
             else if (LINK_SPEED(link) > 3.f)
-                to = Wild_Ahead(&mid, link->actor.world.rot.y, LINK_SPEED(link) * 18.f, 0.f);
+                to = Pack_Ahead(&mid, link->actor.world.rot.y, LINK_SPEED(link) * 18.f, 0.f);
             t->vel.x = (to.x - t->pos.x) / 40.f;
             t->vel.y = (to.y - t->pos.y) / 40.f + 0.5f * 0.5f * 40.f;
             t->vel.z = (to.z - t->pos.z) / 40.f;
@@ -1164,7 +1164,7 @@ static void Games_Fruit(PlayState* play, Player* link)
             continue;
         }
         near = t->state == FRUIT_BOMB ? 0.f : 40.f;
-        if (Wild_Dist(&t->pos, &mid) < near && !Games_Busy(link))
+        if (Pack_Dist(&t->pos, &mid) < near && !Games_Busy(link))
         {
             t->left = 0;
             sGames.sliced = 0;
@@ -1196,7 +1196,7 @@ static void Games_DrawFruit(PlayState* play)
     size = GROWN ? 1.9f : 1.6f;
     for (t = sGames.fruit; t < sGames.fruit + FRUITS; ++t)
     {
-        if (!t->left || Brawl_Outside(play, &t->pos, 60.f))
+        if (!t->left || Pack_Outside(play, &t->pos, 60.f))
             continue;
         K3_Frame(&f, &t->pos, (s16)(t->left * 0x600), t->yaw, (s16)(t->left * 0x340), t->state == FRUIT_BOMB ? size * 1.5f : size);
         if (t->state == FRUIT_BOMB)
@@ -1209,7 +1209,7 @@ static void Games_DrawFruit(PlayState* play)
     }
     for (b = sGames.half; b < sGames.half + HALVES; ++b)
     {
-        if (!b->left || Brawl_Outside(play, &b->pos, 60.f))
+        if (!b->left || Pack_Outside(play, &b->pos, 60.f))
             continue;
         /* On its back once it lies still */
         K3_Frame(&f, &b->pos, b->vel.y ? (s16)(b->left * 0x700) : (s16)-0x4000, b->yaw, 0, b->left < 10 ? size * b->left / 10.f : size);
@@ -1222,7 +1222,7 @@ static void Games_DrawFruit(PlayState* play)
 
         if (!t->left)
             continue;
-        at.y = Brawl_FloorAt(play, &at, 20.f);
+        at.y = Pack_FloorAt(play, &at, 20.f);
         Zany_Shadow(&at, 50.f, 130);
     }
 }
@@ -1454,7 +1454,7 @@ static void Games_Limb(PlayState* play, int limb, Gfx** dList, Vec3f* pos, Vec3s
 /* Pong is seen from the side, all of its court */
 static void Games_Side(PlayState* play, const Vec3f* mid, Vec3f* eye)
 {
-    *eye = Wild_Ahead(mid, (s16)(sGames.courtYaw + (sGames.eyeSet == 2 ? 0x4000 : -0x4000)), 350.f, 215.f);
+    *eye = Pack_Ahead(mid, (s16)(sGames.courtYaw + (sGames.eyeSet == 2 ? 0x4000 : -0x4000)), 350.f, 215.f);
     Pack_Camera(play, mid, eye, 0);
 }
 
@@ -1482,7 +1482,7 @@ static void Games_View(PlayState* play)
             sGames.eyeSet++;
             Games_Side(play, &mid, &eye);
         }
-        while (sGames.eyeSet < 3 && Wild_Dist(&mid, &eye) < 330.f);
+        while (sGames.eyeSet < 3 && Pack_Dist(&mid, &eye) < 330.f);
     }
     if (sGames.eyeSet == 3)
         return;
@@ -1507,9 +1507,9 @@ static void Games_DrawHud(PlayState* play, Gfx** dl)
         return;
     if (Games_On(CHAOS_PONG) && sGames.pong)
     {
-        Brawl_Number(text, sGames.score[0]);
+        Pack_Number(text, sGames.score[0]);
         Brawl_Cat(text, "  :  ");
-        Brawl_Number(num, sGames.score[1]);
+        Pack_Number(num, sGames.score[1]);
         Brawl_Cat(text, num);
         Art_Center(dl, LOW(178.f), text, 0xffffffff, 28.f, ART_TITLE);
     }

@@ -405,14 +405,14 @@ static void Lens_FloorView(PlayState* play, Player* link, View* view)
     yaw = Wild_Yaw(&view->eye, &link->actor.world.pos);
     under = link->actor.world.pos;
     under.y -= 14.f;
-    at = Wild_Ahead(&link->actor.world.pos, yaw, 6.f, 18.f);
+    at = Pack_Ahead(&link->actor.world.pos, yaw, 6.f, 18.f);
     for (deep = 96.f; deep > 40.f; deep -= 18.f)
     {
-        eye = Wild_Ahead(&link->actor.world.pos, yaw, -deep * 0.42f, -deep);
-        if (!Brawl_Blocked(play, &under, &eye))
+        eye = Pack_Ahead(&link->actor.world.pos, yaw, -deep * 0.42f, -deep);
+        if (!Pack_Blocked(play, &under, &eye))
             break;
     }
-    if (!sLens.eyeSet || Wild_Dist(&sLens.eye, &eye) > 300.f)
+    if (!sLens.eyeSet || Pack_Dist(&sLens.eye, &eye) > 300.f)
     {
         sLens.eye = eye;
         sLens.aim = at;
@@ -494,13 +494,13 @@ static void Lens_SwingView(PlayState* play, Player* link, View* view)
     sLens.swingSet = 1;
     Math_ScaledStepToS(&sLens.swingYaw, yaw, 0xc0);
     a = Lens_SwingAngle();
-    eye = Wild_Ahead(&link->actor.world.pos, sLens.swingYaw, -64.f + ROPE * Math_SinS(a), 264.f - ROPE * Math_CosS(a));
+    eye = Pack_Ahead(&link->actor.world.pos, sLens.swingYaw, -64.f + ROPE * Math_SinS(a), 264.f - ROPE * Math_CosS(a));
     at = link->actor.world.pos;
     at.y += TALL;
     Pack_Camera(play, &at, &eye, 0);
     /* Who sits on it looks where the seat turns him: up at the sky out there, down at the ground back here */
     pitch = (s16)(a * 0.8f - 0xb00);
-    at = Wild_Ahead(&eye, sLens.swingYaw, 100.f * Math_CosS(pitch), 100.f * Math_SinS(pitch));
+    at = Pack_Ahead(&eye, sLens.swingYaw, 100.f * Math_CosS(pitch), 100.f * Math_SinS(pitch));
     view->eye = eye;
     view->at = at;
     view->up.x = view->up.z = 0.f;
@@ -592,7 +592,7 @@ static void Lens_ThiefPick(PlayState* play, Player* link)
         {
             if (c == 0 ? !Pack_LiveEnemy(a) || Wild_Middle(a) > 40.f : !Pack_Person(a))
                 continue;
-            d = Wild_DistXZ(&a->world.pos, &link->actor.world.pos);
+            d = Pack_DistXZ(&a->world.pos, &link->actor.world.pos);
             if (!a->draw || d > best || fabsf(a->world.pos.y - link->actor.world.pos.y) > 120.f)
                 continue;
             best = d;
@@ -639,7 +639,7 @@ static void Lens_Thief(PlayState* play, Player* link)
         }
         return;
     }
-    if (sLens.thiefIs && (!Brawl_ActorOk(play, sLens.thiefIs, sLens.thiefCat) || sLens.thiefIs->id != sLens.thiefId || (sLens.thiefCat == ACTORCAT_ENEMY && !Pack_LiveEnemy(sLens.thiefIs))))
+    if (sLens.thiefIs && (!Pack_ActorOk(play, sLens.thiefIs, sLens.thiefCat) || sLens.thiefIs->id != sLens.thiefId || (sLens.thiefCat == ACTORCAT_ENEMY && !Pack_LiveEnemy(sLens.thiefIs))))
     {
         sLens.thiefIs = NULL;
         sLens.imp.on = 0;
@@ -666,7 +666,7 @@ static void Lens_Thief(PlayState* play, Player* link)
         Lens_ThiefGone();
         return;
     }
-    d = Wild_DistXZ(pos, &link->actor.world.pos);
+    d = Pack_DistXZ(pos, &link->actor.world.pos);
     if (sLens.pose)
         sLens.pose--;
     else if (d > 240.f && sLens.film % 40 == 0)
@@ -688,14 +688,14 @@ static void Lens_Thief(PlayState* play, Player* link)
         f32 y;
 
         from.y += 12.f;
-        to = Wild_Ahead(&from, (s16)(away + kWays[i]), 60.f, 0.f);
-        y = Brawl_FloorAt(play, &to, 50.f);
-        if (y < pos->y - 60.f || Brawl_Blocked(play, &from, &to))
+        to = Pack_Ahead(&from, (s16)(away + kWays[i]), 60.f, 0.f);
+        y = Pack_FloorAt(play, &to, 50.f);
+        if (y < pos->y - 60.f || Pack_Blocked(play, &from, &to))
             continue;
         Math_ScaledStepToS(&sLens.thiefYaw, (s16)(away + kWays[i]), 0x900);
         break;
     }
-    to = Wild_Ahead(pos, sLens.thiefYaw, 80.f, 0.f);
+    to = Pack_Ahead(pos, sLens.thiefYaw, 80.f, 0.f);
     if (!sLens.thiefIs)
     {
         Zany_Walk(play, &sLens.imp.w, &to, speed, 0x1000);
@@ -706,7 +706,7 @@ static void Lens_Thief(PlayState* play, Player* link)
     else
         sLens.thiefIs->freezeTimer = 3;
     if (speed > 0.f)
-        Brawl_StepToward(play, sLens.thiefIs, &to, speed);
+        Pack_StepToward(play, sLens.thiefIs, &to, speed);
     sLens.thiefIs->shape.rot.y = sLens.thiefIs->world.rot.y = sLens.thiefYaw;
 }
 
@@ -724,7 +724,7 @@ static void Lens_ThiefView(PlayState* play, View* view)
     far = 34.f + top * 0.75f;
     at = *Lens_ThiefPos();
     at.y += top * 0.72f;
-    eye = Wild_Ahead(&at, (s16)(sLens.thiefYaw + 0x900 + Math_SinS((s16)(sLens.frames * 0x210)) * 0x500), far, top * 0.22f + 2.2f * Math_SinS((s16)(sLens.frames * 0x1700)));
+    eye = Pack_Ahead(&at, (s16)(sLens.thiefYaw + 0x900 + Math_SinS((s16)(sLens.frames * 0x210)) * 0x500), far, top * 0.22f + 2.2f * Math_SinS((s16)(sLens.frames * 0x1700)));
     Pack_Camera(play, &at, &eye, 0);
     Lens_Glide(view, &eye, &at, 0.42f, 0.5f, 74.f);
     Wild_ViewRoll(view, (s16)(Math_SinS((s16)(sLens.frames * 0x8c0)) * (sLens.pose ? 0x100 : 0x500) - 0x300));
@@ -770,7 +770,7 @@ static void Lens_ThiefHud(Gfx** dl)
     Brawl_Copy(text, "REC 00:");
     if (s < 10)
         Brawl_Cat(text, "0");
-    Brawl_Number(num, s % 60);
+    Pack_Number(num, s % 60);
     Brawl_Cat(text, num);
     if (sLens.frames / 10 & 1)
         Art_Circle(dl, 128.f, LOW(207.f), 3.6f, 0xff2020ff);
@@ -829,18 +829,18 @@ static void Lens_Map(PlayState* play, Player* link)
                 at.x = (x + 0.5f) * MAP_CELL;
                 at.y = link->actor.world.pos.y;
                 at.z = (z + 0.5f) * MAP_CELL;
-                y = Brawl_FloorAt(play, &at, 140.f);
+                y = Pack_FloorAt(play, &at, 140.f);
                 c->y = y < link->actor.world.pos.y - 500.f ? NO_GROUND : (s16)y;
                 if (c->y == NO_GROUND)
                     continue;
                 at.y = y + 22.f;
                 to = at;
                 to.x += MAP_CELL;
-                if (Brawl_Blocked(play, &at, &to))
+                if (Pack_Blocked(play, &at, &to))
                     c->walls |= 1;
                 to = at;
                 to.z += MAP_CELL;
-                if (Brawl_Blocked(play, &at, &to))
+                if (Pack_Blocked(play, &at, &to))
                     c->walls |= 2;
             }
         }
@@ -984,7 +984,7 @@ static void Lens_DrawMap(PlayState* play, Player* link, Gfx** dl)
         }
     }
     /* Him, and where he looks */
-    at = Wild_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, 40.f, 0.f);
+    at = Pack_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, 40.f, 0.f);
     Lens_OnPaper(link, &at, &x, &y);
     Art_Line(dl, 160.f, 124.f, x, y, 1.6f, 0x188030ff);
     Art_Circle(dl, x, y, 2.f, 0x188030ff);
@@ -1013,10 +1013,10 @@ static void Lens_PeriMove(PlayState* play, Player* link)
     for (int i = 0; i < 6; ++i)
     {
         if (!Zany_SpotSeen(play, 120.f, 210.f - i * 16.f, &at))
-            at = Wild_Ahead(&link->actor.world.pos, (s16)Pack_Rand(0x10000), 90.f, 0.f);
+            at = Pack_Ahead(&link->actor.world.pos, (s16)Pack_Rand(0x10000), 90.f, 0.f);
         sLens.peri = at;
         sLens.peri.y += 42.f;
-        if (!Brawl_Blocked(play, &mid, &sLens.peri) && !Brawl_Blocked(play, &sLens.peri, &mid))
+        if (!Pack_Blocked(play, &mid, &sLens.peri) && !Pack_Blocked(play, &sLens.peri, &mid))
             break;
     }
     sLens.periYaw = Wild_Yaw(&at, &link->actor.world.pos);
@@ -1047,7 +1047,7 @@ static void Lens_Peri(PlayState* play, Player* link)
     /* It comes up somewhere else */
     if (sLens.dip == DIP_FRAMES / 2)
         Lens_PeriMove(play, link);
-    if (Wild_DistXZ(&sLens.peri, &link->actor.world.pos) > 420.f && sLens.dip > DIP_FRAMES && sLens.dip < DIP_EVERY)
+    if (Pack_DistXZ(&sLens.peri, &link->actor.world.pos) > 420.f && sLens.dip > DIP_FRAMES && sLens.dip < DIP_EVERY)
         sLens.dip = DIP_EVERY + DIP_FRAMES;
     if (sLens.periLook)
         sLens.periLook--;
@@ -1075,9 +1075,9 @@ static void Lens_PeriView(PlayState* play, Player* link, View* view)
         return;
     eye = sLens.peri;
     eye.y += 3.f * Math_SinS((s16)(sLens.frames * 0x240)) - 30.f * Wild_Clamp(Lens_Under(), 0.f, 1.f);
-    d = Wild_DistXZ(&eye, &link->actor.world.pos);
+    d = Pack_DistXZ(&eye, &link->actor.world.pos);
     view->eye = eye;
-    view->at = Wild_Ahead(&eye, sLens.periYaw, 200.f, Wild_Clamp((link->actor.world.pos.y + TALL * 0.7f - sLens.peri.y) * 200.f / (d + 40.f), -120.f, 120.f));
+    view->at = Pack_Ahead(&eye, sLens.periYaw, 200.f, Wild_Clamp((link->actor.world.pos.y + TALL * 0.7f - sLens.peri.y) * 200.f / (d + 40.f), -120.f, 120.f));
     view->up.x = view->up.z = 0.f;
     view->up.y = 1.f;
     view->fovy = 44.f;
@@ -1133,7 +1133,7 @@ static void Lens_DrawPeri(Gfx** dl)
     }
     deg = (int)((u16)(0x8000 - sLens.periYaw) * 360 / 0x10000);
     Brawl_Copy(text, deg < 10 ? "00" : deg < 100 ? "0" : "");
-    Brawl_Number(text + (deg < 10 ? 2 : deg < 100 ? 1 : 0), deg);
+    Pack_Number(text + (deg < 10 ? 2 : deg < 100 ? 1 : 0), deg);
     Art_Text(dl, 84.f, 128.f, text, 0x90ffb0ff, 11.f, ART_SHADOW);
 }
 
@@ -1160,7 +1160,7 @@ static void Lens_WatchPick(PlayState* play, Player* link)
         {
             if (!a->draw || !a->update)
                 continue;
-            d = Wild_DistXZ(&a->world.pos, &link->actor.world.pos);
+            d = Pack_DistXZ(&a->world.pos, &link->actor.world.pos);
             if (d < 90.f || d > 1300.f || fabsf(a->world.pos.y - link->actor.world.pos.y) > 500.f)
                 continue;
             /* Any of them, and the sky once in a while */
@@ -1175,7 +1175,7 @@ static void Lens_WatchPick(PlayState* play, Player* link)
         }
     }
     if (sLens.watchSky)
-        sLens.watchAt = Wild_Ahead(&link->actor.world.pos, (s16)Pack_Rand(0x10000), 300.f, 420.f);
+        sLens.watchAt = Pack_Ahead(&link->actor.world.pos, (s16)Pack_Rand(0x10000), 300.f, 420.f);
 }
 
 static void Lens_Boring(PlayState* play, Player* link)
@@ -1256,15 +1256,15 @@ static void Lens_BoringView(PlayState* play, Player* link, View* view)
         return;
     }
     if (sLens.watchSky)
-        eye = Wild_Ahead(&link->actor.world.pos, sLens.circle, 60.f, 90.f);
+        eye = Pack_Ahead(&link->actor.world.pos, sLens.circle, 60.f, 90.f);
     else
-        eye = Wild_Ahead(&sLens.watchAt, sLens.circle, 105.f, 34.f);
+        eye = Pack_Ahead(&sLens.watchAt, sLens.circle, 105.f, 34.f);
     Lens_Glide(view, &eye, &sLens.watchAt, 0.07f, 0.08f, 52.f);
     if (!sLens.watchSky)
     {
         eye = view->eye;
         Pack_Camera(play, &sLens.watchAt, &eye, 0);
-        if (Wild_Dist(&eye, &sLens.watchAt) > 60.f && sLens.watch < WATCH_FRAMES / 2)
+        if (Pack_Dist(&eye, &sLens.watchAt) > 60.f && sLens.watch < WATCH_FRAMES / 2)
             view->eye = eye;
     }
     Lens_OwnView(view);

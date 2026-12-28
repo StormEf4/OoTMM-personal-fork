@@ -40,7 +40,7 @@ static inline void Zany_Launch(Player* link, f32 up)
 /* Link carried along: put there this frame, his buttons his no more. Never into a wall */
 WILD_SHARED void Zany_Carry(PlayState* play, Player* link, const Vec3f* to)
 {
-    if (!Brawl_Blocked(play, &link->actor.world.pos, to))
+    if (!Pack_Blocked(play, &link->actor.world.pos, to))
         link->actor.world.pos = *to;
     link->actor.velocity.y = 0.f;
     LINK_SPEED(link) = 0.f;
@@ -51,7 +51,7 @@ WILD_SHARED void Zany_Carry(PlayState* play, Player* link, const Vec3f* to)
 /* A sound from a place: only when he is near enough to hear it */
 WILD_SHARED void Zany_SoundAt(PlayState* play, const Vec3f* at, u16 sfx)
 {
-    if (Wild_DistXZ(at, &GET_PLAYER(play)->actor.world.pos) < 480.f)
+    if (Pack_DistXZ(at, &GET_PLAYER(play)->actor.world.pos) < 480.f)
         PlaySound(sfx);
 }
 
@@ -72,7 +72,7 @@ WILD_SHARED int Zany_InTheWay(PlayState* play, const Vec3f* at, f32 size)
     to.x = play->view.eye.x + d.x * k;
     to.y = play->view.eye.y + d.y * k;
     to.z = play->view.eye.z + d.z * k;
-    return Wild_Dist(&to, at) < size;
+    return Pack_Dist(&to, at) < size;
 }
 
 /* A fire on the ground, 54 tall at size 1: it flickers, and leans here and there. In K3_Begin(play, 1) */
@@ -90,7 +90,7 @@ WILD_SHARED void Zany_Fire(const Vec3f* at, f32 size, u32 frames, int seed)
     K3_Glow(0);
 }
 
-/* A place for something there's only one of: like Wild_Spot, but past Link as the camera sees him, if there's one */
+/* A place for something there's only one of: like Pack_Spot, but past Link as the camera sees him, if there's one */
 WILD_SHARED int Zany_SpotSeen(PlayState* play, f32 r0, f32 r1, Vec3f* out)
 {
     const Vec3f* from;
@@ -101,24 +101,24 @@ WILD_SHARED int Zany_SpotSeen(PlayState* play, f32 r0, f32 r1, Vec3f* out)
     yaw = Wild_Yaw(&play->view.eye, from);
     for (int i = 0; i < 12; ++i)
     {
-        *out = Wild_Ahead(from, (s16)(yaw + Pack_Rand(0x3000) - 0x1800), Pack_RandF(r0, r1), 0.f);
-        y = Brawl_FloorAt(play, out, 60.f);
-        if (y < from->y - 60.f || y > from->y + 70.f || Brawl_Blocked(play, from, out))
+        *out = Pack_Ahead(from, (s16)(yaw + Pack_Rand(0x3000) - 0x1800), Pack_RandF(r0, r1), 0.f);
+        y = Pack_FloorAt(play, out, 60.f);
+        if (y < from->y - 60.f || y > from->y + 70.f || Pack_Blocked(play, from, out))
             continue;
         out->y = y;
         return 1;
     }
-    return Wild_Spot(play, from, r0, r1, out);
+    return Pack_Spot(play, from, r0, r1, out);
 }
 
 /* His sword goes through this place (of something that is no actor), or an arrow of his does */
 WILD_SHARED int Zany_Struck(PlayState* play, Player* link, const Vec3f* at, f32 reach)
 {
-    if (link->meleeWeaponState && Wild_Dist(at, &link->bodyPartsPos[BP_L_HAND]) < reach)
+    if (link->meleeWeaponState && Pack_Dist(at, &link->bodyPartsPos[BP_L_HAND]) < reach)
         return 1;
     EACH_ACTOR(a, play, ACTORCAT_ITEMACTION)
     {
-        if (a->id == ACTOR_EN_ARROW && !a->parent && !Brawl_IsMine(a) && a->speed > 1.f && Wild_Dist(at, &a->world.pos) < 34.f)
+        if (a->id == ACTOR_EN_ARROW && !a->parent && !Brawl_IsMine(a) && a->speed > 1.f && Pack_Dist(at, &a->world.pos) < 34.f)
             return 1;
     }
     return 0;
@@ -184,16 +184,16 @@ WILD_SHARED f32 Zany_Walk(PlayState* play, ZanyWalker* w, const Vec3f* to, f32 s
     f32 d;
     f32 y;
 
-    d = Wild_DistXZ(&w->pos, to);
+    d = Pack_DistXZ(&w->pos, to);
     Math_ScaledStepToS(&w->yaw, Wild_Yaw(&w->pos, to), turn);
     w->speed = 0.f;
     if (d < 1.f || speed <= 0.f)
         return d;
     if (speed > d)
         speed = d;
-    next = Wild_Ahead(&w->pos, w->yaw, speed, 0.f);
-    y = Brawl_FloorAt(play, &next, 45.f);
-    if (y < w->pos.y - 90.f || y > w->pos.y + 45.f || Brawl_Blocked(play, &w->pos, &next))
+    next = Pack_Ahead(&w->pos, w->yaw, speed, 0.f);
+    y = Pack_FloorAt(play, &next, 45.f);
+    if (y < w->pos.y - 90.f || y > w->pos.y + 45.f || Pack_Blocked(play, &w->pos, &next))
         return d;
     next.y = w->pos.y + Wild_Clamp(y - w->pos.y, -9.f, 9.f);
     w->pos = next;
@@ -223,15 +223,15 @@ WILD_SHARED int Zany_Lie(PlayState* play, Vec3f* at, s16* pitch, s16* roll)
     f32 a;
     f32 b;
 
-    y = Brawl_FloorAt(play, at, 70.f);
+    y = Pack_FloorAt(play, at, 70.f);
     if (y < at->y - 160.f || y > at->y + 80.f)
         return 0;
     p = *at;
     p.x += 24.f;
-    a = Brawl_FloorAt(play, &p, 70.f) - y;
+    a = Pack_FloorAt(play, &p, 70.f) - y;
     p.x = at->x;
     p.z += 24.f;
-    b = Brawl_FloorAt(play, &p, 70.f) - y;
+    b = Pack_FloorAt(play, &p, 70.f) - y;
     if (fabsf(a) > 32.f || fabsf(b) > 32.f)
         a = b = 0.f;
     *pitch = (s16)(-b * 425.f);

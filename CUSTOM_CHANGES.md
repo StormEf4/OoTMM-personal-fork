@@ -4,6 +4,17 @@ Every change made in this fork, newest first. Each entry says where the change s
 
 <!-- new entries go below this line -->
 
+## 2026-12-28: Chaos Mode: over 1 MB of the ROM freed, for more effects
+
+- Where in the app: nothing new to set, and no effect does or looks different. It is in how much room Chaos Mode takes, in the ROM and in memory.
+- What it does: Elijah asked to "focus on freeing space in memory and optimizing the chaos in every aspect so there isnt wasted memory".
+  - A seed with everything on (every effect, both games, the enemy randomizer, the shop, the pranks, the gun...) has **1,107 KB of the ROM free**, 113 before. An effect of the ninth sheet takes 3 KB on average, so about 380 more of them fit.
+  - **The effects' code** is packed in a format of our own: 699 KB instead of 1,057. **The 395 models** too: 643 KB instead of 1,268. The names, hints and sounds take 19 KB instead of 35.
+  - What reads those files is in memory only while it reads (11 KB in each game).
+  - 14 helpers that 44 of the 67 groups of effects had a copy of are there once: 61 KB less in each game.
+- How: `lib/build/pack-chaos.ts` (the packs, and the codes they share, `chaos_codes.bin`), `scripts/chaos_pack.py` and `scripts/chaos-models.py` (the models, `data/static/chaos_models.bin`); what reads them: `Custom_Chaos_Reader/reader.c` and `model.c`, which `Custom_Chaos/memory.c` loads; `Chaos_PackRead` and `Chaos_Name` in `Custom_Chaos/chaos.c`, `K3_ModelLoad` in `Custom_Chaos/chaos_3d.inc`; the helpers: `Custom_Chaos/packlib.c` (`Pack_StepToward`, `Pack_Spot`...), which the packs of the Brawl family call; `lib/combo/randomizer/custom-chaos.ts`, `include/combo/chaos.h`, `packages/logic/tests/custom/chaos.test.ts`. Numbers and reasons: `docs/custom/code-space.md`.
+- Checked: every pack comes out of its file byte for byte, and every model corner for corner, with the game's own code run on the computer; 27 effects seen running in both games, 9 long random runs (6 in Majora's Mask) without a freeze, `pnpm typecheck`, `pnpm test`. Not checked: a real console.
+
 ## 2026-12-28: Chaos Mode: 95 new effects from the ninth sheet
 
 - Where in the app: Custom > Chaos has a row for each new effect (switch, and length where it lasts). The 25 about Chaos Mode itself are in its group **Chaos Itself (Meta)**, on the meta timer.

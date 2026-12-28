@@ -73,8 +73,8 @@ held. It is an effect's `hint` in `CHAOS_EFFECTS` (15 characters at most; `{A}`,
 
 **Chaos Sounds**: 116 effects made no sound of their own when they start, so only the list said that something had changed.
 Each now starts with one of the game's sounds: a howl for Black Hole, a cucco for Cucco Cannon, a click for No Z-Targeting
-(`CHAOS_SOUNDS` in `lib/combo/randomizer/custom-chaos.ts`: sound number, then the effects). The generator writes them after the
-names, 2 bytes for each effect, and the module reads one when its effect starts (`Chaos_Sound` in `chaos.c`). A sound must have
+(`CHAOS_SOUNDS` in `lib/combo/randomizer/custom-chaos.ts`: sound number, then the effects). The generator writes them into the
+names file, next to where each name is, and the module reads one when its effect starts (`Chaos_Sound` in `chaos.c`). A sound must have
 the same number in both games and play once: some go on until the game stops them (freezing ice, a rumble), and nothing here
 would. An effect that makes its own sound when it starts has none there.
 
@@ -1205,7 +1205,7 @@ choices below). From the sixth list, all 79 were built too (see Sixth-list choic
   - In MM, `sTunicColors` in `src/mm/actors/Player.c` is no longer `static`: Rainbow Tunic changes it while Link is
     drawn (OoT's table is the vanilla one at 0x800f7ad8).
 - **The Chaos module** (`src/common/ovl/actors/Custom_Chaos/`): the timer and the picking, the few effects that
-  must watch the game all the time, and what every pack shares, the drawing included: about 94 KB in each game. Built like
+  must watch the game all the time, and what every pack shares, the drawing included: about 95 KB in Majora's Mask and 113 in Ocarina of Time. Built like
   an actor overlay but not an actor: `.meta` type 0x11 (`OVL_TYPE_CHAOS`), its `__meta` points at `kChaosApi` (update,
   draw, postDraw, limb). The payload loads it into the fork's heap the first time Chaos Mode runs (never when it is off).
   The fork's heap is 1 MB in OoT and 256 KB in MM; MM's enemy randomizer also grows its arena there (up to 192 KB,
@@ -1215,9 +1215,12 @@ choices below). From the sixth list, all 79 were built too (see Sixth-list choic
   - `chaos.c`: the timer, picking, starting and ending effects (`kChaosEffects`: kind and group), the effects about
     chaos itself, the bar and list on screen, and the packs. The effects' names are not in memory: the
     generator writes them (from `CHAOS_EFFECTS` in `custom.ts`, the only place they are) to a file in the ROM,
-    `CHAOS_NAMES_VROM`, 24 bytes each, and `Chaos_Name` reads one only when it is shown (the list, the picker), as
-    the game reads a text box, keeping the last 24 read (Majora's Mask puts "Tatl" for "Navi"). An entry's last byte
-    is the effect's icon, by its group on the Chaos page (`CHAOS_GLYPHS` in `custom-chaos.ts`: a new group needs one).
+    `CHAOS_NAMES_VROM`: a table of where each is (`ChaosNameAt`, with its sound), then each effect's icon, name and hint.
+    `Chaos_Name` reads one only when it is shown (the list, the picker), as
+    the game reads a text box, keeping the last 24 read (Majora's Mask puts "Tatl" for "Navi"). The icon goes by the
+    effect's group on the Chaos page (`CHAOS_GLYPHS` in `custom-chaos.ts`: a new group needs one).
+  - `memory.c`: memory for a moment, in Majora's Mask from the game's own arena, and what reads the packed files
+    (`Custom_Chaos_Reader`, below), which is only in memory while it does.
   - `base.c`: what the module does itself, because it watches the game all the time or every pack needs it: Rewind
     (where Link was, every quarter second), Enemy Heal (each enemy's most health), Invisible Link, Link's draw hook
     (through which the packs change how he is drawn: `wantsLink`, `linkMatrix`, `limb`, `drawWorld`), the push of
@@ -1243,78 +1246,78 @@ choices below). From the sixth list, all 79 were built too (see Sixth-list choic
     fifth; Show and Brawl: sixth, and Trivia Time; Wild: seventh; Zany: eighth; Loony: ninth), their effects in files by kind.
     Until 2026-12-21 each family was one pack (55 to 80 KB); none of them fit in MM's heap beside the module (see the
     playtest below), so each family is split along its files. Since 2026-12-22 (the module grew with the art kit) in
-    27 packs, 39 with the Wild ones, 54 with the Zany ones, 67 with the Loony ones, 6 to 31 KB each in MM (`python3 scripts/chaos-size.py mm`), so that MM still runs effects of three packs
+    27 packs, 39 with the Wild ones, 54 with the Zany ones, 67 with the Loony ones, 6 to 29 KB each in MM (`python3 scripts/chaos-size.py mm`), so that MM still runs effects of three packs
     at once most of the time:
 
     | # | Pack | Files | MM size |
     |---|------|-------|---------|
     | 0 | `Custom_Chaos_Basic` | controls.c, link.c | 16.4 KB |
-    | 1 | `Custom_Chaos_BasicScreen` | screen.c | 19.8 KB |
+    | 1 | `Custom_Chaos_BasicScreen` | screen.c | 20.1 KB |
     | 2 | `Custom_Chaos_BasicWorld` | combat.c, world.c | 19.8 KB |
     | 3 | `Custom_Chaos_BasicCrowd` | crowd.c | 14.3 KB |
     | 4 | `Custom_Chaos_Fun` | gags.c | 18.0 KB |
-    | 10 | `Custom_Chaos_FunBody` | body.c, moves.c | 15.6 KB |
-    | 11 | `Custom_Chaos_FunProps` | props.c | 13.5 KB |
-    | 5 | `Custom_Chaos_Plus` | view.c | 16.4 KB |
-    | 12 | `Custom_Chaos_PlusGear` | gear.c | 13.8 KB |
-    | 13 | `Custom_Chaos_PlusSky` | sky.c | 18.6 KB |
-    | 14 | `Custom_Chaos_PlusFoes` | foes.c | 14.5 KB |
-    | 15 | `Custom_Chaos_PlusArcade` | arcade.c, motion.c | 16.1 KB |
-    | 16 | `Custom_Chaos_PlusTrials` | trials.c | 12.0 KB |
+    | 10 | `Custom_Chaos_FunBody` | body.c, moves.c | 15.7 KB |
+    | 11 | `Custom_Chaos_FunProps` | props.c | 12.8 KB |
+    | 5 | `Custom_Chaos_Plus` | view.c | 16.2 KB |
+    | 12 | `Custom_Chaos_PlusGear` | gear.c | 13.4 KB |
+    | 13 | `Custom_Chaos_PlusSky` | sky.c | 20.7 KB |
+    | 14 | `Custom_Chaos_PlusFoes` | foes.c | 14.3 KB |
+    | 15 | `Custom_Chaos_PlusArcade` | arcade.c, motion.c | 17.1 KB |
+    | 16 | `Custom_Chaos_PlusTrials` | trials.c | 11.8 KB |
     | 6 | `Custom_Chaos_Meme` | games.c | 22.8 KB |
     | 17 | `Custom_Chaos_MemeJokes` | jokes.c | 23.8 KB |
-    | 18 | `Custom_Chaos_MemeTv` | tv.c | 21.6 KB |
-    | 7 | `Custom_Chaos_Dare` | dares.c | 13.6 KB |
-    | 19 | `Custom_Chaos_DareMobs` | mobs.c | 13.7 KB |
-    | 20 | `Custom_Chaos_DareGear` | crossover.c, items.c, luck.c, moves.c | 15.7 KB |
+    | 18 | `Custom_Chaos_MemeTv` | tv.c | 25.2 KB |
+    | 7 | `Custom_Chaos_Dare` | dares.c | 14.5 KB |
+    | 19 | `Custom_Chaos_DareMobs` | mobs.c | 14.2 KB |
+    | 20 | `Custom_Chaos_DareGear` | crossover.c, items.c, luck.c, moves.c | 15.6 KB |
     | 8 | `Custom_Chaos_Show` | games.c | 21.0 KB |
     | 21 | `Custom_Chaos_ShowMemes` | memes.c | 15.8 KB |
-    | 22 | `Custom_Chaos_ShowScreen` | screen.c | 11.5 KB |
-    | 23 | `Custom_Chaos_ShowScenes` | scenes.c | 20.2 KB |
-    | 9 | `Custom_Chaos_Brawl` | foes.c | 20.5 KB |
-    | 24 | `Custom_Chaos_BrawlGear` | gear.c | 14.9 KB |
-    | 25 | `Custom_Chaos_BrawlBody` | body.c, dares.c | 13.5 KB |
-    | 26 | `Custom_Chaos_BrawlTrivia` | trivia.c | 6.4 KB |
-    | 27 | `Custom_Chaos_WildBody` | body.c | 17.3 KB |
-    | 28 | `Custom_Chaos_WildWear` | wear.c | 16.5 KB |
-    | 29 | `Custom_Chaos_WildMoves` | moves.c | 21.1 KB |
-    | 30 | `Custom_Chaos_WildFoes` | foes.c | 21.8 KB |
-    | 31 | `Custom_Chaos_WildCrowd` | crowd.c | 22.4 KB |
-    | 32 | `Custom_Chaos_WildBeasts` | beasts.c | 17.5 KB |
-    | 33 | `Custom_Chaos_WildGear` | gear.c | 18.8 KB |
-    | 34 | `Custom_Chaos_WildWorld` | world.c | 18.2 KB |
-    | 35 | `Custom_Chaos_WildHaunt` | haunt.c | 17.8 KB |
-    | 36 | `Custom_Chaos_WildMemes` | memes.c | 20.5 KB |
-    | 37 | `Custom_Chaos_WildLens` | lens.c | 18.4 KB |
-    | 38 | `Custom_Chaos_WildDares` | dares.c | 21.3 KB |
-    | 39 | `Custom_Chaos_ZanyMeta` | bar.c | 9.2 KB |
-    | 40 | `Custom_Chaos_ZanyBody` | body.c | 25.0 KB |
-    | 41 | `Custom_Chaos_ZanyLimbs` | limbs.c | 19.1 KB |
-    | 42 | `Custom_Chaos_ZanyMoves` | moves.c | 22.5 KB |
-    | 43 | `Custom_Chaos_ZanyFoes` | foes.c | 27.1 KB |
-    | 44 | `Custom_Chaos_ZanyFolk` | folk.c | 22.5 KB |
-    | 45 | `Custom_Chaos_ZanyGear` | gear.c | 20.9 KB |
-    | 46 | `Custom_Chaos_ZanySky` | sky.c | 23.2 KB |
-    | 47 | `Custom_Chaos_ZanyGround` | ground.c | 28.3 KB |
-    | 48 | `Custom_Chaos_ZanyLens` | lens.c | 20.6 KB |
-    | 49 | `Custom_Chaos_ZanyMemes` | memes.c | 28.9 KB |
-    | 50 | `Custom_Chaos_ZanyGames` | games.c | 29.9 KB |
-    | 51 | `Custom_Chaos_ZanyDares` | dares.c | 16.6 KB |
-    | 52 | `Custom_Chaos_ZanyCrowd` | crowd.c | 27.4 KB |
-    | 53 | `Custom_Chaos_ZanyTrials` | trials.c | 17.7 KB |
-    | 54 | `Custom_Chaos_LoonyMeta` | rules.c | 22.0 KB |
-    | 55 | `Custom_Chaos_LoonyThings` | things.c | 21.7 KB |
-    | 56 | `Custom_Chaos_LoonyBody` | body.c | 24.7 KB |
-    | 57 | `Custom_Chaos_LoonyLimbs` | limbs.c, slap.c | 27.3 KB |
-    | 58 | `Custom_Chaos_LoonyMoves` | moves.c, manager.c | 27.0 KB |
-    | 59 | `Custom_Chaos_LoonyFoes` | foes.c | 29.8 KB |
-    | 60 | `Custom_Chaos_LoonyFolk` | folk.c | 28.9 KB |
-    | 61 | `Custom_Chaos_LoonyGear` | gear.c | 19.9 KB |
-    | 62 | `Custom_Chaos_LoonyWorld` | world.c | 30.4 KB |
-    | 63 | `Custom_Chaos_LoonyLens` | lens.c | 31.7 KB |
-    | 64 | `Custom_Chaos_LoonyMemes` | memes.c | 26.8 KB |
-    | 65 | `Custom_Chaos_LoonyGames` | games.c | 31.2 KB |
-    | 66 | `Custom_Chaos_LoonyDares` | dares.c | 20.8 KB |
+    | 22 | `Custom_Chaos_ShowScreen` | screen.c | 11.6 KB |
+    | 23 | `Custom_Chaos_ShowScenes` | scenes.c | 21.1 KB |
+    | 9 | `Custom_Chaos_Brawl` | foes.c | 19.6 KB |
+    | 24 | `Custom_Chaos_BrawlGear` | gear.c | 14.1 KB |
+    | 25 | `Custom_Chaos_BrawlBody` | body.c, dares.c | 12.3 KB |
+    | 26 | `Custom_Chaos_BrawlTrivia` | trivia.c | 5.5 KB |
+    | 27 | `Custom_Chaos_WildBody` | body.c | 16.3 KB |
+    | 28 | `Custom_Chaos_WildWear` | wear.c | 15.3 KB |
+    | 29 | `Custom_Chaos_WildMoves` | moves.c | 19.4 KB |
+    | 30 | `Custom_Chaos_WildFoes` | foes.c | 20.4 KB |
+    | 31 | `Custom_Chaos_WildCrowd` | crowd.c | 20.6 KB |
+    | 32 | `Custom_Chaos_WildBeasts` | beasts.c | 15.9 KB |
+    | 33 | `Custom_Chaos_WildGear` | gear.c | 17.6 KB |
+    | 34 | `Custom_Chaos_WildWorld` | world.c | 17.1 KB |
+    | 35 | `Custom_Chaos_WildHaunt` | haunt.c | 16.0 KB |
+    | 36 | `Custom_Chaos_WildMemes` | memes.c | 18.8 KB |
+    | 37 | `Custom_Chaos_WildLens` | lens.c | 17.5 KB |
+    | 38 | `Custom_Chaos_WildDares` | dares.c | 20.2 KB |
+    | 39 | `Custom_Chaos_ZanyMeta` | bar.c | 8.0 KB |
+    | 40 | `Custom_Chaos_ZanyBody` | body.c | 23.6 KB |
+    | 41 | `Custom_Chaos_ZanyLimbs` | limbs.c | 18.0 KB |
+    | 42 | `Custom_Chaos_ZanyMoves` | moves.c | 21.0 KB |
+    | 43 | `Custom_Chaos_ZanyFoes` | foes.c | 25.6 KB |
+    | 44 | `Custom_Chaos_ZanyFolk` | folk.c | 21.0 KB |
+    | 45 | `Custom_Chaos_ZanyGear` | gear.c | 19.7 KB |
+    | 46 | `Custom_Chaos_ZanySky` | sky.c | 21.7 KB |
+    | 47 | `Custom_Chaos_ZanyGround` | ground.c | 26.8 KB |
+    | 48 | `Custom_Chaos_ZanyLens` | lens.c | 19.4 KB |
+    | 49 | `Custom_Chaos_ZanyMemes` | memes.c | 27.4 KB |
+    | 50 | `Custom_Chaos_ZanyGames` | games.c | 28.2 KB |
+    | 51 | `Custom_Chaos_ZanyDares` | dares.c | 15.5 KB |
+    | 52 | `Custom_Chaos_ZanyCrowd` | crowd.c | 25.8 KB |
+    | 53 | `Custom_Chaos_ZanyTrials` | trials.c | 16.6 KB |
+    | 54 | `Custom_Chaos_LoonyMeta` | rules.c | 20.3 KB |
+    | 55 | `Custom_Chaos_LoonyThings` | things.c | 19.6 KB |
+    | 56 | `Custom_Chaos_LoonyBody` | body.c | 22.4 KB |
+    | 57 | `Custom_Chaos_LoonyLimbs` | limbs.c, slap.c | 25.0 KB |
+    | 58 | `Custom_Chaos_LoonyMoves` | moves.c, manager.c | 24.3 KB |
+    | 59 | `Custom_Chaos_LoonyFoes` | foes.c | 27.7 KB |
+    | 60 | `Custom_Chaos_LoonyFolk` | folk.c | 26.8 KB |
+    | 61 | `Custom_Chaos_LoonyGear` | gear.c | 18.4 KB |
+    | 62 | `Custom_Chaos_LoonyWorld` | world.c | 28.1 KB |
+    | 63 | `Custom_Chaos_LoonyLens` | lens.c | 29.4 KB |
+    | 64 | `Custom_Chaos_LoonyMemes` | memes.c | 24.6 KB |
+    | 65 | `Custom_Chaos_LoonyGames` | games.c | 29.0 KB |
+    | 66 | `Custom_Chaos_LoonyDares` | dares.c | 18.8 KB |
 
     `Custom_Chaos_Test` (number 67, 3.4 KB) has no effects: it is Chaos Test Mode's picker. The sizes are what a pack takes
     in memory while it is loaded.
@@ -1344,9 +1347,11 @@ choices below). From the sixth list, all 79 were built too (see Sixth-list choic
     that can be picked is in (`chaosPacks`; every one with Chaos Test Mode). The module and the packs are `.zovlc` files, a
     format of their own made by `packages/tools/src/zovlc.c` (its comment describes it) and loaded by `Chaos_LoadModule`:
     2 bytes a relocation instead of 4, no stored zeros, and a pack can use the module's functions and data by name.
-    The packs and the models are compressed when the app is built (`lib/build/pack-chaos.ts`, `scripts/chaos-models.py`)
-    and read by `Custom_Chaos/unpack.c`; one for Majora's Mask is what differs from Ocarina of Time's.
-    `code-space.md` has why, and the numbers.
+    The packs are packed when the app is built (`lib/build/pack-chaos.ts`) and the models when they are made
+    (`scripts/chaos-models.py`, `scripts/chaos_pack.py`), in formats of their own; a pack for Majora's Mask is what differs from
+    Ocarina of Time's. What reads both is a file of its own too, `Custom_Chaos_Reader` (`CHAOS_READER_VROM`; `reader.c` the
+    packs, `model.c` the models): the module gets it when an effect starts and gives its memory back right after
+    (`Chaos_ReaderGet` in `Custom_Chaos/memory.c`). `code-space.md` has why, and the numbers.
   - Build: the module and the packs are compiled with `-ffunction-sections -fsection-anchors -fvisibility=hidden` and the
     size options (`CMakeLists.txt`), linked with `ld -r --gc-sections --gc-keep-exported` (`src/link_ovl_gc.ld`, which keeps
     `.meta`), then `objcopy --localize-hidden`: what nothing calls is dropped (a few KB a pack), and every name is local to
@@ -1357,8 +1362,7 @@ choices below). From the sixth list, all 79 were built too (see Sixth-list choic
   - Memory: the fork's heap is 1 MB in OoT, where everything fits. In MM it is 256 KB, shared with the enemy
     randomizer's arena; 16 KB are always kept free. The module's biggest parts are the art kit (15 KB of code, and in
     OoT 18 KB of letters and pictures it keeps, see `chaos-art.md`), the signs (14 KB) and the 3D kit (11 KB with its shapes); the
-    rest is in `code-space.md`. What it grows by, every pack loses in MM: check `python3 scripts/chaos-size.py mm` after
-    a change to it (91 KB on 2026-12-26). Each pack is only there while one of its effects runs (and 2 s after, unless
+    rest is in `code-space.md`. What it grows by, every pack loses in MM: check `python3 scripts/chaos-size.py mm` after a change to it (91 KB on 2026-12-26, 95 KB on 2026-12-28). Each pack is only there while one of its effects runs (and 2 s after, unless
     another pack needs the room: then a pack none of whose effects is on goes at once), and an effect whose pack doesn't
     fit is simply skipped (the bar picks another). So in MM, with effects of many packs at once or the enemy randomizer
     on, pack effects come up less often. The extra pages of the pause screen's map (`comboMenuDraw` in
@@ -1367,7 +1371,7 @@ choices below). From the sixth list, all 79 were built too (see Sixth-list choic
     On 2026-12-26, in the Southern Swamp without the enemy randomizer: the biggest free block is 81 KB with the module in, and
     two of the biggest packs (ZanyGames 30 KB, ZanyGround 28 KB) together leave 21 KB of it.
   - What every pack shares (drawing on the screen, confetti, what happened this frame:
-    hits, jumps, kills, rupees..., and the 3D kit) is the pack library, in the module once (`Custom_Chaos/packlib.c`,
+    hits, jumps, kills, rupees..., moving things about, and the 3D kit) is the pack library, in the module once (`Custom_Chaos/packlib.c`,
     `art.c`, `k3.c`; declared in `chaos_lib.h`). It works out what happened each frame once, before the packs' `update`,
     and only while a pack is loaded (the first frame after none was loaded starts afresh, so nothing old counts as just
     happened), and draws the floating words and signs before the packs' `drawHud`. A pack calls it, and reads
@@ -1599,6 +1603,15 @@ the MM decomp. Fixed in the fork (with `Quake_GetTimeLeft` 0x8012a940 added). Up
     of all settings ("Excessive complexity comparing types"): it is one mapped type now (`packages/core/src/settings/type.ts`)
     instead of an intersection of one shape each, and is checked in a quarter of the time.
   - Not checked: a real console, GLideN64 itself, how it feels to play, the sounds by ear.
+
+- The space work (2026-12-28, `code-space.md`, Codes of their own), on an emulator in both games:
+  - All 136 packs and 395 models read with the module's own code on the computer: the packs byte for byte, the models corner
+    for corner.
+  - The 27 effects with the most models or the longest code started on their own in both games, with two pictures each: they look as before.
+  - Random runs, a new effect every 5 seconds and random buttons: 3 in Ocarina of Time and 6 in Majora's Mask, no freeze.
+  - The reader has to be in memory from `malloc`: `Chaos_LoadModule` gives back what is past its end (`mallocTrim`). In the game's own
+    arena that wrote over a neighbor, and Majora's Mask froze with the first effect.
+  - `pnpm typecheck`, `pnpm test` (274 tests). Not checked: a real console.
 
 ## Known limits and ideas
 

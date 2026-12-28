@@ -127,7 +127,7 @@ static WildMob* Mob_Info(PlayState* play, Actor* a)
     room->id = a->id;
     room->seen = 2;
     room->pos = a->world.pos;
-    room->floor = Brawl_FloorAt(play, &a->world.pos, 20.f);
+    room->floor = Pack_FloorAt(play, &a->world.pos, 20.f);
     room->yaw = (s16)Pack_Rand(0x10000);
     return room;
 }
@@ -165,7 +165,7 @@ static void Mob_Ceiling(PlayState* play, Player* link)
     {
         if (!Pack_LiveEnemy(a) || (m = Mob_Info(play, a)) == NULL)
             continue;
-        d = Wild_DistXZ(&a->world.pos, &link->actor.world.pos);
+        d = Pack_DistXZ(&a->world.pos, &link->actor.world.pos);
         switch (m->mode)
         {
         case MOB_WAIT:
@@ -175,7 +175,7 @@ static void Mob_Ceiling(PlayState* play, Player* link)
                 m->left--;
                 break;
             }
-            m->floor = Brawl_FloorAt(play, &a->world.pos, 20.f);
+            m->floor = Pack_FloorAt(play, &a->world.pos, 20.f);
             if (m->floor < a->world.pos.y - 300.f)
                 m->floor = a->world.pos.y;
             if (d < 900.f)
@@ -192,9 +192,9 @@ static void Mob_Ceiling(PlayState* play, Player* link)
                 a->world.pos.y += 34.f;
             if (d > 20.f && d < 700.f)
             {
-                to = Wild_Ahead(&a->world.pos, Wild_Yaw(&a->world.pos, &link->actor.world.pos), 1.7f, 0.f);
+                to = Pack_Ahead(&a->world.pos, Wild_Yaw(&a->world.pos, &link->actor.world.pos), 1.7f, 0.f);
                 to.y = m->floor;
-                d = Brawl_FloorAt(play, &to, 60.f);
+                d = Pack_FloorAt(play, &to, 60.f);
                 if (d > m->floor - 60.f && d < m->floor + 50.f)
                 {
                     m->floor = d;
@@ -203,7 +203,7 @@ static void Mob_Ceiling(PlayState* play, Player* link)
                 }
             }
             a->prevPos = a->world.pos;
-            if (a->world.pos.y < m->floor + HIGH || Wild_DistXZ(&a->world.pos, &link->actor.world.pos) > 42.f || fabsf(link->actor.world.pos.y - m->floor) > 90.f)
+            if (a->world.pos.y < m->floor + HIGH || Pack_DistXZ(&a->world.pos, &link->actor.world.pos) > 42.f || fabsf(link->actor.world.pos.y - m->floor) > 90.f)
                 break;
             m->mode = MOB_TWO;
             m->fall = 0.f;
@@ -225,9 +225,9 @@ static void Mob_Ceiling(PlayState* play, Player* link)
             m->mode = MOB_WAIT;
             m->left = 4 * FPS;
             PlaySound(SFX_THUD);
-            Brawl_Quake(play, 4, 8);
+            Pack_Quake(play, 4, 8);
             Pack_Burst(&a->world.pos, PART_SMOKE, 10, 4.f, 0xd8d0c0d0);
-            if (Wild_DistXZ(&a->world.pos, &link->actor.world.pos) < 36.f && fabsf(link->actor.world.pos.y - m->floor) < 60.f)
+            if (Pack_DistXZ(&a->world.pos, &link->actor.world.pos) < 36.f && fabsf(link->actor.world.pos.y - m->floor) < 60.f)
             {
                 Pack_Hurt(play, link, HALF_HEART, 0);
                 ChaosBase_Fling(Wild_Yaw(&a->world.pos, &link->actor.world.pos), 8.f, 6);
@@ -257,7 +257,7 @@ static void Mob_DrawShadows(PlayState* play)
         pos = m->actor->world.pos;
         k = 1.f - Wild_Clamp((pos.y - m->floor) / HIGH, 0.f, 1.f);
         pos.y = m->floor + 1.2f;
-        if (Brawl_Outside(play, &pos, 40.f))
+        if (Pack_Outside(play, &pos, 40.f))
             continue;
         r = 34.f - 10.f * k;
         color = 0x00000000 | (u32)(110 + 90 * k);
@@ -294,7 +294,7 @@ static void Mob_Hug(PlayState* play, Player* link)
         if (!Pack_LiveEnemy(a) || !a->draw || (m = Mob_Info(play, a)) == NULL)
             continue;
         Mob_Freeze(a);
-        d = Wild_Dist(&a->world.pos, &link->actor.world.pos);
+        d = Pack_Dist(&a->world.pos, &link->actor.world.pos);
         if (d > 900.f)
             continue;
         if (m->mode == MOB_WAIT)
@@ -323,8 +323,8 @@ static void Mob_Hug(PlayState* play, Player* link)
             /* Off it goes, happy */
             if (m->left)
                 m->left--;
-            pos = Wild_Ahead(&a->world.pos, m->yaw, 60.f, 0.f);
-            Brawl_StepToward(play, a, &pos, 2.6f);
+            pos = Pack_Ahead(&a->world.pos, m->yaw, 60.f, 0.f);
+            Pack_StepToward(play, a, &pos, 2.6f);
             a->shape.rot.y = m->yaw;
             if (m->left % 9 == 0)
             {
@@ -348,7 +348,7 @@ static void Mob_Hug(PlayState* play, Player* link)
         Brawl_BlockInput(input);
         Brawl_Hold(&link->actor);
         Wild_Safe(link);
-        if (!Brawl_EnemyOk(play, sMob.hugged))
+        if (!Pack_EnemyOk(play, sMob.hugged))
         {
             sMob.hug = 0;
             return;
@@ -387,8 +387,8 @@ static void Mob_Hug(PlayState* play, Player* link)
         Brawl_Turn(link, Wild_Yaw(&link->actor.world.pos, &near->world.pos));
         near->shape.rot.y = Wild_Yaw(&near->world.pos, &link->actor.world.pos);
         /* Chest to chest */
-        pos = Wild_Ahead(&near->world.pos, near->shape.rot.y, 24.f, 0.f);
-        if (!Brawl_Blocked(play, &link->actor.world.pos, &pos) && fabsf(near->world.pos.y - link->actor.world.pos.y) < 40.f)
+        pos = Pack_Ahead(&near->world.pos, near->shape.rot.y, 24.f, 0.f);
+        if (!Pack_Blocked(play, &link->actor.world.pos, &pos) && fabsf(near->world.pos.y - link->actor.world.pos.y) < 40.f)
         {
             link->actor.world.pos.x = pos.x;
             link->actor.world.pos.z = pos.z;
@@ -396,7 +396,7 @@ static void Mob_Hug(PlayState* play, Player* link)
         Pack_Note(play, "Aww...", 0xffb0d0ff);
         Pack_Voice(link, VOICE_SURPRISE);
     }
-    Brawl_Release(input, A_BUTTON);
+    Pack_Release(input, A_BUTTON);
 }
 
 /* A shake with each sob; a squeeze while hugged */
@@ -440,7 +440,7 @@ static void Mob_Burrow(PlayState* play, Player* link)
     {
         if (!Pack_LiveEnemy(a) || (m = Mob_Info(play, a)) == NULL)
             continue;
-        d = Wild_DistXZ(&a->world.pos, &link->actor.world.pos);
+        d = Pack_DistXZ(&a->world.pos, &link->actor.world.pos);
         switch (m->mode)
         {
         case MOB_WAIT:
@@ -451,7 +451,7 @@ static void Mob_Burrow(PlayState* play, Player* link)
             }
             if (d > 800.f)
                 break;
-            m->floor = Brawl_FloorAt(play, &a->world.pos, 20.f);
+            m->floor = Pack_FloorAt(play, &a->world.pos, 20.f);
             if (m->floor < a->world.pos.y - 200.f)
                 break;
             m->mode = MOB_ONE;
@@ -478,10 +478,10 @@ static void Mob_Burrow(PlayState* play, Player* link)
             Mob_Freeze(a);
             m->left--;
             m->yaw = Wild_Yaw(&m->pos, &link->actor.world.pos);
-            d = Wild_DistXZ(&m->pos, &link->actor.world.pos);
-            to = Wild_Ahead(&m->pos, m->yaw, d < 5.5f ? d : 5.5f, 0.f);
-            y = Brawl_FloorAt(play, &to, 60.f);
-            if (y > m->pos.y - 60.f && y < m->pos.y + 50.f && !Brawl_Blocked(play, &m->pos, &to))
+            d = Pack_DistXZ(&m->pos, &link->actor.world.pos);
+            to = Pack_Ahead(&m->pos, m->yaw, d < 5.5f ? d : 5.5f, 0.f);
+            y = Pack_FloorAt(play, &to, 60.f);
+            if (y > m->pos.y - 60.f && y < m->pos.y + 50.f && !Pack_Blocked(play, &m->pos, &to))
             {
                 m->pos = to;
                 m->pos.y = y;
@@ -513,9 +513,9 @@ static void Mob_Burrow(PlayState* play, Player* link)
             m->mode = MOB_WAIT;
             m->left = UP_FRAMES;
             PlaySound(NA_SE_EV_EXPLOSION);
-            Brawl_Quake(play, 5, 8);
+            Pack_Quake(play, 5, 8);
             Mob_Dirt(&m->pos, 22, 7.f);
-            if (Wild_DistXZ(&m->pos, &link->actor.world.pos) < 42.f && fabsf(link->actor.world.pos.y - m->pos.y) < 50.f)
+            if (Pack_DistXZ(&m->pos, &link->actor.world.pos) < 42.f && fabsf(link->actor.world.pos.y - m->pos.y) < 50.f)
             {
                 Pack_Hurt(play, link, HALF_HEART, 0);
                 link->actor.velocity.y = 9.f;
@@ -537,7 +537,7 @@ static void Mob_DrawMounds(PlayState* play)
     for (int i = 0; i < MAX_MOBS; ++i)
     {
         m = &sMob.mobs[i];
-        if (!m->actor || m->mode == MOB_WAIT || Brawl_Outside(play, &m->pos, 50.f))
+        if (!m->actor || m->mode == MOB_WAIT || Pack_Outside(play, &m->pos, 50.f))
             continue;
         k = m->mode == MOB_ONE ? 1.f - (f32)m->left / DIG_FRAMES : m->mode == MOB_THREE ? 1.4f : 1.f;
         k *= 1.f + 0.06f * Math_SinS((s16)(sMob.frames * 0x2000 + i * 0x3000));
@@ -575,8 +575,8 @@ static void Mob_Strike(PlayState* play, Player* link)
         if (sMob.rage)
         {
             /* All of them at once */
-            if (Wild_DistXZ(&a->world.pos, &link->actor.world.pos) > 60.f)
-                Brawl_StepToward(play, a, &link->actor.world.pos, 5.f);
+            if (Pack_DistXZ(&a->world.pos, &link->actor.world.pos) > 60.f)
+                Pack_StepToward(play, a, &link->actor.world.pos, 5.f);
             if (sMob.frames % 7 == 0)
             {
                 pos = a->focus.pos;
@@ -587,7 +587,7 @@ static void Mob_Strike(PlayState* play, Player* link)
         }
         Brawl_Hold(a);
         Math_ScaledStepToS(&a->shape.rot.y, Wild_Yaw(&a->world.pos, &link->actor.world.pos), 0x400);
-        if (Wild_DistXZ(&a->world.pos, &link->actor.world.pos) < 600.f && Pack_Rand(6 * FPS) == 0)
+        if (Pack_DistXZ(&a->world.pos, &link->actor.world.pos) < 600.f && Pack_Rand(6 * FPS) == 0)
         {
             pos = a->focus.pos;
             pos.y += 40.f;
@@ -613,10 +613,10 @@ static void Mob_DrawPickets(PlayState* play)
         if (!Pack_LiveEnemy(a) || !a->draw || i >= 12)
             continue;
         i++;
-        if (Brawl_Outside(play, &a->focus.pos, 50.f))
+        if (Pack_Outside(play, &a->focus.pos, 50.f))
             continue;
         k = Math_SinS((s16)(sMob.frames * 0x700 + i * 0x3000));
-        pos = Wild_Ahead(&a->world.pos, a->shape.rot.y + 0x4000, 16.f + a->colChkInfo.cylRadius * 0.4f, Wild_Middle(a) + 4.f * fabsf(k));
+        pos = Pack_Ahead(&a->world.pos, a->shape.rot.y + 0x4000, 16.f + a->colChkInfo.cylRadius * 0.4f, Wild_Middle(a) + 4.f * fabsf(k));
         K3_Frame(&f, &pos, 0x200, a->shape.rot.y, (s16)(k * 0xa00), 1.f);
         K3_Model(kSigns[(i + a->id) & 3], &f, 0);
     }
@@ -658,7 +658,7 @@ static void Mob_Shift(PlayState* play, Player* link)
     for (int i = 0; i < gPackEv.enemyHits; ++i)
     {
         a = gPackEv.hitEnemy[i];
-        if (!Brawl_EnemyOk(play, a) || !Pack_LiveEnemy(a) || !Wild_CanCopy(a))
+        if (!Pack_EnemyOk(play, a) || !Pack_LiveEnemy(a) || !Wild_CanCopy(a))
             continue;
         k = Pack_Rand(sMob.kinds);
         if (sMob.kindId[k] == a->id)
@@ -824,7 +824,7 @@ static void Mob_BackDraw(Actor* actor, PlayState* play)
  */
 static int Mob_HiderOk(PlayState* play, WildHider* h)
 {
-    return Brawl_ActorOk(play, h->actor, ACTORCAT_NPC) && h->actor->id == h->id;
+    return Pack_ActorOk(play, h->actor, ACTORCAT_NPC) && h->actor->id == h->id;
 }
 
 static void Mob_Hide(PlayState* play, Player* link)
@@ -834,11 +834,11 @@ static void Mob_Hide(PlayState* play, Player* link)
     sMob.hiderCount = 0;
     EACH_ACTOR(a, play, ACTORCAT_NPC)
     {
-        if (sMob.hiderCount >= HIDERS || !Pack_Person(a) || Wild_DistXZ(&a->world.pos, &link->actor.world.pos) > 1200.f)
+        if (sMob.hiderCount >= HIDERS || !Pack_Person(a) || Pack_DistXZ(&a->world.pos, &link->actor.world.pos) > 1200.f)
             continue;
         h = &sMob.hiders[sMob.hiderCount];
         memset(h, 0, sizeof(*h));
-        if (!Wild_Spot(play, &link->actor.world.pos, 170.f, 520.f, &h->pos))
+        if (!Pack_Spot(play, &link->actor.world.pos, 170.f, 520.f, &h->pos))
             continue;
         h->actor = a;
         h->id = a->id;
@@ -886,7 +886,7 @@ static void Mob_Seek(PlayState* play, Player* link)
             Pack_FloatText(&pos, kSounds[Pack_Rand(ARRAY_COUNT(kSounds))], 0xffffffff, 0);
             h->hop = 8;
         }
-        if (Wild_DistXZ(&h->pos, &link->actor.world.pos) > 58.f || fabsf(h->pos.y - link->actor.world.pos.y) > 60.f)
+        if (Pack_DistXZ(&h->pos, &link->actor.world.pos) > 58.f || fabsf(h->pos.y - link->actor.world.pos.y) > 60.f)
             continue;
         /* Got it */
         Mob_ComeBack(play, h);
@@ -954,7 +954,7 @@ static void Mob_Rocks(PlayState* play, Player* link)
         h->flying = 0;
         PlaySound(SFX_THUD);
         Wild_Shards(&h->rock, 10, 4.f, 0x908070ff, 0x605040ff);
-        if (Wild_DistXZ(&h->rock, &link->actor.world.pos) < 40.f)
+        if (Pack_DistXZ(&h->rock, &link->actor.world.pos) < 40.f)
             Pack_Hurt(play, link, QUARTER_HEART, 0);
     }
 }
@@ -989,12 +989,12 @@ static void Mob_DrawHiders(PlayState* play)
         K3_Begin(play, 0);
         K3_Frame(&f, &pos, 0, yaw, h->hop ? (s16)(Math_SinS((s16)(h->hop * 0x2000)) * 0x600) : 0, kSizes[n] / 10.f);
         K3_Model(kThings[n], &f, 0);
-        if (h->found || !Mob_HiderOk(play, h) || Brawl_Outside(play, &h->pos, 80.f))
+        if (h->found || !Mob_HiderOk(play, h) || Pack_Outside(play, &h->pos, 80.f))
             continue;
         /* It looks out from behind now and then: to the left, to the right */
         peek = Math_SinS((s16)(sMob.frames * 0x140 + i * 0x3500));
         peek = peek * fabsf(peek) * 26.f;
-        pos = Wild_Ahead(&h->pos, yaw + 0x8000, 22.f, 0.f);
+        pos = Pack_Ahead(&h->pos, yaw + 0x8000, 22.f, 0.f);
         pos.x += Math_CosS(yaw) * peek;
         pos.z -= Math_SinS(yaw) * peek;
         rot.x = 0;
@@ -1009,7 +1009,7 @@ static void Mob_DrawHiders(PlayState* play)
  */
 static int Mob_LoveOk(PlayState* play)
 {
-    return Brawl_ActorOk(play, sMob.love, sMob.loveCat) && sMob.love->id == sMob.loveId && (sMob.loveCat != ACTORCAT_ENEMY || Pack_LiveEnemy(sMob.love));
+    return Pack_ActorOk(play, sMob.love, sMob.loveCat) && sMob.love->id == sMob.loveId && (sMob.loveCat != ACTORCAT_ENEMY || Pack_LiveEnemy(sMob.love));
 }
 
 static void Mob_FindLove(PlayState* play, Player* link)
@@ -1026,7 +1026,7 @@ static void Mob_FindLove(PlayState* play, Player* link)
         {
             if (!a->draw || (c ? !Pack_LiveEnemy(a) : !Pack_Person(a)))
                 continue;
-            d = Wild_Dist(&a->world.pos, &link->actor.world.pos);
+            d = Pack_Dist(&a->world.pos, &link->actor.world.pos);
             if (d >= best)
                 continue;
             best = d;
@@ -1094,9 +1094,9 @@ static void Mob_Marry(PlayState* play, Player* link)
         input = Wild_Input(play);
         Brawl_Turn(link, yaw + 0x8000);
         sMob.ask++;
-        if (Wild_DistXZ(&sMob.love->world.pos, &link->actor.world.pos) > 60.f && sMob.ask < 3 * FPS)
+        if (Pack_DistXZ(&sMob.love->world.pos, &link->actor.world.pos) > 60.f && sMob.ask < 3 * FPS)
         {
-            Brawl_StepToward(play, sMob.love, &link->actor.world.pos, 9.f);
+            Pack_StepToward(play, sMob.love, &link->actor.world.pos, 9.f);
             Brawl_BlockInput(input);
             return;
         }
@@ -1132,12 +1132,12 @@ static void Mob_Marry(PlayState* play, Player* link)
         return;
     }
     /* For better, for worse */
-    if (Wild_DistXZ(&sMob.love->world.pos, &link->actor.world.pos) > 65.f)
-        Brawl_StepToward(play, sMob.love, &link->actor.world.pos, 7.f);
-    if (Wild_DistXZ(&sMob.love->world.pos, &link->actor.world.pos) > 420.f)
+    if (Pack_DistXZ(&sMob.love->world.pos, &link->actor.world.pos) > 65.f)
+        Pack_StepToward(play, sMob.love, &link->actor.world.pos, 7.f);
+    if (Pack_DistXZ(&sMob.love->world.pos, &link->actor.world.pos) > 420.f)
     {
-        pos = Wild_Ahead(&link->actor.world.pos, link->actor.shape.rot.y + 0x8000, 60.f, 0.f);
-        if (!Brawl_Blocked(play, &link->actor.world.pos, &pos) && fabsf(Brawl_FloorAt(play, &pos, 40.f) - link->actor.world.pos.y) < 50.f)
+        pos = Pack_Ahead(&link->actor.world.pos, link->actor.shape.rot.y + 0x8000, 60.f, 0.f);
+        if (!Pack_Blocked(play, &link->actor.world.pos, &pos) && fabsf(Pack_FloorAt(play, &pos, 40.f) - link->actor.world.pos.y) < 50.f)
         {
             sMob.love->world.pos = sMob.love->prevPos = pos;
             Pack_Burst(&pos, PART_HEART, 5, 3.f, 0xff90b8ff);
@@ -1170,7 +1170,7 @@ static void Mob_Divorce(PlayState* play)
         half = gSave.info.playerData.rupees / 2;
         Pack_AddRupees(-half);
         Brawl_Copy(buf, "Divorced! -");
-        Brawl_Number(buf + 11, half);
+        Pack_Number(buf + 11, half);
         Brawl_Cat(buf, " rupees");
         Brawl_Banner(buf, 0xff8080ff, 70);
         PlaySound(SFX_RUPEE_COUNT);
@@ -1264,18 +1264,18 @@ static void Mob_Dance(PlayState* play, Player* link)
             PlaySound(SFX_TICK);
         for (int i = 0; i < 3; ++i)
         {
-            pos = Wild_Ahead(&link->actor.world.pos, (s16)Pack_Rand(0x10000), Pack_RandF(40.f, 190.f), Pack_RandF(40.f, 100.f));
+            pos = Pack_Ahead(&link->actor.world.pos, (s16)Pack_Rand(0x10000), Pack_RandF(40.f, 190.f), Pack_RandF(40.f, 100.f));
             Pack_Burst(&pos, PART_NOTE, 1, 1.5f, kPackColors[Pack_Rand(8)]);
         }
     }
-    cam = Brawl_CamYaw(play) + 0x8000;
+    cam = Pack_CamYaw(play) + 0x8000;
     for (int c = 0; c < 2; ++c)
     {
         EACH_ACTOR(a, play, kCats[c])
         {
             if (!a->draw || (c ? !Pack_Person(a) : !Pack_LiveEnemy(a)))
                 continue;
-            if (Wild_DistXZ(&a->world.pos, &link->actor.world.pos) > 1300.f)
+            if (Pack_DistXZ(&a->world.pos, &link->actor.world.pos) > 1300.f)
                 continue;
             Mob_Freeze(a);
             Math_ScaledStepToS(&a->shape.rot.y, cam, 0x1000);
@@ -1354,7 +1354,7 @@ static void Mob_Ground(PlayState* play)
     for (int i = 0; i < MAX_MOBS; ++i)
     {
         m = &sMob.mobs[i];
-        if (m->actor && m->mode != MOB_WAIT && Brawl_EnemyOk(play, m->actor))
+        if (m->actor && m->mode != MOB_WAIT && Pack_EnemyOk(play, m->actor))
         {
             m->actor->world.pos.y = m->floor;
             m->actor->prevPos = m->actor->world.pos;
@@ -1434,7 +1434,7 @@ static void Mob_PreDraw(PlayState* play)
         for (int i = 0; i < MAX_MOBS; ++i)
         {
             m = &sMob.mobs[i];
-            if (m->actor && Brawl_EnemyOk(play, m->actor) && (Mob_On(CHAOS_BURROWERS) ? m->mode > MOB_ONE : m->mode == MOB_ONE))
+            if (m->actor && Pack_EnemyOk(play, m->actor) && (Mob_On(CHAOS_BURROWERS) ? m->mode > MOB_ONE : m->mode == MOB_ONE))
                 Wild_Swap(&sMob.swaps, m->actor, Wild_NoDraw);
         }
     }
@@ -1527,9 +1527,9 @@ static void Mob_DrawHud(PlayState* play, Gfx** dl)
     if (Mob_On(CHAOS_HIDE_AND_SEEK) && sMob.hiderCount)
     {
         Brawl_Copy(buf, "Found ");
-        Brawl_Number(buf + 6, sMob.hiderCount - sMob.hiderLeft);
+        Pack_Number(buf + 6, sMob.hiderCount - sMob.hiderLeft);
         Brawl_Cat(buf, " of ");
-        Brawl_Number(buf + strlen(buf), sMob.hiderCount);
+        Pack_Number(buf + strlen(buf), sMob.hiderCount);
         Art_Center(dl, LOW(200), buf, 0xffe080ff, 14.f, ART_TITLE);
     }
 }

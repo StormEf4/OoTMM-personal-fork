@@ -132,7 +132,7 @@ static void Move_Gather(PlayState* play, Player* link, f32 range)
     for (int i = 0; i < BOUNCERS; ++i)
     {
         b = &sMove.all[i];
-        if (b->actor && (!Brawl_ActorOk(play, b->actor, b->cat) || (b->cat == ACTORCAT_ENEMY && !Pack_LiveEnemy(b->actor)) || b->actor == link->heldActor))
+        if (b->actor && (!Pack_ActorOk(play, b->actor, b->cat) || (b->cat == ACTORCAT_ENEMY && !Pack_LiveEnemy(b->actor)) || b->actor == link->heldActor))
             b->actor = NULL;
     }
     for (int c = 0; c < 2; ++c)
@@ -141,7 +141,7 @@ static void Move_Gather(PlayState* play, Player* link, f32 range)
         {
             if (c ? !Wild_IsPot(a) || a == link->heldActor : !Pack_LiveEnemy(a))
                 continue;
-            if (Wild_DistXZ(&a->world.pos, &link->actor.world.pos) > range)
+            if (Pack_DistXZ(&a->world.pos, &link->actor.world.pos) > range)
                 continue;
             free = NULL;
             for (int i = 0; i < BOUNCERS; ++i)
@@ -203,12 +203,12 @@ static void Move_Castle(PlayState* play, Player* link)
     for (int i = 0; i < BOUNCERS; ++i)
     {
         b = &sMove.all[i];
-        if (!b->actor || !Brawl_ActorOk(play, b->actor, b->cat))
+        if (!b->actor || !Pack_ActorOk(play, b->actor, b->cat))
         {
             b->actor = NULL;
             continue;
         }
-        floor = Brawl_FloorAt(play, &b->actor->world.pos, 20.f);
+        floor = Pack_FloorAt(play, &b->actor->world.pos, 20.f);
         b->speed -= 1.f;
         b->high += b->speed;
         if (b->high <= 0.f)
@@ -243,7 +243,7 @@ static void Move_DrawCastle(PlayState* play, Player* link)
             pos.x = (gx + i + 0.5f) * TILE;
             pos.y = link->actor.world.pos.y - (gPackEv.ground ? 0.f : 40.f);
             pos.z = (gz + j + 0.5f) * TILE;
-            if ((i || j) && Brawl_Outside(play, &pos, 90.f))
+            if ((i || j) && Pack_Outside(play, &pos, 90.f))
                 continue;
             dent = sMove.dent / (1.f + (i * i + j * j) * 1.6f);
             if (!Zany_FlatFrame(play, &f, &pos, 0, 0.6f, TILE / 100.f))
@@ -294,7 +294,7 @@ static void Move_Crackers(PlayState* play, Player* link)
         Zany_Launch(link, 2.f + 6.f * k);
         EACH_ACTOR(a, play, ACTORCAT_ENEMY)
         {
-            if (k > 0.4f && Pack_LiveEnemy(a) && Wild_Dist(&a->world.pos, &at) < 60.f)
+            if (k > 0.4f && Pack_LiveEnemy(a) && Pack_Dist(&a->world.pos, &at) < 60.f)
                 Wild_Hit(play, a);
         }
         return;
@@ -307,7 +307,7 @@ static void Move_Crackers(PlayState* play, Player* link)
     Pack_Voice(link, VOICE_FALL);
     Pack_Note(play, "LIFTOFF!", 0xffd040ff);
     Pack_Confetti(&at, 24, 9.f);
-    Brawl_Quake(play, 5, 10);
+    Pack_Quake(play, 5, 10);
 }
 
 static void Move_DrawCrackers(PlayState* play)
@@ -369,19 +369,19 @@ static void Move_Log(PlayState* play, Player* link)
     sMove.logRoll += (s16)(sMove.logV / LOG_R * 10430.f);
     sMove.sway = (s16)(Math_SinS((s16)(sMove.frames * 0x5c0)) * (0x300 + fabsf(sMove.logV) * 0x60));
     ground = link->actor.world.pos;
-    to = Wild_Ahead(&ground, sMove.logYaw, sMove.logV, 0.f);
-    floor = Brawl_FloorAt(play, &to, 10.f);
-    if (Brawl_Blocked(play, &ground, &to))
+    to = Pack_Ahead(&ground, sMove.logYaw, sMove.logV, 0.f);
+    floor = Pack_FloorAt(play, &to, 10.f);
+    if (Pack_Blocked(play, &ground, &to))
     {
         if (fabsf(sMove.logV) > 3.f)
         {
             PlaySound(SFX_HAMMER);
-            Brawl_Quake(play, 4, 8);
+            Pack_Quake(play, 4, 8);
             Pack_Burst(&to, PART_SMOKE, 6, 4.f, 0xc8b8a0d0);
         }
         sMove.logV *= -0.7f;
         to = ground;
-        floor = Brawl_FloorAt(play, &to, 10.f);
+        floor = Pack_FloorAt(play, &to, 10.f);
     }
     /* Over the ground, down a drop with it */
     to.y = ground.y + Wild_Clamp(floor + 2.f * LOG_R - ground.y, -14.f, 7.f);
@@ -404,7 +404,7 @@ static void Move_Log(PlayState* play, Player* link)
 
             if (c ? !Wild_IsPot(a) : !Pack_LiveEnemy(a))
                 continue;
-            d = Wild_DistXZ(&a->world.pos, &to);
+            d = Pack_DistXZ(&a->world.pos, &to);
             way = Wild_Yaw(&to, &a->world.pos) - sMove.logYaw;
             if (d > 62.f || fabsf(Math_CosS(way)) * d > LOG_R + 16.f || fabsf(a->world.pos.y - floor) > 50.f || sMove.frames % 5)
                 continue;
@@ -488,7 +488,7 @@ static void Move_Carpet(PlayState* play, Player* link)
         ChaosBase_SafeFall();
         if (sMove.carpetWait)
             sMove.carpetWait--;
-        to = Wild_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, -(f32)sMove.carpetWait * 6.f, 6.f + sMove.carpetWait * 1.4f);
+        to = Pack_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, -(f32)sMove.carpetWait * 6.f, 6.f + sMove.carpetWait * 1.4f);
         sMove.carpet.x += (to.x - sMove.carpet.x) * 0.16f;
         sMove.carpet.y += (to.y - sMove.carpet.y) * 0.16f;
         sMove.carpet.z += (to.z - sMove.carpet.z) * 0.16f;
@@ -536,9 +536,9 @@ static void Move_Carpet(PlayState* play, Player* link)
         Math_ScaledStepToS(&sMove.bank, (s16)((s16)(sMove.carpetYaw - before) * -9), 0x300);
     }
     high = CARPET_HIGH + 24.f * Math_SinS((s16)(sMove.frames * 0x3c0)) + 9.f * Math_SinS((s16)(sMove.frames * 0xa00));
-    to = Wild_Ahead(&link->actor.world.pos, sMove.carpetYaw, 8.5f, 0.f);
-    floor = Brawl_FloorAt(play, &to, 50.f);
-    if (Brawl_Blocked(play, &link->actor.world.pos, &to))
+    to = Pack_Ahead(&link->actor.world.pos, sMove.carpetYaw, 8.5f, 0.f);
+    floor = Pack_FloorAt(play, &to, 50.f);
+    if (Pack_Blocked(play, &link->actor.world.pos, &to))
     {
         sMove.carpetYaw += 0x3000;
         to = link->actor.world.pos;
@@ -570,7 +570,7 @@ static void Move_DrawCarpet(PlayState* play)
     for (int i = 0; i <= CARPET_STRIPS; ++i)
     {
         d = (CARPET_STRIPS * 0.5f - i) * 9.f * THICK;
-        pos = Wild_Ahead(&sMove.carpet, sMove.carpetYaw, d, -2.f + 2.6f * Math_SinS((s16)(sMove.frames * 0x1000 - i * 0x2000)));
+        pos = Pack_Ahead(&sMove.carpet, sMove.carpetYaw, d, -2.f + 2.6f * Math_SinS((s16)(sMove.frames * 0x1000 - i * 0x2000)));
         if (i)
         {
             K3_Frame(&f, &pos, Wild_Way(pos.y - was.y, 9.f * THICK), sMove.carpetYaw, sMove.bank, 1.f);
@@ -624,7 +624,7 @@ static void Move_Rope(PlayState* play, Player* link)
         yaw = LINK_YAW(link);
         sMove.hang = 1;
         sMove.hung = 0;
-        sMove.hook = Wild_Ahead(&link->actor.world.pos, yaw, 75.f, 0.f);
+        sMove.hook = Pack_Ahead(&link->actor.world.pos, yaw, 75.f, 0.f);
         sMove.hook.y = link->actor.world.pos.y + 14.f + sqrtf(ROPE * ROPE - 75.f * 75.f);
         d = Wild_Clamp(LINK_SPEED(link), 3.f, 9.f);
         sMove.swing.x = Math_SinS(yaw) * d;
@@ -648,20 +648,20 @@ static void Move_Rope(PlayState* play, Player* link)
     to.x = from.x + sMove.swing.x;
     to.y = from.y + sMove.swing.y;
     to.z = from.z + sMove.swing.z;
-    d = Wild_Dist(&to, &sMove.hook);
+    d = Pack_Dist(&to, &sMove.hook);
     if (d < 1.f)
         d = 1.f;
     out = ROPE / d;
     to.x = sMove.hook.x + (to.x - sMove.hook.x) * out;
     to.y = sMove.hook.y + (to.y - sMove.hook.y) * out;
     to.z = sMove.hook.z + (to.z - sMove.hook.z) * out;
-    floor = Brawl_FloorAt(play, &to, 40.f);
+    floor = Pack_FloorAt(play, &to, 40.f);
     if (to.y < floor + 3.f && floor < from.y + 40.f)
     {
         /* His boots along the ground: the rope is a little shorter there */
         to.y = floor + 3.f;
     }
-    if (Brawl_Blocked(play, &from, &to))
+    if (Pack_Blocked(play, &from, &to))
     {
         if (fabsf(sMove.swing.x) + fabsf(sMove.swing.z) > 6.f)
         {
@@ -716,8 +716,8 @@ static void Move_DrawRope(PlayState* play, Player* link)
         q.x = down.x + (sMove.hook.x - down.x) * t + Math_SinS((s16)(i * 0x3000 + sMove.frames * 0x1000)) * wave * (1.f - t);
         q.y = down.y + (sMove.hook.y + 30.f - down.y) * t;
         q.z = down.z + (sMove.hook.z - down.z) * t;
-        K3_Frame(&f, &p, -Wild_Way(q.y - p.y, Wild_DistXZ(&p, &q)), Wild_Yaw(&p, &q), 0, 1.f);
-        K3_ModelR(K3M_ROPE_PIECE, &f, 0.f, 0.f, 0.f, 0, 0, 0, 1.f, 1.f, Wild_Dist(&p, &q) * 0.05f, 0);
+        K3_Frame(&f, &p, -Wild_Way(q.y - p.y, Pack_DistXZ(&p, &q)), Wild_Yaw(&p, &q), 0, 1.f);
+        K3_ModelR(K3M_ROPE_PIECE, &f, 0.f, 0.f, 0.f, 0, 0, 0, 1.f, 1.f, Pack_Dist(&p, &q) * 0.05f, 0);
         p = q;
     }
     /* Nowhere: a small cloud */
@@ -779,7 +779,7 @@ static void Move_Puck(PlayState* play, Player* link)
     if (Wild_Glide(link, &sMove.shot, 0.972f, 0.85f))
     {
         PlaySound(SFX_HAMMER);
-        Brawl_Quake(play, 3, 6);
+        Pack_Quake(play, 3, 6);
         Pack_Burst(&link->actor.world.pos, PART_STAR, 8, 5.f, 0x80d0ffff);
     }
     v = sqrtf(sMove.shot.x * sMove.shot.x + sMove.shot.z * sMove.shot.z);
@@ -796,7 +796,7 @@ static void Move_Puck(PlayState* play, Player* link)
         {
             if (c == 0 ? !Pack_LiveEnemy(a) : c == 1 ? !Wild_IsPot(a) : !Pack_Person(a))
                 continue;
-            if (Wild_Dist(&a->world.pos, &link->actor.world.pos) > 44.f || sMove.frames % 4)
+            if (Pack_Dist(&a->world.pos, &link->actor.world.pos) > 44.f || sMove.frames % 4)
                 continue;
             if (c < 2)
                 Wild_Hit(play, a);
@@ -870,7 +870,7 @@ static void Move_FallUp(PlayState* play, Player* link)
         for (int i = 0; i < BOUNCERS; ++i)
         {
             b = &sMove.all[i];
-            if (b->actor && Brawl_ActorOk(play, b->actor, b->cat) && b->cat == ACTORCAT_ENEMY)
+            if (b->actor && Pack_ActorOk(play, b->actor, b->cat) && b->cat == ACTORCAT_ENEMY)
                 Wild_Stun(b->actor, FPS);
         }
         ChaosBase_SafeFall();
@@ -879,13 +879,13 @@ static void Move_FallUp(PlayState* play, Player* link)
     sMove.fall--;
     sMove.fallV = Wild_Clamp(sMove.fallV + 0.55f, 0.f, 11.f);
     to = link->actor.world.pos;
-    floor = Brawl_FloorAt(play, &to, 10.f);
+    floor = Pack_FloorAt(play, &to, 10.f);
     to.y += sMove.fallV;
     if (to.y > floor + FALL_HIGH)
         to.y = floor + FALL_HIGH;
     /* A ceiling: his boots on it */
     to.y += 50.f;
-    if (Brawl_Blocked(play, &link->actor.world.pos, &to))
+    if (Pack_Blocked(play, &link->actor.world.pos, &to))
         to = link->actor.world.pos;
     else
         to.y -= 50.f;
@@ -893,12 +893,12 @@ static void Move_FallUp(PlayState* play, Player* link)
     for (int i = 0; i < BOUNCERS; ++i)
     {
         b = &sMove.all[i];
-        if (!b->actor || !Brawl_ActorOk(play, b->actor, b->cat))
+        if (!b->actor || !Pack_ActorOk(play, b->actor, b->cat))
         {
             b->actor = NULL;
             continue;
         }
-        floor = Brawl_FloorAt(play, &b->actor->world.pos, 10.f);
+        floor = Pack_FloorAt(play, &b->actor->world.pos, 10.f);
         b->high = Wild_Clamp(b->high + sMove.fallV * (0.7f + (i & 3) * 0.15f), 0.f, FALL_HIGH - 30.f);
         if (floor > b->actor->world.pos.y - 600.f)
             b->actor->world.pos.y = floor + b->high;
@@ -920,17 +920,17 @@ static void Move_Turn(PlayState* play, Player* link)
 
     if (!gChaosState.ctrl)
         return;
-    d = sMove.midSet ? Wild_DistXZ(&link->actor.world.pos, &sMove.mid) : 0.f;
+    d = sMove.midSet ? Pack_DistXZ(&link->actor.world.pos, &sMove.mid) : 0.f;
     if (!sMove.midSet || d > RECORD + 250.f)
     {
         /* Not quite where he stands: he would only spin */
         if (!Pack_Standing(link))
             return;
-        if (!Wild_Spot(play, &link->actor.world.pos, 70.f, 110.f, &sMove.mid))
-            sMove.mid = Wild_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, 60.f, 0.f);
+        if (!Pack_Spot(play, &link->actor.world.pos, 70.f, 110.f, &sMove.mid))
+            sMove.mid = Pack_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, 60.f, 0.f);
         sMove.midSet = 1;
         sMove.spin = 0x20;
-        d = Wild_DistXZ(&link->actor.world.pos, &sMove.mid);
+        d = Pack_DistXZ(&link->actor.world.pos, &sMove.mid);
         PlaySound(SFX_LOOP(NA_SE_EV_WOOD_GEAR));
     }
     /* Faster and faster */
@@ -940,7 +940,7 @@ static void Move_Turn(PlayState* play, Player* link)
     if (gPackEv.ground && Pack_Free(link) && d < RECORD)
     {
         yaw = Wild_Yaw(&sMove.mid, &link->actor.world.pos);
-        to = Wild_Ahead(&sMove.mid, yaw + sMove.spin, d, 0.f);
+        to = Pack_Ahead(&sMove.mid, yaw + sMove.spin, d, 0.f);
         Pack_Push(Wild_Clamp(to.x - link->actor.world.pos.x, -16.f, 16.f), Wild_Clamp(to.z - link->actor.world.pos.z, -16.f, 16.f));
         Brawl_Turn(link, link->actor.shape.rot.y + sMove.spin);
     }
@@ -950,11 +950,11 @@ static void Move_Turn(PlayState* play, Player* link)
         {
             if (c == 0 ? !Pack_LiveEnemy(a) : c == 1 ? !Wild_IsPot(a) || a == link->heldActor : !Pack_Person(a))
                 continue;
-            d = Wild_DistXZ(&a->world.pos, &sMove.mid);
+            d = Pack_DistXZ(&a->world.pos, &sMove.mid);
             if (d > RECORD || d < 4.f)
                 continue;
-            to = Wild_Ahead(&sMove.mid, Wild_Yaw(&sMove.mid, &a->world.pos) + sMove.spin, d, 0.f);
-            Brawl_StepToward(play, a, &to, 18.f);
+            to = Pack_Ahead(&sMove.mid, Wild_Yaw(&sMove.mid, &a->world.pos) + sMove.spin, d, 0.f);
+            Pack_StepToward(play, a, &to, 18.f);
             a->shape.rot.y += sMove.spin;
         }
     }
@@ -974,17 +974,17 @@ static void Move_DrawRecord(PlayState* play)
     for (int i = 0; i < WEDGES; ++i)
     {
         yaw = (s16)(sMove.spinAt + i * (0x10000 / WEDGES));
-        pos = Wild_Ahead(&sMove.mid, yaw, 95.f, 0.f);
-        if (Brawl_Outside(play, &pos, 70.f) || !Zany_FlatFrame(play, &f, &pos, yaw, 0.6f, 1.f))
+        pos = Pack_Ahead(&sMove.mid, yaw, 95.f, 0.f);
+        if (Pack_Outside(play, &pos, 70.f) || !Zany_FlatFrame(play, &f, &pos, yaw, 0.6f, 1.f))
             continue;
         K3_Model(K3M_RECORD_WEDGE, &f, 0);
     }
     /* Its arm stays where it is */
-    pos = Wild_Ahead(&sMove.mid, 0x2000, 168.f, 0.f);
+    pos = Pack_Ahead(&sMove.mid, 0x2000, 168.f, 0.f);
     if (Zany_FlatFrame(play, &f, &pos, 0, 0.f, 1.f))
     {
         K3_Frame(&f, &pos, 0, (s16)(0x2000 + 0x8000 + Math_SinS((s16)(sMove.frames * 0x300)) * 0x180), 0, 1.f);
-        f.yw = Brawl_FloorAt(play, &pos, 60.f);
+        f.yw = Pack_FloorAt(play, &pos, 60.f);
         K3_Model(K3M_RECORD_ARM, &f, 0);
     }
 }
@@ -1043,7 +1043,7 @@ static int Move_Through(PlayState* play, Actor* a, f32 speed)
                 return 0;
             /* What goes in at the front comes out at the front of the other */
             turn = (s16)(p->yaw[!k] - p->yaw[k] + (ahead > 0.f ? 0x8000 : 0));
-            a->world.pos = Wild_Ahead(&p->pos[!k], p->yaw[!k], 22.f + speed * 0.5f, a->world.pos.y - p->pos[k].y);
+            a->world.pos = Pack_Ahead(&p->pos[!k], p->yaw[!k], 22.f + speed * 0.5f, a->world.pos.y - p->pos[k].y);
             a->world.rot.y += turn;
             a->shape.rot.y += turn;
             vx = a->velocity.x;
@@ -1078,9 +1078,9 @@ static void Move_Portals(PlayState* play, Player* link)
         if ((sMove.frames + i * 17) % 30 || !gChaosState.ctrl)
             continue;
         /* One of them in his way, the other wherever */
-        p->pos[0] = Wild_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, 120.f, 0.f);
-        p->pos[0].y = Brawl_FloorAt(play, &p->pos[0], 60.f);
-        if (fabsf(p->pos[0].y - link->actor.world.pos.y) > 60.f || Brawl_Blocked(play, &link->actor.world.pos, &p->pos[0]))
+        p->pos[0] = Pack_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, 120.f, 0.f);
+        p->pos[0].y = Pack_FloorAt(play, &p->pos[0], 60.f);
+        if (fabsf(p->pos[0].y - link->actor.world.pos.y) > 60.f || Pack_Blocked(play, &link->actor.world.pos, &p->pos[0]))
         {
             if (!Zany_SpotSeen(play, 90.f, 170.f, &p->pos[0]))
                 continue;
@@ -1132,7 +1132,7 @@ static void Move_DrawPortals(PlayState* play)
         {
             pos = p->pos[n];
             pos.y += PORTAL_HIGH;
-            if (Brawl_Outside(play, &pos, 80.f))
+            if (Pack_Outside(play, &pos, 80.f))
                 continue;
             K3_Begin(play, 0);
             K3_Frame(&f, &pos, 0, p->yaw[n], 0, 1.f);
@@ -1187,7 +1187,7 @@ static void Move_Start(PlayState* play, int effect)
     case CHAOS_FLYING_CARPET:
         sMove.flying = sMove.dump = 0;
         sMove.carpetWait = FPS;
-        sMove.carpet = Wild_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, -200.f, 90.f);
+        sMove.carpet = Pack_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, -200.f, 90.f);
         sMove.carpetYaw = link->actor.shape.rot.y;
         break;
     case CHAOS_ROPE_SWING:

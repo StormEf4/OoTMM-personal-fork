@@ -141,7 +141,7 @@ static void Crowd_Paid(PlayState* play, int n)
     char buf[20];
 
     buf[0] = '-';
-    Brawl_Number(buf + 1, n);
+    Pack_Number(buf + 1, n);
     Brawl_Cat(buf, " rupees");
     Pack_AddRupees(-n);
     Pack_Note(play, buf, 0x60ff80ff);
@@ -150,7 +150,7 @@ static void Crowd_Paid(PlayState* play, int n)
 
 static int Crowd_MemberOk(PlayState* play, CrowdMember* m)
 {
-    return m->actor && Brawl_ActorOk(play, m->actor, m->cat) && m->actor->id == m->id;
+    return m->actor && Pack_ActorOk(play, m->actor, m->cat) && m->actor->id == m->id;
 }
 
 /*
@@ -196,7 +196,7 @@ static void Crowd_Conga(PlayState* play, Player* link)
 
     /* Where he went */
     at = &sCrowd.trail[sCrowd.trailAt];
-    if (!sCrowd.trailSet || Wild_Dist(at, &link->actor.world.pos) > 120.f)
+    if (!sCrowd.trailSet || Pack_Dist(at, &link->actor.world.pos) > 120.f)
     {
         sCrowd.trailAt = 0;
         sCrowd.trailSet = 1;
@@ -204,14 +204,14 @@ static void Crowd_Conga(PlayState* play, Player* link)
         /* A line back from where he stands */
         for (int i = 1; i < TRAIL; ++i)
         {
-            sCrowd.trail[TRAIL - i] = Wild_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, -TRAIL_STEP * i, 0.f);
-            if (!Brawl_Blocked(play, &link->actor.world.pos, &sCrowd.trail[TRAIL - i]))
+            sCrowd.trail[TRAIL - i] = Pack_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, -TRAIL_STEP * i, 0.f);
+            if (!Pack_Blocked(play, &link->actor.world.pos, &sCrowd.trail[TRAIL - i]))
                 sCrowd.trailSet = i + 1;
             else
                 break;
         }
     }
-    else if (Wild_DistXZ(at, &link->actor.world.pos) >= TRAIL_STEP)
+    else if (Pack_DistXZ(at, &link->actor.world.pos) >= TRAIL_STEP)
     {
         sCrowd.trailAt = (sCrowd.trailAt + 1) % TRAIL;
         sCrowd.trail[sCrowd.trailAt] = link->actor.world.pos;
@@ -225,7 +225,7 @@ static void Crowd_Conga(PlayState* play, Player* link)
         {
             if (sCrowd.lined >= CONGA_MOST || !a->draw || (c ? !Pack_LiveEnemy(a) : !Pack_Person(a)))
                 continue;
-            if (Wild_DistXZ(&a->world.pos, &link->actor.world.pos) > 380.f || fabsf(a->world.pos.y - link->actor.world.pos.y) > 120.f)
+            if (Pack_DistXZ(&a->world.pos, &link->actor.world.pos) > 380.f || fabsf(a->world.pos.y - link->actor.world.pos.y) > 120.f)
                 continue;
             if (a->colChkInfo.mass == MASS_IMMOVABLE && c)
                 continue;
@@ -267,7 +267,7 @@ static void Crowd_Conga(PlayState* play, Player* link)
             m->actor->world.pos.y += 2.5f;
         m->actor->prevPos = m->actor->world.pos;
         m->actor->velocity.y = 0.f;
-        m->actor->shape.rot.y = Wild_DistXZ(at, ahead) > 2.f ? Wild_Yaw(at, ahead) : link->actor.shape.rot.y;
+        m->actor->shape.rot.y = Pack_DistXZ(at, ahead) > 2.f ? Wild_Yaw(at, ahead) : link->actor.shape.rot.y;
         m->actor->shape.rot.z = known & 1 ? sCrowd.sway : -sCrowd.sway;
         if (m->cat == ACTORCAT_ENEMY)
             Brawl_Hold(m->actor);
@@ -300,7 +300,7 @@ static void Crowd_DrawConga(PlayState* play, Player* link)
     for (int i = 0; i < sCrowd.lined; ++i)
     {
         a = sCrowd.line[i].actor;
-        if (!a || !a->update || Brawl_Outside(play, &a->world.pos, 60.f))
+        if (!a || !a->update || Pack_Outside(play, &a->world.pos, 60.f))
             continue;
         side.x = Math_CosS(a->shape.rot.y);
         side.z = -Math_SinS(a->shape.rot.y);
@@ -319,12 +319,12 @@ static void Crowd_DrawConga(PlayState* play, Player* link)
                 to = link->bodyPartsPos[BP_WAIST];
             to.x += side.x * s * 8.f;
             to.z += side.z * s * 8.f;
-            len = Wild_Dist(&from, &to);
+            len = Pack_Dist(&from, &to);
             /* Not there yet */
             if (len > 56.f)
                 continue;
             len = Wild_Clamp(len, 6.f, 34.f);
-            K3_Frame(&f, &from, -Wild_Way(to.y - from.y, Wild_DistXZ(&from, &to)), Wild_Yaw(&from, &to), 0, 1.f);
+            K3_Frame(&f, &from, -Wild_Way(to.y - from.y, Pack_DistXZ(&from, &to)), Wild_Yaw(&from, &to), 0, 1.f);
             K3_ModelR(K3M_FOLK_ARM, &f, 0.f, 0.f, 0.f, -0x4000, 0, 0, 0.6f, (len - 3.f) / 13.f, 0.6f, kPackColors[i & 7]);
             K3_ModelR(K3M_FOLK_HAND, &f, 0.f, 0.f, len - 3.f, -0x4000, 0, 0, s * 0.8f, 0.8f, 0.8f, 0xffffffff);
         }
@@ -376,7 +376,7 @@ static void Crowd_DrawTaxes(PlayState* play)
     K3_Begin(play, 0);
     EACH_ACTOR(a, play, ACTORCAT_ENEMY)
     {
-        if (!Pack_LiveEnemy(a) || !a->draw || Brawl_Outside(play, &a->focus.pos, 40.f))
+        if (!Pack_LiveEnemy(a) || !a->draw || Pack_Outside(play, &a->focus.pos, 40.f))
             continue;
         /* A bowler hat, and a briefcase at its side */
         size = Wild_Clamp(Wild_Middle(a) / 22.f, 0.6f, 1.7f);
@@ -384,7 +384,7 @@ static void Crowd_DrawTaxes(PlayState* play)
         pos.y += 8.f * size;
         K3_Frame(&f, &pos, 0, a->shape.rot.y, (s16)(Math_SinS((s16)(sCrowd.frames * 0x500)) * 0x300), size);
         K3_Model(K3M_BOWLER, &f, 0);
-        pos = Wild_Ahead(&a->world.pos, a->shape.rot.y + 0x4000, 16.f * size, 7.f * size + 2.f * Math_SinS((s16)(sCrowd.frames * 0x700)));
+        pos = Pack_Ahead(&a->world.pos, a->shape.rot.y + 0x4000, 16.f * size, 7.f * size + 2.f * Math_SinS((s16)(sCrowd.frames * 0x700)));
         K3_Frame(&f, &pos, 0, a->shape.rot.y, 0, size);
         K3_Model(K3M_BRIEFCASE, &f, 0);
     }
@@ -418,7 +418,7 @@ static void Crowd_Cows(PlayState* play, Player* link)
             Pack_Sign(NULL, SIGN_ARROWS, 130.f, sCrowd.cowYaw, 0x40100060, 0xff8040c0);
             if (sCrowd.cowWait % 8 == 0)
             {
-                Brawl_Quake(play, 2 + (COW_WARN - sCrowd.cowWait) / 14, 8);
+                Pack_Quake(play, 2 + (COW_WARN - sCrowd.cowWait) / 14, 8);
                 PlaySound(NA_SE_EV_HORSE_RUN);
             }
         }
@@ -427,7 +427,7 @@ static void Crowd_Cows(PlayState* play, Player* link)
         sCrowd.cowsRun = 1;
         for (int i = 0; i < COWS; ++i)
         {
-            pos = Wild_Ahead(&link->actor.world.pos, sCrowd.cowYaw, -COW_FAR - Pack_RandF(0.f, 160.f), 0.f);
+            pos = Pack_Ahead(&link->actor.world.pos, sCrowd.cowYaw, -COW_FAR - Pack_RandF(0.f, 160.f), 0.f);
             d = (i - (COWS - 1) * 0.5f) * 52.f + Pack_RandF(-14.f, 14.f);
             pos.x += Math_CosS(sCrowd.cowYaw) * d;
             pos.z -= Math_SinS(sCrowd.cowYaw) * d;
@@ -445,8 +445,8 @@ static void Crowd_Cows(PlayState* play, Player* link)
     {
         if (!sCrowd.cows[i].on)
             continue;
-        pos = Wild_Ahead(&sCrowd.cows[i].pos, (s16)(sCrowd.cowYaw + Math_SinS((s16)(sCrowd.frames * 0x300 + i * 0x2500)) * 0x500), COW_SPEED + (i & 3) * 0.6f, 0.f);
-        y = Brawl_FloorAt(play, &pos, 70.f);
+        pos = Pack_Ahead(&sCrowd.cows[i].pos, (s16)(sCrowd.cowYaw + Math_SinS((s16)(sCrowd.frames * 0x300 + i * 0x2500)) * 0x500), COW_SPEED + (i & 3) * 0.6f, 0.f);
+        y = Pack_FloorAt(play, &pos, 70.f);
         /* Over hills and ledges, nothing stops them */
         if (y > pos.y - 220.f)
             pos.y += Wild_Clamp(y - pos.y, -16.f, 16.f);
@@ -455,7 +455,7 @@ static void Crowd_Cows(PlayState* play, Player* link)
         if (sCrowd.frames % 4 == i % 4)
             Pack_Burst(&pos, PART_SMOKE, 1, 2.f, 0xc8b8a0a0);
         way = Wild_Yaw(&link->actor.world.pos, &pos) - sCrowd.cowYaw;
-        d = Wild_DistXZ(&pos, &link->actor.world.pos);
+        d = Pack_DistXZ(&pos, &link->actor.world.pos);
         if (d > COW_FAR && Math_CosS(way) > 0.f)
         {
             sCrowd.cows[i].on = 0;
@@ -479,7 +479,7 @@ static void Crowd_Cows(PlayState* play, Player* link)
             {
                 if (c ? !Wild_IsPot(a) || a == link->heldActor : !Pack_LiveEnemy(a))
                     continue;
-                if (Wild_DistXZ(&a->world.pos, &pos) > 46.f || fabsf(a->world.pos.y - pos.y) > 60.f)
+                if (Pack_DistXZ(&a->world.pos, &pos) > 46.f || fabsf(a->world.pos.y - pos.y) > 60.f)
                     continue;
                 Wild_Hit(play, a);
                 if (!c)
@@ -490,7 +490,7 @@ static void Crowd_Cows(PlayState* play, Player* link)
     }
     if (sCrowd.frames % 6 == 0)
     {
-        Brawl_Quake(play, 4, 6);
+        Pack_Quake(play, 4, 6);
         PlaySound(NA_SE_EV_HORSE_RUN);
     }
     if (left)
@@ -511,7 +511,7 @@ static void Crowd_DrawCows(PlayState* play)
     K3_Begin(play, 0);
     for (int i = 0; i < COWS; ++i)
     {
-        if (!sCrowd.cows[i].on || Brawl_Outside(play, &sCrowd.cows[i].pos, 80.f))
+        if (!sCrowd.cows[i].on || Pack_Outside(play, &sCrowd.cows[i].pos, 80.f))
             continue;
         pos = sCrowd.cows[i].pos;
         s = Math_SinS(sCrowd.cows[i].step);
@@ -550,7 +550,7 @@ static void Crowd_PileOff(PlayState* play, Player* link, int hurt)
             else
             {
                 m->actor->freezeTimer = 0;
-                m->actor->world.pos.y = Brawl_FloorAt(play, &m->actor->world.pos, 30.f);
+                m->actor->world.pos.y = Pack_FloorAt(play, &m->actor->world.pos, 30.f);
                 Brawl_Knock(m->actor, yaw, 110.f);
                 Wild_Stun(m->actor, 30);
             }
@@ -583,7 +583,7 @@ static void Crowd_PileOn(PlayState* play, Player* link)
         {
             if (n >= PILE || !a->draw || (c ? !Pack_Person(a) : !Pack_LiveEnemy(a) || a->colChkInfo.mass == MASS_IMMOVABLE))
                 continue;
-            if (Wild_DistXZ(&a->world.pos, &link->actor.world.pos) > 550.f || Wild_Middle(a) > 40.f)
+            if (Pack_DistXZ(&a->world.pos, &link->actor.world.pos) > 550.f || Wild_Middle(a) > 40.f)
                 continue;
             sCrowd.pile[n].actor = a;
             sCrowd.pile[n].cat = kCats[c];
@@ -595,8 +595,8 @@ static void Crowd_PileOn(PlayState* play, Player* link)
     /* Too few for a heap: some more drop by */
     for (; n < 5; ++n)
     {
-        if (!Wild_Spot(play, &link->actor.world.pos, 90.f, 170.f, &pos))
-            pos = Wild_Ahead(&link->actor.world.pos, (s16)(n * 0x3000), 60.f, 0.f);
+        if (!Pack_Spot(play, &link->actor.world.pos, 90.f, 170.f, &pos))
+            pos = Pack_Ahead(&link->actor.world.pos, (s16)(n * 0x3000), 60.f, 0.f);
         sCrowd.pile[n].actor = NULL;
         Imp_Set(&sCrowd.pileImps[n], &pos, Wild_Yaw(&pos, &link->actor.world.pos), 1.3f, 1);
         sCrowd.pileFrom[n] = pos;
@@ -673,7 +673,7 @@ static void Crowd_Pile(PlayState* play, Player* link)
     {
         PlaySound(SFX_THUD);
         PlaySound(SFX_HAMMER);
-        Brawl_Quake(play, 6, 10);
+        Pack_Quake(play, 6, 10);
         Pack_Burst(&link->actor.world.pos, PART_SMOKE, 14, 6.f, 0xd0c8b8d0);
         Pack_Hurt(play, link, HALF_HEART, 0);
         Pack_Voice(link, VOICE_GROAN);
@@ -745,7 +745,7 @@ static void Crowd_Throw(PlayState* play, Player* link)
                 continue;
             if (a == sCrowd.thrower && Pack_Rand(3))
                 continue;
-            if (Wild_DistXZ(&a->world.pos, &link->actor.world.pos) < 520.f && Pack_Rand(++n) == 0)
+            if (Pack_DistXZ(&a->world.pos, &link->actor.world.pos) < 520.f && Pack_Rand(++n) == 0)
                 by = a;
         }
     }
@@ -758,7 +758,7 @@ static void Crowd_Throw(PlayState* play, Player* link)
     else
     {
         /* Nobody here: from who knows where */
-        if (!Wild_Spot(play, &link->actor.world.pos, 230.f, 330.f, &food->pos))
+        if (!Pack_Spot(play, &link->actor.world.pos, 230.f, 330.f, &food->pos))
             return;
         food->pos.y += 70.f;
     }
@@ -767,7 +767,7 @@ static void Crowd_Throw(PlayState* play, Player* link)
     food->kind = Pack_Rand(3);
     food->spin = 0;
     to = link->bodyPartsPos[BP_HEAD];
-    t = Wild_Clamp(Wild_Dist(&food->pos, &to) / 11.f, 12.f, 36.f);
+    t = Wild_Clamp(Pack_Dist(&food->pos, &to) / 11.f, 12.f, 36.f);
     /* Where he will be, more or less */
     to.x += Math_SinS(LINK_YAW(link)) * LINK_SPEED(link) * t * 0.7f;
     to.z += Math_CosS(LINK_YAW(link)) * LINK_SPEED(link) * t * 0.7f;
@@ -850,7 +850,7 @@ static void Crowd_Food(PlayState* play, Player* link)
             if (!sCrowd.pie)
                 PlaySound(SFX_DECIDE);
         }
-        Brawl_Release(input, B_BUTTON);
+        Pack_Release(input, B_BUTTON);
     }
     mid = link->bodyPartsPos[BP_HEAD];
     mid.y -= 8.f;
@@ -864,12 +864,12 @@ static void Crowd_Food(PlayState* play, Player* link)
         food->pos.y += food->vel.y;
         food->pos.z += food->vel.z;
         food->spin += 0x900;
-        if (gChaosState.ctrl && Wild_Dist(&food->pos, &mid) < 24.f)
+        if (gChaosState.ctrl && Pack_Dist(&food->pos, &mid) < 24.f)
         {
             Crowd_Eat(play, link, food);
             continue;
         }
-        floor = Brawl_FloorAt(play, &food->pos, 20.f);
+        floor = Pack_FloorAt(play, &food->pos, 20.f);
         if (food->pos.y < floor + 2.f || food->pos.y < link->actor.world.pos.y - 300.f || ++food->on > 90)
         {
             PlaySound(NA_SE_EN_AWA_BREAK);
@@ -959,7 +959,7 @@ static void Crowd_Skunk(PlayState* play, Player* link)
         {
         case 0:
             if (!Zany_SpotSeen(play, 120.f, 200.f, &sCrowd.skunk.pos))
-                sCrowd.skunk.pos = Wild_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, 60.f, 0.f);
+                sCrowd.skunk.pos = Pack_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, 60.f, 0.f);
             sCrowd.skunkAct = 1;
             break;
         case 1:
@@ -980,7 +980,7 @@ static void Crowd_Skunk(PlayState* play, Player* link)
             }
             if (sCrowd.skunkTime > 13)
             {
-                to = Wild_Ahead(&sCrowd.skunk.pos, yaw, 12.f, 14.f);
+                to = Pack_Ahead(&sCrowd.skunk.pos, yaw, 12.f, 14.f);
                 for (int i = 0; i < 2; ++i)
                 {
                     vel.x = Math_SinS(yaw) * 6.f + Pack_RandF(-1.5f, 1.5f);
@@ -998,7 +998,7 @@ static void Crowd_Skunk(PlayState* play, Player* link)
             sCrowd.skunkTime = 0;
             break;
         case 3:
-            to = Wild_Ahead(&sCrowd.skunk.pos, Wild_Yaw(&link->actor.world.pos, &sCrowd.skunk.pos), 200.f, 0.f);
+            to = Pack_Ahead(&sCrowd.skunk.pos, Wild_Yaw(&link->actor.world.pos, &sCrowd.skunk.pos), 200.f, 0.f);
             Zany_Walk(play, &sCrowd.skunk, &to, 10.f, 0x1000);
             if (sCrowd.skunkTime < 3 * FPS)
                 break;
@@ -1037,13 +1037,13 @@ static void Crowd_Skunk(PlayState* play, Player* link)
     {
         if (!Pack_Person(a))
             continue;
-        d = Wild_DistXZ(&a->world.pos, &link->actor.world.pos);
+        d = Pack_DistXZ(&a->world.pos, &link->actor.world.pos);
         if (d > 230.f)
             continue;
         /* Away from him, a hand on the nose; nobody will talk to that */
         yaw = Wild_Yaw(&link->actor.world.pos, &a->world.pos);
-        to = Wild_Ahead(&a->world.pos, yaw, 60.f, 0.f);
-        Brawl_StepToward(play, a, &to, 5.f);
+        to = Pack_Ahead(&a->world.pos, yaw, 60.f, 0.f);
+        Pack_StepToward(play, a, &to, 5.f);
         a->shape.rot.y = yaw;
         if (d > 130.f)
             continue;
@@ -1052,7 +1052,7 @@ static void Crowd_Skunk(PlayState* play, Player* link)
             Pack_FloatText(&a->focus.pos, "Not with that smell!", 0xc0f060ff, 1);
             PlaySound(SFX_CANCEL);
         }
-        Brawl_Release(input, A_BUTTON);
+        Pack_Release(input, A_BUTTON);
     }
 }
 
@@ -1103,7 +1103,7 @@ static int Crowd_OnRainbow(const Vec3f* at)
     for (int i = 4; i < sCrowd.bowSet; i += 2)
     {
         p = Crowd_Rainbow(i);
-        if (Wild_DistXZ(p, at) < 25.f && at->y > p->y - 52.f && at->y < p->y + 24.f)
+        if (Pack_DistXZ(p, at) < 25.f && at->y > p->y - 52.f && at->y < p->y + 24.f)
             return i;
     }
     return -1;
@@ -1152,12 +1152,12 @@ static void Crowd_Toast(PlayState* play, Player* link)
     if (!sCrowd.bowSet)
         sCrowd.toastMid = link->actor.world.pos;
     at = link->actor.world.pos;
-    n = Wild_DistXZ(&sCrowd.toastMid, &at) > 60.f;
+    n = Pack_DistXZ(&sCrowd.toastMid, &at) > 60.f;
     Math_StepToF(&sCrowd.toastMid.y, at.y, 2.f);
     if (n && !sCrowd.riders[0].on)
-        sCrowd.toastMid = Wild_Ahead(&sCrowd.toastMid, Wild_Yaw(&sCrowd.toastMid, &at), 1.3f, 0.f);
+        sCrowd.toastMid = Pack_Ahead(&sCrowd.toastMid, Wild_Yaw(&sCrowd.toastMid, &at), 1.3f, 0.f);
     sCrowd.toastTurn += 0x2a0;
-    at = Wild_Ahead(&sCrowd.toastMid, sCrowd.toastTurn, TOAST_R * (0.72f + 0.42f * Math_SinS((s16)(sCrowd.toastTurn * 3 / 2 + sCrowd.frames * 0x30))), 36.f + Math_SinS((s16)(sCrowd.toastTurn * 3)) * 16.f);
+    at = Pack_Ahead(&sCrowd.toastMid, sCrowd.toastTurn, TOAST_R * (0.72f + 0.42f * Math_SinS((s16)(sCrowd.toastTurn * 3 / 2 + sCrowd.frames * 0x30))), 36.f + Math_SinS((s16)(sCrowd.toastTurn * 3)) * 16.f);
     sCrowd.bowAt = (sCrowd.bowAt + 1) % TOAST_TRAIL;
     sCrowd.bow[sCrowd.bowAt] = at;
     if (sCrowd.bowSet < TOAST_TRAIL)
@@ -1201,7 +1201,7 @@ static void Crowd_Toast(PlayState* play, Player* link)
         at.y -= 8.f;
         if (r->actor)
         {
-            if (!Brawl_ActorOk(play, r->actor, r->cat) || r->actor->id != r->id)
+            if (!Pack_ActorOk(play, r->actor, r->cat) || r->actor->id != r->id)
             {
                 r->on = 0;
                 continue;
@@ -1235,7 +1235,7 @@ static void Crowd_ToastEnd(PlayState* play)
     for (int i = 0; i < RIDERS; ++i)
     {
         r = &sCrowd.riders[i];
-        if (r->on && r->actor && play && Brawl_ActorOk(play, r->actor, r->cat))
+        if (r->on && r->actor && play && Pack_ActorOk(play, r->actor, r->cat))
             r->actor->freezeTimer = 0;
         r->on = 0;
     }
@@ -1261,19 +1261,19 @@ static void Crowd_DrawToast(PlayState* play)
         a = Crowd_Rainbow(i + 1);
         b = Crowd_Rainbow(i);
         /* (Not right at the camera, where it would be all there is to see) */
-        if (Brawl_Outside(play, a, 40.f) || Wild_Dist(a, &play->view.eye) < 60.f)
+        if (Pack_Outside(play, a, 40.f) || Pack_Dist(a, &play->view.eye) < 60.f)
             continue;
         mid.x = (a->x + b->x) * 0.5f;
         mid.y = (a->y + b->y) * 0.5f + (((i / 2 + sCrowd.frames / 4) & 1) ? 1.8f : -1.8f);
         mid.z = (a->z + b->z) * 0.5f;
         k = Wild_Clamp((sCrowd.bowSet - i) / 10.f, 0.25f, 1.f);
         K3_Frame(&f, &mid, 0, (s16)(Wild_Yaw(a, b) - 0x4000), 0, 1.f);
-        K3_ModelR(K3M_RAINBOW_PIECE, &f, 0.f, 0.f, 0.f, 0, 0, 0, Wild_DistXZ(a, b) * 0.106f, 0.92f * k, 1.f, 0xffffffff);
+        K3_ModelR(K3M_RAINBOW_PIECE, &f, 0.f, 0.f, 0.f, 0, 0, 0, Pack_DistXZ(a, b) * 0.106f, 0.92f * k, 1.f, 0xffffffff);
     }
     yaw = Wild_Yaw(Crowd_Rainbow(1), Crowd_Rainbow(0)) - 0x4000;
     mid = *Crowd_Rainbow(0);
     mid.y += Math_SinS((s16)(sCrowd.frames * 0x1400)) * 2.f;
-    if (Wild_Dist(&mid, &play->view.eye) < 100.f)
+    if (Pack_Dist(&mid, &play->view.eye) < 100.f)
         return;
     K3_Frame(&f, &mid, 0, yaw, (s16)(Math_SinS((s16)(sCrowd.frames * 0x1400)) * 0x300), 1.1f);
     K3_Model(K3M_TOAST, &f, 0);

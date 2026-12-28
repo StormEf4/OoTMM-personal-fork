@@ -98,7 +98,7 @@ static void Body_Torches(PlayState* play, Player* link)
 {
     for (int i = 0; i < TORCHES; ++i)
     {
-        if (sBody.torchOn[i] && Wild_DistXZ(&sBody.torch[i], &link->actor.world.pos) < 900.f)
+        if (sBody.torchOn[i] && Pack_DistXZ(&sBody.torch[i], &link->actor.world.pos) < 900.f)
             continue;
         sBody.torchOn[i] = 0;
         if (sBody.frames % 10 == i * 5 && Zany_SpotSeen(play, 170.f, 380.f, &sBody.torch[i]))
@@ -121,7 +121,7 @@ static f32 Body_Light(PlayState* play, Player* link, f32 range, int fairies, Vec
     best = range;
     for (int i = 0; i < TORCHES; ++i)
     {
-        d = Wild_DistXZ(&sBody.torch[i], &link->actor.world.pos);
+        d = Pack_DistXZ(&sBody.torch[i], &link->actor.world.pos);
         if (sBody.torchOn[i] && d < best)
         {
             best = d;
@@ -138,8 +138,8 @@ static f32 Body_Light(PlayState* play, Player* link, f32 range, int fairies, Vec
                 at.y += 52.f;
             else if (!fairies || a->id != ACTOR_EN_ELF || a == LINK_FAIRY(link))
                 continue;
-            d = Wild_DistXZ(&at, &link->actor.world.pos);
-            if (d >= best || fabsf(at.y - link->actor.world.pos.y) > 130.f || Brawl_Blocked(play, &link->actor.world.pos, &at))
+            d = Pack_DistXZ(&at, &link->actor.world.pos);
+            if (d >= best || fabsf(at.y - link->actor.world.pos.y) > 130.f || Pack_Blocked(play, &link->actor.world.pos, &at))
                 continue;
             best = d;
             *out = at;
@@ -156,7 +156,7 @@ static void Body_DrawTorches(PlayState* play)
     K3_Begin(play, 0);
     for (int i = 0; i < TORCHES; ++i)
     {
-        if (!sBody.torchOn[i] || Brawl_Outside(play, &sBody.torch[i], 60.f))
+        if (!sBody.torchOn[i] || Pack_Outside(play, &sBody.torch[i], 60.f))
             continue;
         K3_Frame(&f, &sBody.torch[i], 0, i * 0x5000, 0, 1.f);
         K3_Model(K3M_TALL_TORCH, &f, 0);
@@ -164,7 +164,7 @@ static void Body_DrawTorches(PlayState* play)
     K3_Begin(play, 1);
     for (int i = 0; i < TORCHES; ++i)
     {
-        if (!sBody.torchOn[i] || Brawl_Outside(play, &sBody.torch[i], 60.f))
+        if (!sBody.torchOn[i] || Pack_Outside(play, &sBody.torch[i], 60.f))
             continue;
         at = sBody.torch[i];
         at.y += TORCH_HIGH;
@@ -295,7 +295,7 @@ static void Body_Tip(PlayState* play, Player* link)
         sBody.over = 1.f;
         PlaySound(SFX_THUD);
         PlaySound(NA_SE_PL_WALK_SAND);
-        Brawl_Quake(play, 2, 6);
+        Pack_Quake(play, 2, 6);
         Pack_Burst(&link->actor.world.pos, PART_SMOKE, 8, 3.f, 0xe0c890c0);
         Pack_Note(play, "DONK!", 0xffd070ff);
         return;
@@ -466,13 +466,13 @@ static void Body_Sponge(PlayState* play, Player* link)
             sBody.cloudWait = CLOUD_EVERY + CLOUD_RAIN;
         if (sBody.cloudWait == CLOUD_RAIN)
         {
-            sBody.cloud = Wild_Ahead(&link->actor.world.pos, (s16)Pack_Rand(0x10000), 200.f, TALL + 70.f);
+            sBody.cloud = Pack_Ahead(&link->actor.world.pos, (s16)Pack_Rand(0x10000), 200.f, TALL + 70.f);
             PlaySound(NA_SE_EV_LIGHTNING);
         }
         if (sBody.cloudWait <= CLOUD_RAIN)
         {
             yaw = Wild_Yaw(&sBody.cloud, &link->actor.world.pos);
-            cap = Wild_DistXZ(&sBody.cloud, &link->actor.world.pos);
+            cap = Pack_DistXZ(&sBody.cloud, &link->actor.world.pos);
             if (cap > 6.f)
             {
                 sBody.cloud.x += Math_SinS(yaw) * 5.2f;
@@ -525,7 +525,7 @@ static void Body_Sponge(PlayState* play, Player* link)
     ChaosBase_SafeFall();
     EACH_ACTOR(a, play, ACTORCAT_ENEMY)
     {
-        if (Pack_LiveEnemy(a) && Wild_DistXZ(&a->world.pos, &link->actor.world.pos) < 190.f
+        if (Pack_LiveEnemy(a) && Pack_DistXZ(&a->world.pos, &link->actor.world.pos) < 190.f
             && ABS((s16)(Wild_Yaw(&link->actor.world.pos, &a->world.pos) - sBody.jetYaw)) < 0x1a00)
             Brawl_Knock(a, sBody.jetYaw, 130.f);
     }
@@ -555,7 +555,7 @@ static void Body_DrawSponge(PlayState* play, Player* link)
             Loony_Mix(0xf0d050ff, 0xb08828ff, sBody.wet));
     }
     K3_Begin(play, 0);
-    if (sBody.cloudWait && sBody.cloudWait <= CLOUD_RAIN && !Brawl_Outside(play, &sBody.cloud, 60.f))
+    if (sBody.cloudWait && sBody.cloudWait <= CLOUD_RAIN && !Pack_Outside(play, &sBody.cloud, 60.f))
     {
         t = Wild_Clamp((sBody.cloudWait < CLOUD_RAIN / 2 ? sBody.cloudWait : CLOUD_RAIN - sBody.cloudWait) / 12.f, 0.f, 1.f);
         K3_Frame(&f, &sBody.cloud, 0, (s16)(sBody.frames * 0x60), 0, 0.8f * t);
@@ -571,7 +571,7 @@ static void Body_DrawSponge(PlayState* play, Player* link)
     for (int i = 0; i < 8; ++i)
     {
         k = (f32)i / 7.f;
-        p[i] = Wild_Ahead(&v, sBody.jetYaw, 14.f + 170.f * k * (0.4f + 0.6f * t), 4.f * k * 7.f - 46.f * k * k);
+        p[i] = Pack_Ahead(&v, sBody.jetYaw, 14.f + 170.f * k * (0.4f + 0.6f * t), 4.f * k * 7.f - 46.f * k * k);
     }
     K3_Ribbon(p, 8, 26.f * (1.f - t) + 6.f, 90.f * (1.f - t) + 10.f, 0xb8e8ffe0);
     K3_Ribbon(p, 8, 14.f * (1.f - t) + 3.f, 50.f * (1.f - t) + 5.f, 0xffffffd0);
@@ -620,10 +620,10 @@ static void Body_Cuckoo(PlayState* play, Player* link)
         PlaySound(NA_SE_EV_JUMP_CONC);
         PlaySound(NA_SE_EV_CHICKEN_CRY_M);
         Pack_Note(play, "CUCKOO!", 0xffe070ff);
-        at = Wild_Ahead(&link->actor.world.pos, yaw, CUCKOO_REACH, TALL * 0.4f);
+        at = Pack_Ahead(&link->actor.world.pos, yaw, CUCKOO_REACH, TALL * 0.4f);
         EACH_ACTOR(a, play, ACTORCAT_ENEMY)
         {
-            if (!Pack_LiveEnemy(a) || Wild_DistXZ(&a->world.pos, &at) > 70.f || fabsf(a->world.pos.y - at.y) > 90.f)
+            if (!Pack_LiveEnemy(a) || Pack_DistXZ(&a->world.pos, &at) > 70.f || fabsf(a->world.pos.y - at.y) > 90.f)
                 continue;
             Wild_Hit(play, a);
             Brawl_Knock(a, yaw, 130.f);
@@ -631,7 +631,7 @@ static void Body_Cuckoo(PlayState* play, Player* link)
         }
         EACH_ACTOR(a, play, ACTORCAT_PROP)
         {
-            if (Wild_IsPot(a) && Wild_DistXZ(&a->world.pos, &at) < 60.f)
+            if (Wild_IsPot(a) && Pack_DistXZ(&a->world.pos, &at) < 60.f)
                 Wild_Hit(play, a);
         }
         Pack_Burst(&at, PART_STAR, 8, 5.f, 0xffe070ff);
@@ -695,10 +695,10 @@ static void Body_DrawCuckoo(PlayState* play, Player* link)
     from.z = sBody.chest.zw;
     yaw = link->actor.shape.rot.y;
     bob = (s16)(Math_SinS((s16)(sBody.cuckoo * 0x2400)) * 0x900);
-    from = Wild_Ahead(&from, yaw, 4.f, 0.f);
-    bird = Wild_Ahead(&from, yaw, CUCKOO_REACH * sBody.out, 5.f * sBody.out + Math_SinS(bob) * 6.f);
+    from = Pack_Ahead(&from, yaw, 4.f, 0.f);
+    bird = Pack_Ahead(&from, yaw, CUCKOO_REACH * sBody.out, 5.f * sBody.out + Math_SinS(bob) * 6.f);
     K3_Frame(&f, &from, (s16)(0x4000 - 5.f * 0xa0), yaw, 0, 1.f);
-    K3_ModelR(K3M_COIL, &f, 0.f, 0.f, 0.f, 0, 0, 0, 1.2f, Wild_Dist(&from, &bird) * 0.1f, 1.2f, 0);
+    K3_ModelR(K3M_COIL, &f, 0.f, 0.f, 0.f, 0, 0, 0, 1.2f, Pack_Dist(&from, &bird) * 0.1f, 1.2f, 0);
     bird.y -= 9.f;
     K3_Frame(&f, &bird, 0, yaw, bob, 0.72f);
     K3_Cucco(&f, (s16)(Math_SinS((s16)(sBody.cuckoo * 0x3000)) * 0x3000), 0xfff4d8ff);
@@ -857,7 +857,7 @@ static void Body_DrawBowl(PlayState* play)
     Matrix_MultVec3f(&at, &at);
     Matrix_Pop();
     up = at.y;
-    at = Wild_Ahead(&at, a, 13.5f * k, 3.f * Math_SinS((s16)(sBody.frames * 0x280)));
+    at = Pack_Ahead(&at, a, 13.5f * k, 3.f * Math_SinS((s16)(sBody.frames * 0x280)));
     K3_Begin(play, 0);
     K3_Frame(&f, &at, 0, a, 0, 0.26f * k);
     K3_ModelR(K3M_TANK_FISH, &f, 0.f, 0.f, 0.f, 0, 0, (s16)(Math_SinS((s16)(sBody.frames * 0x1800)) * 0x400), 1.f, 1.f, 1.f, 0xff8020ff);
@@ -935,7 +935,7 @@ static void Body_Soda(PlayState* play, Player* link)
         Pack_Voice(link, VOICE_SURPRISE);
         PlaySound(NA_SE_EN_AWA_BREAK);
         PlaySound(SFX_EXPLOSION);
-        Brawl_Quake(play, 3, 10);
+        Pack_Quake(play, 3, 10);
         return;
     }
     /* Feet first, on what comes out of the top of him */
@@ -945,15 +945,15 @@ static void Body_Soda(PlayState* play, Player* link)
     if (Brawl_StickAmount(Wild_Input(play)) > 20.f)
         Math_ScaledStepToS(&sBody.blowYaw, Brawl_StickYaw(play, Wild_Input(play)), 0x240);
     sBody.blowYaw += sBody.blowTurn;
-    to = Wild_Ahead(&link->actor.world.pos, sBody.blowYaw, 7.f + 11.f * sBody.blow / BLOW_FRAMES, 0.f);
-    y = Brawl_FloorAt(play, &to, 60.f);
-    if (y < link->actor.world.pos.y - 500.f || Brawl_Blocked(play, &link->actor.world.pos, &to))
+    to = Pack_Ahead(&link->actor.world.pos, sBody.blowYaw, 7.f + 11.f * sBody.blow / BLOW_FRAMES, 0.f);
+    y = Pack_FloorAt(play, &to, 60.f);
+    if (y < link->actor.world.pos.y - 500.f || Pack_Blocked(play, &link->actor.world.pos, &to))
     {
         sBody.blowYaw += 0x6000 + (s16)Pack_Rand(0x4000);
         PlaySound(SFX_THUD);
-        Brawl_Quake(play, 2, 5);
+        Pack_Quake(play, 2, 5);
         to = link->actor.world.pos;
-        y = Brawl_FloorAt(play, &to, 60.f);
+        y = Pack_FloorAt(play, &to, 60.f);
     }
     to.y += Wild_Clamp(y + 20.f + 13.f * Math_SinS((s16)(sBody.blow * 0x900)) - to.y, -9.f, 9.f);
     Zany_Carry(play, link, &to);
@@ -961,13 +961,13 @@ static void Body_Soda(PlayState* play, Player* link)
     Brawl_Turn(link, sBody.blowYaw);
     EACH_ACTOR(a, play, ACTORCAT_ENEMY)
     {
-        if (Pack_LiveEnemy(a) && sBody.blow % 5 == 0 && Wild_Dist(&a->world.pos, &to) < 55.f)
+        if (Pack_LiveEnemy(a) && sBody.blow % 5 == 0 && Pack_Dist(&a->world.pos, &to) < 55.f)
         {
             Wild_Hit(play, a);
             Brawl_Knock(a, sBody.blowYaw, 90.f);
         }
     }
-    back = Wild_Ahead(&to, sBody.blowYaw, -TALL, 9.f);
+    back = Pack_Ahead(&to, sBody.blowYaw, -TALL, 9.f);
     vel.x = -Math_SinS(sBody.blowYaw) * 6.f + Pack_RandF(-2.f, 2.f);
     vel.z = -Math_CosS(sBody.blowYaw) * 6.f + Pack_RandF(-2.f, 2.f);
     vel.y = Pack_RandF(-1.f, 3.f);
@@ -1005,7 +1005,7 @@ static void Body_DrawSoda(PlayState* play, Player* link)
     }
     if (!sBody.blow)
         return;
-    at = Wild_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, -TALL * 0.62f, 9.f);
+    at = Pack_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, -TALL * 0.62f, 9.f);
     k = Wild_Clamp(sBody.blow / 14.f, 0.f, 1.f) * (0.9f + 0.1f * Math_SinS((s16)(sBody.frames * 0x2e00)));
     K3_Begin(play, 1);
     K3_Frame(&f, &at, -0x4000 - 0x200, link->actor.shape.rot.y, 0, 1.f);

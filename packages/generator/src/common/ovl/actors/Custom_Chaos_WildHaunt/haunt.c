@@ -155,7 +155,7 @@ static void Haunt_Things(PlayState* play, Player* link)
         t = &sHaunt.things[i];
         if (!t->kind)
         {
-            if (!fresh || !Wild_Spot(play, &link->actor.world.pos, 150.f, 320.f, &t->pos))
+            if (!fresh || !Pack_Spot(play, &link->actor.world.pos, 150.f, 320.f, &t->pos))
                 continue;
             fresh = 0;
             sHaunt.thingWait = FPS + Pack_Rand(FPS / 2);
@@ -176,7 +176,7 @@ static void Haunt_Things(PlayState* play, Player* link)
             if (t->age < HAUNT_RISE)
                 continue;
             to = body;
-            d = Wild_Dist(&t->pos, &to);
+            d = Pack_Dist(&t->pos, &to);
             if (d < 1.f)
                 d = 1.f;
             t->vel.x = (to.x - t->pos.x) * HAUNT_SPEED / d;
@@ -190,13 +190,13 @@ static void Haunt_Things(PlayState* play, Player* link)
         to.y = t->pos.y + t->vel.y;
         to.z = t->pos.z + t->vel.z;
         t->vel.y -= 0.12f;
-        if (t->age > 100 || Brawl_FloorAt(play, &to, 24.f) > to.y - 4.f || Brawl_Blocked(play, &(Vec3f){ t->pos.x, t->pos.y - 20.f, t->pos.z }, &(Vec3f){ to.x, to.y - 20.f, to.z }))
+        if (t->age > 100 || Pack_FloorAt(play, &to, 24.f) > to.y - 4.f || Pack_Blocked(play, &(Vec3f){ t->pos.x, t->pos.y - 20.f, t->pos.z }, &(Vec3f){ to.x, to.y - 20.f, to.z }))
         {
             Haunt_ThingBreaks(t);
             continue;
         }
         t->pos = to;
-        d = Wild_Dist(&t->pos, &body);
+        d = Pack_Dist(&t->pos, &body);
         /* Out of the air with the sword, or on the shield */
         if (d < 66.f && link->meleeWeaponState)
         {
@@ -259,14 +259,14 @@ static int Haunt_EyeSpot(PlayState* play, Player* link, HauntEye* e)
     yaw = (s16)Pack_Rand(0x10000);
     /* Mostly level (walls), some down (the floor) */
     pitch = Pack_Rand(3) ? Pack_RandF(-0.12f, 0.4f) : Pack_RandF(-1.f, -0.2f);
-    to = Wild_Ahead(&from, yaw, EYE_FAR - 40.f, pitch * (EYE_FAR - 40.f));
+    to = Pack_Ahead(&from, yaw, EYE_FAR - 40.f, pitch * (EYE_FAR - 40.f));
     if (!BgCheck_EntityLineTest1(&play->colCtx, &from, &to, &hit, &poly, 1, 1, 1, 1, &bgId) || !poly)
         return 0;
-    if (Wild_Dist(&hit, &from) < 70.f)
+    if (Pack_Dist(&hit, &from) < 70.f)
         return 0;
     for (int i = 0; i < EYES; ++i)
     {
-        if (sHaunt.eyes[i].open && Wild_Dist(&sHaunt.eyes[i].pos, &hit) < 46.f)
+        if (sHaunt.eyes[i].open && Pack_Dist(&sHaunt.eyes[i].pos, &hit) < 46.f)
             return 0;
     }
     e->out.x = poly->normal.x / 32767.f;
@@ -310,7 +310,7 @@ static void Haunt_Eyes(PlayState* play, Player* link)
             e->open++;
         if (++e->blink > 150)
             e->blink = 0;
-        if (Wild_Dist(&e->pos, &link->actor.world.pos) > EYE_FAR + 60.f || Wild_Dist(&e->pos, &link->actor.world.pos) < 34.f)
+        if (Pack_Dist(&e->pos, &link->actor.world.pos) > EYE_FAR + 60.f || Pack_Dist(&e->pos, &link->actor.world.pos) < 34.f)
             e->closing = 1;
     }
 }
@@ -332,7 +332,7 @@ static void Haunt_DrawEyes(PlayState* play, Player* link)
     for (int i = 0; i < EYES; ++i)
     {
         e = &sHaunt.eyes[i];
-        if (!e->open || Brawl_Outside(play, &e->pos, 40.f))
+        if (!e->open || Pack_Outside(play, &e->pos, 40.f))
             continue;
         yaw = Wild_Way(e->out.x, e->out.z);
         if (e->out.x * e->out.x + e->out.z * e->out.z < 0.05f)
@@ -395,7 +395,7 @@ static void Haunt_Fault(PlayState* play, Player* link)
         return;
     if (sHaunt.crackWait)
     {
-        if (--sHaunt.crackWait || !Wild_Spot(play, &link->actor.world.pos, 280.f, 460.f, &sHaunt.crackHead))
+        if (--sHaunt.crackWait || !Pack_Spot(play, &link->actor.world.pos, 280.f, 460.f, &sHaunt.crackHead))
         {
             if (!sHaunt.crackWait)
                 sHaunt.crackWait = 5;
@@ -404,17 +404,17 @@ static void Haunt_Fault(PlayState* play, Player* link)
         sHaunt.crackYaw = Wild_Yaw(&sHaunt.crackHead, &link->actor.world.pos);
         sHaunt.crackGone = 0.f;
         PlaySound(SFX_EXPLOSION);
-        Brawl_Quake(play, 5, 12);
+        Pack_Quake(play, 5, 12);
         Haunt_CrackPiece(play, &sHaunt.crackHead, sHaunt.crackYaw);
         return;
     }
     PlaySound(SFX_RUMBLE);
     if (sHaunt.frames % 8 == 0)
-        Brawl_Quake(play, 1, 8);
+        Pack_Quake(play, 1, 8);
     Math_ScaledStepToS(&sHaunt.crackYaw, Wild_Yaw(&sHaunt.crackHead, &link->actor.world.pos), 0x240);
-    to = Wild_Ahead(&sHaunt.crackHead, sHaunt.crackYaw, CRACK_SPEED, 0.f);
-    y = Brawl_FloorAt(play, &to, 60.f);
-    if (y < sHaunt.crackHead.y - 70.f || Brawl_Blocked(play, &sHaunt.crackHead, &to))
+    to = Pack_Ahead(&sHaunt.crackHead, sHaunt.crackYaw, CRACK_SPEED, 0.f);
+    y = Pack_FloorAt(play, &to, 60.f);
+    if (y < sHaunt.crackHead.y - 70.f || Pack_Blocked(play, &sHaunt.crackHead, &to))
     {
         /* No ground left there: it comes from somewhere else */
         sHaunt.crackWait = FPS;
@@ -428,7 +428,7 @@ static void Haunt_Fault(PlayState* play, Player* link)
         sHaunt.crackGone -= CRACK_LONG;
         Haunt_CrackPiece(play, &to, sHaunt.crackYaw + (s16)Pack_RandF(-0x500, 0x500));
     }
-    d = Wild_DistXZ(&to, &link->actor.world.pos);
+    d = Pack_DistXZ(&to, &link->actor.world.pos);
     if (d > 1000.f)
         sHaunt.crackWait = FPS;
     if (d > 26.f || !gPackEv.ground || fabsf(link->actor.world.pos.y - y) > 30.f)
@@ -442,7 +442,7 @@ static void Haunt_Fault(PlayState* play, Player* link)
     Pack_Voice(link, VOICE_FALL);
     PlaySound(SFX_EXPLOSION);
     PlaySound(SFX_IGNITE);
-    Brawl_Quake(play, 10, 14);
+    Pack_Quake(play, 10, 14);
     for (int i = 0; i < 5; ++i)
     {
         to = link->actor.world.pos;
@@ -463,7 +463,7 @@ static void Haunt_DrawFault(PlayState* play)
         for (int i = 0; i < CRACKS; ++i)
         {
             c = &sHaunt.cracks[i];
-            if (!c->left || Brawl_Outside(play, &c->pos, 50.f))
+            if (!c->left || Pack_Outside(play, &c->pos, 50.f))
                 continue;
             /* Torn open, then closed again */
             k = c->left > 84 ? (91 - c->left) / 7.f : c->left < 20 ? c->left / 20.f : 1.f;
@@ -512,8 +512,8 @@ static void Haunt_Devils(PlayState* play, Player* link)
         for (int i = 0; i < DEVILS; ++i)
         {
             v = &sHaunt.devils[i];
-            v->pos = v->to = Wild_Ahead(&link->actor.world.pos, (s16)(i * 0x5555 + 0x2000), 240.f, 0.f);
-            if (Wild_Spot(play, &link->actor.world.pos, 180.f, 420.f, &to))
+            v->pos = v->to = Pack_Ahead(&link->actor.world.pos, (s16)(i * 0x5555 + 0x2000), 240.f, 0.f);
+            if (Pack_Spot(play, &link->actor.world.pos, 180.f, 420.f, &to))
                 v->pos = v->to = to;
         }
         memset(sHaunt.held, 0, sizeof(sHaunt.held));
@@ -528,18 +528,18 @@ static void Haunt_Devils(PlayState* play, Player* link)
     for (int i = 0; i < DEVILS; ++i)
     {
         v = &sHaunt.devils[i];
-        if (Wild_DistXZ(&v->pos, &v->to) < 20.f || Pack_Rand(90) == 0)
+        if (Pack_DistXZ(&v->pos, &v->to) < 20.f || Pack_Rand(90) == 0)
         {
             /* Anywhere, now and then where he is */
             if (Pack_Rand(3) == 0)
                 v->to = link->actor.world.pos;
-            else if (!Wild_Spot(play, &link->actor.world.pos, 60.f, 450.f, &v->to))
+            else if (!Pack_Spot(play, &link->actor.world.pos, 60.f, 450.f, &v->to))
                 v->to = link->actor.world.pos;
         }
         a = Wild_Yaw(&v->pos, &v->to) + (s16)(Math_SinS((s16)(sHaunt.frames * 0x300 + i * 0x5555)) * 0x2000);
-        to = Wild_Ahead(&v->pos, a, 5.f, 0.f);
-        y = Brawl_FloorAt(play, &to, 90.f);
-        if (y > v->pos.y - 140.f && !Brawl_Blocked(play, &v->pos, &to))
+        to = Pack_Ahead(&v->pos, a, 5.f, 0.f);
+        y = Pack_FloorAt(play, &to, 90.f);
+        if (y > v->pos.y - 140.f && !Pack_Blocked(play, &v->pos, &to))
         {
             v->pos.x = to.x;
             v->pos.z = to.z;
@@ -547,11 +547,11 @@ static void Haunt_Devils(PlayState* play, Player* link)
         }
         else
             v->to = v->pos;
-        if (Wild_DistXZ(&v->pos, &link->actor.world.pos) < 350.f)
+        if (Pack_DistXZ(&v->pos, &link->actor.world.pos) < 350.f)
             known = 1;
         if (sHaunt.frames % 5 == i)
         {
-            to = Wild_Ahead(&v->pos, (s16)Pack_Rand(0x10000), 16.f, 4.f);
+            to = Pack_Ahead(&v->pos, (s16)Pack_Rand(0x10000), 16.f, 4.f);
             Pack_Burst(&to, PART_SMOKE, 1, 4.f, 0xc8b898b0);
         }
         /* What it picks up */
@@ -559,7 +559,7 @@ static void Haunt_Devils(PlayState* play, Player* link)
         {
             EACH_ACTOR(e, play, kCats[c])
             {
-                if (!e->draw || (c ? !Wild_IsPot(e) || e == link->heldActor : !Pack_LiveEnemy(e)) || Wild_DistXZ(&e->world.pos, &v->pos) > DEVIL_GRAB || fabsf(e->world.pos.y - v->pos.y) > 60.f)
+                if (!e->draw || (c ? !Wild_IsPot(e) || e == link->heldActor : !Pack_LiveEnemy(e)) || Pack_DistXZ(&e->world.pos, &v->pos) > DEVIL_GRAB || fabsf(e->world.pos.y - v->pos.y) > 60.f)
                     continue;
                 free = NULL;
                 for (int k = 0; k < CAUGHT; ++k)
@@ -583,7 +583,7 @@ static void Haunt_Devils(PlayState* play, Player* link)
                 break;
             }
         }
-        if (!sHaunt.inDevil && !sHaunt.devilFree && Wild_DistXZ(&v->pos, &link->actor.world.pos) < DEVIL_GRAB - 8.f && fabsf(link->actor.world.pos.y - v->pos.y) < 90.f && Pack_Free(link))
+        if (!sHaunt.inDevil && !sHaunt.devilFree && Pack_DistXZ(&v->pos, &link->actor.world.pos) < DEVIL_GRAB - 8.f && fabsf(link->actor.world.pos.y - v->pos.y) < 90.f && Pack_Free(link))
         {
             sHaunt.inDevil = HELD;
             sHaunt.whichDevil = i;
@@ -598,7 +598,7 @@ static void Haunt_Devils(PlayState* play, Player* link)
         h = &sHaunt.held[k];
         if (!h->actor)
             continue;
-        if (!Brawl_ActorOk(play, h->actor, h->cat))
+        if (!Pack_ActorOk(play, h->actor, h->cat))
         {
             h->actor = NULL;
             continue;
@@ -610,7 +610,7 @@ static void Haunt_Devils(PlayState* play, Player* link)
             continue;
         }
         a = (s16)(h->age * 0x1700 + k * 0x3000);
-        h->actor->world.pos = Wild_Ahead(&v->pos, a, 14.f + h->age * 0.7f, h->age * 2.4f);
+        h->actor->world.pos = Pack_Ahead(&v->pos, a, 14.f + h->age * 0.7f, h->age * 2.4f);
         h->actor->velocity.y = 0.f;
         h->actor->shape.rot.y = a + 0x4000;
         Brawl_Hold(h->actor);
@@ -622,8 +622,8 @@ static void Haunt_Devils(PlayState* play, Player* link)
     sHaunt.inDevil--;
     a = (s16)(sHaunt.inDevil * -0x1a00);
     y = (HELD - sHaunt.inDevil) * 3.1f;
-    to = Wild_Ahead(&v->pos, a, 12.f + y * 0.24f, y);
-    if (!Brawl_Blocked(play, &link->actor.world.pos, &to))
+    to = Pack_Ahead(&v->pos, a, 12.f + y * 0.24f, y);
+    if (!Pack_Blocked(play, &link->actor.world.pos, &to))
         link->actor.world.pos = to;
     link->actor.velocity.y = 0.f;
     LINK_SPEED(link) = 0.f;
@@ -647,7 +647,7 @@ static void Haunt_DrawDevils(PlayState* play)
     K3_Begin(play, 1);
     for (int i = 0; i < DEVILS; ++i)
     {
-        if (Brawl_Outside(play, &sHaunt.devils[i].pos, 140.f))
+        if (Pack_Outside(play, &sHaunt.devils[i].pos, 140.f))
             continue;
         k = 1.f + 0.08f * Math_SinS((s16)(sHaunt.frames * 0x900 + i * 0x4000));
         /* Two, one in the other, turning at their own speed */
@@ -685,14 +685,14 @@ static void Haunt_Rod(PlayState* play, Player* link)
             continue;
         PlaySound(NA_SE_EV_LIGHTNING);
         ChaosBase_Flash(2);
-        Brawl_Quake(play, 4, 6);
+        Pack_Quake(play, 4, 6);
         Pack_Burst(&s->pos, PART_STAR, 12, 6.f, 0xc0e0ffff);
         Pack_Burst(&s->pos, PART_SMOKE, 5, 3.f, 0x808080c0);
-        if (Wild_Dist(&s->pos, &link->actor.world.pos) < STRIKE_REACH && link->invincibilityTimer == 0)
+        if (Pack_Dist(&s->pos, &link->actor.world.pos) < STRIKE_REACH && link->invincibilityTimer == 0)
             Pack_Hurt(play, link, ONE_HEART, 1);
         EACH_ACTOR(a, play, ACTORCAT_ENEMY)
         {
-            if (Pack_LiveEnemy(a) && Wild_Dist(&a->world.pos, &s->pos) < STRIKE_REACH + 8.f)
+            if (Pack_LiveEnemy(a) && Pack_Dist(&a->world.pos, &s->pos) < STRIKE_REACH + 8.f)
                 Wild_Hit(play, a);
         }
     }
@@ -704,7 +704,7 @@ static void Haunt_Rod(PlayState* play, Player* link)
         return;
     /* Where he was a second before it lands (its spark shows for the last 8 frames of it) */
     pos = sHaunt.trail[(sHaunt.trailAt - (FPS - 8)) % TRAIL];
-    pos.y = Brawl_FloorAt(play, &pos, 40.f);
+    pos.y = Pack_FloorAt(play, &pos, 40.f);
     if (pos.y < link->actor.world.pos.y - 500.f)
         pos.y = link->actor.world.pos.y;
     free->pos = pos;
@@ -729,8 +729,8 @@ static void Haunt_DrawRod(PlayState* play)
             K3_LowHalo(&s->pos, 30.f + s->age * 6.f, 0x90c0ff70);
             for (int k = 0; k < 3; ++k)
             {
-                a = Wild_Ahead(&s->pos, (s16)(k * 0x5555 + sHaunt.frames * 0x1300), 16.f, 2.f);
-                b = Wild_Ahead(&s->pos, (s16)(k * 0x5555 + sHaunt.frames * 0x1300 + 0x1800), 9.f, 12.f + Pack_RandF(0.f, 10.f));
+                a = Pack_Ahead(&s->pos, (s16)(k * 0x5555 + sHaunt.frames * 0x1300), 16.f, 2.f);
+                b = Pack_Ahead(&s->pos, (s16)(k * 0x5555 + sHaunt.frames * 0x1300 + 0x1800), 9.f, 12.f + Pack_RandF(0.f, 10.f));
                 K3_Bolt(&a, &b, 4.f, 0x90c0ffff, sHaunt.frames / 2 * 3 + k);
             }
             continue;
@@ -758,21 +758,21 @@ static void Haunt_Spot(PlayState* play, Player* link)
     }
     if (!gChaosState.ctrl)
         return;
-    if (Wild_DistXZ(&sHaunt.spot, &link->actor.world.pos) > 900.f)
+    if (Pack_DistXZ(&sHaunt.spot, &link->actor.world.pos) > 900.f)
     {
         sHaunt.spotSet = 0;
         return;
     }
-    if (Wild_DistXZ(&sHaunt.spot, &sHaunt.spotTo) < 12.f)
+    if (Pack_DistXZ(&sHaunt.spot, &sHaunt.spotTo) < 12.f)
     {
-        if (!Wild_Spot(play, &sHaunt.spot, 90.f, 330.f, &sHaunt.spotTo))
+        if (!Pack_Spot(play, &sHaunt.spot, 90.f, 330.f, &sHaunt.spotTo))
             sHaunt.spotTo = sHaunt.spot;
     }
     else
     {
-        to = Wild_Ahead(&sHaunt.spot, Wild_Yaw(&sHaunt.spot, &sHaunt.spotTo), 3.8f, 0.f);
-        y = Brawl_FloorAt(play, &to, 70.f);
-        if (y > sHaunt.spot.y - 90.f && !Brawl_Blocked(play, &sHaunt.spot, &to))
+        to = Pack_Ahead(&sHaunt.spot, Wild_Yaw(&sHaunt.spot, &sHaunt.spotTo), 3.8f, 0.f);
+        y = Pack_FloorAt(play, &to, 70.f);
+        if (y > sHaunt.spot.y - 90.f && !Pack_Blocked(play, &sHaunt.spot, &to))
         {
             sHaunt.spot.x = to.x;
             sHaunt.spot.z = to.z;
@@ -781,7 +781,7 @@ static void Haunt_Spot(PlayState* play, Player* link)
         else
             sHaunt.spotTo = sHaunt.spot;
     }
-    if (Wild_DistXZ(&sHaunt.spot, &link->actor.world.pos) < SPOT)
+    if (Pack_DistXZ(&sHaunt.spot, &link->actor.world.pos) < SPOT)
     {
         sHaunt.shade = 0;
         return;
@@ -807,7 +807,7 @@ static void Haunt_DrawSpot(PlayState* play)
     pos = sHaunt.spot;
     pos.y += 1.5f;
     /* The cone, and the lamp it comes from: behind it, or he would look into the cone and see its end as an edge */
-    lamp = Wild_Ahead(&sHaunt.spot, Brawl_CamYaw(play) + 0x1400, 130.f, 420.f);
+    lamp = Pack_Ahead(&sHaunt.spot, Pack_CamYaw(play) + 0x1400, 130.f, 420.f);
     K3_Begin(play, 1);
     K3_Halo(&lamp, 130.f, 0xfff4c890);
     Wild_LightCone(&lamp, &sHaunt.spot, 8.f, SPOT, 0xfff0b858);
@@ -831,7 +831,7 @@ static void Haunt_DrawShade(PlayState* play, Gfx** dl)
         Art_Fill(dl, 0, 0, 320, 240, 0x04041478);
         return;
     }
-    edge = Wild_Ahead(&sHaunt.spot, Brawl_CamYaw(play) + 0x4000, SPOT, 0.f);
+    edge = Pack_Ahead(&sHaunt.spot, Pack_CamYaw(play) + 0x4000, SPOT, 0.f);
     r = 60.f;
     if (Pack_Project(play, &edge, &x2, &y2, &w))
         r = fabsf(x2 - x);
@@ -853,7 +853,7 @@ static void Haunt_Air(PlayState* play, Player* link)
     {
         if (!sHaunt.bubbleOn[i])
         {
-            if (Pack_Rand(FPS) || !Wild_Spot(play, &link->actor.world.pos, 170.f, 480.f, &sHaunt.bubbles[i]))
+            if (Pack_Rand(FPS) || !Pack_Spot(play, &link->actor.world.pos, 170.f, 480.f, &sHaunt.bubbles[i]))
                 continue;
             sHaunt.bubbleOn[i] = 1;
             continue;
@@ -862,12 +862,12 @@ static void Haunt_Air(PlayState* play, Player* link)
             sHaunt.bubbleOn[i]++;
         pos = sHaunt.bubbles[i];
         pos.y += 26.f;
-        if (Wild_DistXZ(&pos, &link->actor.world.pos) > 800.f)
+        if (Pack_DistXZ(&pos, &link->actor.world.pos) > 800.f)
         {
             sHaunt.bubbleOn[i] = 0;
             continue;
         }
-        if (Wild_DistXZ(&pos, &link->actor.world.pos) > 34.f || fabsf(pos.y - 26.f - link->actor.world.pos.y) > 70.f)
+        if (Pack_DistXZ(&pos, &link->actor.world.pos) > 34.f || fabsf(pos.y - 26.f - link->actor.world.pos.y) > 70.f)
             continue;
         sHaunt.bubbleOn[i] = 0;
         sHaunt.air = AIR;
@@ -915,7 +915,7 @@ static void Haunt_DrawAir(PlayState* play)
         pos = sHaunt.bubbles[i];
         pos.y += 28.f + 4.f * Math_SinS((s16)(sHaunt.frames * 0x500 + i * 0x3000));
         K3_Halo(&pos, 74.f * k, 0x80d8ff50);
-        K3_Frame(&f, &pos, 0, Brawl_CamYaw(play) + 0x8000, 0, k);
+        K3_Frame(&f, &pos, 0, Pack_CamYaw(play) + 0x8000, 0, k);
         K3_ModelR(K3M_AIR_BUBBLE, &f, 0.f, 0.f, 0.f, 0, 0, 0, 1.f + 0.06f * Math_SinS((s16)(sHaunt.frames * 0xb00)), 1.f - 0.06f * Math_SinS((s16)(sHaunt.frames * 0xb00)), 1.f, 0xb0e8ff70);
     }
 }

@@ -243,14 +243,14 @@ static void Trivia_DrawHud(PlayState* play, Gfx** dl)
         if (!slot)
             break;
         sec = (slot->left + FPS - 1) / FPS;
-        Brawl_Number(buf, sec);
+        Pack_Number(buf, sec);
         Art_Circle(dl, 160, 192, 13, sec <= 5 ? 0xd02020ff : 0x101030ff);
         Art_Ring(dl, 160, 192, 13, 2, 0xffd860ff);
         Art_Center(dl, 183, buf, 0xffffffff, 18.f + (sec <= 5 ? (slot->left % FPS) * 0.3f : 0.f), ART_OUTLINE);
         break;
     case TRIVIA_RIGHT:
         Brawl_Copy(buf, "Correct! +");
-        Brawl_Number(buf + 10, TRIVIA_REWARD);
+        Pack_Number(buf + 10, TRIVIA_REWARD);
         Brawl_Cat(buf, " rupees");
         Art_Center(dl, 182, buf, 0x80ff80ff, 20.f, ART_TITLE);
         break;

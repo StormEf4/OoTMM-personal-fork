@@ -11,11 +11,11 @@ when it is first drawn, and its memory given back once it no longer is.
 The file goes into the ROM as it is. For each model a row of 32 bytes: where
 it is in the file, how much memory it takes, its middle and size, a color
 (what is drawn in its place with no memory left; 0 or 1: the one K3_Model is
-given, 1 when that is polished) and its textures. Then the textures, 512 bytes
-each, which the models share. Then the models, each compressed (deflate): not
-the vertices and display list that the game draws, but what K3_ModelUnpack
-(Custom_Chaos/chaos_3d.inc) makes them of, in less than a third of the room.
-What it is: write_model().
+given, 1 when that is polished), how long it takes to read, and its textures.
+Then the textures, 512 bytes each, which the models share, and how likely each
+answer is at first (chaos_pack.py). Then the models: not the vertices and
+display list that the game draws, but what Reader_Model
+(Custom_Chaos_Reader/model.c) makes them of, in a seventh of the room.
 
     python3 scripts/chaos-models.py [preview.png [name...]]
 
@@ -26,11 +26,11 @@ import math
 import os
 import struct
 import sys
-import zlib
 from multiprocessing import Pool
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from chaos_mesh import *
+from chaos_pack import CONTEXTS, likely, prepare, questions, write
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'packages', 'generator')
 OUT = os.path.join(ROOT, 'data', 'static', 'chaos_models.bin')
@@ -6443,12 +6443,13 @@ LOAD_TEXTURE = [(0xfd900000, 0), (0xf5900000, 7 << 24 | 5 << 14 | 5 << 4), (0xe6
 
 # What a model's display list is made of: each of these is one byte in it, a
 # K3M_DL_... for the game. Those that say the same every time are written out
-# in chaos_models.h; the others are followed by what they need (K3_ModelUnpack)
+# in chaos_models.h; the others are followed by what they need (Reader_Model)
 SAME = {'PLAIN': PLAIN, 'GLOW': GLOW, 'TEXTURED': TEXTURED, 'GLOWING': GLOWING, 'SHINING': SHINING, 'JEWEL': JEWEL,
         'SYNC': [SYNC], 'BOTH_SIDES': [CLEAR(CULL_BOTH)], 'TEXTURE': LOAD_TEXTURE,
         'END': [SYNC, *PLAIN, CLEAR(CULL_BOTH), (0xdf000000, 0)]}
-DL = [*SAME, 'PRIM', 'ENV', 'VERTICES', 'TRIANGLE', 'TWO']
+DL = [*SAME, 'PRIM', 'ENV', 'PART']
 MODEL_TEXTURES = 6      # At most, in one
+MODEL_QUESTIONS = 80000 # At most, to read one
 
 
 def bright(mat):
@@ -6456,90 +6457,62 @@ def bright(mat):
     return sum(min(255, (mat.color >> k & 255) + (mat.shine >> k & 255)) << k for k in (16, 8, 0))
 
 
-def column(values, wide):
-    """Each as how far it is from the one before, the sign in the last bit: a byte, or 255 and two more"""
-    out = bytearray()
-    last = 0
-    for v in values:
-        d = (v - last + 0x8000 & 0xffff) - 0x8000 if wide else v - last
-        last = v
-        z = (d << 1 ^ d >> 31) & 0xffff
-        out += bytes([z]) if z < 255 or not wide else bytes([255, z >> 8, z & 255])
-    return bytes(out)
-
-
-def write_model(f, parts, textures):
-    """What it is made of (its vertices, a column after the other, and then its display list), its textures, how much
-    memory it takes and where in that its list starts (textures, vertices and list: 512, 16 and 8 bytes each)"""
+def write_model(name, parts):
+    """What the game makes it from (questions in chaos_pack.py), its textures, how much memory it takes and where in that
+    its list starts (textures, vertices and list: 512, 16 and 8 bytes each)"""
     order = []
     for mat, _, _ in parts:
         t = 'shine' if mat.shine is not None else mat.tex
         if t and t not in order:
             order.append(t)
     if len(order) > MODEL_TEXTURES:
-        sys.exit('%s: over %d textures' % (f.__name__, MODEL_TEXTURES))
-    vtx, dl, size = [], bytearray(), 0
-    corner = 0
-
-    def put(op, *more, cmds=1):
-        nonlocal size
-        dl.append(DL.index(op))
-        dl.extend(more)
-        size += 8 * (len(SAME[op]) if op in SAME else cmds)
+        sys.exit('%s: over %d textures' % (name, MODEL_TEXTURES))
 
     def color(c):
         return c >> 16, c >> 8 & 255, c & 255
 
-    def triangle(t):
-        # From its lowest corner on, each from the one before it
-        nonlocal corner
-        k = t.index(min(t))
-        a, b, c = t[k:] + t[:k]
-        out = a - corner & 255, b - a, c - a
-        corner = a
-        return out
-
     look = loaded = None
     two = False
+    out = []
     for mat, verts, tris in parts:
+        ops = []
         if mat.two and not two:
             # (K3_ModelR hides the backs, or mirrored the fronts, before the list)
             two = True
-            put('BOTH_SIDES')
-        put('SYNC')
+            ops.append(('BOTH_SIDES',))
+        ops.append(('SYNC',))
         tex = 'shine' if mat.shine is not None else mat.tex
         if tex and tex != loaded:
-            put('TEXTURE', order.index(tex))
+            ops.append(('TEXTURE', order.index(tex)))
             loaded = tex
         want = ('JEWEL' if mat.glow else 'SHINING') if mat.shine is not None else 'GLOWING' if mat.tex and mat.glow else 'TEXTURED' if mat.tex else 'GLOW' if mat.glow else 'PLAIN'
         if want != look:
-            put(want)
+            ops.append((want,))
             look = want
         if mat.color is not None:
-            put('PRIM', *color(mat.color if mat.shine is None else bright(mat)))
+            ops.append(('PRIM', *color(mat.color if mat.shine is None else bright(mat))))
         env = mat.dark if mat.shine is None else mat.color
         if env is not None:
-            put('ENV', *color(env))
-        for pos, load, local in batches(order_tris(tris)):
-            if load:
-                put('VERTICES', len(load), pos)
-            vtx += [verts[v] for v in load]
-            for i in range(0, len(local) - 1, 2):
-                put('TWO', *triangle(local[i]), *triangle(local[i + 1]))
-            if len(local) % 2:
-                put('TRIANGLE', *triangle(local[-1]))
-    put('END')
-    # Texture places in eighths of a texel, normals in 64ths
-    columns = [column([int(v[0][k]) for v in vtx], True) for k in range(3)]
-    columns += [column([((v[2][k] + 32768) % 65536 - 32768) // 4 for v in vtx], True) for k in range(2)]
-    columns += [column([v[1][k] // 2 for v in vtx], False) for k in range(3)]
-    raw = b''.join(columns) + dl
-    listed = len(order) * TEX * TEX // 2 + len(vtx) * 16
-    size = listed + size + 15 & ~15
+            ops.append(('ENV', *color(env)))
+        out.append((ops, verts, tris))
+    end = [('END',)]
+    commands = lambda ops: [(DL.index(op), *more) for op, *more in ops]
+    shift, out = prepare([(commands(ops), verts, tris) for ops, verts, tris in out])
+    asked, read = questions(shift, out, commands(end))
+    sent = size = 0
+    for (ops, *_), tris in zip([*out, (commands(end),)], [*read, []]):
+        size += sum(len(SAME[DL[op]]) if DL[op] in SAME else 1 for op, *_ in ops)
+        for _, load, local in batches(tris):
+            sent += len(load)
+            size += (1 if load else 0) + (len(local) + 1) // 2
+    listed = len(order) * TEX * TEX // 2 + sent * 16
+    size = listed + size * 8 + 15 & ~15
     if size > 0x8000:
-        sys.exit('%s: %d bytes, over 32 KB' % (f.__name__, size))
-    print('%-14s %4d triangles %4d vertices (%4d sent) %6d bytes  %s' % (f.__name__, sum(len(p[2]) for p in parts), sum(len(p[1]) for p in parts), len(vtx), size, ' '.join(order)))
-    return raw, order, size, listed
+        sys.exit('%s: %d bytes, over 32 KB' % (name, size))
+    if len(asked) > MODEL_QUESTIONS:
+        sys.exit('%s: %d questions, over %d: it would take the game too long' % (name, len(asked), MODEL_QUESTIONS))
+    print('%-14s %4d triangles %4d vertices (%4d sent) %6d questions %6d bytes  %s' % (name, sum(len(p[2]) for p in out), sum(len(p[1]) for p in out), sent, len(asked), size, ' '.join(order)))
+    return asked, order, size, listed
 
 
 def pack(nibbles):
@@ -6559,8 +6532,10 @@ NINTH = detonator
 def sculpt(name):
     parts = finish(globals()[name]())
     if name in MANY:
-        return name, shaded(rounded(parts, 0, 1.2))
-    return name, shaded(rounded(parts, 460, 1.3) if MODELS.index(globals()[name]) >= MODELS.index(NINTH) else rounded(parts))
+        parts = shaded(rounded(parts, 0, 1.2))
+    else:
+        parts = shaded(rounded(parts, 460, 1.3) if MODELS.index(globals()[name]) >= MODELS.index(NINTH) else rounded(parts))
+    return name, parts, write_model(name, parts)
 
 
 def main():
@@ -6568,35 +6543,36 @@ def main():
     tex = {f.__name__: texels(f) for f in TEXTURES}
     # (As many at once as there are processors: the shading takes a while)
     with Pool() as pool:
-        parts = dict(pool.map(sculpt, [f.__name__ for f in MODELS if not only or f.__name__ in only], 4))
-    done = [(f, *write_model(f, parts[f.__name__], tex)) for f in MODELS if f.__name__ in parts]
+        made = pool.map(sculpt, [f.__name__ for f in MODELS if not only or f.__name__ in only], 4)
+        parts = {name: p for name, p, _ in made}
+        start = likely([w[0] for *_, w in made])
+        packed = pool.starmap(write, [(w[0], start) for *_, w in made], 4)
+    done = [(globals()[name], raw, len(w[0]), *w[1:]) for (name, _, w), raw in zip(made, packed)]
     if not only:
         bank = [f.__name__ for f in TEXTURES]
-        table, blob = b'', b''.join(pack(tex[name]) for name in bank)
+        table, blob = b'', b''.join(pack(tex[name]) for name in bank) + start
         at = len(MODELS) * 32
-        for f, raw, order, size, listed in done:
+        for f, raw, w, order, size, listed in done:
             p = np.array([v[0] for _, vs, _ in parts[f.__name__] for v in vs])
             lo, hi = p.min(0), p.max(0)
             # Its color: the one most of its triangles have
             mat = max(parts[f.__name__], key=lambda q: len(q[2]))[0]
             shiny = parts[f.__name__][0][0].shine is not None
             table += struct.pack('>IHH3h3HIH6B', at + len(blob), size, listed, *(int(k) for k in (lo + hi) // 2), *(int(k) for k in hi - lo),
-                                 (1 if shiny else 0) if mat.color is None else mat.color << 8 | 255, len(raw),
+                                 (1 if shiny else 0) if mat.color is None else mat.color << 8 | 255, w >> 4,
                                  *(bank.index(t) + 1 for t in order), *[0] * (MODEL_TEXTURES - len(order)))
-            z = zlib.compressobj(9, zlib.DEFLATED, -15, 9)
-            blob += z.compress(raw) + z.flush()
-            blob += bytes(len(blob) % 2)
+            blob += raw
         open(OUT, 'wb').write(table + blob)
         lines = ['#ifndef CUSTOM_CHAOS_MODELS_H', '#define CUSTOM_CHAOS_MODELS_H', '',
                  '/* Fork: Chaos Mode, the models in chaos_models.bin (K3_Model): made by', ' * scripts/chaos-models.py, do not edit, run it again */', 'enum', '{']
         for f, *_ in done:
             lines.append('    %-20s /* %s */' % ('K3M_%s,' % f.__name__.upper(), ' '.join(f.__doc__.split()).rstrip('.')))
-        lines += ['    K3M_MAX,', '};', '', '/* What their display lists are made of (write_model, K3_ModelUnpack in chaos_3d.inc) */', 'enum', '{']
+        lines += ['    K3M_MAX,', '};', '', '/* The textures they share */', '#define K3M_TEXTURES %d' % len(bank), '', '/* What their display lists are made of (write_model, Reader_Model in Custom_Chaos_Reader/model.c) */', 'enum', '{']
         lines += ['    K3M_DL_%s,' % k for k in DL] + ['};', '', '/* The commands of those that are always the same, up to K3M_DL_END: how many, and them */']
         lines += ['#define K3M_DL_COMMANDS \\'] + ['    %d, %s, \\' % (len(v), ', '.join('0x%08x' % w for c in v for w in c)) for v in SAME.values()]
         lines += ['', '#endif', '']
         open(HEADER, 'w').write('\n'.join(lines))
-        print('%s: %d bytes, %d of them the models, %d in memory' % (os.path.normpath(OUT), len(table + blob), sum(len(d[1]) for d in done), sum(d[3] for d in done)))
+        print('%s: %d bytes, %d of them the models, %d in memory' % (os.path.normpath(OUT), len(table + blob), sum(len(d[1]) for d in done), sum(d[4] for d in done)))
     if len(sys.argv) > 1:
         preview(sys.argv[1], parts, tex)
 

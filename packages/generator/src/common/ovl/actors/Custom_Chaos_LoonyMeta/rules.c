@@ -353,12 +353,12 @@ static void Rules_DrawHeads(PlayState* play)
     K3_Begin(play, 0);
     for (int side = -1; side <= 1; side += 2)
     {
-        base = Wild_Ahead(at, yaw + 0x8000 + side * 0x1400, 34.f, 0.f);
+        base = Pack_Ahead(at, yaw + 0x8000 + side * 0x1400, 34.f, 0.f);
         for (int i = 0; i < 8; ++i)
         {
             k = i / 7.f;
             bend = (s16)(sRules.frames * 0x500 + side * 0x2000 + i * 0x900);
-            p[i] = Wild_Ahead(&base, yaw + 0x4000, side * k * k * 26.f + Math_SinS(bend) * 5.f * k, k * 62.f * up - 4.f);
+            p[i] = Pack_Ahead(&base, yaw + 0x4000, side * k * k * 26.f + Math_SinS(bend) * 5.f * k, k * 62.f * up - 4.f);
             if (!i)
                 continue;
             K3_Beam(&p[i - 1], &p[i], 11.f - i * 0.6f, i & 1 ? 0x3c9040ff : 0x4cb050ff);
@@ -541,19 +541,19 @@ static int Rules_Snowball(PlayState* play, int what, void* arg)
         PlaySound(NA_SE_EV_LAND_DIRT);
         return 1;
     case META_TICK:
-        if (!sRules.state || Wild_DistXZ(&sRules.ball.pos, &link->actor.world.pos) > 700.f)
+        if (!sRules.state || Pack_DistXZ(&sRules.ball.pos, &link->actor.world.pos) > 700.f)
         {
-            sRules.ball.pos = Wild_Ahead(&link->actor.world.pos, link->actor.shape.rot.y + 0x8000, 60.f, 0.f);
+            sRules.ball.pos = Pack_Ahead(&link->actor.world.pos, link->actor.shape.rot.y + 0x8000, 60.f, 0.f);
             sRules.ball.pos.y = link->actor.world.pos.y;
             sRules.ball.yaw = link->actor.shape.rot.y;
             sRules.state = 1;
         }
         sRules.size += (0.5f + 0.35f * sRules.count - sRules.size) * 0.1f;
         to = link->actor.world.pos;
-        Zany_Walk(play, &sRules.ball, &to, Wild_DistXZ(&sRules.ball.pos, &to) > 34.f + sRules.size * 12.f ? 8.f : 0.f, 0x800);
+        Zany_Walk(play, &sRules.ball, &to, Pack_DistXZ(&sRules.ball.pos, &to) > 34.f + sRules.size * 12.f ? 8.f : 0.f, 0x800);
         sRules.roll += sRules.ball.speed / (sRules.size * 10.f) * (0x8000 / 3.1416f);
         /* It runs into him, and pushes him along */
-        if (Wild_DistXZ(&sRules.ball.pos, &link->actor.world.pos) < sRules.size * 11.f)
+        if (Pack_DistXZ(&sRules.ball.pos, &link->actor.world.pos) < sRules.size * 11.f)
             Brawl_Push(link, Wild_Yaw(&sRules.ball.pos, &link->actor.world.pos), 5.f);
         if (sRules.ball.speed > 0.f && !(sRules.frames & 3))
             Pack_Burst(&sRules.ball.pos, PART_SMOKE, 1, 1.f, 0xf0f8ff90);
@@ -591,7 +591,7 @@ static int Rules_NoLoitering(PlayState* play, int what, void* arg)
     link = GET_PLAYER(play);
     if (what == META_TICK)
     {
-        if (!sRules.age || Wild_Dist(&sRules.spot, &link->actor.world.pos) > SPOT_R)
+        if (!sRules.age || Pack_Dist(&sRules.spot, &link->actor.world.pos) > SPOT_R)
         {
             sRules.spot = link->actor.world.pos;
             sRules.count = 0;
@@ -743,7 +743,7 @@ static int Rules_SideEffects(PlayState* play, int what, void* arg)
     if (sRules.slip)
     {
         sRules.slip--;
-        Brawl_Release(input, B_BUTTON);
+        Pack_Release(input, B_BUTTON);
         if (sRules.slip == FPS)
             PlaySound(NA_SE_EN_IRONNACK_HIT_GND);
     }
@@ -757,7 +757,7 @@ static int Rules_SideEffects(PlayState* play, int what, void* arg)
     }
     if (sRules.has[AIL_SLIPPERY] && (input->press.button & (L_CBUTTONS | D_CBUTTONS | R_CBUTTONS)) && !Pack_Rand(3))
     {
-        Brawl_Release(input, L_CBUTTONS | D_CBUTTONS | R_CBUTTONS);
+        Pack_Release(input, L_CBUTTONS | D_CBUTTONS | R_CBUTTONS);
         Pack_FloatText(&link->bodyPartsPos[BP_L_HAND], "Slipped!", 0xffffffff, 0);
         PlaySound(SFX_ERROR);
     }
@@ -779,7 +779,7 @@ static void Rules_DrawSlip(PlayState* play)
         return;
     k = (FPS * 3 / 2 - sRules.slip) / (f32)(FPS / 2);
     floor = GET_PLAYER(play)->actor.world.pos.y + 1.f;
-    pos = Wild_Ahead(&sRules.slipPos, sRules.slipYaw, (k > 1.f ? 1.f : k) * 34.f, 0.f);
+    pos = Pack_Ahead(&sRules.slipPos, sRules.slipYaw, (k > 1.f ? 1.f : k) * 34.f, 0.f);
     if (k < 1.f)
         pos.y = floor + (sRules.slipPos.y - floor) * (1.f - k * k) + 26.f * k * (1.f - k);
     else
@@ -923,7 +923,7 @@ static int Rules_DeadMan(PlayState* play, int what, void* arg)
         return 0;
     input = Wild_Input(play);
     held = (input->cur.button & B_BUTTON) != 0;
-    Brawl_Release(input, B_BUTTON);
+    Pack_Release(input, B_BUTTON);
     if (held && !sRules.state)
         PlaySound(SFX_CURSOR);
     if (sRules.age < GRACE && !held && !sRules.count)
@@ -1006,7 +1006,7 @@ static int Rules_Needy(PlayState* play, int what, void* arg)
         sRules.state = NEED_TANTRUM;
         sRules.wait = 2 * FPS;
         Chaos_Pick(play, 0, 0);
-        Brawl_Quake(play, 4, 12);
+        Pack_Quake(play, 4, 12);
         PlaySound(NA_SE_EN_RIZA_CRY);
         PlaySound(SFX_HAMMER);
         break;
@@ -1138,7 +1138,7 @@ static int Rules_FalseAlarms(PlayState* play, int what, void* arg)
         for (int i = 4 + Pack_Rand(5); i > 0; --i)
             Chaos_Pick(play, 0, 0);
         ChaosBase_Flash(5);
-        Brawl_Quake(play, 8, 20);
+        Pack_Quake(play, 8, 20);
         PlaySound(SFX_EXPLOSION);
         PlaySound(NA_SE_EV_LIGHTNING);
         return 1;

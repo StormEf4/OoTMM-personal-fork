@@ -307,13 +307,13 @@ static void Lens_ClumsyView(PlayState* play, Player* link, View* view)
     if (!sLens.trip)
         return;
     eye = view->eye;
-    floor = Brawl_FloorAt(play, &eye, 10.f);
+    floor = Pack_FloorAt(play, &eye, 10.f);
     if (floor < link->actor.world.pos.y - 150.f || floor > eye.y)
         floor = link->actor.world.pos.y;
     eye.y = floor + 8.f;
     /* Where it lies it looks past him */
-    d = Wild_DistXZ(&eye, &link->actor.world.pos);
-    at = Wild_Ahead(&eye, Wild_Yaw(&eye, &link->actor.world.pos) + sLens.tripYaw, d > 60.f ? d : 60.f, 16.f);
+    d = Pack_DistXZ(&eye, &link->actor.world.pos);
+    at = Pack_Ahead(&eye, Wild_Yaw(&eye, &link->actor.world.pos) + sLens.tripYaw, d > 60.f ? d : 60.f, 16.f);
     t = sLens.trip;
     bounce = 0.f;
     roll = 0;
@@ -710,7 +710,7 @@ static void Lens_CloserView(Player* link, View* view)
     at = link->actor.focus.pos;
     at.y += 9.f;
     dir = Wild_Norm(view->eye.x - at.x, view->eye.y - at.y, view->eye.z - at.z);
-    d = Wild_Dist(&view->eye, &at);
+    d = Pack_Dist(&view->eye, &at);
     d += (23.f - d) * sLens.close;
     view->eye.x = at.x + dir.x * d;
     view->eye.y = at.y + dir.y * d;
@@ -909,10 +909,10 @@ static void Lens_DrawDouble(PlayState* play, Player* link)
     d = Math_SinS(sLens.apart) * 52.f;
     if (fabsf(d) < 1.5f)
         return;
-    side = Brawl_CamYaw(play) - 0x4000;
+    side = Pack_CamYaw(play) - 0x4000;
     if (Wild_Visible(link))
     {
-        at = Wild_Ahead(&link->actor.world.pos, side, d, 0.f);
+        at = Pack_Ahead(&link->actor.world.pos, side, d, 0.f);
         Wild_DrawLink(play, &at, link->actor.shape.rot.x, link->actor.shape.rot.y, link->actor.shape.rot.z, link->actor.scale.y * 100.f, NULL, 0, NULL, NULL, NULL);
     }
     count = 0;
@@ -923,7 +923,7 @@ static void Lens_DrawDouble(PlayState* play, Player* link)
             if (!Lens_CanDouble(a) || count >= COPIES)
                 continue;
             count++;
-            at = Wild_Ahead(&a->world.pos, side, count & 1 ? -d : d, 0.f);
+            at = Pack_Ahead(&a->world.pos, side, count & 1 ? -d : d, 0.f);
             Wild_DrawActor(play, a, &at, &a->shape.rot, 1.f, NULL);
         }
     }

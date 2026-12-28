@@ -170,6 +170,22 @@ void        Pack_Camera(PlayState* play, const Vec3f* at, Vec3f* eye, int swing)
 void        Pack_Blast(PlayState* play, const Vec3f* pos);   /* Looks and sounds like a bomb, hurts nothing */
 void        Pack_Push(f32 x, f32 z);             /* Pushes Link this frame (every effect's push adds up: PackLib_ApplyPush) */
 
+/* Moving about, and where things are */
+int         Pack_ActorOk(PlayState* play, Actor* a, int cat);   /* Still there (the pointer may be stale) */
+int         Pack_EnemyOk(PlayState* play, Actor* a);
+void        Pack_StepToward(PlayState* play, Actor* a, const Vec3f* to, f32 speed);  /* Along the floor, never through a wall */
+f32         Pack_FloorAt(PlayState* play, const Vec3f* pos, f32 up);     /* The floor below the place that far over it */
+int         Pack_Blocked(PlayState* play, const Vec3f* from, const Vec3f* to);   /* A wall between */
+int         Pack_Spot(PlayState* play, const Vec3f* around, f32 r0, f32 r1, Vec3f* out);     /* A place on the ground r0 to r1 away from `around`, in sight of it. 0: none found */
+Vec3f       Pack_Ahead(const Vec3f* from, s16 yaw, f32 d, f32 up);       /* The place `d` units from `from` toward yaw */
+f32         Pack_Dist(const Vec3f* a, const Vec3f* b);
+f32         Pack_DistXZ(const Vec3f* a, const Vec3f* b);
+int         Pack_Outside(PlayState* play, const Vec3f* pos, f32 margin); /* Off the screen */
+s16         Pack_CamYaw(PlayState* play);
+void        Pack_Quake(PlayState* play, s16 y, s16 frames);
+void        Pack_Release(Input* input, u16 buttons);
+void        Pack_Number(char* buf, int n);
+
 /* Drawing on the screen */
 void        Pack_HideHud(PlayState* play);       /* From preDraw: the game's HUD isn't drawn this frame */
 void        Pack_FullScreen(PlayState* play);    /* Nor the timer bar and the list (play NULL: only those, from drawHud) */

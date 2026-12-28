@@ -165,7 +165,7 @@ static void Trials_Bad(PlayState* play, Player* link, int k)
         Zany_Launch(link, 36.f);
         Pack_Blast(play, &link->actor.world.pos);
         Pack_Voice(link, VOICE_FALL);
-        Brawl_Quake(play, 5, 10);
+        Pack_Quake(play, 5, 10);
         break;
     case BAD_ENTRANCE:
         Brawl_VoidOut(play);
@@ -201,7 +201,7 @@ static void Trials_Piano(PlayState* play, Player* link)
     sTrials.pianoOn = 0;
     Pack_Hurt(play, link, ONE_HEART + HALF_HEART, 0);
     Pack_Trip(play, link);
-    Brawl_Quake(play, 9, 14);
+    Pack_Quake(play, 9, 14);
     PlaySound(NA_SE_EV_WOODBOX_BREAK);
     PlaySound(NA_SE_EV_BOX_BREAK);
     PlaySound(SFX_BELL);
@@ -228,7 +228,7 @@ static void Trials_After(PlayState* play, Player* link)
         Trials_Piano(play, link);
     if (sTrials.bombs && sTrials.frames % 8 == 0)
     {
-        at = Wild_Ahead(&link->actor.world.pos, (s16)Pack_Rand(0x10000), sTrials.bombs == BOMB_RAIN ? 20.f : Pack_RandF(20.f, 130.f), 190.f);
+        at = Pack_Ahead(&link->actor.world.pos, (s16)Pack_Rand(0x10000), sTrials.bombs == BOMB_RAIN ? 20.f : Pack_RandF(20.f, 130.f), 190.f);
         a = Actor_Spawn(&play->actorCtx, play, ACTOR_EN_BOM, at.x, at.y, at.z, 0, 0, 0, 0);
         if (a)
         {
@@ -248,7 +248,7 @@ static void Trials_After(PlayState* play, Player* link)
     if (sTrials.noSword)
     {
         sTrials.noSword--;
-        Brawl_Release(input, B_BUTTON);
+        Pack_Release(input, B_BUTTON);
         Pack_SignButtons(B_BUTTON);
         if (!sTrials.noSword)
         {
@@ -284,7 +284,7 @@ static void Trials_DrawAfter(PlayState* play)
     K3_Frame(&f, &pos, (s16)(Math_SinS((s16)(sTrials.frames * 0x900)) * 0x500), (s16)(sTrials.frames * 0x180), 0x400, 1.25f);
     K3_Model(K3M_GRAND_PIANO, &f, 0);
     K3_Begin(play, 1);
-    pos.y = Brawl_FloorAt(play, &sTrials.pianoAt, 40.f);
+    pos.y = Pack_FloorAt(play, &sTrials.pianoAt, 40.f);
     Zany_Shadow(&pos, 40.f + 60.f * (1.f - sTrials.piano / PIANO_FROM), 0xa0);
 }
 
@@ -437,7 +437,7 @@ static void Trials_DeskHud(Gfx** dl)
     if (sTrials.desk != SHOW_WAIT)
         return;
     left = (CHOICE_TIME - sTrials.deskTime + FPS - 1) / FPS;
-    Brawl_Number(buf, left);
+    Pack_Number(buf, left);
     Art_Center(dl, 26.f, buf, left <= 2 ? 0xff5040ff : 0xffe060ff, 34.f, ART_TITLE);
     Art_Center(dl, 62.f, ART_STICK " choose   " ART_A " press", 0xffffffff, 12.f, ART_SHADOW);
 }
@@ -554,8 +554,8 @@ static Vec3f Trials_At(f32 x, f32 y, f32 z)
 {
     Vec3f at;
 
-    at = Wild_Ahead(&sTrials.at, sTrials.yaw, z, y);
-    return Wild_Ahead(&at, (s16)(sTrials.yaw + 0x4000), x, 0.f);
+    at = Pack_Ahead(&sTrials.at, sTrials.yaw, z, y);
+    return Pack_Ahead(&at, (s16)(sTrials.yaw + 0x4000), x, 0.f);
 }
 
 static void Trials_Goes(int state)
@@ -582,11 +582,11 @@ static void Trials_CourtOpens(PlayState* play, Player* link)
     best = -1.f;
     for (int i = 0; i < 8 && best < 200.f; ++i)
     {
-        to = Wild_Ahead(&sTrials.at, (s16)(link->actor.shape.rot.y + i * 0x2000), 0.f, 0.f);
+        to = Pack_Ahead(&sTrials.at, (s16)(link->actor.shape.rot.y + i * 0x2000), 0.f, 0.f);
         for (d = 40.f; d < 210.f; d += 40.f)
         {
-            to = Wild_Ahead(&sTrials.at, (s16)(link->actor.shape.rot.y + i * 0x2000), d, 30.f);
-            if (Brawl_Blocked(play, &sTrials.at, &to))
+            to = Pack_Ahead(&sTrials.at, (s16)(link->actor.shape.rot.y + i * 0x2000), d, 30.f);
+            if (Pack_Blocked(play, &sTrials.at, &to))
                 break;
         }
         if (d > best)
@@ -664,10 +664,10 @@ static void Trials_Jail(PlayState* play, Player* link)
         {
             sTrials.cage = 0.f;
             PlaySound(NA_SE_EV_METAL_BOX_BOUND);
-            Brawl_Quake(play, 6, 8);
+            Pack_Quake(play, 6, 8);
         }
     }
-    d = Wild_DistXZ(&sTrials.at, &link->actor.world.pos);
+    d = Pack_DistXZ(&sTrials.at, &link->actor.world.pos);
     if (d > 260.f || sTrials.courtTime > JAIL_TIME)
     {
         PlaySound(NA_SE_EV_CHAIN_KEY_UNLOCK_B);
@@ -920,13 +920,13 @@ static void Trials_CourtHud(Gfx** dl)
             break;
         }
         Brawl_Copy(buf, "breaking ");
-        Brawl_Number(buf + 9, sTrials.pots);
+        Pack_Number(buf + 9, sTrials.pots);
         Brawl_Cat(buf, sTrials.pots == 1 ? " innocent pot." : " innocent pots.");
         Trials_Say(dl, kJudge, "Link! You are accused of", buf);
         break;
     case COURT_PLEA:
         Brawl_Copy(buf, ART_A " Guilty: pay ");
-        Brawl_Number(buf + 14, sTrials.fine);
+        Pack_Number(buf + 14, sTrials.fine);
         Trials_Say(dl, kJudge, "How do you plead?", NULL);
         Art_Text(dl, 44.f, LOW(203.f), buf, 0x90ff90ff, 13.f, ART_SHADOW);
         Art_Text(dl, 170.f, LOW(203.f), ART_B " Fight it", 0xff9080ff, 13.f, ART_SHADOW);

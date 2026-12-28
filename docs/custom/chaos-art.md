@@ -90,11 +90,11 @@ or three shapes. 395 of them, sculpted by `scripts/chaos-models.py` with the too
 - Each is one smooth mesh with little textures (feathers, wood, cardboard, brushed metal...: 32x32, one shade each, between
   two colors of the material) and polished metal: `shine`, a picture of what is around it, which slides over it as the camera
   moves (`gSPLookAt`). Not on big flat faces: there all of it reflects one spot, often the darkest, and the face looks black.
-- `python3 scripts/chaos-models.py` writes `packages/generator/data/static/chaos_models.bin` (1,268
-  KB, in the ROM as it is: a row for each model, the textures, then each model compressed; 4.5 MB in the game's memory if
+- `python3 scripts/chaos-models.py` writes `packages/generator/data/static/chaos_models.bin` (643
+  KB, in the ROM as it is: a row for each model, the textures, then each model packed; 4.5 MB in the game's memory if
   all were there) and the list `Custom_Chaos/chaos_models.h`. `python3 scripts/chaos-models.py out.png bomb hen`
-  draws those models from four sides without building anything. What a model is stored as: `write_model` there and
-  `K3_ModelUnpack` in `chaos_3d.inc`, one the other's mirror; why: `code-space.md`.
+  draws those models from four sides without building anything. What a model is stored as: `scripts/chaos_pack.py` and
+  `Custom_Chaos_Reader/model.c`, one the other's mirror; why: `code-space.md`.
 - **Rounder and shaded by the script** (`rounded` and `shaded` in `chaos_mesh.py`), so a model's function doesn't need to:
   - The edges that cut the most off a curved surface are split, their new corner on the curve that the shading already shows.
     Up to 1.7 times the triangles, or 700; the names in `MANY` are drawn by the dozen and get a fifth more at most.
@@ -111,10 +111,10 @@ or three shapes. 395 of them, sculpted by `scripts/chaos-models.py` with the too
   drawn first (`finish`), or they would take the color of the part before them. Keep it
   under about 700 triangles; 32 KB is the most the generator takes.
 - In the game a model is read from the ROM the first time it is drawn and given back 2 seconds after the last (sooner when
-  a pack needs the room), at most 20 at once and 3 read in a frame. Without memory for it, a plain ball of its size and color is drawn.
+  a pack needs the room), at most 20 at once. How much is read in a frame is limited (`MODEL_ASKED` in `chaos_3d.inc`): the script says how many "questions" a model takes, a thousand about a millisecond. Without memory for it, a plain ball of its size and color is drawn.
 - Where: in OoT in the fork's heap. In MM that one is too small for a pack and a big model (up to 30 KB) at once, so there
   models are read into the game's own memory (`GameArena_MallocR`), which has 580 to 880 KB unused in every place looked
-  at; 192 KB (`MODEL_GAME_RESERVE` in `chaos_3d.inc`) are always left to the game, and past that the fork's heap is tried.
+  at; 192 KB (`GAME_RESERVE` in `chaos_reader.h`) are always left to the game, and past that the fork's heap is tried.
   That memory starts over with each place loaded: `gChaosInfo.places` counts them (`hookPlay_Init`), and
   `K3_ModelsPlace` forgets the models of the last one.
 - **Fire**: `K3M_FLAME` is a jet (its heart white: big and still, it is a white lump). A fire that stands on the ground is
@@ -122,7 +122,7 @@ or three shapes. 395 of them, sculpted by `scripts/chaos-models.py` with the too
   brighter one within is always in front. `PART_FLAME` are single licks of flame.
 - **Not over Link**: something big near the camera, or between it and him, fills the picture (a portal's disc, a wall of
   flame). `Zany_InTheWay` tells: leave that part out, or draw only its rim. Something there's only one of comes up where
-  he can see it, with `Zany_SpotSeen` and not `Wild_Spot`.
+  he can see it, with `Zany_SpotSeen` and not `Pack_Spot`.
 - **People of our own** (`zany_folk.h`, in the Zany packs): a body, a head, arms and legs that are models, in the colors of
   a `FolkLook`; `Folk_Walk` moves the feet as fast as they go, `Folk_Say` puts words over them in a bubble (`Art_Bubble`).
   `zany_imp.h` is the imp, for enemies that have to be where the area's own aren't loaded.

@@ -117,7 +117,7 @@ static void Foe_Wrestle(PlayState* play, Player* link)
     EACH_FOE(f, &sFoe.wrestlers)
     {
         pos = Foe_Pos(f);
-        d = Wild_DistXZ(pos, &link->actor.world.pos);
+        d = Pack_DistXZ(pos, &link->actor.world.pos);
         if (!f->state)
         {
             if (!f->actor)
@@ -154,13 +154,13 @@ static void Foe_Wrestle(PlayState* play, Player* link)
                 Imp_Fall(&f->imp);
             if (f->time > POSE_FRAMES - 38 && (POSE_FRAMES - f->time) % 12 == 2 && (POSE_FRAMES - f->time) / 12 < 3)
             {
-                to = Wild_Ahead(pos, 0, 0.f, Foe_Top(f) + 26.f);
+                to = Pack_Ahead(pos, 0, 0.f, Foe_Top(f) + 26.f);
                 Pack_FloatText(&to, kCounts[(POSE_FRAMES - f->time) / 12], 0xffe060ff, 1);
                 PlaySound(SFX_HAMMER);
             }
             if (f->time == POSE_FRAMES - 38)
             {
-                to = Wild_Ahead(pos, 0, 0.f, 70.f);
+                to = Pack_Ahead(pos, 0, 0.f, 70.f);
                 Pack_Confetti(&to, 24, 6.f);
                 PlaySound(NA_SE_SY_CORRECT_CHIME);
             }
@@ -209,9 +209,9 @@ static void Foe_Wrestle(PlayState* play, Player* link)
             f->state = WRESTLE_SLAM;
             f->time = SLAM_FRAMES;
             f->from = link->actor.world.pos;
-            to = Wild_Ahead(pos, *Foe_Yaw(f), 46.f, 0.f);
-            to.y = Brawl_FloorAt(play, &to, 60.f);
-            if (to.y < pos->y - 60.f || Brawl_Blocked(play, pos, &to))
+            to = Pack_Ahead(pos, *Foe_Yaw(f), 46.f, 0.f);
+            to.y = Pack_FloorAt(play, &to, 60.f);
+            if (to.y < pos->y - 60.f || Pack_Blocked(play, pos, &to))
                 to = *pos;
             f->to = to;
             break;
@@ -233,7 +233,7 @@ static void Foe_Wrestle(PlayState* play, Player* link)
             Pack_Voice(link, VOICE_DAMAGE);
             PlaySound(SFX_EXPLOSION);
             PlaySound(SFX_HAMMER);
-            Brawl_Quake(play, 6, 12);
+            Pack_Quake(play, 6, 12);
             Pack_Burst(&f->to, PART_SMOKE, 12, 6.f, 0xd8c8a0c0);
             Pack_Burst(&f->to, PART_STAR, 8, 5.f, 0xffe060ff);
             Pack_Note(play, "SLAM!", 0xffc040ff);
@@ -262,7 +262,7 @@ static void Foe_DrawFlashes(PlayState* play, const LoonyFoe* f)
     for (int i = 0; i < 3; ++i)
     {
         h = Wild_Hash(f->time / 3, i, 7);
-        at = Wild_Ahead(pos, (s16)h, 90.f + (h >> 16 & 63), 30.f + (h >> 24 & 63));
+        at = Pack_Ahead(pos, (s16)h, 90.f + (h >> 16 & 63), 30.f + (h >> 24 & 63));
         K3_Halo(&at, 60.f, 0xffffff00 | (f->time % 3 == 2 ? 0xf0 : 0x60));
     }
 }
@@ -287,12 +287,12 @@ static Vec3f Foe_Rod(LoonyFoe* f, MtxF* frame)
     else if (f->state == FISH_REEL)
         pitch = (s16)(-0x600 + Math_SinS((s16)(sFoe.frames * 0x1800)) * 0x500);
     k = Wild_Clamp(Foe_Mid(f) / 22.f, 0.8f, 1.5f);
-    grip = Wild_Ahead(Foe_Pos(f), *Foe_Yaw(f), 9.f * k, Foe_Mid(f) + (f->actor ? 0.f : f->imp.up));
+    grip = Pack_Ahead(Foe_Pos(f), *Foe_Yaw(f), 9.f * k, Foe_Mid(f) + (f->actor ? 0.f : f->imp.up));
     if (frame)
         K3_Frame(frame, &grip, pitch, *Foe_Yaw(f), 0, k);
     y = 34.f * k;
     z = 46.f * k;
-    tip = Wild_Ahead(&grip, *Foe_Yaw(f), z * Math_CosS(pitch) + y * Math_SinS(pitch), y * Math_CosS(pitch) - z * Math_SinS(pitch));
+    tip = Pack_Ahead(&grip, *Foe_Yaw(f), z * Math_CosS(pitch) + y * Math_SinS(pitch), y * Math_CosS(pitch) - z * Math_SinS(pitch));
     return tip;
 }
 
@@ -350,7 +350,7 @@ static void Foe_Fish(PlayState* play, Player* link)
     waist = link->bodyPartsPos[BP_WAIST];
     EACH_FOE(f, &sFoe.fishers)
     {
-        d = Wild_DistXZ(Foe_Pos(f), &link->actor.world.pos);
+        d = Pack_DistXZ(Foe_Pos(f), &link->actor.world.pos);
         tip = Foe_Rod(f, NULL);
         if (f->hurt)
         {
@@ -369,13 +369,13 @@ static void Foe_Fish(PlayState* play, Player* link)
             f->to.y -= 14.f;
             if (!f->actor)
                 Imp_Update(play, link, &f->imp, d > 260.f ? 2.5f : 0.f);
-            if (f->wait || d < 70.f || d > 460.f || Foe_Busy(&sFoe.fishers, f) || Brawl_Blocked(play, &tip, &waist))
+            if (f->wait || d < 70.f || d > 460.f || Foe_Busy(&sFoe.fishers, f) || Pack_Blocked(play, &tip, &waist))
                 break;
             f->state = FISH_CAST;
             f->time = CAST_FRAMES;
             f->from = tip;
             /* Where he is going to be */
-            f->to = Wild_Ahead(&waist, LINK_YAW(link), LINK_SPEED(link) * 8.f, 0.f);
+            f->to = Pack_Ahead(&waist, LINK_YAW(link), LINK_SPEED(link) * 8.f, 0.f);
             Zany_SoundAt(play, &tip, NA_SE_IT_SWORD_SWING_HARD);
             break;
         case FISH_CAST:
@@ -386,7 +386,7 @@ static void Foe_Fish(PlayState* play, Player* link)
             f->state = FISH_REEL;
             f->n = CATCH_NONE;
             f->time = 0;
-            if (Wild_Dist(&f->to, &waist) < 40.f && Pack_Free(link))
+            if (Pack_Dist(&f->to, &waist) < 40.f && Pack_Free(link))
                 Foe_Caught(play, link, f);
             break;
         case FISH_REEL:
@@ -420,7 +420,7 @@ static void Foe_Fish(PlayState* play, Player* link)
                 f->wait = 4 * FPS;
                 break;
             }
-            k = Wild_Dist(&f->to, &tip);
+            k = Pack_Dist(&f->to, &tip);
             if (k < 14.f)
             {
                 if (f->n == CATCH_RUPEES)
@@ -451,7 +451,7 @@ static void Foe_DrawFishers(PlayState* play)
     {
         if (!f->actor)
             Foe_DrawImp(play, f, 0, -0x4000, -0x4000, 0);
-        if (Wild_DistXZ(Foe_Pos(f), &GET_PLAYER(play)->actor.world.pos) > 700.f)
+        if (Pack_DistXZ(Foe_Pos(f), &GET_PLAYER(play)->actor.world.pos) > 700.f)
             continue;
         tip = Foe_Rod(f, &f1);
         K3_Model(K3M_FISHING_ROD, &f1, 0);
@@ -491,9 +491,9 @@ static void Foe_FlopLand(PlayState* play, Player* link, LoonyFoe* f)
     f->time = FPS * 5 / 4;
     PlaySound(SFX_EXPLOSION);
     PlaySound(SFX_THUD);
-    Brawl_Quake(play, 5, 10);
+    Pack_Quake(play, 5, 10);
     Pack_Burst(pos, PART_SMOKE, 14, 7.f, 0xd8c8a0c0);
-    if (Wild_DistXZ(pos, &link->actor.world.pos) > 46.f || fabsf(pos->y - link->actor.world.pos.y) > 40.f || !Pack_Free(link) || link->invincibilityTimer)
+    if (Pack_DistXZ(pos, &link->actor.world.pos) > 46.f || fabsf(pos->y - link->actor.world.pos.y) > 40.f || !Pack_Free(link) || link->invincibilityTimer)
         return;
     sFoe.flat = FLAT_FRAMES;
     Pack_Hurt(play, link, HALF_HEART, 0);
@@ -523,7 +523,7 @@ static void Foe_Flop(PlayState* play, Player* link)
     EACH_FOE(f, &sFoe.floppers)
     {
         pos = Foe_Pos(f);
-        d = Wild_DistXZ(pos, &link->actor.world.pos);
+        d = Pack_DistXZ(pos, &link->actor.world.pos);
         if (f->state)
         {
             Foe_Hold(f);
@@ -559,7 +559,7 @@ static void Foe_Flop(PlayState* play, Player* link)
         case FLOP_RISE:
         case FLOP_HANG:
             /* Over him, where he is going */
-            to = Wild_Ahead(&link->actor.world.pos, LINK_YAW(link), LINK_SPEED(link) * 5.f, 0.f);
+            to = Pack_Ahead(&link->actor.world.pos, LINK_YAW(link), LINK_SPEED(link) * 5.f, 0.f);
             k = f->state == FLOP_RISE ? 0.16f : 0.1f;
             pos->x += Wild_Clamp((to.x - pos->x) * k, -22.f, 22.f);
             pos->z += Wild_Clamp((to.z - pos->z) * k, -22.f, 22.f);
@@ -580,7 +580,7 @@ static void Foe_Flop(PlayState* play, Player* link)
             f->turn += 5;
             pos->y -= f->turn;
             to = *pos;
-            k = Brawl_FloorAt(play, &to, f->turn + 60.f);
+            k = Pack_FloorAt(play, &to, f->turn + 60.f);
             if (pos->y <= k + 4.f)
             {
                 pos->y = k;
@@ -619,7 +619,7 @@ static void Foe_DrawFlopShadows(PlayState* play, Player* link)
             continue;
         at = *Foe_Pos(f);
         at.y = link->actor.world.pos.y;
-        at.y = Brawl_FloorAt(play, &at, 60.f);
+        at.y = Pack_FloorAt(play, &at, 60.f);
         if (at.y < link->actor.world.pos.y - 200.f)
             continue;
         k = Wild_Clamp(1.f - (Foe_Pos(f)->y - at.y) / (FLOP_UP + 40.f), 0.1f, 1.f);
@@ -633,7 +633,7 @@ static void Foe_DrawFlopShadows(PlayState* play, Player* link)
  */
 static Vec3f Foe_Mouth(LoonyFoe* f)
 {
-    return Wild_Ahead(Foe_Pos(f), *Foe_Yaw(f), CLOUD_FAR, Foe_Mid(f) + 6.f);
+    return Pack_Ahead(Foe_Pos(f), *Foe_Yaw(f), CLOUD_FAR, Foe_Mid(f) + 6.f);
 }
 
 static void Foe_Breath(PlayState* play, Player* link)
@@ -652,9 +652,9 @@ static void Foe_Breath(PlayState* play, Player* link)
         if (!f->actor)
             Imp_Update(play, link, &f->imp, 2.8f);
         at = Foe_Mouth(f);
-        if ((sFoe.frames + f->n) % 5 == 0 && Wild_DistXZ(&at, &link->actor.world.pos) < 500.f)
+        if ((sFoe.frames + f->n) % 5 == 0 && Pack_DistXZ(&at, &link->actor.world.pos) < 500.f)
             Pack_Burst(&at, PART_SMOKE, 1, 2.f, 0x80b83090);
-        if (Wild_Dist(&at, &waist) < CLOUD_R)
+        if (Pack_Dist(&at, &waist) < CLOUD_R)
             in = 1;
     }
     if (!gChaosState.ctrl)
@@ -683,7 +683,7 @@ static void Foe_Breath(PlayState* play, Player* link)
     amount = Brawl_StickAmount(input);
     if (amount > 8.f && Pack_Free(link))
         Brawl_StickWorld(play, input, (s16)(Brawl_StickYaw(play, input) + 0x8000 + Math_SinS((s16)(sFoe.frames * 0x700)) * 0x2400), amount * 0.62f);
-    Brawl_Release(input, A_BUTTON);
+    Pack_Release(input, A_BUTTON);
     if (sFoe.frames % 26 == 0)
     {
         Pack_Voice(link, VOICE_SNEEZE);
@@ -701,12 +701,12 @@ static void Foe_DrawBreath(PlayState* play)
     EACH_FOE(f, &sFoe.breathers)
     {
         at = Foe_Mouth(f);
-        if (Wild_DistXZ(&at, &GET_PLAYER(play)->actor.world.pos) > 700.f)
+        if (Pack_DistXZ(&at, &GET_PLAYER(play)->actor.world.pos) > 700.f)
             continue;
         for (int i = 0; i < 5; ++i)
         {
             a = (s16)(i * 0x3333 + sFoe.frames * (0x100 + i * 0x30));
-            p = Wild_Ahead(&at, a, 15.f + 5.f * Math_SinS((s16)(sFoe.frames * 0x180 + i * 0x2000)), 9.f * Math_SinS((s16)(a * 2)));
+            p = Pack_Ahead(&at, a, 15.f + 5.f * Math_SinS((s16)(sFoe.frames * 0x180 + i * 0x2000)), 9.f * Math_SinS((s16)(a * 2)));
             K3_Halo(&p, 74.f + 14.f * Math_SinS((s16)(sFoe.frames * 0x260 + i * 0x4000)), i & 1 ? 0x70a02098 : 0xa8c83088);
         }
     }
@@ -721,7 +721,7 @@ static void Foe_Boom(PlayState* play, LoonyFoe* f)
     f32 y;
 
     pos = Foe_Pos(f);
-    y = Brawl_FloorAt(play, pos, 80.f);
+    y = Pack_FloorAt(play, pos, 80.f);
     if (y < pos->y - 400.f || y > pos->y + 90.f)
         *pos = f->from;
     else
@@ -755,7 +755,7 @@ static void Foe_Rocket(PlayState* play, Player* link)
         {
             if (!f->actor)
                 Imp_Update(play, link, &f->imp, 3.f);
-            if (f->wait || Wild_DistXZ(pos, &link->actor.world.pos) > 600.f || Foe_Busy(&sFoe.rockets, f))
+            if (f->wait || Pack_DistXZ(pos, &link->actor.world.pos) > 600.f || Foe_Busy(&sFoe.rockets, f))
                 continue;
             f->state = ROCKET_LIT;
             f->time = FPS;
@@ -767,7 +767,7 @@ static void Foe_Rocket(PlayState* play, Player* link)
         Foe_Hold(f);
         if (f->time)
             f->time--;
-        back = Wild_Ahead(pos, *Foe_Yaw(f), -10.f, 6.f);
+        back = Pack_Ahead(pos, *Foe_Yaw(f), -10.f, 6.f);
         if (f->state == ROCKET_LIT)
         {
             Pack_Burst(&back, PART_SMOKE, 1, 3.f, 0xc0c0c0c0);
@@ -794,7 +794,7 @@ static void Foe_Rocket(PlayState* play, Player* link)
             *Foe_Yaw(f) += (s16)(Math_SinS((s16)(sFoe.frames * 0x500)) * 0x600);
             if (f->n < 15)
                 f->n++;
-            if (Wild_DistXZ(pos, &link->actor.world.pos) > 380.f)
+            if (Pack_DistXZ(pos, &link->actor.world.pos) > 380.f)
             {
                 Foe_Turn(f, Wild_Yaw(pos, &link->actor.world.pos), 0x1800);
                 Math_ScaledStepToS(&f->spin, 0x3000, 0x1000);
@@ -813,8 +813,8 @@ static void Foe_Rocket(PlayState* play, Player* link)
         }
         speed = f->n;
         s = Math_SinS(f->spin) * speed;
-        next = Wild_Ahead(pos, *Foe_Yaw(f), s, Math_CosS(f->spin) * speed);
-        if (Brawl_Blocked(play, pos, &next))
+        next = Pack_Ahead(pos, *Foe_Yaw(f), s, Math_CosS(f->spin) * speed);
+        if (Pack_Blocked(play, pos, &next))
         {
             *Foe_Yaw(f) += 0x7000;
             next = *pos;
@@ -822,7 +822,7 @@ static void Foe_Rocket(PlayState* play, Player* link)
             Zany_SoundAt(play, pos, SFX_THUD);
         }
         *pos = next;
-        floor = Brawl_FloorAt(play, pos, 60.f);
+        floor = Pack_FloorAt(play, pos, 60.f);
         if (pos->y > link->actor.world.pos.y + 260.f)
             Math_ScaledStepToS(&f->spin, 0x5000, 0x1400);
         if (pos->y < floor + 12.f)
@@ -862,7 +862,7 @@ static void Foe_DrawRockets(PlayState* play)
     {
         if (!f->actor)
             Foe_DrawImp(play, f, f->state >= ROCKET_FLY ? f->spin : 0, f->state >= ROCKET_FLY ? -0x7000 : 0, f->state >= ROCKET_FLY ? -0x7000 : 0, f->state < ROCKET_FLY);
-        if (f->wait > FPS || Wild_DistXZ(Foe_Pos(f), &GET_PLAYER(play)->actor.world.pos) > 700.f)
+        if (f->wait > FPS || Pack_DistXZ(Foe_Pos(f), &GET_PLAYER(play)->actor.world.pos) > 700.f)
             continue;
         k = Wild_Clamp(Foe_Mid(f) / 17.f, 0.8f, 2.2f);
         r = f->actor ? 12.f * k : 9.f * k;
@@ -878,7 +878,7 @@ static void Foe_DrawRockets(PlayState* play)
     {
         if (f->state < ROCKET_FLY)
             continue;
-        nozzle = Wild_Ahead(Foe_Pos(f), *Foe_Yaw(f), -12.f, 0.f);
+        nozzle = Pack_Ahead(Foe_Pos(f), *Foe_Yaw(f), -12.f, 0.f);
         K3_Halo(&nozzle, 60.f, 0xff903080);
     }
 }
@@ -896,7 +896,7 @@ static void Foe_Beat(PlayState* play, Player* link)
     int now;
 
     Foes_Sync(play, link, &sFoe.dancers, 3, 1.4f);
-    if (!sFoe.drumOn || Wild_DistXZ(&sFoe.drum, &link->actor.world.pos) > 620.f)
+    if (!sFoe.drumOn || Pack_DistXZ(&sFoe.drum, &link->actor.world.pos) > 620.f)
     {
         if (!Pack_Standing(link) || !Zany_SpotSeen(play, 150.f, 240.f, &sFoe.drum))
             return;
@@ -919,13 +919,13 @@ static void Foe_Beat(PlayState* play, Player* link)
         Pack_Tone(SFX_HAMMER, sFoe.beats % 4 == 1 ? -9 : -5);
         Pack_Tone(NA_SE_PL_WALK_CONCRETE, -8);
         Pack_SignAt(&sFoe.drum, SIGN_WAVE, 90.f, 0, 0xffc04000, 0xffc04080);
-        Brawl_Quake(play, 1, 3);
+        Pack_Quake(play, 1, 3);
     }
     Loony_Solid(link, &sFoe.drum, 40.f);
     moves = gChaosState.ctrl && sFoe.beatOf - sFoe.beat <= BEAT_MOVE;
     EACH_FOE(f, &sFoe.dancers)
     {
-        d = Wild_DistXZ(Foe_Pos(f), &link->actor.world.pos);
+        d = Pack_DistXZ(Foe_Pos(f), &link->actor.world.pos);
         yaw = Wild_Yaw(Foe_Pos(f), &link->actor.world.pos);
         Foe_Take(f);
         if (now && d > 40.f && d < 700.f && !f->hurt)
@@ -983,13 +983,13 @@ static void Foe_DrawBeat(PlayState* play)
         if (!f->actor)
             Foe_DrawImp(play, f, f->imp.swing && f->imp.swing <= 5 ? 0x1000 : 0, sFoe.sway ? -0x7000 : -0x800, f->imp.swing ? (f->imp.swing > 5 ? -0x9000 : -0x2800) : sFoe.sway ? -0x2000 : -0x6000, 1);
     }
-    if (!sFoe.drumOn || Brawl_Outside(play, &sFoe.drum, 160.f))
+    if (!sFoe.drumOn || Pack_Outside(play, &sFoe.drum, 160.f))
         return;
     /* The drum gives under the stick, the drummer goes from one arm to the other */
     k = sFoe.beatOf - sFoe.beat <= 3 ? 0.06f * (3 - (sFoe.beatOf - sFoe.beat)) : 0.f;
     K3_Frame(&f1, &sFoe.drum, 0, sFoe.drumYaw, 0, 1.f);
     K3_ModelR(K3M_WAR_DRUM, &f1, 0.f, 0.f, 0.f, 0, 0, 0, 1.f + k, 1.f - k, 1.f + k, 0);
-    at = Wild_Ahead(&sFoe.drum, (s16)(sFoe.drumYaw + 0x8000), 40.f, 0.f);
+    at = Pack_Ahead(&sFoe.drum, (s16)(sFoe.drumYaw + 0x8000), 40.f, 0.f);
     K3_Frame(&f1, &at, 0x500, sFoe.drumYaw, (s16)(sFoe.sway ? 0x300 : -0x300), DRUMMER);
     /* Up while he waits, down on the beat */
     arm = sFoe.beatOf - sFoe.beat <= 3 ? -0x3400 : (s16)(-0x3400 - 0x3800 * Wild_Clamp((f32)(sFoe.beatOf - sFoe.beat) / sFoe.beatOf, 0.f, 1.f));

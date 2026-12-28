@@ -150,7 +150,7 @@ static void Sky_PushOut(Player* link, const Vec3f* at, f32 r)
     f32 d;
     s16 yaw;
 
-    d = Wild_DistXZ(at, &link->actor.world.pos);
+    d = Pack_DistXZ(at, &link->actor.world.pos);
     if (d >= r)
         return;
     yaw = d < 1.f ? link->actor.shape.rot.y : Wild_Yaw(at, &link->actor.world.pos);
@@ -162,7 +162,7 @@ static void Sky_HitAround(PlayState* play, const Vec3f* at, f32 r, int kill)
 {
     EACH_ACTOR(a, play, ACTORCAT_ENEMY)
     {
-        if (!Pack_LiveEnemy(a) || Wild_DistXZ(at, &a->world.pos) > r || fabsf(at->y - a->world.pos.y) > 90.f)
+        if (!Pack_LiveEnemy(a) || Pack_DistXZ(at, &a->world.pos) > r || fabsf(at->y - a->world.pos.y) > 90.f)
             continue;
         if (kill)
             Brawl_Defeat(play, a, ARROW_PLAIN);
@@ -171,7 +171,7 @@ static void Sky_HitAround(PlayState* play, const Vec3f* at, f32 r, int kill)
     }
     EACH_ACTOR(a, play, ACTORCAT_PROP)
     {
-        if (Wild_IsPot(a) && Wild_DistXZ(at, &a->world.pos) < r && fabsf(at->y - a->world.pos.y) < 60.f)
+        if (Wild_IsPot(a) && Pack_DistXZ(at, &a->world.pos) < r && fabsf(at->y - a->world.pos.y) < 60.f)
             Wild_Hit(play, a);
     }
 }
@@ -193,7 +193,7 @@ static void Sky_Toward(Vec3f* p, const Vec3f* to, f32 part)
 static void Sky_Land(PlayState* play, const Vec3f* at, s16 quake)
 {
     Pack_Burst(at, PART_SMOKE, 12, 5.f, 0xc8b8a0b0);
-    Brawl_Quake(play, quake, 10);
+    Pack_Quake(play, quake, 10);
 }
 
 /*
@@ -223,8 +223,8 @@ static void Sky_Cat(PlayState* play, Player* link)
         if (!Pack_Free(link) || c->wait-- > 0)
             return;
         /* In from the far side of the picture, where he can see it come */
-        c->from = (s16)(Brawl_CamYaw(play) + Pack_Rand(0x7000) - 0x3800);
-        c->base = Wild_Ahead(&link->actor.world.pos, c->from, CAT_FAR, CAT_HIGH);
+        c->from = (s16)(Pack_CamYaw(play) + Pack_Rand(0x7000) - 0x3800);
+        c->base = Pack_Ahead(&link->actor.world.pos, c->from, CAT_FAR, CAT_HIGH);
         c->paw = c->base;
         c->side = Pack_Rand(2) ? 1 : -1;
         c->swipes = c->t = 0;
@@ -241,20 +241,20 @@ static void Sky_Cat(PlayState* play, Player* link)
     {
     case CAT_REACH:
         /* Beside him, low, ready to pounce */
-        to = Wild_Ahead(&link->actor.world.pos, c->from, 40.f, 34.f);
+        to = Pack_Ahead(&link->actor.world.pos, c->from, 40.f, 34.f);
         to.x += side.x * 105.f;
         to.z += side.z * 105.f;
         Sky_Toward(&c->paw, &to, 0.2f);
-        if (c->t > 12 && (Wild_Dist(&c->paw, &to) < 26.f || c->t > 50))
+        if (c->t > 12 && (Pack_Dist(&c->paw, &to) < 26.f || c->t > 50))
         {
             c->step = CAT_WIGGLE;
             c->t = 0;
         }
-        if (Wild_DistXZ(&link->actor.world.pos, &c->base) > CAT_FAR + 420.f)
+        if (Pack_DistXZ(&link->actor.world.pos, &c->base) > CAT_FAR + 420.f)
             c->step = CAT_BACK;
         break;
     case CAT_WIGGLE:
-        to = Wild_Ahead(&link->actor.world.pos, c->from, 40.f, 34.f + (c->t & 2 ? 6.f : 0.f));
+        to = Pack_Ahead(&link->actor.world.pos, c->from, 40.f, 34.f + (c->t & 2 ? 6.f : 0.f));
         to.x += side.x * (112.f + Math_SinS((s16)(c->t * 0x3000)) * 14.f);
         to.z += side.z * (112.f + Math_SinS((s16)(c->t * 0x3000)) * 14.f);
         if (c->t < 13)
@@ -277,7 +277,7 @@ static void Sky_Cat(PlayState* play, Player* link)
         c->paw.x = c->start.x + (c->aim.x - side.x * 130.f - c->start.x) * k;
         c->paw.z = c->start.z + (c->aim.z - side.z * 130.f - c->start.z) * k;
         c->paw.y = c->aim.y + 14.f + (k - 0.5f) * (k - 0.5f) * 90.f;
-        if (Wild_DistXZ(&c->paw, &link->actor.world.pos) < 50.f && link->actor.world.pos.y < c->paw.y + 55.f && c->swipes < 0x80)
+        if (Pack_DistXZ(&c->paw, &link->actor.world.pos) < 50.f && link->actor.world.pos.y < c->paw.y + 55.f && c->swipes < 0x80)
         {
             Sky_CatHits(play, link, Wild_Way(-side.x, -side.z), 15.f);
             c->swipes |= 0x80;
@@ -303,7 +303,7 @@ static void Sky_Cat(PlayState* play, Player* link)
         Sky_Land(play, &c->aim, 5);
         PlaySound(NA_SE_EV_STONEDOOR_STOP);
         Sky_HitAround(play, &c->aim, 55.f, 0);
-        if (Wild_DistXZ(&c->aim, &link->actor.world.pos) < 46.f && link->actor.world.pos.y < c->aim.y + 40.f && Pack_Free(link))
+        if (Pack_DistXZ(&c->aim, &link->actor.world.pos) < 46.f && link->actor.world.pos.y < c->aim.y + 40.f && Pack_Free(link))
         {
             c->step = CAT_HOLD;
             Pack_Hurt(play, link, QUARTER_HEART, 0);
@@ -321,14 +321,14 @@ static void Sky_Cat(PlayState* play, Player* link)
             to = c->paw;
             to.x += side.x * Math_SinS((s16)(c->t * 0x900)) * 5.f;
             to.z += side.z * Math_SinS((s16)(c->t * 0x900)) * 5.f;
-            if (!Brawl_Blocked(play, &link->actor.world.pos, &to))
+            if (!Pack_Blocked(play, &link->actor.world.pos, &to))
             {
                 c->paw.x = to.x;
                 c->paw.z = to.z;
             }
         }
         to = c->paw;
-        to.y = Brawl_FloorAt(play, &link->actor.world.pos, 40.f);
+        to.y = Pack_FloorAt(play, &link->actor.world.pos, 40.f);
         Zany_Carry(play, link, &to);
         if (c->t >= 46)
         {
@@ -355,7 +355,7 @@ static void Sky_Cat(PlayState* play, Player* link)
         }
         c->slam = c->swipes >= 2 || Pack_Rand(3) == 0;
         /* It keeps its distance from what it plays with */
-        c->base = Wild_Ahead(&link->actor.world.pos, c->from, CAT_FAR, CAT_HIGH);
+        c->base = Pack_Ahead(&link->actor.world.pos, c->from, CAT_FAR, CAT_HIGH);
     }
 }
 
@@ -378,20 +378,20 @@ static void Sky_DrawCat(PlayState* play)
     K3_Frame(&f, &c->paw, pitch, yaw, c->step == CAT_SWIPE ? (s16)(c->side * 0x1400) : 0, 1.f);
     K3_Model(K3M_CAT_PAW, &f, 0);
     /* Its leg, in a bow over the ground to where nobody sees the rest */
-    p = Wild_Ahead(&c->paw, yaw, -30.f, 16.f);
+    p = Pack_Ahead(&c->paw, yaw, -30.f, 16.f);
     for (int i = 1; i <= CAT_LEGS; ++i)
     {
         k = (f32)i / CAT_LEGS;
-        next = Wild_Ahead(&c->paw, yaw, -30.f, 16.f);
+        next = Pack_Ahead(&c->paw, yaw, -30.f, 16.f);
         Sky_Toward(&next, &c->base, k);
         next.y += 4.f * k * (1.f - k) * 60.f;
         K3_Frame(&f, &next, Math_Vec3f_Pitch(&next, &p), Wild_Yaw(&next, &p), 0, 1.f);
-        K3_ModelR(K3M_CAT_LEG, &f, 0.f, 0.f, 0.f, 0, 0, 0, 1.f + k * 0.6f, 1.f + k * 0.6f, Wild_Dist(&next, &p) * 0.0104f, 0);
+        K3_ModelR(K3M_CAT_LEG, &f, 0.f, 0.f, 0.f, 0, 0, 0, 1.f + k * 0.6f, 1.f + k * 0.6f, Pack_Dist(&next, &p) * 0.0104f, 0);
         p = next;
     }
     K3_Begin(play, 1);
     p = c->paw;
-    p.y = Brawl_FloorAt(play, &p, 60.f);
+    p.y = Pack_FloorAt(play, &p, 60.f);
     Zany_Shadow(&p, 74.f, 0x70);
 }
 
@@ -464,29 +464,29 @@ static void Sky_Lines(PlayState* play, Player* link)
         h->turn += 0x180;
         if (!h->on)
         {
-            if ((sSky.frames + i * 13) % 40 || !Wild_Spot(play, &link->actor.world.pos, 110.f, 330.f, &h->pos))
+            if ((sSky.frames + i * 13) % 40 || !Pack_Spot(play, &link->actor.world.pos, 110.f, 330.f, &h->pos))
                 continue;
             h->on = 1;
             h->high = 420.f;
         }
         h->high += (17.f + Math_SinS((s16)(sSky.frames * 0x500 + i * 0x5000)) * 4.f - h->high) * 0.07f;
-        d = Wild_DistXZ(&h->pos, &link->actor.world.pos);
+        d = Pack_DistXZ(&h->pos, &link->actor.world.pos);
         if (d > 620.f)
         {
             h->on = 0;
             continue;
         }
         /* Dragged past him, a little closer each time */
-        to = Wild_Ahead(&h->pos, (s16)(Wild_Yaw(&h->pos, &link->actor.world.pos) + Math_SinS((s16)(sSky.frames * 0x140 + i * 0x4000)) * 0x4000), 2.2f, 0.f);
-        d = Brawl_FloorAt(play, &to, 60.f);
-        if (d > h->pos.y - 60.f && d < h->pos.y + 60.f && !Brawl_Blocked(play, &h->pos, &to))
+        to = Pack_Ahead(&h->pos, (s16)(Wild_Yaw(&h->pos, &link->actor.world.pos) + Math_SinS((s16)(sSky.frames * 0x140 + i * 0x4000)) * 0x4000), 2.2f, 0.f);
+        d = Pack_FloorAt(play, &to, 60.f);
+        if (d > h->pos.y - 60.f && d < h->pos.y + 60.f && !Pack_Blocked(play, &h->pos, &to))
         {
             to.y = d;
             h->pos = to;
         }
         to = h->pos;
         to.y += h->high;
-        if (gChaosState.ctrl && Pack_Free(link) && Wild_DistXZ(&to, &link->actor.world.pos) < 24.f && to.y > link->actor.world.pos.y - 10.f && to.y < link->actor.world.pos.y + 60.f)
+        if (gChaosState.ctrl && Pack_Free(link) && Pack_DistXZ(&to, &link->actor.world.pos) < 24.f && to.y > link->actor.world.pos.y - 10.f && to.y < link->actor.world.pos.y + 60.f)
         {
             /* A bite! He keeps the rupee, at least */
             sSky.caught = 1 + i;
@@ -511,7 +511,7 @@ static void Sky_DrawLines(PlayState* play, Player* link)
     int caught;
     s16 yaw;
 
-    yaw = (s16)(Brawl_CamYaw(play) + 0x8000);
+    yaw = (s16)(Pack_CamYaw(play) + 0x8000);
     for (int i = 0; i < HOOKS; ++i)
     {
         __typeof__(sSky.hook[0])* h = &sSky.hook[i];
@@ -570,11 +570,11 @@ static void Sky_Glass(PlayState* play, Player* link)
     s16 yaw;
 
     to = link->actor.world.pos;
-    d = Wild_DistXZ(&sSky.spot, &to);
+    d = Pack_DistXZ(&sSky.spot, &to);
     if (d > 900.f || !gChaosState.ctrl)
     {
         if (d > 900.f)
-            sSky.spot = Wild_Ahead(&to, (s16)Pack_Rand(0x10000), 260.f, 0.f);
+            sSky.spot = Pack_Ahead(&to, (s16)Pack_Rand(0x10000), 260.f, 0.f);
         return;
     }
     /* It slides after him, and past him when he turns */
@@ -585,13 +585,13 @@ static void Sky_Glass(PlayState* play, Player* link)
     sSky.spot.x += sSky.spotV.x;
     sSky.spot.z += sSky.spotV.z;
     sSky.spot.y = link->actor.world.pos.y;
-    y = Brawl_FloorAt(play, &sSky.spot, 60.f);
+    y = Pack_FloorAt(play, &sSky.spot, 60.f);
     if (fabsf(y - link->actor.world.pos.y) < 140.f)
         sSky.spot.y = y;
     Zany_SoundAt(play, &sSky.spot, SFX_LOOP(NA_SE_EV_FIRE_PILLAR));
     if (sSky.frames % 3 == 0)
         Pack_Burst(&sSky.spot, PART_SMOKE, 1, 1.5f, 0x908880a0);
-    if (Wild_DistXZ(&sSky.spot, &sSky.lastScorch) > 26.f)
+    if (Pack_DistXZ(&sSky.spot, &sSky.lastScorch) > 26.f)
     {
         /* The ground is black where it was */
         sSky.lastScorch = sSky.spot;
@@ -629,8 +629,8 @@ static void Sky_DrawGlass(PlayState* play)
     MtxF f;
     u32 a;
 
-    to = Wild_Ahead(&sSky.spot, sSky.sunYaw, 92.f + Math_SinS((s16)(sSky.frames * 0x240)) * 5.f, LENS_HIGH + Math_SinS((s16)(sSky.frames * 0x340)) * 6.f);
-    if (Wild_Dist(&to, &sSky.lens) > 700.f)
+    to = Pack_Ahead(&sSky.spot, sSky.sunYaw, 92.f + Math_SinS((s16)(sSky.frames * 0x240)) * 5.f, LENS_HIGH + Math_SinS((s16)(sSky.frames * 0x340)) * 6.f);
+    if (Pack_Dist(&to, &sSky.lens) > 700.f)
         sSky.lens = to;
     Sky_Toward(&sSky.lens, &to, 0.3f);
     K3_Begin(play, 0);
@@ -705,7 +705,7 @@ static void Sky_Utensil(PlayState* play, Player* link, Cutlery* c, int knife)
         if (c->t < (knife ? 34 : 16) || !gChaosState.ctrl)
             return;
         c->at = link->actor.world.pos;
-        c->yaw = knife ? (s16)Pack_Rand(0x10000) : Brawl_CamYaw(play);
+        c->yaw = knife ? (s16)Pack_Rand(0x10000) : Pack_CamYaw(play);
         c->high = 520.f;
         c->t = 0;
         c->step = DINNER_AIM;
@@ -715,13 +715,13 @@ static void Sky_Utensil(PlayState* play, Player* link, Cutlery* c, int knife)
         if (c->t < AIM_FRAMES - 9)
         {
             /* A little ahead of where he runs */
-            to = Wild_Ahead(&link->actor.world.pos, link->actor.world.rot.y, LINK_SPEED(link) * 5.f, 0.f);
+            to = Pack_Ahead(&link->actor.world.pos, link->actor.world.rot.y, LINK_SPEED(link) * 5.f, 0.f);
             to.y = link->actor.world.pos.y;
             Sky_Toward(&c->at, &to, 0.2f);
         }
         if (c->t < AIM_FRAMES)
             break;
-        c->at.y = Brawl_FloorAt(play, &c->at, 60.f);
+        c->at.y = Pack_FloorAt(play, &c->at, 60.f);
         if (fabsf(c->at.y - link->actor.world.pos.y) > 300.f)
             c->at.y = link->actor.world.pos.y;
         c->t = 0;
@@ -824,7 +824,7 @@ static void Sky_DrawDinner(PlayState* play)
             continue;
         /* Its shadow on the table, darker the closer it comes */
         K3_Begin(play, 1);
-        pos.y = Brawl_FloorAt(play, &c->at, 60.f);
+        pos.y = Pack_FloorAt(play, &c->at, 60.f);
         k = c->step == DINNER_AIM ? Wild_Clamp((f32)c->t / AIM_FRAMES, 0.2f, 1.f) : 1.f;
         K3_Frame(&f, &pos, 0, c->yaw, 0, 1.f);
         K3_Glow(1);
@@ -832,7 +832,7 @@ static void Sky_DrawDinner(PlayState* play)
         {
             for (int t = -3; t <= 3; ++t)
             {
-                Vec3f spot = Wild_Ahead(&pos, c->yaw, t * 24.f, 0.f);
+                Vec3f spot = Pack_Ahead(&pos, c->yaw, t * 24.f, 0.f);
 
                 K3_Shadow(&spot, 46.f + 20.f * (1.f - k), (u8)(k * 0x80));
             }
@@ -861,15 +861,15 @@ static void Sky_Axes(PlayState* play, Player* link)
     for (int i = 0; i < AXES; ++i)
     {
         a = &sSky.axe[i];
-        if (a->on && Wild_DistXZ(&a->pos, &link->actor.world.pos) > 760.f)
+        if (a->on && Pack_DistXZ(&a->pos, &link->actor.world.pos) > 760.f)
             a->on = 0;
         if (!a->on)
         {
-            if ((sSky.frames + i) % 6 || !Wild_Spot(play, &link->actor.world.pos, i ? 150.f : 90.f, 420.f, &at))
+            if ((sSky.frames + i) % 6 || !Pack_Spot(play, &link->actor.world.pos, i ? 150.f : 90.f, 420.f, &at))
                 continue;
             for (int j = 0; j < AXES; ++j)
             {
-                if (sSky.axe[j].on && Wild_DistXZ(&sSky.axe[j].pos, &at) < 170.f)
+                if (sSky.axe[j].on && Pack_DistXZ(&sSky.axe[j].pos, &at) < 170.f)
                     at.y = -32000.f;
             }
             if (at.y < -30000.f)
@@ -886,7 +886,7 @@ static void Sky_Axes(PlayState* play, Player* link)
         if (a->hit)
             a->hit--;
         angle = (s16)(Math_SinS(a->phase) * 0x3000);
-        blade = Wild_Ahead(&a->pos, a->yaw, Math_SinS(angle) * AXE_LONG, AXE_TOP - Math_CosS(angle) * AXE_LONG);
+        blade = Pack_Ahead(&a->pos, a->yaw, Math_SinS(angle) * AXE_LONG, AXE_TOP - Math_CosS(angle) * AXE_LONG);
         if ((last ^ a->phase) & 0x8000)
             Zany_SoundAt(play, &a->pos, NA_SE_IT_HAMMER_SWING);
         if (a->hit)
@@ -909,7 +909,7 @@ static void Sky_Axes(PlayState* play, Player* link)
         {
             EACH_ACTOR(e, play, ACTORCAT_ENEMY)
             {
-                if (Pack_LiveEnemy(e) && Wild_DistXZ(&e->world.pos, &blade) < 44.f)
+                if (Pack_LiveEnemy(e) && Pack_DistXZ(&e->world.pos, &blade) < 44.f)
                 {
                     a->hit = 14;
                     Wild_Hit(play, e);
@@ -933,7 +933,7 @@ static void Sky_DrawAxes(PlayState* play)
         a = &sSky.axe[i];
         pos = a->pos;
         pos.y += 130.f;
-        if (!a->on || Brawl_Outside(play, &pos, 190.f))
+        if (!a->on || Pack_Outside(play, &pos, 190.f))
             continue;
         K3_Begin(play, 0);
         K3_Frame(&f, &a->pos, 0, a->yaw, 0, 1.f);
@@ -942,8 +942,8 @@ static void Sky_DrawAxes(PlayState* play)
         Zany_Sub(&swing, &f, 0.f, AXE_TOP, 0.f, (s16)-angle, 0, 0, 1.f);
         K3_Model(K3M_PENDULUM_AXE, &swing, 0);
         K3_Begin(play, 1);
-        pos = Wild_Ahead(&a->pos, a->yaw, Math_SinS(angle) * AXE_LONG, 0.f);
-        pos.y = Brawl_FloorAt(play, &pos, 50.f);
+        pos = Pack_Ahead(&a->pos, a->yaw, Math_SinS(angle) * AXE_LONG, 0.f);
+        pos.y = Pack_FloorAt(play, &pos, 50.f);
         Zany_Shadow(&pos, 50.f, 0x70);
     }
 }
@@ -970,7 +970,7 @@ static void Sky_Ice(PlayState* play, Player* link)
     for (int i = 0; i < ICICLES; ++i)
     {
         c = &sSky.ice[i];
-        d = Wild_DistXZ(&c->pos, &link->actor.world.pos);
+        d = Pack_DistXZ(&c->pos, &link->actor.world.pos);
         if (c->step != ICE_NONE && d > 700.f)
             c->step = ICE_NONE;
         if (c->t)
@@ -978,13 +978,13 @@ static void Sky_Ice(PlayState* play, Player* link)
         switch (c->step)
         {
         case ICE_NONE:
-            if ((sSky.frames + i * 5) % 12 || !gChaosState.ctrl || !Wild_Spot(play, &link->actor.world.pos, 50.f, 380.f, &c->pos))
+            if ((sSky.frames + i * 5) % 12 || !gChaosState.ctrl || !Pack_Spot(play, &link->actor.world.pos, 50.f, 380.f, &c->pos))
                 break;
             c->size = Pack_RandF(1.f, 1.7f);
             c->high = Pack_RandF(185.f, 215.f);
             top = c->pos;
             top.y += c->high + 10.f;
-            if (Brawl_Blocked(play, &c->pos, &top))
+            if (Pack_Blocked(play, &c->pos, &top))
                 break;
             c->yaw = (s16)Pack_Rand(0x10000);
             c->grown = 0.1f;
@@ -1065,7 +1065,7 @@ static void Sky_DrawIce(PlayState* play)
     for (int i = 0; i < ICICLES; ++i)
     {
         c = &sSky.ice[i];
-        if (c->step == ICE_NONE || Brawl_Outside(play, &c->pos, 110.f))
+        if (c->step == ICE_NONE || Pack_Outside(play, &c->pos, 110.f))
             continue;
         pos = c->pos;
         pos.y += c->high;
@@ -1086,7 +1086,7 @@ static void Sky_DrawIce(PlayState* play)
     for (int i = 0; i < ICICLES; ++i)
     {
         c = &sSky.ice[i];
-        if (c->step != ICE_NONE && c->step != ICE_STUCK && !Brawl_Outside(play, &c->pos, 40.f))
+        if (c->step != ICE_NONE && c->step != ICE_STUCK && !Pack_Outside(play, &c->pos, 40.f))
             Zany_Shadow(&c->pos, 26.f * c->size * (0.4f + 0.6f * c->grown), c->step == ICE_HANG ? 0x70 : 0xa0);
     }
 }
@@ -1120,7 +1120,7 @@ static void Sky_Thwomps(PlayState* play, Player* link)
     for (int i = 0; i < THWOMPS; ++i)
     {
         b = &sSky.thwomp[i];
-        d = Wild_DistXZ(&b->pos, &link->actor.world.pos);
+        d = Pack_DistXZ(&b->pos, &link->actor.world.pos);
         if (b->t)
             b->t--;
         if (b->step == THWOMP_HOVER && d > 560.f)
@@ -1128,15 +1128,15 @@ static void Sky_Thwomps(PlayState* play, Player* link)
         switch (b->step)
         {
         case THWOMP_NONE:
-            if ((sSky.frames + i * 3) % 9 || !Wild_Spot(play, &link->actor.world.pos, 120.f, 400.f, &top))
+            if ((sSky.frames + i * 3) % 9 || !Pack_Spot(play, &link->actor.world.pos, 120.f, 400.f, &top))
                 break;
             b->pos = top;
             top.y += THWOMP_HIGH + 60.f;
-            if (Brawl_Blocked(play, &b->pos, &top))
+            if (Pack_Blocked(play, &b->pos, &top))
                 break;
             for (int j = 0; j < THWOMPS; ++j)
             {
-                if (j != i && sSky.thwomp[j].step != THWOMP_NONE && Wild_DistXZ(&sSky.thwomp[j].pos, &b->pos) < 130.f)
+                if (j != i && sSky.thwomp[j].step != THWOMP_NONE && Pack_DistXZ(&sSky.thwomp[j].pos, &b->pos) < 130.f)
                     top.y = -32000.f;
             }
             if (top.y < -30000.f)
@@ -1202,7 +1202,7 @@ static void Sky_DrawThwomps(PlayState* play)
             continue;
         pos = b->pos;
         pos.y += b->high + 40.f;
-        if (Brawl_Outside(play, &pos, 90.f) && Brawl_Outside(play, &b->pos, 60.f))
+        if (Pack_Outside(play, &pos, 90.f) && Pack_Outside(play, &b->pos, 60.f))
             continue;
         pos.y -= 40.f;
         angry = b->step == THWOMP_ANGRY || b->step == THWOMP_FALL || b->step == THWOMP_REST;
@@ -1217,7 +1217,7 @@ static void Sky_DrawThwomps(PlayState* play)
             Zany_Shadow(&b->pos, THWOMP_W * 1.15f, (u8)(0x50 + Wild_Clamp((THWOMP_HIGH - b->high) * 0.7f, 0.f, 90.f)));
         if (angry)
         {
-            pos = Wild_Ahead(&pos, b->yaw, 44.f, 56.f);
+            pos = Pack_Ahead(&pos, b->yaw, 44.f, 56.f);
             K3_Halo(&pos, 74.f, 0xff401070);
         }
     }
@@ -1252,9 +1252,9 @@ static void Sky_Start(PlayState* play, int effect)
         sSky.caught = sSky.thrown = 0;
         break;
     case CHAOS_MAGNIFYING_GLASS:
-        sSky.sunYaw = (s16)(Brawl_CamYaw(play) + 0x1400);
-        sSky.spot = Wild_Ahead(&link->actor.world.pos, sSky.sunYaw, 230.f, 0.f);
-        sSky.lens = Wild_Ahead(&sSky.spot, sSky.sunYaw, 300.f, 600.f);
+        sSky.sunYaw = (s16)(Pack_CamYaw(play) + 0x1400);
+        sSky.spot = Pack_Ahead(&link->actor.world.pos, sSky.sunYaw, 230.f, 0.f);
+        sSky.lens = Pack_Ahead(&sSky.spot, sSky.sunYaw, 300.f, 600.f);
         sSky.spotV.x = sSky.spotV.z = 0.f;
         sSky.heat = 0;
         memset(sSky.scorch, 0, sizeof(sSky.scorch));

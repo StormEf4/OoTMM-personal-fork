@@ -89,7 +89,7 @@ static int Things_On(int effect)
 /* What stands there needs a place: near him, in view. 0: not now */
 static int Things_Place(PlayState* play, Player* link, f32 r0, f32 r1)
 {
-    if (sThings.set && Wild_DistXZ(&sThings.pos, &link->actor.world.pos) < r1 + 700.f)
+    if (sThings.set && Pack_DistXZ(&sThings.pos, &link->actor.world.pos) < r1 + 700.f)
         return 1;
     if (!Pack_Standing(link) || !Zany_SpotSeen(play, r0, r1, &sThings.pos))
         return 0;
@@ -131,7 +131,7 @@ static int Things_Bar(PlayState* play, int what, void* arg)
     if (what != META_TICK)
         return 0;
     link = arg;
-    if (!sThings.set || Wild_DistXZ(&sThings.w.pos, &link->actor.world.pos) > 900.f)
+    if (!sThings.set || Pack_DistXZ(&sThings.w.pos, &link->actor.world.pos) > 900.f)
     {
         if (!Pack_Standing(link) || !Zany_SpotSeen(play, 110.f, 220.f, &sThings.w.pos))
             return 0;
@@ -154,7 +154,7 @@ static int Things_Bar(PlayState* play, int what, void* arg)
         Pack_Burst(&sThings.w.pos, PART_SMOKE, 8, 4.f, 0xc8c0b0c0);
         PlaySound(NA_SE_EN_IRONNACK_HIT_GND);
     }
-    d = Wild_DistXZ(&sThings.w.pos, &link->actor.world.pos);
+    d = Pack_DistXZ(&sThings.w.pos, &link->actor.world.pos);
     if (d < LINK_NEAR && fabsf(link->actor.world.pos.y - sThings.w.pos.y) < 60.f)
     {
         /* Got it: back up where it belongs */
@@ -180,13 +180,13 @@ static int Things_Bar(PlayState* play, int what, void* arg)
     {
         /* Away from him, a little to one side */
         speed = 7.4f;
-        sThings.goal = Wild_Ahead(&sThings.w.pos, Wild_Yaw(&link->actor.world.pos, &sThings.w.pos) + (s16)(Math_SinS((s16)(sThings.frames * 0x1c0)) * 0x2800), 90.f, 0.f);
+        sThings.goal = Pack_Ahead(&sThings.w.pos, Wild_Yaw(&link->actor.world.pos, &sThings.w.pos) + (s16)(Math_SinS((s16)(sThings.frames * 0x1c0)) * 0x2800), 90.f, 0.f);
     }
-    else if (Wild_DistXZ(&sThings.w.pos, &sThings.goal) < 20.f || sThings.frames % 50 == 0)
-        Wild_Spot(play, &sThings.w.pos, 90.f, 220.f, &sThings.goal);
+    else if (Pack_DistXZ(&sThings.w.pos, &sThings.goal) < 20.f || sThings.frames % 50 == 0)
+        Pack_Spot(play, &sThings.w.pos, 90.f, 220.f, &sThings.goal);
     Zany_Walk(play, &sThings.w, &sThings.goal, speed, 0x1000);
     if (sThings.w.speed < 0.5f)
-        sThings.goal = Wild_Ahead(&sThings.w.pos, (s16)Pack_Rand(0x10000), 120.f, 0.f);
+        sThings.goal = Pack_Ahead(&sThings.w.pos, (s16)Pack_Rand(0x10000), 120.f, 0.f);
     if (sThings.frames % 5 == 0)
         Zany_SoundAt(play, &sThings.w.pos, NA_SE_EN_STALKID_WALK);
     return 0;
@@ -328,7 +328,7 @@ static Vec3f Things_ChairAt(int i)
 {
     Vec3f at;
 
-    at = Wild_Ahead(&sThings.pos, sThings.turn + i * (0x10000 / CHAIRS), CHAIRS_R, 0.f);
+    at = Pack_Ahead(&sThings.pos, sThings.turn + i * (0x10000 / CHAIRS), CHAIRS_R, 0.f);
     return at;
 }
 
@@ -344,7 +344,7 @@ static int Things_Nearest(Player* link)
     for (int i = 0; i < sThings.chairs; ++i)
     {
         at = Things_ChairAt(i);
-        d = Wild_DistXZ(&at, &link->actor.world.pos);
+        d = Pack_DistXZ(&at, &link->actor.world.pos);
         if (d < best)
         {
             best = d;
@@ -528,7 +528,7 @@ static int Things_Rain(PlayState* play, int what, void* arg)
         at = sThings.balls[i].pos;
         Wild_Shards(&at, 16, 7.f, sThings.balls[i].color, 0xffffffff);
         Zany_SoundAt(play, &at, NA_SE_EV_ICE_BROKEN);
-        if (Wild_Dist(&at, &link->actor.world.pos) > BALL_NEAR + 10.f)
+        if (Pack_Dist(&at, &link->actor.world.pos) > BALL_NEAR + 10.f)
             continue;
         Chaos_Pick(play, 0, 0);
         Pack_Note(play, "Splash!", sThings.balls[i].color);
@@ -540,10 +540,10 @@ static int Things_Rain(PlayState* play, int what, void* arg)
     else if (free >= 0 && Pack_Standing(link))
     {
         /* At him one time in two, or where he runs to */
-        at = Wild_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, LINK_SPEED(link) * 24.f, 0.f);
+        at = Pack_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, LINK_SPEED(link) * 24.f, 0.f);
         if (Pack_Rand(2))
-            at = Wild_Ahead(&at, (s16)Pack_Rand(0x10000), Pack_RandF(20.f, 150.f), 0.f);
-        at.y = Brawl_FloorAt(play, &at, 70.f);
+            at = Pack_Ahead(&at, (s16)Pack_Rand(0x10000), Pack_RandF(20.f, 150.f), 0.f);
+        at.y = Pack_FloorAt(play, &at, 70.f);
         if (fabsf(at.y - link->actor.world.pos.y) > 120.f)
             return 0;
         sThings.balls[free].pos = at;
@@ -627,7 +627,7 @@ static int Things_Deadline(PlayState* play, int what, void* arg)
         return 0;
     }
     sThings.up += (0.f - sThings.up) * 0.2f;
-    if (Wild_DistXZ(&sThings.pos, &link->actor.world.pos) > LINK_NEAR || fabsf(sThings.pos.y - link->actor.world.pos.y) > 90.f)
+    if (Pack_DistXZ(&sThings.pos, &link->actor.world.pos) > LINK_NEAR || fabsf(sThings.pos.y - link->actor.world.pos.y) > 90.f)
         return 0;
     sThings.state = 1;
     Pack_Note(play, "In time!", 0x80ff90ff);
@@ -662,7 +662,7 @@ static void Things_HudWay(PlayState* play, Gfx** dl, const char* what)
     f32 y;
     f32 w;
 
-    Loony_Count(text, what, (int)(Wild_DistXZ(&sThings.pos, &GET_PLAYER(play)->actor.world.pos) / 30.f), " m");
+    Loony_Count(text, what, (int)(Pack_DistXZ(&sThings.pos, &GET_PLAYER(play)->actor.world.pos) / 30.f), " m");
     Loony_Plaque(dl, 116.f, GLYPH_BOOT, text, 0xffd040ff);
     at = sThings.pos;
     at.y += 70.f;
@@ -705,10 +705,10 @@ static int Things_Generator(PlayState* play, int what, void* arg)
         sThings.wait = FPS;
         for (int i = 0; i < 4; ++i)
         {
-            at = Wild_Ahead(&sThings.pos, i * 0x4000 + 0x2000, 30.f, 4.f);
+            at = Pack_Ahead(&sThings.pos, i * 0x4000 + 0x2000, 30.f, 4.f);
             Pack_Burst(&at, PART_SMOKE, 5, 5.f, 0xc8c0b0d0);
         }
-        Brawl_Quake(play, 9, 14);
+        Pack_Quake(play, 9, 14);
         PlaySound(SFX_EXPLOSION);
         return 0;
     }
@@ -716,7 +716,7 @@ static int Things_Generator(PlayState* play, int what, void* arg)
     Zany_SoundAt(play, &sThings.pos, SFX_LOOP(NA_SE_EV_WOOD_GEAR));
     if (sThings.frames % 6 == 0)
     {
-        at = Wild_Ahead(&sThings.pos, sThings.yaw + 0x5000, 20.f, 78.f);
+        at = Pack_Ahead(&sThings.pos, sThings.yaw + 0x5000, 20.f, 78.f);
         Pack_Burst(&at, PART_SMOKE, 1, 2.f, sThings.count ? 0x404048d0 : 0x907098c0);
     }
     if (sThings.wait)
@@ -803,21 +803,21 @@ static int Things_Wires(PlayState* play, int what, void* arg)
                 w->set = 0;
             continue;
         }
-        if (!w->set || Wild_DistXZ(&w->a, &link->actor.world.pos) > 620.f)
+        if (!w->set || Pack_DistXZ(&w->a, &link->actor.world.pos) > 620.f)
         {
             /* One new wire a frame, not right in front of his feet */
             if (sThings.frames % WIRES != i || !Pack_Standing(link))
                 continue;
             w->set = 0;
-            if (!Wild_Spot(play, &link->actor.world.pos, sThings.age < 2 * FPS ? 70.f : 160.f, 400.f, &mid))
+            if (!Pack_Spot(play, &link->actor.world.pos, sThings.age < 2 * FPS ? 70.f : 160.f, 400.f, &mid))
                 continue;
             yaw = (s16)Pack_Rand(0x10000);
             len = Pack_RandF(36.f, 60.f);
-            w->a = Wild_Ahead(&mid, yaw, len, 0.f);
-            w->b = Wild_Ahead(&mid, yaw + 0x8000, len, 0.f);
-            w->a.y = Brawl_FloorAt(play, &w->a, 40.f);
-            w->b.y = Brawl_FloorAt(play, &w->b, 40.f);
-            if (fabsf(w->a.y - w->b.y) > 26.f || Brawl_Blocked(play, &w->a, &w->b))
+            w->a = Pack_Ahead(&mid, yaw, len, 0.f);
+            w->b = Pack_Ahead(&mid, yaw + 0x8000, len, 0.f);
+            w->a.y = Pack_FloorAt(play, &w->a, 40.f);
+            w->b.y = Pack_FloorAt(play, &w->b, 40.f);
+            if (fabsf(w->a.y - w->b.y) > 26.f || Pack_Blocked(play, &w->a, &w->b))
                 continue;
             w->set = 1;
             w->side = Things_Side(w, &link->actor.world.pos) > 0.f ? 1 : -1;
@@ -858,7 +858,7 @@ static void Things_DrawWires(PlayState* play)
     for (int i = 0; i < WIRES; ++i)
     {
         w = &sThings.wires[i];
-        if (!w->set || (Brawl_Outside(play, &w->a, 60.f) && Brawl_Outside(play, &w->b, 60.f)))
+        if (!w->set || (Pack_Outside(play, &w->a, 60.f) && Pack_Outside(play, &w->b, 60.f)))
             continue;
         for (int j = 0; j < 2; ++j)
         {
@@ -889,7 +889,7 @@ static void Things_DrawWires(PlayState* play)
     for (int i = 0; i < WIRES; ++i)
     {
         w = &sThings.wires[i];
-        if (!w->set || w->cut || Brawl_Outside(play, &w->a, 60.f))
+        if (!w->set || w->cut || Pack_Outside(play, &w->a, 60.f))
             continue;
         /* A glint runs along it */
         k = ((sThings.frames * 2 + i * 23) % 100) / 100.f;
@@ -939,14 +939,14 @@ static int Things_Vending(PlayState* play, int what, void* arg)
     if (sThings.pull > 0.f)
         sThings.pull -= 0.1f;
     s = Things_Oldest();
-    at = Wild_Ahead(&sThings.pos, sThings.yaw, 24.f, 12.f);
+    at = Pack_Ahead(&sThings.pos, sThings.yaw, 24.f, 12.f);
     if (sThings.state == VEND_STUCK)
     {
         if (sThings.frames % 14 == 0)
             Zany_SoundAt(play, &sThings.pos, NA_SE_EV_BLOCK_SHAKE);
-        sThings.near = Wild_DistXZ(&sThings.pos, &link->actor.world.pos) < 110.f;
+        sThings.near = Pack_DistXZ(&sThings.pos, &link->actor.world.pos) < 110.f;
         /* A sword will do for a kick, and so does running into it in a roll */
-        if (!Things_Struck(play, link, 40.f, 60.f) && !(Pack_Rolling(link) && Wild_DistXZ(&sThings.pos, &link->actor.world.pos) < 46.f))
+        if (!Things_Struck(play, link, 40.f, 60.f) && !(Pack_Rolling(link) && Pack_DistXZ(&sThings.pos, &link->actor.world.pos) < 46.f))
             return 0;
         sThings.pull = 1.f;
         PlaySound(SFX_HAMMER);
@@ -956,13 +956,13 @@ static int Things_Vending(PlayState* play, int what, void* arg)
     }
     else
     {
-        if (Wild_DistXZ(&sThings.pos, &link->actor.world.pos) > 62.f || !Pack_Standing(link))
+        if (Pack_DistXZ(&sThings.pos, &link->actor.world.pos) > 62.f || !Pack_Standing(link))
             return 0;
         sThings.near = 1;
         input = Wild_Input(play);
         if (!(input->press.button & A_BUTTON))
             return 0;
-        Brawl_Release(input, A_BUTTON);
+        Pack_Release(input, A_BUTTON);
         if (!s || gSave.info.playerData.rupees < PRICE)
         {
             Pack_Note(play, s ? "40 rupees!" : "Sold out", 0xff8060ff);
@@ -1008,12 +1008,12 @@ static void Things_DrawVending(PlayState* play)
     {
         /* The can rolls out to him */
         k = 1.f - sThings.can / (2.f * FPS);
-        at = Wild_Ahead(&sThings.pos, sThings.yaw, 24.f + 46.f * k * (2.f - k), 4.f);
+        at = Pack_Ahead(&sThings.pos, sThings.yaw, 24.f + 46.f * k * (2.f - k), 4.f);
         K3_Frame(&f, &at, (s16)(k * (2.f - k) * 0x20000), sThings.yaw, 0, 1.f);
         K3_Model(K3M_POP_CAN, &f, 0xe03060ff);
     }
     K3_Begin(play, 1);
-    at = Wild_Ahead(&sThings.pos, sThings.yaw, 30.f, 52.f);
+    at = Pack_Ahead(&sThings.pos, sThings.yaw, 30.f, 52.f);
     K3_Halo(&at, 110.f, 0xffe0a048);
 }
 

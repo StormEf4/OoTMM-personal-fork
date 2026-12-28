@@ -1251,3 +1251,183 @@ void PackLib_HudEnd(Gfx** dl)
     Draw_Init2D(dl);
     Art_Open(NULL);
 }
+
+/*
+ * Moving about, and where things are. (These were in every pack of the sixth
+ * to the ninth list: here they take less room, in the ROM and in memory)
+ */
+int Pack_ActorOk(PlayState* play, Actor* a, int cat)
+{
+    if (!a)
+        return 0;
+    for (Actor* e = play->actorCtx.actors[cat].first; e; e = e->next)
+    {
+        if (e == a)
+            return e->update != NULL;
+    }
+    return 0;
+}
+
+int Pack_EnemyOk(PlayState* play, Actor* a)
+{
+    return Pack_ActorOk(play, a, ACTORCAT_ENEMY);
+}
+
+s16 Pack_CamYaw(PlayState* play)
+{
+    Camera* camera;
+
+    camera = Play_GetCamera(play, play->activeCamId);
+    return camera ? Camera_GetCamDirYaw(camera) : 0;
+}
+
+void Pack_Release(Input* input, u16 buttons)
+{
+    input->cur.button &= ~buttons;
+    input->press.button &= ~buttons;
+    input->rel.button &= ~buttons;
+}
+
+void Pack_Quake(PlayState* play, s16 y, s16 frames)
+{
+    s16 quake;
+
+    quake = Quake_Request(Play_GetCamera(play, CAM_ID_MAIN), QUAKE_TYPE_3);
+    Quake_SetSpeed(quake, -32536);
+    Quake_SetPerturbations(quake, y, 0, 0, 0);
+    Quake_SetDuration(quake, frames);
+}
+
+void Pack_Number(char* buf, int n)
+{
+    char digits[10];
+    int d;
+    int i;
+
+    i = 0;
+    if (n < 0)
+    {
+        buf[i++] = '-';
+        n = -n;
+    }
+    d = 0;
+    do
+    {
+        digits[d++] = '0' + n % 10;
+        n /= 10;
+    }
+    while (n && d < 9);
+    while (d)
+        buf[i++] = digits[--d];
+    buf[i] = 0;
+}
+
+f32 Pack_FloorAt(PlayState* play, const Vec3f* pos, f32 up)
+{
+    Vec3f p;
+
+    p = *pos;
+    p.y += up;
+    return Pack_Floor(play, &p);
+}
+
+int Pack_Blocked(PlayState* play, const Vec3f* from, const Vec3f* to)
+{
+    CollisionPoly* poly;
+    Vec3f a;
+    Vec3f b;
+    Vec3f hit;
+    s32 bgId;
+
+    a = *from;
+    b = *to;
+    a.y += 20.f;
+    b.y += 20.f;
+    return BgCheck_EntityLineTest1(&play->colCtx, &a, &b, &hit, &poly, 1, 0, 0, 1, &bgId);
+}
+
+void Pack_StepToward(PlayState* play, Actor* a, const Vec3f* to, f32 speed)
+{
+    Vec3f next;
+    f32 d;
+    f32 y;
+
+    d = Math_Vec3f_DistXZ(&a->world.pos, (Vec3f*)to);
+    if (d < 1.f)
+        return;
+    if (speed > d)
+        speed = d;
+    next = a->world.pos;
+    next.x += (to->x - a->world.pos.x) * speed / d;
+    next.z += (to->z - a->world.pos.z) * speed / d;
+    y = Pack_FloorAt(play, &next, 40.f);
+    if (y < a->world.pos.y - 60.f || y > a->world.pos.y + 40.f)
+        return;
+    if (Pack_Blocked(play, &a->world.pos, &next))
+        return;
+    a->world.pos.x = next.x;
+    a->world.pos.z = next.z;
+    if (a->gravity == 0.f)
+        a->world.pos.y = y + (a->world.pos.y - y > 0.f ? a->world.pos.y - y : 0.f);
+}
+
+int Pack_Outside(PlayState* play, const Vec3f* pos, f32 margin)
+{
+    f32 x;
+    f32 y;
+    f32 w;
+
+    if (!Pack_Project(play, pos, &x, &y, &w))
+        return 1;
+    return x < -margin || x > SCREEN_W + margin || y < -margin || y > SCREEN_H + margin;
+}
+
+Vec3f Pack_Ahead(const Vec3f* from, s16 yaw, f32 d, f32 up)
+{
+    Vec3f p;
+
+    p.x = from->x + Math_SinS(yaw) * d;
+    p.y = from->y + up;
+    p.z = from->z + Math_CosS(yaw) * d;
+    return p;
+}
+
+f32 Pack_DistXZ(const Vec3f* a, const Vec3f* b)
+{
+    f32 x;
+    f32 z;
+
+    x = a->x - b->x;
+    z = a->z - b->z;
+    return sqrtf(x * x + z * z);
+}
+
+f32 Pack_Dist(const Vec3f* a, const Vec3f* b)
+{
+    f32 x;
+    f32 y;
+    f32 z;
+
+    x = a->x - b->x;
+    y = a->y - b->y;
+    z = a->z - b->z;
+    return sqrtf(x * x + y * y + z * z);
+}
+
+int Pack_Spot(PlayState* play, const Vec3f* around, f32 r0, f32 r1, Vec3f* out)
+{
+    s16 yaw;
+    f32 y;
+
+    for (int i = 0; i < 10; ++i)
+    {
+        yaw = (s16)Pack_Rand(0x10000);
+        *out = Pack_Ahead(around, yaw, Pack_RandF(r0, r1), 0.f);
+        y = Pack_FloorAt(play, out, 60.f);
+        if (y < around->y - 120.f || y > around->y + 70.f || Pack_Blocked(play, around, out))
+            continue;
+        out->y = y;
+        return 1;
+    }
+    return 0;
+}

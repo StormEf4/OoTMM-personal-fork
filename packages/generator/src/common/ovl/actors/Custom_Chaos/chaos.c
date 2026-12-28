@@ -39,7 +39,7 @@
  */
 #include "chaos_local.h"
 #include "chaos_lib.h"
-#include "chaos_unpack.h"
+#include "chaos_reader.h"
 
 #define FLASH_FRAMES    (3 * FPS)       /* How long an effect that happens once stays listed */
 #define NEW_FRAMES      FPS             /* An effect is listed in yellow for its first second */
@@ -1081,27 +1081,15 @@ static u32 Chaos_PackSize(u32 vrom)
 /* Reads a pack's file. 0: there's no room for it to work */
 static int Chaos_PackRead(int i, void* ram)
 {
-    Unpack* z;
-#if defined(GAME_MM)
-    u32 size;
-    u8* known;
+    const ChaosReader* reader;
+    int ok;
 
-    /* What Majora's Mask's follows: Ocarina of Time's */
-    size = Chaos_PackSize(CHAOS_PACK_OOT_VROM(i));
-    z = Unpack_Memory(sizeof(Unpack) + size);
-    if (!z)
+    reader = Chaos_ReaderGet();
+    if (!reader)
         return 0;
-    known = (u8*)(z + 1);
-    Unpack_Read(z, known, CHAOS_PACK_OOT_VROM(i), 4, NULL);
-    Unpack_Read(z, ram, CHAOS_PACK_VROM(i), 4, known + size);
-#else
-    z = Unpack_Memory(sizeof(Unpack));
-    if (!z)
-        return 0;
-    Unpack_Read(z, ram, CHAOS_PACK_VROM(i), 4, NULL);
-#endif
-    Unpack_MemoryFree();
-    return 1;
+    ok = reader->pack(i, ram);
+    Chaos_ReaderFree();
+    return ok;
 }
 
 /* Loads a pack, if it isn't. 0: it isn't in the ROM, or there's no room */
@@ -1500,12 +1488,14 @@ int Chaos_Ready(PlayState* play, int effect)
 
 static char sNameText[NAME_CACHE][NAME_ENTRY] ALIGNED(8);
 static u16  sNameOf[NAME_CACHE];        /* The effect + 1 (0: none) */
-static u8   sNameGlyph[NAME_CACHE];     /* What kind of effect it is (GLYPH_*): the entry's last byte */
+static u8   sNameGlyph[NAME_CACHE];     /* What kind of effect it is (GLYPH_*) */
 static u8   sNameNext;
 
 const char* Chaos_Name(int effect)
 {
+    ALIGNED(16) ChaosNameAt at;
     char* text;
+    int end;
     int i;
 
     for (i = 0; i < NAME_CACHE; ++i)
@@ -1516,10 +1506,16 @@ const char* Chaos_Name(int effect)
     i = sNameNext;
     sNameNext = (u8)((sNameNext + 1) % NAME_CACHE);
     text = sNameText[i];
-    comboDmaLoadFilePartial(text, CHAOS_NAMES_VROM, effect * NAME_ENTRY, NAME_ENTRY);
-    text[CHAOS_NAME_SIZE - 1] = 0;
-    sNameGlyph[i] = (u8)text[NAME_ENTRY - 1] % GLYPH_MAX;
+    comboDmaLoadFilePartial(&at, CHAOS_NAMES_VROM, effect * sizeof(at), sizeof(at));
+    comboDmaLoadFilePartial(text, CHAOS_NAMES_VROM, at.name, NAME_ENTRY);
+
+    /* Its icon, its name and its hint come right after each other: the hint to its place, then the name */
+    sNameGlyph[i] = (u8)text[0] % GLYPH_MAX;
+    for (end = 1; text[end]; ++end)
+        ;
+    memmove(text + CHAOS_NAME_SIZE, text + end + 1, CHAOS_HINT_SIZE - 1);
     text[NAME_ENTRY - 1] = 0;
+    memmove(text, text + 1, end);
 #if defined(GAME_MM)
     /* The fairy is Tatl here (FAIRY_NAME) */
     for (int k = 0; text[k] && text[k + 1] && text[k + 2] && text[k + 3]; ++k)
@@ -1536,15 +1532,15 @@ const char* Chaos_Name(int effect)
 }
 
 /* What an effect that would start in silence starts with (custom-chaos.ts):
- * in the ROM too, after all the names. Read with its 7 neighbors, a whole
- * line of the cache. Link's own voice (VOICE_LINK) is the one he has now */
+ * in the ROM too, next to where its name is. Link's own voice (VOICE_LINK) is
+ * the one he has now */
 static void Chaos_Sound(PlayState* play, int effect)
 {
-    u16 ids[8] ALIGNED(16);
+    ALIGNED(16) ChaosNameAt at;
     u16 sfx;
 
-    comboDmaLoadFilePartial(ids, CHAOS_NAMES_VROM, CHAOS_MAX * NAME_ENTRY + (effect & ~7) * 2, sizeof(ids));
-    sfx = ids[effect & 7];
+    comboDmaLoadFilePartial(&at, CHAOS_NAMES_VROM, effect * sizeof(at), sizeof(at));
+    sfx = at.sound;
     if ((sfx & ~0x1f) == VOICE_LINK)
         Pack_Voice(GET_PLAYER(play), sfx);
     else if (sfx)

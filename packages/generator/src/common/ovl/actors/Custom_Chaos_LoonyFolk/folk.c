@@ -137,10 +137,10 @@ static Actor* Folk_NextThing(PlayState* play, Player* link, const Vec3f* from)
             if (kCats[c] == ACTORCAT_ENEMY ? (!Pack_LiveEnemy(a) || Taken_Is(sFolk.taken, TAKEN, a) || Wild_Middle(a) > 40.f) : Taken_Is(sFolk.taken, TAKEN, a) || !Taken_Loose(link, a, LOOSE_ALL))
                 continue;
             /* What is right at Link they leave for later, unless it's an enemy */
-            d = Wild_DistXZ(&a->world.pos, &link->actor.world.pos);
+            d = Pack_DistXZ(&a->world.pos, &link->actor.world.pos);
             if (d > 560.f || (d < 50.f && c != 3) || fabsf(a->world.pos.y - link->actor.world.pos.y) > 120.f)
                 continue;
-            d = Wild_DistXZ(from, &a->world.pos) * Pack_RandF(0.8f, 1.2f);
+            d = Pack_DistXZ(from, &a->world.pos) * Pack_RandF(0.8f, 1.2f);
             if (d < bestD)
             {
                 bestD = d;
@@ -162,11 +162,11 @@ static int Folk_NextPatch(PlayState* play, Player* link)
         return -1;
     if (sFolk.patches[i].state)
         return i;
-    if (!Wild_Spot(play, &link->actor.world.pos, 50.f, 210.f, &at))
+    if (!Pack_Spot(play, &link->actor.world.pos, 50.f, 210.f, &at))
         return -1;
     for (int j = 0; j < PATCHES; ++j)
     {
-        if (sFolk.patches[j].state && Wild_DistXZ(&sFolk.patches[j].pos, &at) < PATCH_SIDE * 1.45f)
+        if (sFolk.patches[j].state && Pack_DistXZ(&sFolk.patches[j].pos, &at) < PATCH_SIDE * 1.45f)
             return -1;
     }
     if (!Zany_FlatFrame(play, &sFolk.patches[i].f, &at, (s16)(Pack_Rand(4) * 0x4000), 0.8f, 1.f))
@@ -224,8 +224,8 @@ static void Folk_Exit(PlayState* play, Player* link, LoonyMover* m)
     yaw = Wild_Yaw(&link->actor.world.pos, &m->w.pos);
     for (int i = 0; i < 6; ++i)
     {
-        m->to = Wild_Ahead(&m->w.pos, (s16)(yaw + Pack_Rand(0x6000) - 0x3000), 360.f, 0.f);
-        if (!Brawl_Blocked(play, &m->w.pos, &m->to))
+        m->to = Pack_Ahead(&m->w.pos, (s16)(yaw + Pack_Rand(0x6000) - 0x3000), 360.f, 0.f);
+        if (!Pack_Blocked(play, &m->w.pos, &m->to))
             break;
     }
 }
@@ -249,12 +249,12 @@ static void Folk_HaulLink(PlayState* play, Player* link)
     if (d < 40.f || m->w.speed <= 0.f)
         Folk_Exit(play, link, m);
     /* On their shoulders, one at his feet and one at his head */
-    to = Wild_Ahead(&m->w.pos, m->w.yaw, -25.f, 33.f);
+    to = Pack_Ahead(&m->w.pos, m->w.yaw, -25.f, 33.f);
     Zany_Carry(play, link, &to);
     Wild_Safe(link);
     Brawl_Turn(link, m->w.yaw);
     sFolk.movers[1].w = m->w;
-    sFolk.movers[1].w.pos = Wild_Ahead(&m->w.pos, m->w.yaw, -52.f, 0.f);
+    sFolk.movers[1].w.pos = Pack_Ahead(&m->w.pos, m->w.yaw, -52.f, 0.f);
     sFolk.movers[1].w.pos.y = m->w.pos.y;
     sFolk.movers[1].state = MOVE_HAUL;
     sFolk.movers[1].thing = THING_LINK;
@@ -304,7 +304,7 @@ static void Folk_Movers(PlayState* play, Player* link)
     }
     for (int i = 0; i < PATCHES; ++i)
     {
-        if (sFolk.patches[i].state != PATCH_GONE || sFolk.haulLink || !Pack_Standing(link) || Wild_DistXZ(&sFolk.patches[i].pos, &link->actor.world.pos) > 17.f)
+        if (sFolk.patches[i].state != PATCH_GONE || sFolk.haulLink || !Pack_Standing(link) || Pack_DistXZ(&sFolk.patches[i].pos, &link->actor.world.pos) > 17.f)
             continue;
         /* There is no ground there any more */
         sFolk.patches[i].state = PATCH_FREE;
@@ -322,7 +322,7 @@ static void Folk_Movers(PlayState* play, Player* link)
             continue;
         if (m->time)
             m->time--;
-        mid = Wild_Ahead(&m->w.pos, 0, 0.f, 26.f);
+        mid = Pack_Ahead(&m->w.pos, 0, 0.f, 26.f);
         if (m->state != MOVE_HURT && Zany_Struck(play, link, &mid, 44.f))
         {
             Folk_Drop(play, m);
@@ -386,7 +386,7 @@ static void Folk_Movers(PlayState* play, Player* link)
             break;
         case MOVE_LIFT:
         case MOVE_HAUL:
-            hands = Wild_Ahead(&m->w.pos, m->w.yaw, 4.f, m->state == MOVE_LIFT ? 46.f - 4.f * m->time : 46.f);
+            hands = Pack_Ahead(&m->w.pos, m->w.yaw, 4.f, m->state == MOVE_LIFT ? 46.f - 4.f * m->time : 46.f);
             if (m->thing == THING_ACTOR)
             {
                 if (!Taken_Ok(play, &sFolk.taken[m->has]))
@@ -414,7 +414,7 @@ static void Folk_Movers(PlayState* play, Player* link)
             was = m->w.pos;
             d = Zany_Walk(play, &m->w, &m->to, 7.f, 0x1000);
             if (m->thing == THING_ACTOR)
-                m->time -= Wild_DistXZ(&was, &m->w.pos) < 0.1f && m->time;
+                m->time -= Pack_DistXZ(&was, &m->w.pos) < 0.1f && m->time;
             if (d > 12.f && m->time)
                 break;
             if (m->thing == THING_ACTOR)
@@ -440,7 +440,7 @@ static void Folk_DrawMovers(PlayState* play)
     K3_Begin(play, 0);
     for (int i = 0; i < PATCHES; ++i)
     {
-        if (!sFolk.patches[i].state || Brawl_Outside(play, &sFolk.patches[i].pos, 80.f))
+        if (!sFolk.patches[i].state || Pack_Outside(play, &sFolk.patches[i].pos, 80.f))
             continue;
         /* No texture on it, then not even that: nothing at all */
         K3_ModelR(K3M_LOOSE_POLYGON, &sFolk.patches[i].f, 0.f, 0.f, 0.f, 0, 0, 0, 1.f, 1.f, 1.f, sFolk.patches[i].state >= PATCH_HALF ? 0x000000ff : 0xa8a8b0ff);
@@ -449,7 +449,7 @@ static void Folk_DrawMovers(PlayState* play)
     for (int i = 0; i < MOVERS; ++i)
     {
         m = &sFolk.movers[i];
-        if (!sFolk.moversSet || Brawl_Outside(play, &m->w.pos, 100.f))
+        if (!sFolk.moversSet || Pack_Outside(play, &m->w.pos, 100.f))
             continue;
         s = m->w.speed > 0.f ? (s16)(Math_SinS(m->w.step) * 0x2400) : 0;
         arms = m->state == MOVE_HAUL ? -0x7a00 : m->state == MOVE_LIFT ? -0x7a00 + 0x500 * m->time : 0;
@@ -463,7 +463,7 @@ static void Folk_DrawMovers(PlayState* play)
         K3_Model(K3M_MOVER_CAP, &f, 0);
         if (m->state != MOVE_HAUL)
             continue;
-        at = Wild_Ahead(&m->w.pos, m->w.yaw, 2.f, 50.f);
+        at = Pack_Ahead(&m->w.pos, m->w.yaw, 2.f, 50.f);
         if (m->thing == THING_TEXTURE)
         {
             K3_Frame(&f, &at, 0, m->w.yaw, 0, 1.6f);
@@ -490,7 +490,7 @@ static void Folk_MoversSay(PlayState* play, Gfx** dl)
     at.y += 62.f;
     if (sFolk.haulLink)
         Folk_Say(play, dl, &at, "And up we go!", 0xffffffff, 0x182858ff);
-    else if (Wild_DistXZ(&at, &GET_PLAYER(play)->actor.world.pos) < 320.f)
+    else if (Pack_DistXZ(&at, &GET_PLAYER(play)->actor.world.pos) < 320.f)
         Folk_Say(play, dl, &at, kLines[Wild_Hash(n, 3, 1) % ARRAY_COUNT(kLines)], 0xffffffff, 0x182858ff);
 }
 
@@ -550,7 +550,7 @@ static void Folk_Roo(PlayState* play, Player* link)
         sFolk.rooHurt--;
     if (sFolk.rooWait)
         sFolk.rooWait--;
-    mid = Wild_Ahead(&sFolk.roo.pos, 0, 0.f, 36.f + sFolk.rooUp);
+    mid = Pack_Ahead(&sFolk.roo.pos, 0, 0.f, 36.f + sFolk.rooUp);
     if (sFolk.rooState < ROO_POUCH && !sFolk.rooHurt && Zany_Struck(play, link, &mid, 54.f))
     {
         sFolk.rooHurt = 16;
@@ -568,7 +568,7 @@ static void Folk_Roo(PlayState* play, Player* link)
             Pack_Burst(&mid, PART_STAR, 14, 6.f, 0xffe060ff);
         }
     }
-    d = Wild_DistXZ(&sFolk.roo.pos, &link->actor.world.pos);
+    d = Pack_DistXZ(&sFolk.roo.pos, &link->actor.world.pos);
     switch (sFolk.rooState)
     {
     case ROO_OUT:
@@ -588,7 +588,7 @@ static void Folk_Roo(PlayState* play, Player* link)
         }
         if (sFolk.rooHurt)
         {
-            to = Wild_Ahead(&sFolk.roo.pos, Wild_Yaw(&link->actor.world.pos, &sFolk.roo.pos), 60.f, 0.f);
+            to = Pack_Ahead(&sFolk.roo.pos, Wild_Yaw(&link->actor.world.pos, &sFolk.roo.pos), 60.f, 0.f);
             Folk_RooHop(play, &to, 5.f);
             sFolk.roo.yaw = Wild_Yaw(&sFolk.roo.pos, &link->actor.world.pos);
             return;
@@ -629,7 +629,7 @@ static void Folk_Roo(PlayState* play, Player* link)
                 Pack_Burst(&link->bodyPartsPos[BP_HEAD], PART_STAR, 7, 5.f, 0xffe060ff);
                 PlaySound(SFX_HAMMER);
                 Pack_Voice(link, VOICE_DAMAGE);
-                Brawl_Quake(play, 2, 6);
+                Pack_Quake(play, 2, 6);
             }
         }
         if (!sFolk.rooTime)
@@ -643,12 +643,12 @@ static void Folk_Roo(PlayState* play, Player* link)
         /* All over the place with him */
         if (sFolk.rooTime % 18 == 0)
             sFolk.roo.yaw += (s16)(Pack_Rand(0xa000) - 0x5000);
-        to = Wild_Ahead(&sFolk.roo.pos, sFolk.roo.yaw, 100.f, 0.f);
-        if (Brawl_Blocked(play, &sFolk.roo.pos, &to))
+        to = Pack_Ahead(&sFolk.roo.pos, sFolk.roo.yaw, 100.f, 0.f);
+        if (Pack_Blocked(play, &sFolk.roo.pos, &to))
             sFolk.roo.yaw += 0x5000;
         if (Folk_RooHop(play, &to, 9.f))
-            Brawl_Quake(play, 1, 3);
-        to = Wild_Ahead(&sFolk.roo.pos, sFolk.roo.yaw, 9.f * ROO_SIZE, sFolk.rooUp + 5.f);
+            Pack_Quake(play, 1, 3);
+        to = Pack_Ahead(&sFolk.roo.pos, sFolk.roo.yaw, 9.f * ROO_SIZE, sFolk.rooUp + 5.f);
         Zany_Carry(play, link, &to);
         Wild_Safe(link);
         Brawl_Turn(link, sFolk.roo.yaw);
@@ -674,7 +674,7 @@ static void Folk_DrawRoo(PlayState* play)
     s16 arm;
     u32 fur;
 
-    if (!sFolk.rooOn || Brawl_Outside(play, &sFolk.roo.pos, 160.f))
+    if (!sFolk.rooOn || Pack_Outside(play, &sFolk.roo.pos, 160.f))
         return;
     at = sFolk.roo.pos;
     at.y += sFolk.rooUp;
@@ -709,8 +709,8 @@ static void Folk_CatsCome(PlayState* play, Player* link)
 {
     for (int i = 0; i < CATS; ++i)
     {
-        sFolk.cats[i].pos = Wild_Ahead(&link->actor.world.pos, (s16)(i * 0x1555), 150.f + 14.f * (i % 5), 0.f);
-        sFolk.cats[i].pos.y = Wild_Clamp(Brawl_FloorAt(play, &sFolk.cats[i].pos, 60.f), link->actor.world.pos.y - 60.f, link->actor.world.pos.y + 60.f);
+        sFolk.cats[i].pos = Pack_Ahead(&link->actor.world.pos, (s16)(i * 0x1555), 150.f + 14.f * (i % 5), 0.f);
+        sFolk.cats[i].pos.y = Wild_Clamp(Pack_FloorAt(play, &sFolk.cats[i].pos, 60.f), link->actor.world.pos.y - 60.f, link->actor.world.pos.y + 60.f);
         sFolk.cats[i].yaw = (s16)(i * 0x1555 + 0x8000);
         sFolk.cats[i].step = (s16)Pack_Rand(0x10000);
     }
@@ -732,7 +732,7 @@ static void Folk_Cats(PlayState* play, Player* link)
 
     if (!gChaosState.ctrl)
         return;
-    if (!sFolk.catsOn || Wild_DistXZ(&sFolk.cats[0].pos, &link->actor.world.pos) > 700.f)
+    if (!sFolk.catsOn || Pack_DistXZ(&sFolk.cats[0].pos, &link->actor.world.pos) > 700.f)
         Folk_CatsCome(play, link);
     if (sFolk.catCalm)
         sFolk.catCalm--;
@@ -745,7 +745,7 @@ static void Folk_Cats(PlayState* play, Player* link)
             sFolk.cats[0].step = (s16)Pack_Rand(0x10000);
         if (Pack_Free(link))
             Brawl_StickWorld(play, input, sFolk.cats[0].step, 34.f);
-        Brawl_Release(input, A_BUTTON | B_BUTTON | R_TRIG);
+        Pack_Release(input, A_BUTTON | B_BUTTON | R_TRIG);
         if (sFolk.catAttack % 15 == 8)
         {
             Pack_Hurt(play, link, QUARTER_HEART, 0);
@@ -758,7 +758,7 @@ static void Folk_Cats(PlayState* play, Player* link)
         sFolk.catCalm = 4 * FPS;
         for (int i = 0; i < CATS; ++i)
         {
-            sFolk.cats[i].pos = Wild_Ahead(&link->actor.world.pos, (s16)(i * 0x1555), 34.f + 5.f * (i & 3), 0.f);
+            sFolk.cats[i].pos = Pack_Ahead(&link->actor.world.pos, (s16)(i * 0x1555), 34.f + 5.f * (i & 3), 0.f);
             sFolk.cats[i].yaw = (s16)(i * 0x1555);
         }
         return;
@@ -768,8 +768,8 @@ static void Folk_Cats(PlayState* play, Player* link)
         w = &sFolk.cats[i];
         /* Round his legs, half of them one way and half the other, in and out */
         a = (s16)(i * 0x1555 + sFolk.frames * (i & 1 ? 0x160 : -0x130));
-        to = Wild_Ahead(&link->actor.world.pos, a, 21.f + 13.f * Math_SinS((s16)(sFolk.frames * 0x190 + i * 0x1c00)), 0.f);
-        d = Wild_DistXZ(&w->pos, &to);
+        to = Pack_Ahead(&link->actor.world.pos, a, 21.f + 13.f * Math_SinS((s16)(sFolk.frames * 0x190 + i * 0x1c00)), 0.f);
+        d = Pack_DistXZ(&w->pos, &to);
         speed = Wild_Clamp(d * 0.25f, 0.f, 8.f);
         w->speed = speed > 0.6f ? speed : 0.f;
         if (w->speed > 0.f)
@@ -781,7 +781,7 @@ static void Folk_Cats(PlayState* play, Player* link)
         }
         if ((sFolk.frames + i) % 4 == 0)
         {
-            y = Brawl_FloorAt(play, &w->pos, 40.f);
+            y = Pack_FloorAt(play, &w->pos, 40.f);
             if (y > link->actor.world.pos.y - 60.f)
                 w->pos.y = y;
         }
@@ -789,8 +789,8 @@ static void Folk_Cats(PlayState* play, Player* link)
         if (sFolk.catCalm || LINK_SPEED(link) < 3.6f || !gPackEv.ground)
             continue;
         /* A tail, a boot */
-        tail = Wild_Ahead(&w->pos, w->yaw, -8.f, 0.f);
-        if (Wild_DistXZ(&tail, &link->bodyPartsPos[BP_L_FOOT]) > 5.5f && Wild_DistXZ(&tail, &link->bodyPartsPos[BP_R_FOOT]) > 5.5f)
+        tail = Pack_Ahead(&w->pos, w->yaw, -8.f, 0.f);
+        if (Pack_DistXZ(&tail, &link->bodyPartsPos[BP_L_FOOT]) > 5.5f && Pack_DistXZ(&tail, &link->bodyPartsPos[BP_R_FOOT]) > 5.5f)
             continue;
         sFolk.catAttack = CAT_ATTACK;
         Pack_Note(play, "MRROWWW!", 0xff8060ff);
@@ -835,7 +835,7 @@ static void Folk_DrawCats(PlayState* play, Player* link)
         /* In a ball around his head, claws out */
         a = (s16)(i * 0x2aab + (i / 6) * 0x1555 + Math_SinS((s16)(sFolk.frames * 0x1300 + i * 0x2400)) * 0x500);
         up = (s16)(i < 6 ? 0x200 : 0x2000);
-        at = Wild_Ahead(&mid, a, (13.f + (CAT_ATTACK - sFolk.catAttack < 6 ? 6.f * (6 - (CAT_ATTACK - sFolk.catAttack)) : 0.f)) * Math_CosS(up), 13.f * Math_SinS(up) - 6.f);
+        at = Pack_Ahead(&mid, a, (13.f + (CAT_ATTACK - sFolk.catAttack < 6 ? 6.f * (6 - (CAT_ATTACK - sFolk.catAttack)) : 0.f)) * Math_CosS(up), 13.f * Math_SinS(up) - 6.f);
         K3_Frame(&f, &at, (s16)(-0x2800 + Math_SinS((s16)(sFolk.frames * 0x2100 + i * 0x1000)) * 0x600), (s16)(a + 0x8000), 0, 0.72f);
         Folk_DrawCat(&f, (s16)(-0x2000 + Math_SinS((s16)(sFolk.frames * 0x3000 + i * 0x1700)) * 0x1800), kFurs[i % ARRAY_COUNT(kFurs)]);
     }
@@ -850,7 +850,7 @@ static const FolkLook kKickPost = { K3M_FOLK_POST, 0x3058b0ff, 0x203878ff, FOLK_
 
 static int Folk_KickerOk(PlayState* play, const LoonyKicker* k)
 {
-    return !k->actor || (Brawl_ActorOk(play, k->actor, k->cat) && k->actor->id == k->id);
+    return !k->actor || (Pack_ActorOk(play, k->actor, k->cat) && k->actor->id == k->id);
 }
 
 static void Folk_Readers(PlayState* play, Player* link)
@@ -878,7 +878,7 @@ static void Folk_Readers(PlayState* play, Player* link)
 
             if (c == 0 ? !Pack_LiveEnemy(a) : c == 1 ? !Pack_Person(a) : (a->id != ACTOR_EN_NIW || !a->update || a->parent))
                 continue;
-            if (Wild_DistXZ(&a->world.pos, &link->actor.world.pos) > 480.f || fabsf(a->world.pos.y - link->actor.world.pos.y) > 90.f)
+            if (Pack_DistXZ(&a->world.pos, &link->actor.world.pos) > 480.f || fabsf(a->world.pos.y - link->actor.world.pos.y) > 90.f)
                 continue;
             known = 0;
             for (int i = 0; i < KICKERS; ++i)
@@ -918,7 +918,7 @@ static void Folk_KickMe(PlayState* play, Player* link)
         return;
     if (sFolk.frames % 20 == 0)
         Folk_Readers(play, link);
-    behind = Wild_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, -26.f, 0.f);
+    behind = Pack_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, -26.f, 0.f);
     for (int i = 0; i < KICKERS; ++i)
     {
         k = &sFolk.kickers[i];
@@ -931,7 +931,7 @@ static void Folk_KickMe(PlayState* play, Player* link)
         }
         pos = k->actor ? &k->actor->world.pos : &k->w.pos;
         k->w.speed = 0.f;
-        d = Wild_DistXZ(pos, &link->actor.world.pos);
+        d = Pack_DistXZ(pos, &link->actor.world.pos);
         yaw = Wild_Yaw(pos, &link->actor.world.pos);
         if (d > 620.f)
         {
@@ -942,7 +942,7 @@ static void Folk_KickMe(PlayState* play, Player* link)
         }
         if (!k->actor)
         {
-            Vec3f mid = Wild_Ahead(pos, 0, 0.f, 26.f);
+            Vec3f mid = Pack_Ahead(pos, 0, 0.f, 26.f);
 
             if (Zany_Struck(play, link, &mid, 40.f))
             {
@@ -991,7 +991,7 @@ static void Folk_KickMe(PlayState* play, Player* link)
             Zany_Walk(play, &k->w, d < 60.f ? &behind : &link->actor.world.pos, 6.2f, 0x1400);
         else if (d > 30.f)
         {
-            Brawl_StepToward(play, k->actor, d < 60.f ? &behind : &link->actor.world.pos, 4.6f);
+            Pack_StepToward(play, k->actor, d < 60.f ? &behind : &link->actor.world.pos, 4.6f);
             Math_ScaledStepToS(&k->actor->shape.rot.y, yaw, 0x1000);
         }
     }
@@ -1034,7 +1034,7 @@ static void Folk_DrawKickers(PlayState* play)
     for (int i = 0; i < KICKERS; ++i)
     {
         k = &sFolk.kickers[i];
-        if (!k->on || k->actor || Brawl_Outside(play, &k->w.pos, 80.f))
+        if (!k->on || k->actor || Pack_Outside(play, &k->w.pos, 80.f))
             continue;
         if (!k->kick)
         {
@@ -1086,8 +1086,8 @@ static void Folk_SetTrail(PlayState* play, const Vec3f* to)
         p.x = sFolk.hill.x + (to->x - sFolk.hill.x) * k;
         p.y = sFolk.hill.y + (to->y - sFolk.hill.y) * k;
         p.z = sFolk.hill.z + (to->z - sFolk.hill.z) * k;
-        p = Wild_Ahead(&p, yaw, 14.f * Math_SinS((s16)(k * 0x18000)), 0.f);
-        y = Brawl_FloorAt(play, &p, 50.f);
+        p = Pack_Ahead(&p, yaw, 14.f * Math_SinS((s16)(k * 0x18000)), 0.f);
+        y = Pack_FloorAt(play, &p, 50.f);
         p.y = Wild_Clamp(y, p.y - 60.f, p.y + 60.f);
         sFolk.trail[i] = p;
     }
@@ -1098,7 +1098,7 @@ static f32 Folk_TrailLong(void)
 {
     f32 d;
 
-    d = Wild_DistXZ(&sFolk.trail[0], &sFolk.trail[TRAIL - 1]);
+    d = Pack_DistXZ(&sFolk.trail[0], &sFolk.trail[TRAIL - 1]);
     return d < 40.f ? 40.f : d;
 }
 
@@ -1117,8 +1117,8 @@ static Actor* Folk_AntFood(PlayState* play, Player* link)
         {
             if (c ? !Taken_Loose(link, a, LOOSE_SMALL - 1) : (a->id != ACTOR_EN_ITEM00 || !a->update || !a->draw))
                 continue;
-            d = Wild_DistXZ(&a->world.pos, &sFolk.hill);
-            if (Taken_Is(sFolk.taken, TAKEN, a) || d > bestD || d < 40.f || fabsf(a->world.pos.y - sFolk.hill.y) > 60.f || Wild_DistXZ(&a->world.pos, &link->actor.world.pos) < 26.f)
+            d = Pack_DistXZ(&a->world.pos, &sFolk.hill);
+            if (Taken_Is(sFolk.taken, TAKEN, a) || d > bestD || d < 40.f || fabsf(a->world.pos.y - sFolk.hill.y) > 60.f || Pack_DistXZ(&a->world.pos, &link->actor.world.pos) < 26.f)
                 continue;
             bestD = d;
             best = a;
@@ -1135,7 +1135,7 @@ static void Folk_Ants(PlayState* play, Player* link)
 
     if (!gChaosState.ctrl && sFolk.antState != ANTS_UNDER)
         return;
-    if (!sFolk.hillOn || (sFolk.antState < ANTS_LINK && Wild_DistXZ(&sFolk.hill, &link->actor.world.pos) > 420.f))
+    if (!sFolk.hillOn || (sFolk.antState < ANTS_LINK && Pack_DistXZ(&sFolk.hill, &link->actor.world.pos) > 420.f))
     {
         if (sFolk.antState == ANTS_LOAD && sFolk.load >= 0)
             Taken_Back(play, &sFolk.taken[sFolk.load]);
@@ -1160,7 +1160,7 @@ static void Folk_Ants(PlayState* play, Player* link)
             sFolk.still++;
         else
             sFolk.still = 0;
-        if (sFolk.still >= 2 * FPS && Wild_DistXZ(&sFolk.hill, &link->actor.world.pos) > 60.f)
+        if (sFolk.still >= 2 * FPS && Pack_DistXZ(&sFolk.hill, &link->actor.world.pos) > 60.f)
         {
             if (sFolk.antState == ANTS_LOAD && sFolk.load >= 0)
                 Taken_Back(play, &sFolk.taken[sFolk.load]);
@@ -1304,11 +1304,11 @@ static void Folk_DrawAnts(PlayState* play)
             /* The bearers */
             at = Folk_TrailAt(sFolk.loadAt);
             if (sFolk.antState == ANTS_LINK)
-                at = Wild_Ahead(&at, (s16)(side - 0x4000), (i / 2 - 2.5f) * 8.f, 0.f);
+                at = Pack_Ahead(&at, (s16)(side - 0x4000), (i / 2 - 2.5f) * 8.f, 0.f);
             else
-                at = Wild_Ahead(&at, (s16)(i * 0x3333), 7.f, 0.f);
+                at = Pack_Ahead(&at, (s16)(i * 0x3333), 7.f, 0.f);
             if (sFolk.antState == ANTS_LINK)
-                at = Wild_Ahead(&at, side, i & 1 ? 6.f : -6.f, 0.f);
+                at = Pack_Ahead(&at, side, i & 1 ? 6.f : -6.f, 0.f);
             back = 1;
         }
         else
@@ -1318,7 +1318,7 @@ static void Folk_DrawAnts(PlayState* play)
             if (back)
                 k = 1.f - k;
             at = Folk_TrailAt(k);
-            next = Wild_Ahead(&at, side, (back ? 7.f : -7.f) + 2.f * Math_SinS((s16)(sFolk.frames * 0x300 + i * 0x1900)), 0.f);
+            next = Pack_Ahead(&at, side, (back ? 7.f : -7.f) + 2.f * Math_SinS((s16)(sFolk.frames * 0x300 + i * 0x1900)), 0.f);
             at = next;
         }
         K3_Frame(&f, &at, 0, (s16)(side - 0x4000 + (back ? 0x8000 : 0) + Math_SinS((s16)(sFolk.frames * 0x1800 + i * 0x3000)) * 0x500), (s16)(Math_SinS((s16)(sFolk.frames * 0x3000 + i * 0x2000)) * 0x300), i < under ? 0.8f : 0.95f);

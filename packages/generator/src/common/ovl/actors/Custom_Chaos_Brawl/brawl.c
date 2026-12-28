@@ -67,23 +67,6 @@ void Brawl_Hold(Actor* a)
         a->freezeTimer = 2;
 }
 
-int Brawl_ActorOk(PlayState* play, Actor* a, int cat)
-{
-    if (!a)
-        return 0;
-    for (Actor* e = play->actorCtx.actors[cat].first; e; e = e->next)
-    {
-        if (e == a)
-            return e->update != NULL;
-    }
-    return 0;
-}
-
-int Brawl_EnemyOk(PlayState* play, Actor* a)
-{
-    return Brawl_ActorOk(play, a, ACTORCAT_ENEMY);
-}
-
 void Brawl_ShootAt(PlayState* play, Actor* target, f32 back, s16 params)
 {
     Vec3f from;
@@ -127,14 +110,6 @@ Actor* Brawl_NearestEnemy(PlayState* play, const Vec3f* pos, f32 range)
     return best;
 }
 
-s16 Brawl_CamYaw(PlayState* play)
-{
-    Camera* camera;
-
-    camera = Play_GetCamera(play, play->activeCamId);
-    return camera ? Camera_GetCamDirYaw(camera) : 0;
-}
-
 static s8 Brawl_ClampS8(f32 v)
 {
     if (v > 127.f)
@@ -155,7 +130,7 @@ void Brawl_StickWorld(PlayState* play, Input* input, s16 yaw, f32 amount)
 {
     s16 angle;
 
-    angle = yaw - Brawl_CamYaw(play);
+    angle = yaw - Pack_CamYaw(play);
     Brawl_SetStick(input, Brawl_ClampS8(-amount * Math_SinS(angle)), Brawl_ClampS8(amount * Math_CosS(angle)));
 }
 
@@ -167,7 +142,7 @@ s16 Brawl_StickYaw(PlayState* play, Input* input)
     dir.x = -(f32)input->rel.stick_x;
     dir.y = 0.f;
     dir.z = (f32)input->rel.stick_y;
-    return Math_Vec3f_Yaw(&origin, &dir) + Brawl_CamYaw(play);
+    return Math_Vec3f_Yaw(&origin, &dir) + Pack_CamYaw(play);
 }
 
 f32 Brawl_StickAmount(Input* input)
@@ -186,17 +161,10 @@ void Brawl_Press(Input* input, u16 buttons)
     input->press.button |= buttons;
 }
 
-void Brawl_Release(Input* input, u16 buttons)
-{
-    input->cur.button &= ~buttons;
-    input->press.button &= ~buttons;
-    input->rel.button &= ~buttons;
-}
-
 void Brawl_BlockInput(Input* input)
 {
     Brawl_SetStick(input, 0, 0);
-    Brawl_Release(input, A_BUTTON | B_BUTTON | Z_TRIG | R_TRIG | L_TRIG | START_BUTTON | U_CBUTTONS | D_CBUTTONS
+    Pack_Release(input, A_BUTTON | B_BUTTON | Z_TRIG | R_TRIG | L_TRIG | START_BUTTON | U_CBUTTONS | D_CBUTTONS
         | L_CBUTTONS | R_CBUTTONS | U_JPAD | D_JPAD | L_JPAD | R_JPAD);
 }
 
@@ -218,40 +186,6 @@ int Brawl_Pixels(f32 units, f32 w)
     if (w < 1.f)
         w = 1.f;
     return (int)(units * 208.f / w);
-}
-
-void Brawl_Quake(PlayState* play, s16 y, s16 frames)
-{
-    s16 quake;
-
-    quake = Quake_Request(Play_GetCamera(play, CAM_ID_MAIN), QUAKE_TYPE_3);
-    Quake_SetSpeed(quake, -32536);
-    Quake_SetPerturbations(quake, y, 0, 0, 0);
-    Quake_SetDuration(quake, frames);
-}
-
-void Brawl_Number(char* buf, int n)
-{
-    char digits[10];
-    int d;
-    int i;
-
-    i = 0;
-    if (n < 0)
-    {
-        buf[i++] = '-';
-        n = -n;
-    }
-    d = 0;
-    do
-    {
-        digits[d++] = '0' + n % 10;
-        n /= 10;
-    }
-    while (n && d < 9);
-    while (d)
-        buf[i++] = digits[--d];
-    buf[i] = 0;
 }
 
 void Brawl_Cat(char* dst, const char* src)
@@ -301,66 +235,6 @@ void Brawl_CancelHit(Player* link)
 {
     if (Brawl_HitPending(link))
         link->actor.colChkInfo.damage = 0;
-}
-
-f32 Brawl_FloorAt(PlayState* play, const Vec3f* pos, f32 up)
-{
-    Vec3f p;
-
-    p = *pos;
-    p.y += up;
-    return Pack_Floor(play, &p);
-}
-
-int Brawl_Blocked(PlayState* play, const Vec3f* from, const Vec3f* to)
-{
-    CollisionPoly* poly;
-    Vec3f a;
-    Vec3f b;
-    Vec3f hit;
-    s32 bgId;
-
-    a = *from;
-    b = *to;
-    a.y += 20.f;
-    b.y += 20.f;
-    return BgCheck_EntityLineTest1(&play->colCtx, &a, &b, &hit, &poly, 1, 0, 0, 1, &bgId);
-}
-
-void Brawl_StepToward(PlayState* play, Actor* a, const Vec3f* to, f32 speed)
-{
-    Vec3f next;
-    f32 d;
-    f32 y;
-
-    d = Math_Vec3f_DistXZ(&a->world.pos, (Vec3f*)to);
-    if (d < 1.f)
-        return;
-    if (speed > d)
-        speed = d;
-    next = a->world.pos;
-    next.x += (to->x - a->world.pos.x) * speed / d;
-    next.z += (to->z - a->world.pos.z) * speed / d;
-    y = Brawl_FloorAt(play, &next, 40.f);
-    if (y < a->world.pos.y - 60.f || y > a->world.pos.y + 40.f)
-        return;
-    if (Brawl_Blocked(play, &a->world.pos, &next))
-        return;
-    a->world.pos.x = next.x;
-    a->world.pos.z = next.z;
-    if (a->gravity == 0.f)
-        a->world.pos.y = y + (a->world.pos.y - y > 0.f ? a->world.pos.y - y : 0.f);
-}
-
-int Brawl_Outside(PlayState* play, const Vec3f* pos, f32 margin)
-{
-    f32 x;
-    f32 y;
-    f32 w;
-
-    if (!Pack_Project(play, pos, &x, &y, &w))
-        return 1;
-    return x < -margin || x > SCREEN_W + margin || y < -margin || y > SCREEN_H + margin;
 }
 
 int Brawl_SwordOnB(void)
@@ -416,7 +290,7 @@ static void Brawl_KnockUpdate(PlayState* play)
         if (!k->frames)
             continue;
         k->frames--;
-        if (!Brawl_EnemyOk(play, k->actor))
+        if (!Pack_EnemyOk(play, k->actor))
         {
             k->frames = 0;
             continue;
@@ -424,7 +298,7 @@ static void Brawl_KnockUpdate(PlayState* play)
         to = k->actor->world.pos;
         to.x += Math_SinS(k->yaw) * k->step;
         to.z += Math_CosS(k->yaw) * k->step;
-        Brawl_StepToward(play, k->actor, &to, k->step);
+        Pack_StepToward(play, k->actor, &to, k->step);
     }
 }
 

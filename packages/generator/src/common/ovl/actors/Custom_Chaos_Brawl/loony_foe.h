@@ -85,7 +85,7 @@ WILD_SHARED void Foe_Walk(PlayState* play, LoonyFoe* f, const Vec3f* to, f32 spe
         Zany_Walk(play, &f->imp.w, to, speed, 0x1000);
         return;
     }
-    Brawl_StepToward(play, f->actor, to, speed);
+    Pack_StepToward(play, f->actor, to, speed);
     Foe_Turn(f, Wild_Yaw(&f->actor->world.pos, to), 0xc00);
 }
 
@@ -115,7 +115,7 @@ WILD_SHARED void Foe_Up(LoonyFoe* f)
 
 static inline int Foe_Near(Player* link, const Vec3f* pos, f32 range)
 {
-    return Wild_DistXZ(pos, &link->actor.world.pos) < range && fabsf(pos->y - link->actor.world.pos.y) < 250.f;
+    return Pack_DistXZ(pos, &link->actor.world.pos) < range && fabsf(pos->y - link->actor.world.pos.y) < 250.f;
 }
 
 /* Who is there, every frame. `imps`: as many of chaos's own while the area has no enemies */
@@ -133,7 +133,7 @@ WILD_SHARED void Foes_Sync(PlayState* play, Player* link, LoonyFoes* foes, int i
         f->hurt = 0;
         if (f->on && f->actor)
         {
-            f->on = Brawl_EnemyOk(play, f->actor) && (f->state || Foe_Near(link, &f->actor->world.pos, 900.f));
+            f->on = Pack_EnemyOk(play, f->actor) && (f->state || Foe_Near(link, &f->actor->world.pos, 900.f));
             for (int i = 0; f->on && i < gPackEv.enemyHits && i < PACK_HITS; ++i)
                 f->hurt |= gPackEv.hitEnemy[i] == f->actor;
         }
@@ -221,11 +221,11 @@ WILD_SHARED void Foes_Over(PlayState* play, LoonyFoes* foes)
             f->on = 0;
             continue;
         }
-        if (!Brawl_EnemyOk(play, f->actor))
+        if (!Pack_EnemyOk(play, f->actor))
             continue;
         if (f->moved)
         {
-            floor = Brawl_FloorAt(play, &f->actor->world.pos, 60.f);
+            floor = Pack_FloorAt(play, &f->actor->world.pos, 60.f);
             if (f->state && f->actor->world.pos.y > floor)
                 f->actor->world.pos.y = floor < f->actor->home.pos.y - 200.f ? f->actor->home.pos.y : floor;
         }
@@ -246,7 +246,7 @@ WILD_SHARED void Foe_DrawImp(PlayState* play, const LoonyFoe* f, s16 pitch, s16 
     s16 step;
 
     m = &f->imp;
-    if (f->actor || Brawl_Outside(play, &m->w.pos, 90.f * m->size))
+    if (f->actor || Pack_Outside(play, &m->w.pos, 90.f * m->size))
         return;
     pos = m->w.pos;
     pos.y += m->up;

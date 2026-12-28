@@ -880,19 +880,27 @@ typedef struct PlayState PlayState;
 #define CHAOS_CONFIG_VROM       0xf1600000
 
 /* The effects' names, as the Chaos page has them: a file the generator adds
- * at this address, CHAOS_NAME_SIZE bytes for each effect in its order (the
- * name, then zeros), then CHAOS_HINT_SIZE for its hint (what shows next to
- * the name: zeros if it has none, or with Chaos Hints off), read by the
- * module only when it shows a name, as the game reads a text box
- * (FAIRY_NAME: the file says "Navi", the module puts "Tatl" in Majora's Mask).
- * After all of them, 2 bytes for each effect: the sound it starts with (0:
- * none, it makes its own, or Chaos Sounds is off).
+ * at this address, read by the module only when it shows a name, as the game
+ * reads a text box. First a ChaosNameAt for each effect in its order: where in
+ * the file its name is, and the sound it starts with (0: none, it makes its
+ * own, or Chaos Sounds is off). There: a byte for its icon (GLYPH_*), the name
+ * (less than CHAOS_NAME_SIZE characters and a zero), its hint (what shows next
+ * to the name: less than CHAOS_HINT_SIZE and a zero; none with Chaos Hints
+ * off). (FAIRY_NAME: the file says "Navi", the module puts "Tatl" in
+ * Majora's Mask.)
  * In a hint, 1 to 14 are the font's button icons (ART_A...), and: */
 #define CHAOS_HINT_BADGE        0x10    /* + ART_HEART...: a badge */
 #define CHAOS_HINT_PAD          0x14    /* The small stick */
 #define CHAOS_NAMES_VROM        0xf1700000
 #define CHAOS_NAME_SIZE         24
 #define CHAOS_HINT_SIZE         16
+
+typedef struct
+{
+    u16 name;
+    u16 sound;
+}
+ChaosNameAt;
 
 typedef struct
 {
@@ -1003,10 +1011,19 @@ ChaosApi;
 #endif
 #define CHAOS_PACK_VROM(pack)   (CHAOS_MODULE_VROM + 0x20000 + (pack) * 0x8000)
 
-/* A pack's file is packed (lib/build/pack-chaos.ts, Custom_Chaos/unpack.c),
+/* A pack's file is packed (lib/build/pack-chaos.ts, Custom_Chaos_Reader),
  * after how long it was: 4 bytes. Majora's Mask's are what they have of their
- * own after Ocarina of Time's of the same number, at this address */
+ * own after Ocarina of Time's of the same number, at this address. The codes
+ * all of them are written with are in one more file */
 #define CHAOS_PACK_OOT_VROM(pack)   (0xf1800000 + 0x20000 + (pack) * 0x8000)
+#define CHAOS_CODES_VROM            0xf1e70000
+
+/* What reads the packs and the models (Custom_Chaos_Reader), in a file like the module's: there only while it does */
+#if defined(GAME_OOT)
+# define CHAOS_READER_VROM      0xf1e40000
+#else
+# define CHAOS_READER_VROM      0xf1e50000
+#endif
 
 /* Their little textures (Custom_Chaos/art.c), then their models
  * (Custom_Chaos/chaos_3d.inc), the same for both games */

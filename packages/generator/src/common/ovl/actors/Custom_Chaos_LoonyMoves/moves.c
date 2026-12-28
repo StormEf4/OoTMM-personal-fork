@@ -106,13 +106,13 @@ static void Moves_YoYo(PlayState* play, Player* link)
 
     if (!gChaosState.ctrl || !Pack_Free(link))
         return;
-    if (!sMoves.handOn || Wild_DistXZ(&sMoves.hand, &link->actor.world.pos) > STRING * 2.f)
+    if (!sMoves.handOn || Pack_DistXZ(&sMoves.hand, &link->actor.world.pos) > STRING * 2.f)
     {
         sMoves.hand = link->actor.world.pos;
         sMoves.handOn = 1;
         sMoves.yo = YO_OUT;
     }
-    d = Wild_DistXZ(&sMoves.hand, &link->actor.world.pos);
+    d = Pack_DistXZ(&sMoves.hand, &link->actor.world.pos);
     sMoves.hand.y += (link->actor.world.pos.y - sMoves.hand.y) * 0.1f;
     switch (sMoves.yo)
     {
@@ -153,8 +153,8 @@ static void Moves_YoYo(PlayState* play, Player* link)
             PlaySound(SFX_THUD);
             Pack_Trip(play, link);
             /* The hand comes along a bit, or he never gets anywhere */
-            to = Wild_Ahead(&sMoves.hand, link->actor.shape.rot.y, 130.f, 0.f);
-            if (!Brawl_Blocked(play, &sMoves.hand, &to))
+            to = Pack_Ahead(&sMoves.hand, link->actor.shape.rot.y, 130.f, 0.f);
+            if (!Pack_Blocked(play, &sMoves.hand, &to))
                 sMoves.hand = to;
             break;
         }
@@ -186,8 +186,8 @@ static void Moves_DrawYoYo(PlayState* play, Player* link)
     K3_Model(K3M_POINT_HAND, &f, 0);
     top.y += 4.f;
     /* The string, but not right past the camera's nose */
-    pull = Wild_Clamp((Wild_Dist(&play->view.eye, &at) - 30.f) / (Wild_Dist(&top, &at) + 1.f), 0.2f, 1.f);
-    if (Wild_Dist(&play->view.eye, &top) < Wild_Dist(&play->view.eye, &at))
+    pull = Wild_Clamp((Pack_Dist(&play->view.eye, &at) - 30.f) / (Pack_Dist(&top, &at) + 1.f), 0.2f, 1.f);
+    if (Pack_Dist(&play->view.eye, &top) < Pack_Dist(&play->view.eye, &at))
     {
         top.x = at.x + (top.x - at.x) * pull;
         top.y = at.y + (top.y - at.y) * pull;
@@ -241,10 +241,10 @@ static void Moves_Ball(PlayState* play, Player* link)
     if (Wild_Glide(link, &sMoves.roll, 0.982f, 0.8f))
     {
         PlaySound(NA_SE_EN_AWA_BOUND);
-        Brawl_Quake(play, 2, 5);
+        Pack_Quake(play, 2, 5);
     }
     /* No sword and no rolls in there */
-    Brawl_Release(input, A_BUTTON | B_BUTTON | R_TRIG);
+    Pack_Release(input, A_BUTTON | B_BUTTON | R_TRIG);
     if (LINK_SPEED(link) > 4.f)
         LINK_SPEED(link) = 4.f;
     d += LINK_SPEED(link);
@@ -278,7 +278,7 @@ static void Moves_Ball(PlayState* play, Player* link)
         return;
     EACH_ACTOR(a, play, ACTORCAT_ENEMY)
     {
-        if (!Pack_LiveEnemy(a) || Wild_Dist(&a->world.pos, &link->actor.world.pos) > BALL_R + 14.f)
+        if (!Pack_LiveEnemy(a) || Pack_Dist(&a->world.pos, &link->actor.world.pos) > BALL_R + 14.f)
             continue;
         if (sMoves.frames % 8 == 0)
         {
@@ -374,7 +374,7 @@ static void Moves_Kick(PlayState* play, Player* link)
 {
     EACH_ACTOR(a, play, ACTORCAT_ENEMY)
     {
-        if (!Pack_LiveEnemy(a) || Wild_Dist(&a->world.pos, &link->actor.world.pos) > 52.f)
+        if (!Pack_LiveEnemy(a) || Pack_Dist(&a->world.pos, &link->actor.world.pos) > 52.f)
             continue;
         Wild_Hit(play, a);
         Brawl_Knock(a, Wild_Yaw(&link->actor.world.pos, &a->world.pos), 100.f);
@@ -414,7 +414,7 @@ static void Moves_Ballet(PlayState* play, Player* link)
     }
     sMoves.dance += (1.f - sMoves.dance) * 0.4f;
     Brawl_SetStick(input, 0, 0);
-    Brawl_Release(input, A_BUTTON | R_TRIG);
+    Pack_Release(input, A_BUTTON | R_TRIG);
     LINK_SPEED(link) = 0.f;
     ChaosBase_SafeFall();
     if (sMoves.leap)
@@ -536,14 +536,14 @@ static void Moves_Horse(PlayState* play, Player* link)
     }
     if (sMoves.horseState == 3)
     {
-        to = Wild_Ahead(&w->pos, w->yaw, 100.f, 0.f);
+        to = Pack_Ahead(&w->pos, w->yaw, 100.f, 0.f);
         Zany_Walk(play, w, &to, 17.f, 0x400);
         if (!sMoves.horseLeft || !--sMoves.horseLeft)
             sMoves.horseState = 0;
         return;
     }
     /* A blow, a talk: it waits for him a while */
-    if (!Pack_Free(link) || Wild_DistXZ(&w->pos, &link->actor.world.pos) > 500.f)
+    if (!Pack_Free(link) || Pack_DistXZ(&w->pos, &link->actor.world.pos) > 500.f)
     {
         w->speed = 0.f;
         if (++sMoves.lost > 2 * FPS)
@@ -554,10 +554,10 @@ static void Moves_Horse(PlayState* play, Player* link)
     if (sMoves.frames % 17 == 0)
         sMoves.horseTurn = (s16)(Pack_Rand(0xe00) - 0x700);
     from = w->pos;
-    to = Wild_Ahead(&w->pos, (s16)(w->yaw + sMoves.horseTurn * 4), 140.f, 0.f);
+    to = Pack_Ahead(&w->pos, (s16)(w->yaw + sMoves.horseTurn * 4), 140.f, 0.f);
     /* Not over an edge: he comes after it */
-    d = Brawl_FloorAt(play, &to, 60.f);
-    if (d < w->pos.y - 70.f || Brawl_Blocked(play, &w->pos, &to))
+    d = Pack_FloorAt(play, &to, 60.f);
+    if (d < w->pos.y - 70.f || Pack_Blocked(play, &w->pos, &to))
         sMoves.horseTurn = sMoves.horseTurn < 0 ? -0x1000 : 0x1000;
     Zany_Walk(play, w, &to, HORSE_SPEED, 0x900);
     if (w->speed <= 0.f)
@@ -566,7 +566,7 @@ static void Moves_Horse(PlayState* play, Player* link)
         w->pos = from;
     }
     /* Behind it, wherever the rope takes him */
-    was = Wild_DistXZ(&w->pos, &link->actor.world.pos);
+    was = Pack_DistXZ(&w->pos, &link->actor.world.pos);
     Brawl_Turn(link, Wild_Yaw(&link->actor.world.pos, &w->pos));
     Brawl_Stop(play, Wild_Input(play));
     input = Wild_Input(play);
@@ -636,12 +636,12 @@ static void Moves_DrawHorse(PlayState* play, Player* link)
         K3_ModelR(K3M_HORSE_LEG, &f, i & 1 ? 7.f : -7.f, 34.f, i & 2 ? 20.f : -20.f, (s16)(Math_SinS((s16)(step + (i & 2 ? 0x5000 : 0) + (i & 1 ? 0xc00 : 0))) * 0x2600), 0, 0, 1.f, 1.f, 1.f, 0);
     if (sMoves.horseState == 3)
         return;
-    a = Wild_Ahead(&w->pos, w->yaw, -26.f, 46.f + up);
+    a = Pack_Ahead(&w->pos, w->yaw, -26.f, 46.f + up);
     if (sMoves.horseState == 2)
         b = link->bodyPartsPos[BP_L_FOOT];
     else
     {
-        b = Wild_Ahead(&w->pos, (s16)(w->yaw + Math_SinS((s16)(sMoves.frames * 0x900)) * 0x900), -88.f, 3.f);
+        b = Pack_Ahead(&w->pos, (s16)(w->yaw + Math_SinS((s16)(sMoves.frames * 0x900)) * 0x900), -88.f, 3.f);
     }
     K3_Beam(&a, &b, 2.2f, 0xc8a060ff);
 }
@@ -666,8 +666,8 @@ static void Moves_NewCourt(PlayState* play, Player* link)
     /* As far as the ground goes */
     for (int i = 0; i < CELLS; ++i)
     {
-        at = Wild_Ahead(&sMoves.court, sMoves.courtYaw, kCourt[i][0] * CELL, 0.f);
-        at = Wild_Ahead(&at, sMoves.courtYaw + 0x4000, -kCourt[i][1] * CELL * 0.5f, 0.f);
+        at = Pack_Ahead(&sMoves.court, sMoves.courtYaw, kCourt[i][0] * CELL, 0.f);
+        at = Pack_Ahead(&at, sMoves.courtYaw + 0x4000, -kCourt[i][1] * CELL * 0.5f, 0.f);
         if (!Zany_FlatFrame(play, &sMoves.cells[i], &at, sMoves.courtYaw, 0.7f, 1.f))
             break;
         sMoves.courtOn++;
@@ -713,7 +713,7 @@ static void Moves_Hopscotch(PlayState* play, Player* link)
         return;
     if (sMoves.courtAge < 200)
         sMoves.courtAge++;
-    d = Wild_DistXZ(&sMoves.court, &link->actor.world.pos);
+    d = Pack_DistXZ(&sMoves.court, &link->actor.world.pos);
     /* Off to somewhere else, or at its end: the next one */
     if ((!sMoves.courtOn && sMoves.frames % 10 == 0) || d > CELL * 7.2f
         || (d > CELL * 1.5f && ABS((s16)(Wild_Yaw(&sMoves.court, &link->actor.world.pos) - sMoves.courtYaw)) > 0x1c00))

@@ -57,7 +57,7 @@ static void Boss_Iron(PlayState* play, Player* link)
     s16 yaw;
     s16 step;
 
-    d = Wild_DistXZ(&sBoss.iron.pos, &link->actor.world.pos);
+    d = Pack_DistXZ(&sBoss.iron.pos, &link->actor.world.pos);
     yaw = Wild_Yaw(&sBoss.iron.pos, &link->actor.world.pos);
     mid = sBoss.iron.pos;
     mid.y += 46.f;
@@ -92,8 +92,8 @@ static void Boss_Iron(PlayState* play, Player* link)
         if (sBoss.axe != AXE_LANDS)
             return;
         PlaySound(NA_SE_EN_IRONNACK_HIT_GND);
-        Brawl_Quake(play, 6, 10);
-        mid = Wild_Ahead(&sBoss.iron.pos, sBoss.iron.yaw, 56.f, 0.f);
+        Pack_Quake(play, 6, 10);
+        mid = Pack_Ahead(&sBoss.iron.pos, sBoss.iron.yaw, 56.f, 0.f);
         Pack_Burst(&mid, PART_SMOKE, 12, 6.f, 0xc0b8a8d0);
         if (d > 92.f || ABS((s16)(yaw - sBoss.iron.yaw)) > 0x2400 || Pack_Rolling(link))
             return;
@@ -140,7 +140,7 @@ static void Boss_Follow(PlayState* play, Player* link)
         sBoss.bubble--;
     if (sBoss.calm)
         sBoss.calm--;
-    d = Wild_DistXZ(&sBoss.boss.pos, &link->actor.world.pos);
+    d = Pack_DistXZ(&sBoss.boss.pos, &link->actor.world.pos);
     if (d > 520.f)
     {
         sBoss.bossOn = 0;
@@ -148,8 +148,8 @@ static void Boss_Follow(PlayState* play, Player* link)
     }
     /* Beside him, where we see her too */
     yaw = Wild_Yaw(&play->view.eye, &link->actor.world.pos);
-    at = Wild_Ahead(&link->actor.world.pos, (s16)(yaw - 0x3000), 62.f, 0.f);
-    d = Wild_DistXZ(&sBoss.boss.pos, &at);
+    at = Pack_Ahead(&link->actor.world.pos, (s16)(yaw - 0x3000), 62.f, 0.f);
+    d = Pack_DistXZ(&sBoss.boss.pos, &at);
     if (d > 16.f)
         Zany_Walk(play, &sBoss.boss, &at, Wild_Clamp(d * 0.2f, 2.f, 8.f), 0x1000);
     else
@@ -171,7 +171,7 @@ static void Boss_Follow(PlayState* play, Player* link)
             sBoss.says = "GET ME THE MANAGER!";
             sBoss.bubble = BUBBLE;
             Pack_Tone(NA_SE_EN_STALTU_LAUGH, 12);
-            Brawl_Quake(play, 3, 8);
+            Pack_Quake(play, 3, 8);
         }
         if (sBoss.ironWait)
             return;
@@ -188,7 +188,7 @@ static void Boss_Follow(PlayState* play, Player* link)
         sBoss.axe = sBoss.ironHurt = 0;
         Pack_Burst(&at, PART_SMOKE, 24, 8.f, 0xc0b8a8e0);
         PlaySound(NA_SE_EN_IRONNACK_HIT_GND);
-        Brawl_Quake(play, 6, 12);
+        Pack_Quake(play, 6, 12);
         Brawl_Banner("THE MANAGER", 0xc8d4ffff, 40);
         return;
     }
@@ -196,7 +196,7 @@ static void Boss_Follow(PlayState* play, Player* link)
     at = sBoss.boss.pos;
     at.y += 26.f;
     pots = Pack_PotsBroken();
-    if (link->meleeWeaponState && Wild_Dist(&at, &link->bodyPartsPos[BP_L_HAND]) < 36.f)
+    if (link->meleeWeaponState && Pack_Dist(&at, &link->bodyPartsPos[BP_L_HAND]) < 36.f)
         Boss_Complain("He TOUCHED me!");
     else if (pots != sBoss.pots)
         Boss_Complain("That was an ANTIQUE!");
@@ -232,7 +232,7 @@ static void Boss_Draw(PlayState* play)
     s16 lean;
 
     K3_Begin(play, 0);
-    if (sBoss.bossOn && !Brawl_Outside(play, &sBoss.boss.pos, 80.f))
+    if (sBoss.bossOn && !Pack_Outside(play, &sBoss.boss.pos, 80.f))
     {
         if (sBoss.bubble)
         {
@@ -244,7 +244,7 @@ static void Boss_Draw(PlayState* play)
         else
             Folk_Walk(&f, &sBoss.boss, &kBoss, GROWN ? 1.25f : 1.f);
     }
-    if (!sBoss.ironOn || Brawl_Outside(play, &sBoss.iron.pos, 130.f))
+    if (!sBoss.ironOn || Pack_Outside(play, &sBoss.iron.pos, 130.f))
         return;
     s = sBoss.iron.speed > 0.f ? (s16)(Math_SinS(sBoss.iron.step) * 0x1400) : 0;
     arm = -0x2c00;

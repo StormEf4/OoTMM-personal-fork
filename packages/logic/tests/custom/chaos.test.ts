@@ -1,12 +1,11 @@
 /* Fork: Chaos Mode and its Custom > Chaos page (docs/custom/chaos-mode.md) */
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { inflateRawSync } from 'node:zlib';
 import { expect, test } from 'vitest';
 import type { Settings } from '@ootmm/core';
 import { CHAOS_EFFECTS, CUSTOM_CATEGORIES, CUSTOM_SECTIONS, CUSTOM_SETTINGS, DEFAULT_SETTINGS, chaosLengthKey, chaosToggleKey } from '@ootmm/core';
-import { packChaosFile } from '../../../generator/lib/build/pack-chaos';
-import { chaosPacks } from '../../../generator/lib/combo/randomizer/custom-chaos';
+import { chaosContext, packChaosPacks } from '../../../generator/lib/build/pack-chaos';
+import { chaosNames, chaosPacks } from '../../../generator/lib/combo/randomizer/custom-chaos';
 
 const generatorPath = fileURLToPath(new URL('../../../generator/', import.meta.url));
 const read = (path: string) => readFileSync(generatorPath + path, 'utf8');
@@ -129,26 +128,30 @@ test('Every group of effects has its icon, one the game has', () => {
 test('The models in the ROM file are the ones the game asks for', () => {
   const header = read('src/common/ovl/actors/Custom_Chaos/chaos_models.h');
   const names = [...header.matchAll(/^ +K3M_([A-Z_]+),/gm)].map(m => m[1]).filter(n => n !== 'MAX' && !n.startsWith('DL_'));
-  const listEnd = [...header.matchAll(/^ +K3M_DL_([A-Z_]+),/gm)].findIndex(m => m[1] === 'END');
   const file = readFileSync(generatorPath + 'data/static/chaos_models.bin');
-  /* A row of 32 bytes each, the textures, then the models */
-  const texturesAt = names.length * 32;
-  const textures = (file.readUInt32BE(0) - texturesAt) / 512;
-  expect(textures, 'run scripts/chaos-models.py again').toSatisfy(Number.isInteger);
+  const textures = Number(header.match(/#define K3M_TEXTURES (\d+)/)![1]);
+
+  /* The kinds of questions about a model (KINDS in chaos_pack.py, ASK_... in model.c): the same, as many, in the same order */
+  const kinds = [...readFileSync(generatorPath + '../../scripts/chaos_pack.py', 'utf8').match(/KINDS = \[([\s\S]*?)\n\]/)![1].matchAll(/\('(\w+)', ([\d* ]+)\)/g)];
+  let contexts = 0;
+  const size = (product: string) => product.split('*').reduce((n, factor) => n * Number(factor), 1);
+  const asked = [...read('src/common/ovl/actors/Custom_Chaos_Reader/model.c').matchAll(/^ {4}ASK_(\w+)\s+= (?:ASK_(\w+) \+ ([\d* ]+)|0),$/gm)];
+  expect(asked.map(a => a[1])).toEqual(kinds.map(k => k[1]));
+  kinds.forEach((kind, i) => {
+    contexts += size(kind[2]);
+    if (i + 1 < kinds.length)
+      expect([asked[i + 1][2], size(asked[i + 1][3])], `ASK_${asked[i + 1][1]}`).toEqual([kind[1], size(kind[2])]);
+  });
+
+  /* A row of 32 bytes each, the textures, how likely each answer is, then the models */
+  expect(file.readUInt32BE(0), 'run scripts/chaos-models.py again').toBe(names.length * 32 + textures * 512 + ((contexts + 15) & ~15));
   names.forEach((name, i) => {
     const row = file.subarray(i * 32, (i + 1) * 32);
-    const offset = row.readUInt32BE(0);
     const end = i + 1 < names.length ? file.readUInt32BE((i + 1) * 32) : file.length;
-    const list = row.readUInt16BE(6);
-    expect(list, `${name}: its display list starts inside it`).toBeLessThan(row.readUInt16BE(4));
-    const used = [...row.subarray(26)].filter(t => t);
-    used.forEach(t => expect(t, `${name}: a texture that isn't there`).toBeLessThanOrEqual(textures));
-
-    /* What it unpacks to: at least 8 bytes for each vertex, then its display list, whose last byte ends it */
-    const raw = inflateRawSync(file.subarray(offset, end));
-    expect(raw.length, `${name}: run scripts/chaos-models.py again`).toBe(row.readUInt16BE(24));
-    expect(raw.length).toBeGreaterThan(((list - used.length * 512) / 16) * 8);
-    expect(raw[raw.length - 1]).toBe(listEnd);
+    expect(end, `${name}: something is there`).toBeGreaterThan(row.readUInt32BE(0));
+    expect(row.readUInt16BE(6), `${name}: its display list starts inside it`).toBeLessThan(row.readUInt16BE(4));
+    expect(row.readUInt16BE(24), `${name}: it takes a while to read`).toBeGreaterThan(0);
+    [...row.subarray(26)].forEach(t => expect(t, `${name}: a texture that isn't there`).toBeLessThanOrEqual(textures));
   });
 });
 
@@ -224,6 +227,11 @@ test('ChaosConfig in the game fits what the generator writes', () => {
   const hintSize = /#define CHAOS_HINT_SIZE\s+(\d+)/.exec(header)![1];
   expect(generator).toContain(`const CHAOS_HINT_SIZE = ${hintSize};`);
 
+  /* What reads the packs and the models */
+  const readers = [...header.matchAll(/# define CHAOS_READER_VROM\s+(0x[0-9a-f]+)/g)].map(m => m[1]);
+  expect(generator).toContain(`CHAOS_READER_VROM: Record<Game, number> = { oot: ${readers[0]}, mm: ${readers[1]} };`);
+  expect(generator).toContain(`const OVL_TYPE_CHAOS_READER = ${/__meta = \{ \{ (0x[0-9a-f]+) \}, 0,/.exec(read('src/common/ovl/actors/Custom_Chaos_Reader/reader.c'))![1]};`);
+
   /* The module's overlay type, which tells the generator which file it is, and its id: where it has the pack of each effect */
   const meta = /__meta = \{ \{ (0x[0-9a-f]+) \}, \(u32\)kPackOf,/.exec(read('src/common/ovl/actors/Custom_Chaos/chaos.c'))![1];
   expect(generator).toContain(`const OVL_TYPE_CHAOS = ${meta};`);
@@ -250,7 +258,9 @@ test('The generator puts the files of Chaos Mode where the game reads them', () 
   /* Majora's Mask's are read after Ocarina of Time's */
   expect(inGame(/CHAOS_PACK_OOT_VROM\(pack\)\s+\((0x[0-9a-f]+) \+/)).toBe(module.oot);
 
-  /* The textures and the models */
+  /* What the packs are written with, the textures and the models */
+  const codes = inGame(/#define CHAOS_CODES_VROM\s+(0x[0-9a-f]+)/);
+  expect(inGenerator(/CHAOS_CODES_VROM = (0x[0-9a-f]+);/)).toBe(codes);
   const art = inGame(/#define CHAOS_ART_VROM\s+(0x[0-9a-f]+)/);
   const models = inGame(/#define CHAOS_MODELS_VROM\s+(0x[0-9a-f]+)/);
   expect(inGenerator(/CHAOS_ART_VROM = (0x[0-9a-f]+);/)).toBe(art);
@@ -260,7 +270,8 @@ test('The generator puts the files of Chaos Mode where the game reads them', () 
   const packsSize = packsAt + (inGame(/^#define CHAOS_PACKS\s+(\d+)/m) + 1) * packRoom;
   expect(module.oot + packsSize).toBeLessThanOrEqual(module.mm);
   expect(module.mm + packsSize).toBeLessThanOrEqual(art);
-  expect(art + readFileSync(generatorPath + 'data/static/chaos_art.bin').length).toBeLessThanOrEqual(models);
+  expect(art + readFileSync(generatorPath + 'data/static/chaos_art.bin').length).toBeLessThanOrEqual(codes);
+  expect(codes + 0x4000).toBeLessThanOrEqual(models);
 });
 
 test('A seed only has the packs of the effects that can be picked', () => {
@@ -280,17 +291,128 @@ test('A seed only has the packs of the effects that can be picked', () => {
   expect(chaosPacks(with_({ [toggle(55)]: true }), packOf, other), 'an effect in another pack in the other game: both games get both').toEqual([4, 20]);
 });
 
-test("A pack is compressed, and one for Majora's Mask follows Ocarina of Time's", () => {
-  /* Something like code: the same words again and again, others in the other game */
-  const file = (seed: number) => Uint8Array.from({ length: 64 + 20000 }, (_, i) => i < 64 ? i : (i * i >> 7) ^ (i % 97 === seed ? 0x55 : 0));
-  const [oot, mm] = [file(3), file(5)];
-  const [packedOot, packedMm] = [packChaosFile(oot), packChaosFile(mm, oot)];
-  for (const [packed, raw, dictionary] of [[packedOot, oot, undefined], [packedMm, mm, oot.subarray(64)]] as const) {
-    expect(packed.subarray(0, 64), 'the header stays').toEqual(raw.subarray(0, 64));
-    expect(Buffer.from(packed).readUInt32BE(64), 'how long it is, first').toBe(20000);
-    expect(new Uint8Array(inflateRawSync(packed.subarray(68), { dictionary }))).toEqual(raw.subarray(64));
+/* What Unpack_Codes and Unpack_Pack do (Custom_Chaos_Reader/reader.c). known: the other game's pack, before this one */
+function unpackChaos(codes: Uint8Array, packed: Uint8Array, known: Uint8Array): Uint8Array {
+  const reader = (file: Uint8Array, from: number) => {
+    let at = from * 8;
+    return (n: number) => {
+      let v = 0;
+      for (; n; n--, at++)
+        v = v << 1 | (file[at >> 3] >> (7 - (at & 7)) & 1);
+      return v >>> 0;
+    };
+  };
+  type Bits = ReturnType<typeof reader>;
+  /* A code, from how long each symbol's is */
+  const code = (lengths: number[]) => {
+    const symbols = new Map<string, number>();
+    let next = 0;
+    for (let n = 1; n <= 13; n++, next <<= 1)
+      lengths.forEach((length, symbol) => { if (length === n) symbols.set((next++).toString(2).padStart(n, '0'), symbol); });
+    return (bits: Bits) => {
+      for (let read = ''; read.length < 14;) {
+        read += bits(1);
+        if (symbols.has(read))
+          return symbols.get(read)!;
+      }
+      throw new Error('no such code');
+    };
+  };
+
+  let bits = reader(codes, 4);
+  const codeOf = Array.from({ length: 1024 }, () => bits(8));
+  const lengthCode = code(Array.from({ length: 16 }, () => bits(4)));
+  const lengths: number[] = [];
+  while (lengths.length < 64 * 328 + 4 * 96) {
+    const token = lengthCode(bits);
+    lengths.push(...token === 14 ? Array(3 + bits(3)).fill(0) : token === 15 ? Array(11 + bits(7)).fill(0) : [token]);
   }
-  expect(packedMm.length).toBeLessThan(packedOot.length);
+  const symbolCodes = Array.from({ length: 64 }, (_, i) => code(lengths.slice(i * 328, (i + 1) * 328)));
+  const distanceCodes = Array.from({ length: 4 }, (_, i) => code(lengths.slice(64 * 328 + i * 96, 64 * 328 + (i + 1) * 96)));
+
+  bits = reader(packed, 0);
+  const [size, text, image] = [bits(32), bits(16), bits(16)];
+  const out = new Uint8Array(known.length + size);
+  out.set(known);
+  const more = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 5, 6, 8];
+  const least = [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 13, 17, 21, 29, 37, 53, 85, 149];
+  const lasts = [known.length || 4, 8, 12];
+  let after = 0;
+  for (let o = known.length; o < out.length;) {
+    const symbol = symbolCodes[codeOf[after + chaosContext(out, known.length, o, text, image, size - 16)]](bits);
+    after = symbol < 256 ? 0 : 512;
+    if (symbol < 256) {
+      out[o++] = symbol;
+      continue;
+    }
+    const [which, kind] = [Math.floor((symbol - 256) / 18), (symbol - 256) % 18];
+    const length = least[kind] + bits(more[kind]);
+    let distance: number;
+    if (which) {
+      [distance] = lasts.splice(which - 1, 1);
+    } else {
+      const slot = distanceCodes[length < 3 ? 0 : length < 4 ? 1 : length < 8 ? 2 : 3](bits);
+      const extra = (slot % 48 >> 1) - 1;
+      distance = slot % 48 < 4 ? slot % 48 : (2 + (slot & 1) << extra) + bits(extra);
+      if (slot >= 48)
+        distance *= 4;
+      lasts.pop();
+    }
+    lasts.unshift(distance);
+    for (let i = 0; i < length; i++, o++)
+      out[o] = out[o - distance];
+  }
+  return out.subarray(known.length);
+}
+
+test("The packs come out of their files as they went in, Majora's Mask's after Ocarina of Time's", () => {
+  /* Something like code: a few instructions again and again, a table, relocations, where it all is (ChaosModuleEnd) */
+  let state = 1;
+  const random = (n: number) => (state = Math.imul(state, 1103515245) + 12345 >>> 0) / 0x100000000 * n | 0;
+  const ops = [0x8fbf0014, 0x27bdffe8, 0x3c028010, 0x24420000, 0x0c000000, 0x44812000, 0x46062032, 0x00000000, 0x10400000];
+  const file = (words: number) => {
+    const data = new DataView(new ArrayBuffer(4 * words + 1200 + 200 + 16));
+    for (let i = 0; i < words; i++)
+      data.setUint32(4 * i, i === words - 2 ? 0x03e00008 : ops[random(ops.length)] + (random(3) ? 0 : random(0x4000)));
+    for (let i = 0; i < 1400; i += 2)
+      data.setUint16(4 * words + i, i < 1200 ? random(5) * 0x111 : 0x2000 * random(4) + random(20));
+    data.setUint32(data.byteLength - 16, 4 * words + 1200);
+    return new Uint8Array(data.buffer);
+  };
+  /* The other game's: the same with things in it changed, and a little more */
+  const other = (raw: Uint8Array) => {
+    const data = Uint8Array.from([...raw.subarray(0, 400), 0x8c, 0x82, 0x00, 0x10, ...raw.subarray(400)]);
+    for (let i = 0; i < 60; i++)
+      data[8 * random(300) + 3] ^= 0x44;
+    new DataView(data.buffer).setUint32(data.length - 16, raw.length - 216 + 4);
+    return data;
+  };
+  const raws = [900, 1500, 2200].map(words => file(words)).map(oot => ({ oot, mm: other(oot) }));
+  const { codes, packs } = packChaosPacks(raws, 3);
+  raws.forEach(({ oot, mm }, i) => {
+    expect(unpackChaos(codes, packs[i].oot, new Uint8Array(0))).toEqual(oot);
+    expect(unpackChaos(codes, packs[i].mm, oot)).toEqual(mm);
+    expect(packs[i].oot.length).toBeLessThan(oot.length / 2);
+    expect(packs[i].mm.length).toBeLessThan(packs[i].oot.length / 2);
+  });
+
+  /* What both sides have to agree on */
+  const header = read('src/common/ovl/actors/Custom_Chaos_Reader/reader.h');
+  const packer = read('lib/build/pack-chaos.ts');
+  for (const [inGame, inPacker] of [['CODE_BITS', 'CODE_BITS'], ['LASTS', 'LASTS'], ['WORDS', 'DISTANCE_WORDS'], ['CODES', 'CODES'], ['CONTEXTS', 'CONTEXTS'], ['DISTANCE_CODES', 'DISTANCE_CODES']])
+    expect(packer, inGame).toContain(`const ${inPacker} = ${new RegExp(`#define UNPACK_${inGame}\\s+(\\d+)`).exec(header)![1]};`);
+});
+
+test('Each effect has its icon, its name and its hint where the module looks for them', () => {
+  const names = Buffer.from(chaosNames({ ...DEFAULT_SETTINGS, chaosMode: true, chaosHints: true, chaosSounds: true } as Settings));
+  CHAOS_EFFECTS.forEach((e, i) => {
+    const at = names.readUInt16BE(4 * i);
+    const end = names.indexOf(0, at + 1);
+    expect(at % 2, `${e.key}: the game can only read from an even place`).toBe(0);
+    expect(names[at], `${e.key}: its icon`).toBeLessThan(16);
+    expect(names.toString('latin1', at + 1, end)).toBe(e.name);
+    expect(names.indexOf(0, end + 1) - end - 1, `${e.key}: its hint`).toBe('hint' in e ? e.hint.replace(/\{\w+\}/g, '*').length : 0);
+  });
 });
 
 test('A pack that says when Link is drawn through it says so for every effect it draws in the world', () => {

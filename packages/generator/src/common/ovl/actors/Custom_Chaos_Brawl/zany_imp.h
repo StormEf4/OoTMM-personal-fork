@@ -91,7 +91,7 @@ WILD_SHARED int Imp_Update(PlayState* play, Player* link, ZanyImp* m, f32 speed)
     if (m->swing)
     {
         m->swing--;
-        if (m->swing == 5 && Wild_Dist(&m->w.pos, &link->actor.world.pos) < (IMP_REACH + 12.f) * m->size + 8.f)
+        if (m->swing == 5 && Pack_Dist(&m->w.pos, &link->actor.world.pos) < (IMP_REACH + 12.f) * m->size + 8.f)
         {
             Pack_Hurt(play, link, m->size > 2.f ? 2 * ONE_HEART : HALF_HEART, 0);
             ChaosBase_Fling(m->w.yaw, m->size > 2.f ? 14.f : 7.f, 8);
@@ -117,13 +117,13 @@ WILD_SHARED int Imp_Update(PlayState* play, Player* link, ZanyImp* m, f32 speed)
     }
     if (m->hurt)
     {
-        to = Wild_Ahead(&m->w.pos, Wild_Yaw(&link->actor.world.pos, &m->w.pos), 4.f, 0.f);
-        if (!Brawl_Blocked(play, &m->w.pos, &to))
+        to = Pack_Ahead(&m->w.pos, Wild_Yaw(&link->actor.world.pos, &m->w.pos), 4.f, 0.f);
+        if (!Pack_Blocked(play, &m->w.pos, &to))
             m->w.pos = to;
         m->w.speed = 0.f;
         return 1;
     }
-    d = Zany_Walk(play, &m->w, &link->actor.world.pos, Wild_DistXZ(&m->w.pos, &link->actor.world.pos) < IMP_REACH * m->size ? 0.f : speed, 0x900);
+    d = Zany_Walk(play, &m->w, &link->actor.world.pos, Pack_DistXZ(&m->w.pos, &link->actor.world.pos) < IMP_REACH * m->size ? 0.f : speed, 0x900);
     if (d < IMP_REACH * m->size + 4.f && !m->wait && gChaosState.ctrl && fabsf(link->actor.world.pos.y - m->w.pos.y) < 40.f * m->size)
     {
         m->swing = 10;
@@ -150,7 +150,7 @@ static inline void Imp_Draw(PlayState* play, const ZanyImp* m)
     s16 step;
     s16 arm;
 
-    if (!m->on || Brawl_Outside(play, &m->w.pos, 60.f * m->size))
+    if (!m->on || Pack_Outside(play, &m->w.pos, 60.f * m->size))
         return;
     pos = m->w.pos;
     pos.y += m->up;
