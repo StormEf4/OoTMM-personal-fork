@@ -125,8 +125,8 @@ static void Dares_DrawLibrary(PlayState* play, Player* link)
         K3_Frame(&f, &sDares.sign, 0, sDares.signYaw, 0x100, 1.4f);
         K3_Model(K3M_SILENCE_SIGN, &f, 0);
         /* She keeps an eye on him */
-        pos = Wild_Ahead(&sDares.sign, sDares.signYaw + 0x4000, 36.f, 0.f);
-        pos.y = Brawl_FloorAt(play, &pos, 40.f);
+        pos = Pack_Ahead(&sDares.sign, sDares.signYaw + 0x4000, 36.f, 0.f);
+        pos.y = Pack_FloorAt(play, &pos, 40.f);
         if (fabsf(pos.y - sDares.sign.y) < 30.f)
         {
             K3_Frame(&f, &pos, sDares.shush ? 0x500 : 0, Wild_Yaw(&pos, &link->actor.world.pos), 0, 1.f);
@@ -181,7 +181,7 @@ static void Dares_Soul(PlayState* play, Player* link)
         return;
     }
     lost = 0;
-    if (!Brawl_EnemyOk(play, a))
+    if (!Pack_EnemyOk(play, a))
     {
         /* Gone: what it had left was his too. Unless it only stayed behind */
         for (int i = 0; i < gPackEv.kills; ++i)
@@ -227,13 +227,13 @@ static void Dares_DrawSoul(PlayState* play, Player* link)
     f32 sag;
     u32 rgb;
 
-    if (!sDares.soul || !Brawl_EnemyOk(play, sDares.soul))
+    if (!sDares.soul || !Pack_EnemyOk(play, sDares.soul))
         return;
     from = link->bodyPartsPos[BP_WAIST];
     from.y += 9.f;
     to = sDares.soul->world.pos;
     to.y += Wild_Middle(sDares.soul);
-    sag = Wild_Clamp(Wild_Dist(&from, &to) * 0.12f, 4.f, 40.f);
+    sag = Wild_Clamp(Pack_Dist(&from, &to) * 0.12f, 4.f, 40.f);
     k = 1.f + 0.16f * Math_SinS((s16)(sDares.frames * 0x1800)) + sDares.soulFlash * 0.03f;
     rgb = sDares.soulFlash ? 0xff306000 : 0xff80c000;
     K3_Begin(play, 1);
@@ -271,7 +271,7 @@ static void Dares_IdolGoal(PlayState* play, Player* link)
 
     for (int i = 0; i < 4; ++i)
     {
-        if (!Wild_Spot(play, &link->actor.world.pos, kFar[i][0], kFar[i][1], &sDares.goal))
+        if (!Pack_Spot(play, &link->actor.world.pos, kFar[i][0], kFar[i][1], &sDares.goal))
             continue;
         sDares.goalOn = 1;
         Pack_Burst(&sDares.goal, PART_SMOKE, 12, 5.f, 0xd0c8b0c0);
@@ -309,7 +309,7 @@ static void Dares_Idol(PlayState* play, Player* link)
         Dares_IdolGoal(play, link);
     /* His hands are full */
     input = Wild_Input(play);
-    Brawl_Release(input, B_BUTTON | ALL_C);
+    Pack_Release(input, B_BUTTON | ALL_C);
     Pack_SignButtons(B_BUTTON | ALL_C);
     if (sDares.idolTime % IDOL_BITES == 0)
     {
@@ -317,7 +317,7 @@ static void Dares_Idol(PlayState* play, Player* link)
         sDares.idolGlow = 16;
         PlaySound(NA_SE_EN_STALTU_LAUGH);
     }
-    if (!sDares.goalOn || Wild_DistXZ(&sDares.goal, &link->actor.world.pos) > IDOL_REACH || fabsf(sDares.goal.y - link->actor.world.pos.y) > 60.f)
+    if (!sDares.goalOn || Pack_DistXZ(&sDares.goal, &link->actor.world.pos) > IDOL_REACH || fabsf(sDares.goal.y - link->actor.world.pos.y) > 60.f)
         return;
     sDares.idol = 2;
     sDares.idolTime = 0;
@@ -338,7 +338,7 @@ static Vec3f Dares_IdolHeld(Player* link)
     pos.x = (l->x + r->x) * 0.5f;
     pos.y = (l->y + r->y) * 0.5f - 8.f;
     pos.z = (l->z + r->z) * 0.5f;
-    return Wild_Ahead(&pos, link->actor.shape.rot.y, 7.f, 0.f);
+    return Pack_Ahead(&pos, link->actor.shape.rot.y, 7.f, 0.f);
 }
 
 static void Dares_DrawIdol(PlayState* play, Player* link)
@@ -520,7 +520,7 @@ static void Dares_Fire(PlayState* play, Player* link)
             PlaySound(NA_SE_IT_BOMB_UNEXPLOSION);
             PlaySound(NA_SE_IT_SLING_REFLECT);
             Pack_Voice(link, VOICE_SURPRISE);
-            Brawl_Quake(play, 4, 8);
+            Pack_Quake(play, 4, 8);
         }
         return;
     }
@@ -577,8 +577,8 @@ static void Dares_DrawRocket(PlayState* play, Player* link)
     else
     {
         /* The sword on his back: out of the top of its hilt */
-        back = Wild_Ahead(&link->bodyPartsPos[BP_HEAD], link->actor.shape.rot.y + 0x8000, 13.f, -4.f);
-        back = Wild_Ahead(&back, link->actor.shape.rot.y + 0x4000, 9.f, 0.f);
+        back = Pack_Ahead(&link->bodyPartsPos[BP_HEAD], link->actor.shape.rot.y + 0x8000, 13.f, -4.f);
+        back = Pack_Ahead(&back, link->actor.shape.rot.y + 0x4000, 9.f, 0.f);
         K3_Frame(&f, &back, 0, link->actor.shape.rot.y, 0x3000, 1.f);
         K3_Model(K3M_FIREWORK, &f, 0);
     }
@@ -606,13 +606,13 @@ static void Dares_Shower(PlayState* play, Player* link)
 
     if (!gChaosState.ctrl)
         return;
-    d = Wild_DistXZ(&sDares.showerAt, &link->actor.world.pos);
+    d = Pack_DistXZ(&sDares.showerAt, &link->actor.world.pos);
     if (sDares.shower == SHOWER_AWAY || d > 700.f)
     {
         if (!Pack_Standing(link))
             return;
         sDares.showerAt = link->actor.world.pos;
-        sDares.showerYaw = Brawl_CamYaw(play) + 0x8000;
+        sDares.showerYaw = Pack_CamYaw(play) + 0x8000;
         sDares.hot = Pack_Rand(2);
         Dares_ShowerTo(SHOWER_WARM);
         PlaySound(NA_SE_EV_METAL_BOX_BOUND);
@@ -626,15 +626,15 @@ static void Dares_Shower(PlayState* play, Player* link)
     {
         vel = sDares.showerAt;
         if (d > 1.f)
-            vel = Wild_Ahead(&sDares.showerAt, Wild_Yaw(&sDares.showerAt, &link->actor.world.pos), Wild_Clamp(d * 0.25f, 0.f, 4.6f), 0.f);
-        y = Brawl_FloorAt(play, &vel, 50.f);
+            vel = Pack_Ahead(&sDares.showerAt, Wild_Yaw(&sDares.showerAt, &link->actor.world.pos), Wild_Clamp(d * 0.25f, 0.f, 4.6f), 0.f);
+        y = Pack_FloorAt(play, &vel, 50.f);
         if (fabsf(y - sDares.showerAt.y) < 60.f)
         {
             vel.y = sDares.showerAt.y + Wild_Clamp(y - sDares.showerAt.y, -8.f, 8.f);
             sDares.showerAt = vel;
         }
     }
-    at = Wild_Ahead(&sDares.showerAt, (s16)Pack_Rand(0x10000), Pack_RandF(0.f, 18.f), 5.f);
+    at = Pack_Ahead(&sDares.showerAt, (s16)Pack_Rand(0x10000), Pack_RandF(0.f, 18.f), 5.f);
     vel.x = Pack_RandF(-2.f, 2.f);
     vel.y = 2.5f;
     vel.z = Pack_RandF(-2.f, 2.f);
@@ -699,7 +699,7 @@ static void Dares_DrawShower(PlayState* play)
     water = !sDares.hot ? 0xc8f4ff00 : 0xffb0a000;
     if (k < 0.4f)
         water = 0xa0d8ff00;
-    head = Wild_Ahead(&sDares.showerAt, sDares.showerYaw, -2.f, HEAD_UP);
+    head = Pack_Ahead(&sDares.showerAt, sDares.showerYaw, -2.f, HEAD_UP);
     K3_Begin(play, 1);
     for (int i = 0; i < 16; ++i)
     {
@@ -708,15 +708,15 @@ static void Dares_DrawShower(PlayState* play)
 
         r = (i % 4) * 0.33f;
         t = (f32)((sDares.frames * 9 + i * 23) % 48);
-        jet[0] = Wild_Ahead(&head, yaw, 7.f * r + 12.f * r * (t / HEAD_UP), -t);
-        jet[1] = Wild_Ahead(&head, yaw, 7.f * r + 12.f * r * ((t + 40.f) / HEAD_UP), -Wild_Clamp(t + 40.f, 0.f, HEAD_UP - 2.f));
+        jet[0] = Pack_Ahead(&head, yaw, 7.f * r + 12.f * r * (t / HEAD_UP), -t);
+        jet[1] = Pack_Ahead(&head, yaw, 7.f * r + 12.f * r * ((t + 40.f) / HEAD_UP), -Wild_Clamp(t + 40.f, 0.f, HEAD_UP - 2.f));
         K3_Ribbon(jet, 2, 2.4f, 3.4f, water | 0xc0);
     }
     /* It splashes on the tray */
     for (int i = 0; i < 6; ++i)
     {
         t = (f32)((sDares.frames * 3 + i * 5) % 12) / 12.f;
-        from = Wild_Ahead(&sDares.showerAt, (s16)(i * 0x2aab + ((sDares.frames * 3 + i * 5) / 12) * 0x1d00), 5.f + 3.f * (i % 4), 5.5f);
+        from = Pack_Ahead(&sDares.showerAt, (s16)(i * 0x2aab + ((sDares.frames * 3 + i * 5) / 12) * 0x1d00), 5.f + 3.f * (i % 4), 5.5f);
         K3_Pool(&from, 5.f + 12.f * t, 0xe8f8ff00 | (u32)(0xc0 * (1.f - t)));
     }
     K3_Glow(0);
@@ -739,7 +739,7 @@ static void Dares_DrawShower(PlayState* play)
     K3_Begin(play, 0);
     for (int i = 0; i < 6; ++i)
     {
-        from = Wild_Ahead(&head, (s16)(i * 0x2aaa), 6.4f, 1.f);
+        from = Pack_Ahead(&head, (s16)(i * 0x2aaa), 6.4f, 1.f);
         K3_Frame(&g, &from, 0, (s16)(i * 0x2aaa), 0, 1.f);
         K3_ModelR(K3M_ICICLE, &g, 0.f, 0.f, 0.f, 0, 0, 0, 0.22f, (0.10f + 0.04f * (i % 3)) * k, 0.22f, 0);
     }

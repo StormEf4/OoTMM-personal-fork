@@ -176,6 +176,7 @@ ChaosSlot;
 
 #define MARK_SECRET     (1 << 0)        /* "Who Knows How Long": its time isn't shown */
 #define MARK_ECHO       (1 << 1)        /* "Aftershocks": it has been here before */
+#define MARK_DONE       (1 << 2)        /* Pack_End: it has done what it does, no meta effect makes it last */
 
 /* Chaos Test Mode's picker (Custom_Chaos_Test) */
 typedef struct
@@ -218,6 +219,9 @@ typedef struct
     u16         ahead[CHAOS_AHEAD]; /* Dam Break: the effects held back; Chaos Forecast: the next ones, the first first */
     u8          aheads;         /* How many */
     ChaosPicker picker;
+    u8          barHidden;      /* The bar isn't at the top of the screen: set by a pack's preDraw, for one frame */
+    u8          barFace;        /* The same: its frame only, what fills it is drawn by the pack */
+    u32         barColor;       /* The bar's own color for one frame (0: violet) */
 }
 ChaosState;
 
@@ -234,7 +238,11 @@ void ChaosBase_Flash(u8 frames);                        /* A white flash over ev
 /* chaos.c, for the picker */
 int  Chaos_CanRun(PlayState* play, int effect);             /* It can do something here and now, */
 int  Chaos_PackCanPick(PlayState* play, int effect);        /* and its pack agrees (loaded for it) */
-void Chaos_Start(PlayState* play, int effect, u16 frames);
+void Chaos_Start(PlayState* play, int effect, u16 frames);  /* frames: how long a timed effect lasts, 0 for its length on the Chaos page */
+u16  Chaos_Choose(PlayState* play, int meta);               /* One that can happen now, its pack loaded (CHAOS_NONE: none can) */
+u16  Chaos_Pick(PlayState* play, int meta, u16 frames);     /* ...started. Which it was */
+void Chaos_Later(u16 delay);                                /* One that is picked after as many frames, even if the meta effect is over by then */
+int  Chaos_Ready(PlayState* play, int effect);              /* Switched on, not running, and it can happen here and now (its pack is loaded) */
 void Chaos_End(PlayState* play, ChaosSlot* slot);
 const char* Chaos_Name(int effect);                         /* Its hint is CHAOS_NAME_SIZE further */
 void Chaos_Coin(Gfx** dl, const char* name, f32 x, f32 y, f32 r, u32 rim);
@@ -281,8 +289,22 @@ typedef struct
     void (*linkMatrix)(Actor* link, PlayState* play);           /* ...right before him */
     void (*limb)(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot);  /* ...for each limb (up to LIMB_MAX in chaos_lib.h) */
     void (*drawWorld)(PlayState* play);                         /* ...right after him: things in the world (chaos_3d.h) */
+    /* While a meta effect of its pack lasts: what the bar and the other effects do (META_...) */
+    int  (*meta)(PlayState* play, int what, void* arg);
 }
 ChaosPart;
+
+/* What a meta effect is asked, and what it answers */
+enum
+{
+    META_TICK,      /* Player*: every frame the player has control. Here, not in update, is where it starts and ends effects */
+    META_STEP,      /* int*: how far the bar goes this frame, in half frames (2: its normal speed), to change */
+    META_FULL,      /* The bar is full: 1 if that is taken care of, 0 for one more effect as always */
+    META_NEW,       /* ChaosSlot*: a main effect that lasts has just started */
+    META_HOLD,      /* ChaosSlot*: 1 if its time stands still this frame */
+    META_OVER,      /* ChaosSlot*: its time is up: 1 if it goes on (its `left` is more than 0 again) */
+    META_ENDED,     /* ChaosSlot*: it has ended by itself */
+};
 
 /* chaos.c */
 #define CHAOS_PARTS     96

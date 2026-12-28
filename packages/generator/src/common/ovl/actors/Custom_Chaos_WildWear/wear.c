@@ -98,7 +98,7 @@ static void Wear_SnowBurst(Player* link, int wall)
     PlaySound(NA_SE_EV_ICE_BROKEN);
     if (wall)
     {
-        Brawl_Quake(gPlay, 5, 10);
+        Pack_Quake(gPlay, 5, 10);
         PlaySound(SFX_THUD);
         ChaosBase_Fling(sWear.snowYaw + 0x8000, 7.f, 7);
         Pack_Voice(link, VOICE_DAMAGE);
@@ -145,7 +145,7 @@ static void Wear_Snowball(PlayState* play, Player* link)
         PlaySound(NA_SE_PL_WALK_SAND);
     if (sWear.frames % 3 == 0)
     {
-        from = Wild_Ahead(&link->actor.world.pos, sWear.snowYaw, -sWear.snow * 0.6f, 4.f);
+        from = Pack_Ahead(&link->actor.world.pos, sWear.snowYaw, -sWear.snow * 0.6f, 4.f);
         to.x = to.z = 0.f;
         to.y = 1.2f;
         Pack_Particle(&from, &to, PART_SMOKE, 14, 0xf4faffc0);
@@ -153,8 +153,8 @@ static void Wear_Snowball(PlayState* play, Player* link)
     /* A wall in its way */
     from = link->actor.world.pos;
     from.y += 28.f;
-    to = Wild_Ahead(&from, sWear.snowYaw, sWear.snow * 0.55f + 16.f, 0.f);
-    if (Brawl_Blocked(play, &from, &to))
+    to = Pack_Ahead(&from, sWear.snowYaw, sWear.snow * 0.55f + 16.f, 0.f);
+    if (Pack_Blocked(play, &from, &to))
     {
         Wear_SnowBurst(link, 1);
         return;
@@ -164,7 +164,7 @@ static void Wear_Snowball(PlayState* play, Player* link)
         return;
     EACH_ACTOR(a, play, ACTORCAT_ENEMY)
     {
-        if (!Pack_LiveEnemy(a) || Wild_DistXZ(&a->world.pos, &link->actor.world.pos) > sWear.snow + 22.f || fabsf(a->world.pos.y - link->actor.world.pos.y) > sWear.snow * 2.f)
+        if (!Pack_LiveEnemy(a) || Pack_DistXZ(&a->world.pos, &link->actor.world.pos) > sWear.snow + 22.f || fabsf(a->world.pos.y - link->actor.world.pos.y) > sWear.snow * 2.f)
             continue;
         sWear.snowWait = 9;
         PlaySound(SFX_THUD);
@@ -231,7 +231,7 @@ static void Wear_Stilts(PlayState* play, Player* link)
         {
             PlaySound(SFX_THUD);
             PlaySound(NA_SE_EV_WOODPLATE_BOUND);
-            Brawl_Quake(play, 4, 8);
+            Pack_Quake(play, 4, 8);
             Pack_Voice(link, VOICE_GROAN);
         }
         return;
@@ -330,7 +330,7 @@ static void Wear_PieceAt(Player* link, int n, Vec3f* pos, s16* roll)
     f32 side;
     f32 up;
 
-    *pos = Wild_Ahead(&link->bodyPartsPos[9], link->actor.shape.rot.y, -11.f, -13.f);
+    *pos = Pack_Ahead(&link->bodyPartsPos[9], link->actor.shape.rot.y, -11.f, -13.f);
     side = up = 0.f;
     a = 0.f;
     for (int i = 0; i <= n; ++i)
@@ -365,7 +365,7 @@ static void Wear_Pack(PlayState* play, Player* link)
             p->pos.y += p->vel.y;
             p->pos.z += p->vel.z;
             p->vel.y -= 1.2f;
-            floor = Brawl_FloorAt(play, &p->pos, 30.f);
+            floor = Pack_FloorAt(play, &p->pos, 30.f);
             if (floor > p->pos.y)
             {
                 p->pos.y = floor;
@@ -410,7 +410,7 @@ static void Wear_Pack(PlayState* play, Player* link)
     sWear.dropped = DROP_FRAMES;
     Pack_Trip(play, link);
     PlaySound(NA_SE_EV_WOODBOX_BREAK);
-    Brawl_Quake(play, 4, 10);
+    Pack_Quake(play, 4, 10);
     Pack_Note(play, "Crash!", 0xffc060ff);
 }
 
@@ -485,7 +485,7 @@ static void Wear_Plane(PlayState* play, Player* link)
     Brawl_BlockInput(input);
     if (sWear.frames & 1)
         return;
-    pos = Wild_Ahead(&link->actor.world.pos, LINK_YAW(link), -20.f, 30.f);
+    pos = Pack_Ahead(&link->actor.world.pos, LINK_YAW(link), -20.f, 30.f);
     vel.x = vel.y = vel.z = 0.f;
     Pack_Particle(&pos, &vel, PART_SMOKE, 10, 0xffffff50);
 }
@@ -599,11 +599,11 @@ static void Wear_Beans(PlayState* play, Player* link)
     if (gPackEv.ground)
         link->actor.velocity.y = 5.f;
     ChaosBase_SafeFall();
-    Brawl_Quake(play, 3, 8);
+    Pack_Quake(play, 3, 8);
     for (int i = 0; i < 22; ++i)
     {
         back = yaw + 0x8000 + (s16)Pack_Rand(0x3400) - 0x1a00;
-        pos = Wild_Ahead(&link->bodyPartsPos[BP_WAIST], yaw, -6.f, -2.f);
+        pos = Pack_Ahead(&link->bodyPartsPos[BP_WAIST], yaw, -6.f, -2.f);
         vel.x = Math_SinS(back) * Pack_RandF(2.f, 9.f);
         vel.y = Pack_RandF(-0.5f, 2.f);
         vel.z = Math_CosS(back) * Pack_RandF(2.f, 9.f);
@@ -611,7 +611,7 @@ static void Wear_Beans(PlayState* play, Player* link)
     }
     EACH_ACTOR(a, play, ACTORCAT_ENEMY)
     {
-        if (!Pack_LiveEnemy(a) || Wild_DistXZ(&a->world.pos, &link->actor.world.pos) > 190.f)
+        if (!Pack_LiveEnemy(a) || Pack_DistXZ(&a->world.pos, &link->actor.world.pos) > 190.f)
             continue;
         back = Wild_Yaw(&link->actor.world.pos, &a->world.pos) - (s16)(yaw + 0x8000);
         if (back > 0x3000 || back < -0x3000)
@@ -677,7 +677,7 @@ static void Wear_Chair(PlayState* play, Player* link)
         return;
     EACH_ACTOR(a, play, ACTORCAT_ENEMY)
     {
-        if (!Pack_LiveEnemy(a) || Wild_DistXZ(&a->world.pos, &link->actor.world.pos) > 42.f || fabsf(a->world.pos.y - link->actor.world.pos.y) > 40.f)
+        if (!Pack_LiveEnemy(a) || Pack_DistXZ(&a->world.pos, &link->actor.world.pos) > 42.f || fabsf(a->world.pos.y - link->actor.world.pos.y) > 40.f)
             continue;
         yaw = Wild_Yaw(&link->actor.world.pos, &a->world.pos);
         Brawl_Knock(a, yaw, speed * 9.f);
@@ -799,7 +799,7 @@ static void Wear_Pot(PlayState* play, Player* link)
         PlaySound(SFX_THUD);
         PlaySound(NA_SE_EV_WOOD_HIT);
         Pack_Voice(link, VOICE_SURPRISE);
-        Brawl_Quake(play, 3, 6);
+        Pack_Quake(play, 3, 6);
         pos = link->actor.world.pos;
         Pack_Burst(&pos, PART_SMOKE, 8, 3.f, 0xc8a070c0);
         return;
@@ -823,7 +823,7 @@ static void Wear_Pot(PlayState* play, Player* link)
     /* No hands, and short steps */
     input = Wild_Input(play);
     if (Pack_Free(link))
-        Brawl_Release(input, B_BUTTON | R_TRIG | ALL_C);
+        Pack_Release(input, B_BUTTON | R_TRIG | ALL_C);
     Pack_SignButtons(B_BUTTON | ALL_C);
     if (Pack_Standing(link) && LINK_SPEED(link) > 3.8f)
         LINK_SPEED(link) = 3.8f;

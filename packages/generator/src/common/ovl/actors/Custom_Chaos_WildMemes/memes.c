@@ -151,8 +151,8 @@ static void Meme_Coffin(PlayState* play, Player* link)
         for (int i = 0; i < 8; ++i)
         {
             turn = (s16)((i & 1 ? -1 : 1) * ((i + 1) / 2) * 0x1400);
-            to = Wild_Ahead(&link->actor.world.pos, sMeme.carryTo + turn, 130.f, 0.f);
-            if (Brawl_Blocked(play, &link->actor.world.pos, &to) || fabsf(Brawl_FloorAt(play, &to, 60.f) - link->actor.world.pos.y) > 60.f)
+            to = Pack_Ahead(&link->actor.world.pos, sMeme.carryTo + turn, 130.f, 0.f);
+            if (Pack_Blocked(play, &link->actor.world.pos, &to) || fabsf(Pack_FloorAt(play, &to, 60.f) - link->actor.world.pos.y) > 60.f)
                 continue;
             sMeme.carryTo += turn + (s16)Pack_RandF(-0x700, 0x700);
             break;
@@ -256,8 +256,8 @@ static void Meme_DrawCoffin(PlayState* play, Player* link)
         return;
     for (int i = 0; i < BEARERS; ++i)
     {
-        p = Wild_Ahead(&link->actor.world.pos, sMeme.carryYaw, kPlace[i][1], up * 0.6f);
-        p = Wild_Ahead(&p, sMeme.carryYaw + 0x4000, kPlace[i][0], 0.f);
+        p = Pack_Ahead(&link->actor.world.pos, sMeme.carryYaw, kPlace[i][1], up * 0.6f);
+        p = Pack_Ahead(&p, sMeme.carryYaw + 0x4000, kPlace[i][0], 0.f);
         sMeme.bearer = i;
         sMeme.chestSet[i] = 0;
         Wild_DrawLink(play, &p, 0, sMeme.carryYaw, 0, 1.f, NULL, 0x14141800, NULL, Meme_Bearer, (void*)(s32)(kPlace[i][0] > 0 ? -1 : 1));
@@ -270,7 +270,7 @@ static void Meme_DrawCoffin(PlayState* play, Player* link)
         p.x = sMeme.chests[i].xw;
         p.y = sMeme.chests[i].yw + 6.f;
         p.z = sMeme.chests[i].zw;
-        p = Wild_Ahead(&p, sMeme.carryYaw, 4.4f, 0.f);
+        p = Pack_Ahead(&p, sMeme.carryYaw, 4.4f, 0.f);
         K3_Frame(&f, &p, 0, sMeme.carryYaw, 0, 0.62f);
         K3_Model(K3M_SUIT_FRONT, &f, 0);
     }
@@ -319,12 +319,12 @@ static void Meme_HeadsFind(PlayState* play, Player* link)
         if (h->on)
             continue;
         memset(h, 0, sizeof(*h));
-        if (!Wild_Spot(play, &link->actor.world.pos, 110.f, 330.f, &h->foot))
+        if (!Pack_Spot(play, &link->actor.world.pos, 110.f, 330.f, &h->foot))
             return;
         /* Not into another pot: the next look finds another place */
         for (int k = 0; k < HEADS; ++k)
         {
-            if (sMeme.heads[k].on && Wild_DistXZ(&sMeme.heads[k].foot, &h->foot) < 60.f)
+            if (sMeme.heads[k].on && Pack_DistXZ(&sMeme.heads[k].foot, &h->foot) < 60.f)
                 return;
         }
         h->on = 1;
@@ -355,7 +355,7 @@ static void Meme_Heads(PlayState* play, Player* link)
             continue;
         if (h->pot)
         {
-            if (!Brawl_ActorOk(play, h->pot, ACTORCAT_PROP) || h->pot->id != ACTOR_OBJ_TSUBO)
+            if (!Pack_ActorOk(play, h->pot, ACTORCAT_PROP) || h->pot->id != ACTOR_OBJ_TSUBO)
             {
                 h->on = 0;
                 Pack_Burst(&h->head, PART_SMOKE, 8, 3.f, 0xf0e8e0d0);
@@ -365,14 +365,14 @@ static void Meme_Heads(PlayState* play, Player* link)
             h->foot = h->pot->world.pos;
             h->foot.y += 22.f;
         }
-        d = Wild_DistXZ(&h->foot, &link->actor.world.pos);
+        d = Pack_DistXZ(&h->foot, &link->actor.world.pos);
         if (d > HEAD_FAR + 60.f)
         {
             h->on = 0;
             continue;
         }
         /* His sword through the neck or the pot */
-        cut = link->meleeWeaponState && (Wild_Dist(&h->head, &link->bodyPartsPos[BP_L_HAND]) < 50.f || (!h->pot && d < 62.f));
+        cut = link->meleeWeaponState && (Pack_Dist(&h->head, &link->bodyPartsPos[BP_L_HAND]) < 50.f || (!h->pot && d < 62.f));
         if (cut && h->grown > 6)
         {
             PlaySound(NA_SE_EV_POT_BROKEN);
@@ -402,21 +402,21 @@ static void Meme_Heads(PlayState* play, Player* link)
             if (h->snap == 7)
             {
                 PlaySound(NA_SE_IT_LASH);
-                if (Wild_Dist(&h->head, &to) < 40.f && link->invincibilityTimer == 0)
+                if (Pack_Dist(&h->head, &to) < 40.f && link->invincibilityTimer == 0)
                 {
                     Pack_Hurt(play, link, QUARTER_HEART, 0);
                     Pack_FloatText(&h->head, "CHOMP!", 0xffffffff, 1);
                 }
             }
             if (h->snap < 7)
-                to = Wild_Ahead(&h->foot, h->yaw, 10.f, long_ * 0.8f);
+                to = Pack_Ahead(&h->foot, h->yaw, 10.f, long_ * 0.8f);
             h->head.x += (to.x - h->head.x) * 0.5f;
             h->head.y += (to.y - h->head.y) * 0.5f;
             h->head.z += (to.z - h->head.z) * 0.5f;
             continue;
         }
         /* It sways after him, bobbing on the beat */
-        to = Wild_Ahead(&h->foot, h->yaw + (s16)(Math_SinS((s16)(sMeme.frames * 0x700 + i * 0x2a00)) * 0x2800), 26.f * k, long_ * (0.86f + 0.14f * Math_SinS((s16)(sMeme.frames * 0x1200 + i * 0x3000))));
+        to = Pack_Ahead(&h->foot, h->yaw + (s16)(Math_SinS((s16)(sMeme.frames * 0x700 + i * 0x2a00)) * 0x2800), 26.f * k, long_ * (0.86f + 0.14f * Math_SinS((s16)(sMeme.frames * 0x1200 + i * 0x3000))));
         h->head.x += (to.x - h->head.x) * 0.3f;
         h->head.y += (to.y - h->head.y) * 0.3f;
         h->head.z += (to.z - h->head.z) * 0.3f;
@@ -494,7 +494,7 @@ static void Meme_DrawHeads(PlayState* play, Player* link)
             b.x = h->foot.x * (1.f - t) * (1.f - t) + mid.x * 2.f * t * (1.f - t) + h->head.x * t * t;
             b.y = h->foot.y * (1.f - t) * (1.f - t) + mid.y * 2.f * t * (1.f - t) + h->head.y * t * t;
             b.z = h->foot.z * (1.f - t) * (1.f - t) + mid.z * 2.f * t * (1.f - t) + h->head.z * t * t;
-            d = Wild_Dist(&a, &b);
+            d = Pack_Dist(&a, &b);
             if (d > 0.5f)
             {
                 K3_Frame(&f, &a, (s16)(0x4000 + Math_Vec3f_Pitch(&a, &b)), Wild_Yaw(&a, &b), 0, 1.f);
@@ -546,15 +546,15 @@ static void Meme_Jail(PlayState* play, Player* link)
             sMeme.jailUp = 0.f;
             PlaySound(SFX_CHAIN);
             PlaySound(NA_SE_EV_METAL_BOX_BOUND);
-            Brawl_Quake(play, 6, 8);
-            sMeme.jailAt.y = Brawl_FloorAt(play, &sMeme.jailAt, 40.f);
+            Pack_Quake(play, 6, 8);
+            sMeme.jailAt.y = Pack_FloorAt(play, &sMeme.jailAt, 40.f);
             if (sMeme.jailAt.y < link->actor.world.pos.y - 60.f)
                 sMeme.jailAt.y = link->actor.world.pos.y;
         }
     }
     if (!gChaosState.ctrl)
         return;
-    d = Wild_DistXZ(&sMeme.jailAt, &link->actor.world.pos);
+    d = Pack_DistXZ(&sMeme.jailAt, &link->actor.world.pos);
     if (d > 260.f || !--sMeme.jail)
     {
         /* Served, or gone from it some other way */
@@ -580,7 +580,7 @@ static void Meme_DrawJail(PlayState* play)
     pos.y += sMeme.jailUp;
     if (sMeme.jail < 10)
         pos.y += (10 - sMeme.jail) * 26.f;
-    K3_Frame(&f, &pos, 0, Brawl_CamYaw(play) + 0x8800, 0, 1.f);
+    K3_Frame(&f, &pos, 0, Pack_CamYaw(play) + 0x8800, 0, 1.f);
     K3_Begin(play, 0);
     K3_Model(K3M_CAGE, &f, 0);
 }
@@ -603,7 +603,7 @@ static void Meme_Doves(PlayState* play, Player* link)
         {
             v = &sMeme.doves[i];
             yaw = (s16)(i * (0x10000 / DOVES) + Pack_Rand(0x1000));
-            v->pos = Wild_Ahead(&link->actor.world.pos, yaw, Pack_RandF(14.f, 60.f), Pack_RandF(0.f, 22.f));
+            v->pos = Pack_Ahead(&link->actor.world.pos, yaw, Pack_RandF(14.f, 60.f), Pack_RandF(0.f, 22.f));
             v->vel.x = Math_SinS(yaw) * Pack_RandF(1.5f, 4.f);
             v->vel.y = Pack_RandF(3.f, 6.5f);
             v->vel.z = Math_CosS(yaw) * Pack_RandF(1.5f, 4.f);
@@ -671,7 +671,7 @@ static void Meme_DrawDoves(PlayState* play)
  */
 static Vec3f Meme_OnTrack(f32 along)
 {
-    return Wild_Ahead(&sMeme.track, sMeme.trackYaw, along, 0.f);
+    return Pack_Ahead(&sMeme.track, sMeme.trackYaw, along, 0.f);
 }
 
 static void Meme_Trolley(PlayState* play, Player* link)
@@ -694,13 +694,13 @@ static void Meme_Trolley(PlayState* play, Player* link)
         {
             h = &sMeme.hens[i];
             to = link->actor.focus.pos;
-            d = Wild_DistXZ(&h->pos, &to);
+            d = Pack_DistXZ(&h->pos, &to);
             if (d > 900.f)
-                h->pos = Wild_Ahead(&link->actor.world.pos, (s16)(i * 0x2aaa), 300.f, 160.f);
+                h->pos = Pack_Ahead(&link->actor.world.pos, (s16)(i * 0x2aaa), 300.f, 160.f);
             if (!h->dive)
             {
                 /* Round him, up in the air, then down */
-                to = Wild_Ahead(&link->actor.world.pos, (s16)(sMeme.trolleyAge * 0x180 + i * 0x2aaa), 170.f, 120.f + 20.f * (i % 3));
+                to = Pack_Ahead(&link->actor.world.pos, (s16)(sMeme.trolleyAge * 0x180 + i * 0x2aaa), 170.f, 120.f + 20.f * (i % 3));
                 h->yaw = Wild_Yaw(&h->pos, &to);
                 h->pos.x += Wild_Clamp((to.x - h->pos.x) * 0.1f, -11.f, 11.f);
                 h->pos.y += Wild_Clamp((to.y - h->pos.y) * 0.1f, -9.f, 9.f);
@@ -716,15 +716,15 @@ static void Meme_Trolley(PlayState* play, Player* link)
             if (h->dive > 12)
                 h->yaw = Wild_Yaw(&h->pos, &to);
             else
-                to = Wild_Ahead(&h->pos, h->yaw, 100.f, 60.f);
-            d = Wild_Dist(&h->pos, &to);
+                to = Pack_Ahead(&h->pos, h->yaw, 100.f, 60.f);
+            d = Pack_Dist(&h->pos, &to);
             if (d > 1.f)
             {
                 h->pos.x += (to.x - h->pos.x) * 11.f / d;
                 h->pos.y += (to.y - h->pos.y) * 11.f / d;
                 h->pos.z += (to.z - h->pos.z) * 11.f / d;
             }
-            if (h->dive <= 12 || Wild_Dist(&h->pos, &link->actor.focus.pos) > 24.f)
+            if (h->dive <= 12 || Pack_Dist(&h->pos, &link->actor.focus.pos) > 24.f)
                 continue;
             h->dive = 12;
             Pack_Burst(&h->pos, PART_CONFETTI, 6, 3.f, 0xffffffff);
@@ -783,8 +783,8 @@ static void Meme_Trolley(PlayState* play, Player* link)
         to = link->actor.world.pos;
         sMeme.goronYaw = Wild_Yaw(&sMeme.goron, &to);
         sMeme.goronTurn += 0x900;
-        d = Wild_DistXZ(&sMeme.goron, &to);
-        vel = Wild_Ahead(&sMeme.goron, sMeme.goronYaw, d < 13.f ? d : 13.f, 0.f);
+        d = Pack_DistXZ(&sMeme.goron, &to);
+        vel = Pack_Ahead(&sMeme.goron, sMeme.goronYaw, d < 13.f ? d : 13.f, 0.f);
         vel.y = sMeme.goron.y + Wild_Clamp(to.y - sMeme.goron.y, -8.f, 8.f);
         sMeme.goron = vel;
         PlaySound(SFX_LOOP(NA_SE_EV_ROCK_SLIDE));
@@ -802,7 +802,7 @@ static void Meme_Trolley(PlayState* play, Player* link)
         ChaosBase_Flash(8);
         break;
     case TROLLEY_HIT_HIM:
-        sMeme.goron = Wild_Ahead(&sMeme.goron, sMeme.goronYaw, 13.f, 0.f);
+        sMeme.goron = Pack_Ahead(&sMeme.goron, sMeme.goronYaw, 13.f, 0.f);
         sMeme.goronTurn += 0x900;
         if (sMeme.trolleyAge < 2)
             break;
@@ -816,7 +816,7 @@ static void Meme_Trolley(PlayState* play, Player* link)
         Pack_Note(play, "The cuccos are safe.", 0xffffffff);
         break;
     case TROLLEY_TRAGEDY:
-        sMeme.goron = Wild_Ahead(&sMeme.goron, sMeme.trackYaw, 6.f, 0.f);
+        sMeme.goron = Pack_Ahead(&sMeme.goron, sMeme.trackYaw, 6.f, 0.f);
         sMeme.goronTurn += 0x500;
         if (sMeme.trolleyAge < 2 * FPS)
             break;
@@ -825,7 +825,7 @@ static void Meme_Trolley(PlayState* play, Player* link)
         for (int i = 0; i < AVENGERS; ++i)
         {
             h = &sMeme.hens[i];
-            h->pos = Wild_Ahead(&link->actor.world.pos, (s16)(i * 0x2aaa), 330.f, 190.f);
+            h->pos = Pack_Ahead(&link->actor.world.pos, (s16)(i * 0x2aaa), 330.f, 190.f);
             h->dive = 0;
         }
         PlaySound(SFX_CROW);
@@ -840,15 +840,15 @@ static void Meme_TrolleyStart(PlayState* play, Player* link)
     Vec3f to;
 
     /* In front of him, across the picture, where there is ground */
-    yaw = Brawl_CamYaw(play);
-    sMeme.track = Wild_Ahead(&link->actor.world.pos, yaw, 170.f, 0.f);
+    yaw = Pack_CamYaw(play);
+    sMeme.track = Pack_Ahead(&link->actor.world.pos, yaw, 170.f, 0.f);
     for (int i = 0; i < 8; ++i)
     {
-        to = Wild_Ahead(&link->actor.world.pos, yaw + (s16)(i * 0x2000), 170.f, 0.f);
-        if (Brawl_Blocked(play, &link->actor.world.pos, &to) || fabsf(Brawl_FloorAt(play, &to, 60.f) - link->actor.world.pos.y) > 50.f)
+        to = Pack_Ahead(&link->actor.world.pos, yaw + (s16)(i * 0x2000), 170.f, 0.f);
+        if (Pack_Blocked(play, &link->actor.world.pos, &to) || fabsf(Pack_FloorAt(play, &to, 60.f) - link->actor.world.pos.y) > 50.f)
             continue;
         sMeme.track = to;
-        sMeme.track.y = Brawl_FloorAt(play, &to, 60.f);
+        sMeme.track.y = Pack_FloorAt(play, &to, 60.f);
         yaw += (s16)(i * 0x2000);
         break;
     }
@@ -878,19 +878,19 @@ static void Meme_TrolleyView(PlayState* play, Player* link)
             /* First the ones on the track */
             at = Meme_OnTrack(TRACK * 30.f - 60.f);
             at.y += 16.f;
-            eye = Wild_Ahead(&at, sMeme.trackYaw + 0x5400, 120.f, 40.f);
+            eye = Pack_Ahead(&at, sMeme.trackYaw + 0x5400, 120.f, 40.f);
         }
         else
         {
             at = Meme_OnTrack(20.f);
             at.y += 20.f;
-            eye = Wild_Ahead(&at, sMeme.trackYaw + 0x5800, 330.f, 150.f);
+            eye = Pack_Ahead(&at, sMeme.trackYaw + 0x5800, 330.f, 150.f);
         }
     }
     else
     {
         at = link->actor.focus.pos;
-        eye = Wild_Ahead(&at, sMeme.goronYaw + 0x2a00, 190.f, 40.f);
+        eye = Pack_Ahead(&at, sMeme.goronYaw + 0x2a00, 190.f, 40.f);
     }
     Pack_Camera(play, &at, &eye, 0);
     view->eye = eye;
@@ -928,13 +928,13 @@ static void Meme_DrawTrolley(PlayState* play)
         {
             along = TRACK * 30.f - 96.f + i * 17.f;
             pos = Meme_OnTrack(along);
-            pos = Wild_Ahead(&pos, sMeme.trackYaw + 0x4000, i & 1 ? 8.f : -8.f, 4.f + fabsf(Math_SinS((s16)(sMeme.frames * 0x1100 + i * 0x2700))) * 6.f);
+            pos = Pack_Ahead(&pos, sMeme.trackYaw + 0x4000, i & 1 ? 8.f : -8.f, 4.f + fabsf(Math_SinS((s16)(sMeme.frames * 0x1100 + i * 0x2700))) * 6.f);
             K3_Frame(&f, &pos, 0, sMeme.trackYaw + 0x8000 + (s16)(Math_SinS((s16)(sMeme.frames * 0x900 + i * 0x3300)) * 0x2000), 0, 0.8f);
             K3_Cucco(&f, (s16)(Math_SinS((s16)(sMeme.frames * 0x3000 + i * 0x1000)) * 0x2000), 0xffffffff);
         }
     }
     pos = Meme_OnTrack(-30.f);
-    pos = Wild_Ahead(&pos, sMeme.trackYaw + 0x4000, 52.f, 0.f);
+    pos = Pack_Ahead(&pos, sMeme.trackYaw + 0x4000, 52.f, 0.f);
     K3_Begin(play, 0);
     K3_Frame(&f, &pos, 0, sMeme.trackYaw, sMeme.trolley == TROLLEY_ROLLS ? 0 : 0x1400, 1.f);
     K3_Model(K3M_SWITCH_LEVER, &f, 0);
@@ -961,7 +961,7 @@ static void Meme_TrolleyHud(Gfx** dl)
     Art_Center(dl, 197, ART_A " Turn it toward Link", 0xffffffff, 15.f, ART_SHADOW);
     Art_Center(dl, 215, "(all his magic, all but a quarter heart)", 0xd0c0b0ff, 11.f, ART_SHADOW);
     left = (ROLL_TIME - sMeme.trolleyAge + FPS - 1) / FPS;
-    Brawl_Number(buf, left);
+    Pack_Number(buf, left);
     Art_Text(dl, 284, 199, buf, left < 3 ? 0xff5040ff : 0xffffffff, 24.f, ART_OUTLINE);
 }
 
@@ -980,13 +980,13 @@ static void Meme_Ben(PlayState* play, Player* link)
 
     if (!gChaosState.ctrl)
         return;
-    cam = Brawl_CamYaw(play);
+    cam = Pack_CamYaw(play);
     if (!sMeme.benSet)
     {
         /* Out of the picture, behind the camera */
-        to = Wild_Ahead(&link->actor.world.pos, cam + 0x8000, 330.f, 0.f);
-        y = Brawl_FloorAt(play, &to, 90.f);
-        if (fabsf(y - link->actor.world.pos.y) > 120.f && !Wild_Spot(play, &link->actor.world.pos, 180.f, 380.f, &to))
+        to = Pack_Ahead(&link->actor.world.pos, cam + 0x8000, 330.f, 0.f);
+        y = Pack_FloorAt(play, &to, 90.f);
+        if (fabsf(y - link->actor.world.pos.y) > 120.f && !Pack_Spot(play, &link->actor.world.pos, 180.f, 380.f, &to))
             return;
         if (fabsf(y - link->actor.world.pos.y) <= 120.f)
             to.y = y;
@@ -999,16 +999,16 @@ static void Meme_Ben(PlayState* play, Player* link)
         sMeme.benWait--;
     mid = sMeme.ben;
     mid.y += 26.f;
-    d = Wild_DistXZ(&sMeme.ben, &link->actor.world.pos);
+    d = Pack_DistXZ(&sMeme.ben, &link->actor.world.pos);
     view = play->view.eye;
-    seen = !Brawl_Outside(play, &mid, 34.f);
+    seen = !Pack_Outside(play, &mid, 34.f);
     if (seen)
     {
         /* (Not through a wall) */
         view.y -= 20.f;
         to = mid;
         to.y -= 20.f;
-        seen = !Brawl_Blocked(play, &view, &to);
+        seen = !Pack_Blocked(play, &view, &to);
     }
     if (d > 1100.f)
     {
@@ -1022,12 +1022,12 @@ static void Meme_Ben(PlayState* play, Player* link)
     if (sMeme.benWait)
         return;
     /* Nobody looks. Toward his back */
-    to = Wild_Ahead(&link->actor.world.pos, link->actor.shape.rot.y + 0x8000, 30.f, 0.f);
+    to = Pack_Ahead(&link->actor.world.pos, link->actor.shape.rot.y + 0x8000, 30.f, 0.f);
     sMeme.benYaw = Wild_Yaw(&sMeme.ben, &link->actor.world.pos);
     if (d > BEN_NEAR)
     {
-        to = Wild_Ahead(&sMeme.ben, Wild_Yaw(&sMeme.ben, &to), d < 90.f ? 4.f : BEN_SPEED, 0.f);
-        y = Brawl_FloorAt(play, &to, 60.f);
+        to = Pack_Ahead(&sMeme.ben, Wild_Yaw(&sMeme.ben, &to), d < 90.f ? 4.f : BEN_SPEED, 0.f);
+        y = Pack_FloorAt(play, &to, 60.f);
         if (y > sMeme.ben.y - 200.f)
         {
             sMeme.ben = to;

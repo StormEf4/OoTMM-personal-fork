@@ -57,39 +57,6 @@ static inline int Wild_Visible(Player* link)
     return !(link->stateFlags1 & P1_FIRST_PERSON) && link->actor.draw != NULL;
 }
 
-/* The place `d` units from `from` toward yaw */
-static inline Vec3f Wild_Ahead(const Vec3f* from, s16 yaw, f32 d, f32 up)
-{
-    Vec3f p;
-
-    p.x = from->x + Math_SinS(yaw) * d;
-    p.y = from->y + up;
-    p.z = from->z + Math_CosS(yaw) * d;
-    return p;
-}
-
-static inline f32 Wild_DistXZ(const Vec3f* a, const Vec3f* b)
-{
-    f32 x;
-    f32 z;
-
-    x = a->x - b->x;
-    z = a->z - b->z;
-    return sqrtf(x * x + z * z);
-}
-
-static inline f32 Wild_Dist(const Vec3f* a, const Vec3f* b)
-{
-    f32 x;
-    f32 y;
-    f32 z;
-
-    x = a->x - b->x;
-    y = a->y - b->y;
-    z = a->z - b->z;
-    return sqrtf(x * x + y * y + z * z);
-}
-
 static inline s16 Wild_Yaw(const Vec3f* from, const Vec3f* to)
 {
     return Math_Vec3f_Yaw((Vec3f*)from, (Vec3f*)to);
@@ -107,25 +74,6 @@ static inline s16 Wild_Way(f32 x, f32 z)
 static inline f32 Wild_Clamp(f32 v, f32 lo, f32 hi)
 {
     return v < lo ? lo : v > hi ? hi : v;
-}
-
-/* A place on the ground r0 to r1 away from `around`, in sight of it. 0: none found */
-WILD_SHARED int Wild_Spot(PlayState* play, const Vec3f* around, f32 r0, f32 r1, Vec3f* out)
-{
-    s16 yaw;
-    f32 y;
-
-    for (int i = 0; i < 10; ++i)
-    {
-        yaw = (s16)Pack_Rand(0x10000);
-        *out = Wild_Ahead(around, yaw, Pack_RandF(r0, r1), 0.f);
-        y = Brawl_FloorAt(play, out, 60.f);
-        if (y < around->y - 120.f || y > around->y + 70.f || Brawl_Blocked(play, around, out))
-            continue;
-        out->y = y;
-        return 1;
-    }
-    return 0;
 }
 
 /* Can't be hurt this frame (and doesn't flicker) */
@@ -491,7 +439,7 @@ static inline void Wild_SitLimb(int limb, Vec3s* rot, s16 knees)
     {
         rot->x = 0;
         rot->y = 0;
-        rot->z = 0x4400;
+        rot->z = -0x4400;
     }
     else if (limb == LIMB_L_SHIN || limb == LIMB_R_SHIN)
     {

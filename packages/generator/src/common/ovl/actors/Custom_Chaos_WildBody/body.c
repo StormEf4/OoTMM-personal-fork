@@ -165,7 +165,7 @@ static void Body_Puddle(PlayState* play, Player* link)
         Wild_Safe(link);
     if (sBody.melt == MELT_FRAMES && sBody.frames % 9 == 0)
     {
-        pos = Wild_Ahead(&link->actor.world.pos, (s16)Pack_Rand(0x10000), Pack_RandF(4.f, 24.f), 2.f);
+        pos = Pack_Ahead(&link->actor.world.pos, (s16)Pack_Rand(0x10000), Pack_RandF(4.f, 24.f), 2.f);
         Pack_Particle(&pos, &vel, PART_BUBBLE, 12, 0x80ff90d0);
     }
 }
@@ -219,7 +219,7 @@ static void Body_Flesh(PlayState* play, Player* link)
             Pack_Note(play, "Mmmph!", 0xffb0a0ff);
             PlaySound(SFX_ERROR);
         }
-        Brawl_Release(input, kButtons[c]);
+        Pack_Release(input, kButtons[c]);
     }
     if (!gChaosState.ctrl || !Wild_Visible(link))
         return;
@@ -294,7 +294,7 @@ static f32 Body_Pulse(int limb, int axis)
  */
 static Vec3f Body_NoseTip(Player* link, f32 d)
 {
-    return Wild_Ahead(&link->bodyPartsPos[BP_HEAD], link->actor.shape.rot.y, d, 0.f);
+    return Pack_Ahead(&link->bodyPartsPos[BP_HEAD], link->actor.shape.rot.y, d, 0.f);
 }
 
 static void Body_Nose(PlayState* play, Player* link)
@@ -316,7 +316,7 @@ static void Body_Nose(PlayState* play, Player* link)
     tip = Body_NoseTip(link, sBody.nose + 9.f);
     if (BgCheck_EntityLineTest1(&play->colCtx, &from, &tip, &hit, &poly, 1, 0, 0, 1, &bgId))
     {
-        d = sBody.nose + 9.f - Wild_DistXZ(&from, &hit);
+        d = sBody.nose + 9.f - Pack_DistXZ(&from, &hit);
         Brawl_Push(link, link->actor.shape.rot.y + 0x8000, Wild_Clamp(d * 0.4f, 1.f, 9.f));
         if (LINK_SPEED(link) > 1.f)
         {
@@ -336,11 +336,11 @@ static void Body_Nose(PlayState* play, Player* link)
     {
         if (!Pack_LiveEnemy(a))
             continue;
-        d = Wild_DistXZ(&a->world.pos, &from);
+        d = Pack_DistXZ(&a->world.pos, &from);
         if (d > sBody.nose + 25.f)
             continue;
         tip = Body_NoseTip(link, d < sBody.nose ? d : sBody.nose);
-        if (Wild_DistXZ(&tip, &a->world.pos) > 26.f || fabsf(a->world.pos.y + 15.f - tip.y) > 60.f)
+        if (Pack_DistXZ(&tip, &a->world.pos) > 26.f || fabsf(a->world.pos.y + 15.f - tip.y) > 60.f)
             continue;
         sBody.poke = 12;
         Brawl_HitMark(play, HITMARK_WHITE, &tip);
@@ -459,7 +459,7 @@ static void Body_Second(PlayState* play, Player* link)
     if (!sBody.second || !Pack_Free(link))
         return;
     Brawl_StickWorld(play, Wild_Input(play), sBody.secondYaw + (s16)(Math_SinS((s16)(sBody.frames * 0x500)) * 0x1800), 62.f);
-    Brawl_Release(Wild_Input(play), Z_TRIG);
+    Pack_Release(Wild_Input(play), Z_TRIG);
 }
 
 static s32 Body_SecondLimb(PlayState* play, s32 limb, Gfx** dl, Vec3f* pos, Vec3s* rot, void* arg)
@@ -480,7 +480,7 @@ static void Body_DrawSecond(PlayState* play, Player* link)
     Vec3f pos;
 
     /* Beside his own: from his right shoulder, leaning out */
-    pos = Wild_Ahead(&link->actor.world.pos, link->actor.shape.rot.y - 0x4000, 9.f, -1.f);
+    pos = Pack_Ahead(&link->actor.world.pos, link->actor.shape.rot.y - 0x4000, 9.f, -1.f);
     Wild_DrawLink(play, &pos, link->actor.shape.rot.x, link->actor.shape.rot.y, 0, link->actor.scale.x * 100.f, NULL, 0, NULL, Body_SecondLimb, NULL);
 }
 
@@ -599,9 +599,9 @@ static void Body_GhostEnd(PlayState* play)
     ChaosBase_SafeFall();
     Pack_Burst(&link->actor.focus.pos, PART_SMOKE, 12, 4.f, 0xc0f0ffc0);
     /* The ground of another room, maybe, or none at all */
-    if (Brawl_Blocked(play, &sBody.ghostStart, &sBody.ghost))
+    if (Pack_Blocked(play, &sBody.ghostStart, &sBody.ghost))
         Body_GhostRoom(play, &sBody.ghostStart, &sBody.ghost, 700.f);
-    floor = Brawl_FloorAt(play, &sBody.ghost, 30.f);
+    floor = Pack_FloorAt(play, &sBody.ghost, 30.f);
     if (floor < sBody.ghost.y - 4000.f)
         Brawl_VoidOut(play);
 }
@@ -726,7 +726,7 @@ static void Body_Baby(PlayState* play, Player* link)
         return;
     EACH_ACTOR(a, play, ACTORCAT_ENEMY)
     {
-        if (Pack_LiveEnemy(a) && Wild_DistXZ(&a->world.pos, &link->actor.world.pos) < 230.f)
+        if (Pack_LiveEnemy(a) && Pack_DistXZ(&a->world.pos, &link->actor.world.pos) < 230.f)
             Brawl_Knock(a, Wild_Yaw(&link->actor.world.pos, &a->world.pos), 80.f);
     }
 }

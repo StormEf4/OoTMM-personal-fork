@@ -182,7 +182,7 @@ static void Body_Slinky(PlayState* play, Player* link)
     s16 yaw;
 
     at = &link->actor.world.pos;
-    if (!sBody.lastSet || Wild_Dist(at, &sBody.last) > 120.f)
+    if (!sBody.lastSet || Pack_Dist(at, &sBody.last) > 120.f)
     {
         sBody.top.x = sBody.top.y = sBody.top.z = 0.f;
         sBody.topV = sBody.top;
@@ -282,7 +282,7 @@ static void Body_DrawSlinky(PlayState* play)
     /* From his hips up and over to his chest */
     a = sBody.hips;
     b = sBody.chest;
-    d = Wild_DistXZ(&a, &b);
+    d = Pack_DistXZ(&a, &b);
     up = d * 0.75f + 6.f * THICK;
     was = a;
     was.y -= 1.f;
@@ -293,7 +293,7 @@ static void Body_DrawSlinky(PlayState* play)
         p.x = a.x + (b.x - a.x) * t * t * (3.f - 2.f * t);
         p.z = a.z + (b.z - a.z) * t * t * (3.f - 2.f * t);
         p.y = a.y + (b.y - a.y) * t + up * 4.f * t * (1.f - t) * Wild_Clamp(d / 18.f, 0.f, 1.f);
-        K3_Frame(&f, &p, (s16)(0x4000 - Wild_Way(p.y - was.y, Wild_DistXZ(&p, &was))), d > 1.f ? Wild_Yaw(&a, &b) : 0, 0, THICK);
+        K3_Frame(&f, &p, (s16)(0x4000 - Wild_Way(p.y - was.y, Pack_DistXZ(&p, &was))), d > 1.f ? Wild_Yaw(&a, &b) : 0, 0, THICK);
         K3_Model(K3M_SLINKY_RING, &f, kPackColors[i & 7]);
         was = p;
     }
@@ -355,8 +355,8 @@ static void Body_Balloon(PlayState* play, Player* link)
     }
     sBody.airYaw += sBody.airTurn;
     sBody.airSpin += 0xd00;
-    to = Wild_Ahead(&link->actor.world.pos, sBody.airYaw, k, sBody.airUp + Math_SinS(sBody.airSpin) * 3.f);
-    y = Brawl_FloorAt(play, &to, 20.f);
+    to = Pack_Ahead(&link->actor.world.pos, sBody.airYaw, k, sBody.airUp + Math_SinS(sBody.airSpin) * 3.f);
+    y = Pack_FloorAt(play, &to, 20.f);
     if (to.y < y + 14.f)
     {
         to.y = y + 14.f;
@@ -364,7 +364,7 @@ static void Body_Balloon(PlayState* play, Player* link)
     }
     if (to.y > y + 150.f)
         sBody.airUp = -4.f;
-    if (y < link->actor.world.pos.y - 400.f || Brawl_Blocked(play, &link->actor.world.pos, &to))
+    if (y < link->actor.world.pos.y - 400.f || Pack_Blocked(play, &link->actor.world.pos, &to))
     {
         /* Boing */
         sBody.airYaw += 0x6000 + (s16)Pack_Rand(0x4000);
@@ -374,7 +374,7 @@ static void Body_Balloon(PlayState* play, Player* link)
     Zany_Carry(play, link, &to);
     Wild_Safe(link);
     Brawl_Turn(link, sBody.airYaw);
-    back = Wild_Ahead(&to, sBody.airYaw, -14.f, 16.f);
+    back = Pack_Ahead(&to, sBody.airYaw, -14.f, 16.f);
     vel.x = -Math_SinS(sBody.airYaw) * 5.f;
     vel.z = -Math_CosS(sBody.airYaw) * 5.f;
     vel.y = Pack_RandF(-1.f, 1.f);
@@ -477,7 +477,7 @@ static void Body_Apart(PlayState* play, Player* link)
         next.x += p->vel.x;
         next.y += p->vel.y;
         next.z += p->vel.z;
-        if (Brawl_Blocked(play, &p->pos, &next))
+        if (Pack_Blocked(play, &p->pos, &next))
         {
             next.x = p->pos.x;
             next.z = p->pos.z;
@@ -591,7 +591,7 @@ static void Body_DropBrick(PlayState* play, const Vec3f* from, f32 r0, f32 r1)
     Brick* b;
     Vec3f at;
 
-    if (!Wild_Spot(play, from, r0, r1, &at))
+    if (!Pack_Spot(play, from, r0, r1, &at))
         return;
     b = &sBody.bricks[sBody.brickNext];
     sBody.brickNext = (sBody.brickNext + 1) % BRICKS;
@@ -636,7 +636,7 @@ static void Body_Toy(PlayState* play, Player* link)
                 PlaySound(NA_SE_EV_WOOD_BOUND);
             continue;
         }
-        if (sBody.brickHurt || sBody.apart || !Pack_Standing(link) || Wild_Dist(&b->pos, &link->actor.world.pos) > 13.f)
+        if (sBody.brickHurt || sBody.apart || !Pack_Standing(link) || Pack_Dist(&b->pos, &link->actor.world.pos) > 13.f)
             continue;
         /* Everyone knows how that feels */
         sBody.brickHurt = FPS;
@@ -877,7 +877,7 @@ static void Body_Snail(PlayState* play, Player* link)
         return;
     }
     Brawl_BlockInput(input);
-    Brawl_Release(input, R_TRIG);
+    Pack_Release(input, R_TRIG);
     Wild_Safe(link);
     LINK_SPEED(link) = 0.f;
     k = Body_Slope(link, &yaw);
@@ -897,7 +897,7 @@ static void Body_Snail(PlayState* play, Player* link)
     if (Wild_Glide(link, &sBody.slide, 0.965f, 0.7f))
     {
         PlaySound(SFX_HAMMER);
-        Brawl_Quake(play, 3, 6);
+        Pack_Quake(play, 3, 6);
     }
     if (d > 0.8f)
         Brawl_Turn(link, Wild_Way(sBody.slide.x, sBody.slide.z));
@@ -908,7 +908,7 @@ static void Body_Snail(PlayState* play, Player* link)
         return;
     EACH_ACTOR(a, play, ACTORCAT_ENEMY)
     {
-        if (Pack_LiveEnemy(a) && Wild_Dist(&a->world.pos, &link->actor.world.pos) < 45.f)
+        if (Pack_LiveEnemy(a) && Pack_Dist(&a->world.pos, &link->actor.world.pos) < 45.f)
         {
             Wild_Hit(play, a);
             Brawl_Knock(a, link->actor.shape.rot.y, 90.f);
@@ -926,7 +926,7 @@ static void Body_DrawSnail(PlayState* play, Player* link)
 
     k = THICK;
     in = sBody.shellIn;
-    pos = Wild_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, -4.f * k * (1.f - in), (8.f - 8.f * in + 20.f * in) * k);
+    pos = Pack_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, -4.f * k * (1.f - in), (8.f - 8.f * in + 20.f * in) * k);
     pos.y += (1.f - in) * fabsf(Math_SinS((s16)(sBody.frames * 0x800))) * (LINK_SPEED(link) > 0.5f ? 1.2f : 0.f);
     K3_Begin(play, 0);
     /* Around its own middle as it rolls */
@@ -1066,7 +1066,7 @@ static void Body_Legs(PlayState* play, Player* link)
         return;
     }
     sBody.legsWait++;
-    d = Wild_DistXZ(&w->pos, &link->actor.world.pos);
+    d = Pack_DistXZ(&w->pos, &link->actor.world.pos);
     if (d > 1100.f)
     {
         /* Another place: they came along */
@@ -1087,7 +1087,7 @@ static void Body_Legs(PlayState* play, Player* link)
     /* Fast at first, then in circles just ahead of him: they tire in the end */
     if (sBody.frames % 16 == 0)
         sBody.legsTurn = (s16)(Pack_Rand(0x5000) - 0x2800);
-    to = Wild_Ahead(&w->pos, Wild_Yaw(&link->actor.world.pos, &w->pos) + sBody.legsTurn, 60.f, 0.f);
+    to = Pack_Ahead(&w->pos, Wild_Yaw(&link->actor.world.pos, &w->pos) + sBody.legsTurn, 60.f, 0.f);
     Zany_Walk(play, w, &to, sBody.legsWait < 2 * FPS ? 8.f : d < 150.f ? 4.6f - Wild_Clamp(sBody.legsWait * 0.006f, 0.f, 3.4f) : 1.6f, 0xb00);
     if (w->speed <= 0.f)
         w->yaw += 0x1800;

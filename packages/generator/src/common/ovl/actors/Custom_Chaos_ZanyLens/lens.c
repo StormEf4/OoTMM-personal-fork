@@ -596,7 +596,7 @@ static void Lens_SwordView(PlayState* play, Player* link, View* view)
 
     yaw = link->actor.shape.rot.y;
     head = link->actor.focus.pos;
-    dir = Wild_Ahead(&head, yaw, 1.f, 0.f);
+    dir = Pack_Ahead(&head, yaw, 1.f, 0.f);
     dir = Wild_Norm(dir.x - head.x, 0.f, dir.z - head.z);
     out = Lens_SwordOut(link);
     if (out)
@@ -612,7 +612,7 @@ static void Lens_SwordView(PlayState* play, Player* link, View* view)
     else
     {
         /* In its sheath: over his shoulder */
-        eye = Wild_Ahead(&head, yaw, -34.f, 13.f);
+        eye = Pack_Ahead(&head, yaw, -34.f, 13.f);
         eye.x += Math_CosS(yaw) * -13.f;
         eye.z -= Math_SinS(yaw) * -13.f;
         dir.y = -0.14f;
@@ -713,7 +713,7 @@ static void Lens_HeroPick(PlayState* play, Player* link)
             kind = Lens_HeroKind(a);
             if (!a->draw || !a->update || a == link->heldActor || (c < 3 && !kind))
                 continue;
-            d = Wild_DistXZ(&a->world.pos, &link->actor.world.pos);
+            d = Pack_DistXZ(&a->world.pos, &link->actor.world.pos);
             if (d > HERO_FAR || fabsf(a->world.pos.y - link->actor.world.pos.y) > 180.f)
                 continue;
             /* Any will do, a near one rather than a far one, a thing rather than someone */
@@ -730,7 +730,7 @@ static void Lens_HeroPick(PlayState* play, Player* link)
         kind = Lens_HeroKind(best);
         Lens_HeroIs(play, best, cat, &best->world.pos, kind ? kind->name : "SOMEBODY ELSE");
     }
-    else if (Wild_Spot(play, &link->actor.world.pos, 90.f, 200.f, &spot))
+    else if (Pack_Spot(play, &link->actor.world.pos, 90.f, 200.f, &spot))
         Lens_HeroIs(play, NULL, 0, &spot, "THIS BOX");
 }
 
@@ -756,7 +756,7 @@ static void Lens_Hero(PlayState* play, Player* link)
         gone = Zany_Struck(play, link, &mid, 44.f);
     else
     {
-        gone = !Brawl_ActorOk(play, sLens.hero, sLens.heroCat) || sLens.hero->id != sLens.heroId || !sLens.hero->draw;
+        gone = !Pack_ActorOk(play, sLens.hero, sLens.heroCat) || sLens.hero->id != sLens.heroId || !sLens.hero->draw;
         if (!gone)
         {
             sLens.heroAt = sLens.hero->world.pos;
@@ -764,7 +764,7 @@ static void Lens_Hero(PlayState* play, Player* link)
             gone = sLens.heroId == ACTOR_EN_KUSA && Zany_Struck(play, link, &mid, 40.f);
         }
     }
-    if (Wild_DistXZ(&sLens.heroAt, &link->actor.world.pos) > HERO_FAR * 1.6f)
+    if (Pack_DistXZ(&sLens.heroAt, &link->actor.world.pos) > HERO_FAR * 1.6f)
         gone = 1;
     if (!gone)
         return;
@@ -790,12 +790,12 @@ static void Lens_HeroView(PlayState* play, Player* link, View* view)
     if (!sLens.hero && !sLens.heroOwn && !sLens.heroWait)
         return;
     /* Behind it, as if it were running along; whoever that is back there comes into it as he may */
-    k = Wild_DistXZ(&sLens.heroAt, &link->actor.world.pos);
+    k = Pack_DistXZ(&sLens.heroAt, &link->actor.world.pos);
     if (k > 30.f)
         Math_ScaledStepToS(&sLens.heroYaw, Wild_Yaw(&link->actor.world.pos, &sLens.heroAt), 0x180);
     at = sLens.heroAt;
     at.y += 24.f;
-    eye = Wild_Ahead(&at, (s16)(sLens.heroYaw + Math_SinS((s16)(sLens.frames * 0x90)) * 0x600), 125.f, 38.f);
+    eye = Pack_Ahead(&at, (s16)(sLens.heroYaw + Math_SinS((s16)(sLens.frames * 0x90)) * 0x600), 125.f, 38.f);
     Pack_Camera(play, &at, &eye, 0);
     if (!sLens.eyeSet)
     {
@@ -867,8 +867,8 @@ static void Lens_FairyPick(PlayState* play, Player* link)
         {
             if (!a->draw || a == LINK_FAIRY(link))
                 continue;
-            d = Wild_Dist(&a->world.pos, &link->actor.world.pos);
-            if (d < 70.f || d > 620.f || Wild_Dist(&a->world.pos, &sLens.thing) < 90.f)
+            d = Pack_Dist(&a->world.pos, &link->actor.world.pos);
+            if (d < 70.f || d > 620.f || Pack_Dist(&a->world.pos, &sLens.thing) < 90.f)
                 continue;
             d = Pack_RandF(0.f, 600.f) + c * 60.f;
             if (d < low)
@@ -885,8 +885,8 @@ static void Lens_FairyPick(PlayState* play, Player* link)
         return;
     }
     /* Not even a pot: the grass is nice too */
-    if (!Wild_Spot(play, &link->actor.world.pos, 120.f, 340.f, &sLens.thing))
-        sLens.thing = Wild_Ahead(&link->actor.world.pos, (s16)Pack_Rand(0x10000), 200.f, 20.f);
+    if (!Pack_Spot(play, &link->actor.world.pos, 120.f, 340.f, &sLens.thing))
+        sLens.thing = Pack_Ahead(&link->actor.world.pos, (s16)Pack_Rand(0x10000), 200.f, 20.f);
 }
 
 static void Lens_Fairy(PlayState* play, Player* link)
@@ -923,12 +923,12 @@ static void Lens_FairyView(PlayState* play, Player* link, View* view)
     if (sLens.atHome)
     {
         at = link->actor.focus.pos;
-        goal = Wild_Ahead(&link->actor.world.pos, (s16)(link->actor.shape.rot.y + 0x8000), 120.f, 74.f);
+        goal = Pack_Ahead(&link->actor.world.pos, (s16)(link->actor.shape.rot.y + 0x8000), 120.f, 74.f);
     }
     else
     {
         at = sLens.thing;
-        goal = Wild_Ahead(&at, (s16)(Wild_Yaw(&at, &link->actor.world.pos) + sLens.circle), 74.f, 24.f);
+        goal = Pack_Ahead(&at, (s16)(Wild_Yaw(&at, &link->actor.world.pos) + sLens.circle), 74.f, 24.f);
     }
     if (!sLens.eyeSet)
     {

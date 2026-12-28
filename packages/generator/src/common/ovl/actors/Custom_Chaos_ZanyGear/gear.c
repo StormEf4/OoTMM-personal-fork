@@ -159,7 +159,7 @@ static Vec3f Gear_Along(Player* link, f32 d)
 
     p = link->bodyPartsPos[BP_L_HAND];
     if (!sGear.handSet)
-        return Wild_Ahead(&p, link->actor.shape.rot.y, d, 0.f);
+        return Pack_Ahead(&p, link->actor.shape.rot.y, d, 0.f);
     len = sqrtf(sGear.hand.xx * sGear.hand.xx + sGear.hand.yx * sGear.hand.yx + sGear.hand.zx * sGear.hand.zx);
     if (len <= 0.f)
         return p;
@@ -183,7 +183,7 @@ static void Gear_Squeak(PlayState* play, Player* link)
     for (int i = 0; i < gPackEv.enemyHits && i < PACK_HITS; ++i)
     {
         a = gPackEv.hitEnemy[i];
-        if (!a || !gPackEv.swordHit[i] || !Brawl_EnemyOk(play, a))
+        if (!a || !gPackEv.swordHit[i] || !Pack_EnemyOk(play, a))
             continue;
         sGear.squash = 8;
         PlaySound(NA_SE_EN_AWA_BOUND);
@@ -200,12 +200,12 @@ static void Gear_Squeak(PlayState* play, Player* link)
             sGear.pegs[n].id = a->id;
             sGear.pegs[n].deep = 0;
             sGear.pegs[n].pos = a->world.pos;
-            sGear.pegs[n].pos.y = Brawl_FloorAt(play, &a->world.pos, 20.f);
+            sGear.pegs[n].pos.y = Pack_FloorAt(play, &a->world.pos, 20.f);
         }
         if (sGear.pegs[n].deep < PEG_DEEP)
         {
             sGear.pegs[n].deep++;
-            Brawl_Quake(play, 3, 6);
+            Pack_Quake(play, 3, 6);
             Pack_Burst(&sGear.pegs[n].pos, PART_SMOKE, 7, 4.f, 0xa08060d0);
             PlaySound(SFX_THUD);
         }
@@ -216,7 +216,7 @@ static void Gear_Squeak(PlayState* play, Player* link)
         a = sGear.pegs[n].actor;
         if (!a)
             continue;
-        if (!Brawl_EnemyOk(play, a) || a->id != sGear.pegs[n].id || !Pack_LiveEnemy(a))
+        if (!Pack_EnemyOk(play, a) || a->id != sGear.pegs[n].id || !Pack_LiveEnemy(a))
         {
             sGear.pegs[n].actor = NULL;
             continue;
@@ -250,7 +250,7 @@ static void Gear_DrawPegs(PlayState* play)
     K3_Begin(play, 0);
     for (int n = 0; n < PEGS; ++n)
     {
-        if (!sGear.pegs[n].actor || Brawl_Outside(play, &sGear.pegs[n].pos, 40.f))
+        if (!sGear.pegs[n].actor || Pack_Outside(play, &sGear.pegs[n].pos, 40.f))
             continue;
         k = Wild_Clamp(Wild_Middle(sGear.pegs[n].actor) / 24.f, 0.5f, 1.6f);
         K3_Frame(&f, &sGear.pegs[n].pos, 0, (s16)(n * 0x2300), 0, k);
@@ -281,7 +281,7 @@ static void Gear_Grow(PlayState* play, Player* link)
             Pack_Note(play, "Too heavy!", 0xffb080ff);
             PlaySound(SFX_CANCEL);
         }
-        Brawl_Release(input, B_BUTTON);
+        Pack_Release(input, B_BUTTON);
         if (LINK_SPEED(link) > 2.6f)
             LINK_SPEED(link) = 2.6f;
         if (LINK_SPEED(link) > 0.5f && sGear.frames % 3 == 0)
@@ -307,7 +307,7 @@ static void Gear_Grow(PlayState* play, Player* link)
         {
             sGear.grow = GROW_MOST;
             sGear.drag = DRAG_FRAMES;
-            Brawl_Quake(play, 4, 8);
+            Pack_Quake(play, 4, 8);
             PlaySound(SFX_HAMMER);
             Pack_Note(play, "THUD.", 0xffb080ff);
             return;
@@ -332,7 +332,7 @@ static void Gear_Grow(PlayState* play, Player* link)
             {
                 p = Gear_Along(link, d);
                 p.y = Wild_Clamp(p.y, a->world.pos.y, a->world.pos.y + 50.f);
-                if (Wild_Dist(&p, &a->world.pos) > 46.f)
+                if (Pack_Dist(&p, &a->world.pos) > 46.f)
                     continue;
                 sGear.hitBy[sGear.hitCount++] = a;
                 Wild_Hit(play, a);
@@ -357,11 +357,11 @@ static void Gear_DrawGrown(PlayState* play, Player* link)
     {
         /* From over his shoulder down to the ground behind */
         hand = link->bodyPartsPos[BP_L_HAND];
-        to = Wild_Ahead(&link->actor.world.pos, link->actor.shape.rot.y + 0x8000, len * 0.96f, 0.f);
-        to.y = Brawl_FloorAt(play, &to, 60.f);
+        to = Pack_Ahead(&link->actor.world.pos, link->actor.shape.rot.y + 0x8000, len * 0.96f, 0.f);
+        to.y = Pack_FloorAt(play, &to, 60.f);
         to.y = Wild_Clamp(to.y, hand.y - len, hand.y + 40.f) + 1.f;
         sGear.tip = to;
-        K3_Frame(&f, &hand, -Wild_Way(to.y - hand.y, Wild_DistXZ(&hand, &to)), Wild_Yaw(&hand, &to), 0, 0.01f);
+        K3_Frame(&f, &hand, -Wild_Way(to.y - hand.y, Pack_DistXZ(&hand, &to)), Wild_Yaw(&hand, &to), 0, 0.01f);
         Matrix_Push();
         Matrix_Put(&f);
         Matrix_RotateYS(-0x4000, MTXMODE_APPLY);
@@ -485,7 +485,7 @@ static void Gear_Prop(PlayState* play, Player* link)
     for (int i = 0; i < gPackEv.enemyHits && i < PACK_HITS; ++i)
     {
         a = gPackEv.hitEnemy[i];
-        if (!a || !gPackEv.swordHit[i] || !Brawl_EnemyOk(play, a))
+        if (!a || !gPackEv.swordHit[i] || !Pack_EnemyOk(play, a))
             continue;
         yaw = Wild_Yaw(&link->actor.world.pos, &a->world.pos);
         switch (sGear.prop)
@@ -530,8 +530,8 @@ static void Gear_Prop(PlayState* play, Player* link)
         n = 0;
         for (int i = 0; i < sGear.hitCount; ++i)
             n |= sGear.hitBy[i] == e;
-        p = Wild_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, 85.f, 0.f);
-        if (n || Wild_DistXZ(&e->world.pos, &p) > 70.f || fabsf(e->world.pos.y - p.y) > 70.f || Wild_DistXZ(&e->world.pos, &link->actor.world.pos) < 45.f)
+        p = Pack_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, 85.f, 0.f);
+        if (n || Pack_DistXZ(&e->world.pos, &p) > 70.f || fabsf(e->world.pos.y - p.y) > 70.f || Pack_DistXZ(&e->world.pos, &link->actor.world.pos) < 45.f)
             continue;
         sGear.hitBy[sGear.hitCount++] = e;
         Wild_Hit(play, e);
@@ -576,7 +576,7 @@ static void Gear_Pan(PlayState* play, Player* link)
     for (int i = 0; i < gPackEv.enemyHits && i < PACK_HITS; ++i)
     {
         a = gPackEv.hitEnemy[i];
-        if (!a || !gPackEv.swordHit[i] || !Brawl_EnemyOk(play, a))
+        if (!a || !gPackEv.swordHit[i] || !Pack_EnemyOk(play, a))
             continue;
         Wild_Stun(a, 3 * FPS);
         Brawl_Knock(a, Wild_Yaw(&link->actor.world.pos, &a->world.pos), 50.f);
@@ -584,7 +584,7 @@ static void Gear_Pan(PlayState* play, Player* link)
         Pack_Burst(&a->focus.pos, PART_STAR, 10, 5.f, 0xffe060ff);
         PlaySound(NA_SE_IT_SHIELD_REFLECT_SW);
         PlaySound(SFX_HAMMER);
-        Brawl_Quake(play, 4, 8);
+        Pack_Quake(play, 4, 8);
         sGear.ring = 14;
     }
     if (link->meleeWeaponState)
@@ -594,7 +594,7 @@ static void Gear_Pan(PlayState* play, Player* link)
         {
             for (a = play->actorCtx.actors[kCats[c]].first; a; a = a->next)
             {
-                if (!a->update || Wild_Dist(&a->world.pos, &mid) > 80.f)
+                if (!a->update || Pack_Dist(&a->world.pos, &mid) > 80.f)
                     continue;
                 if (a->id == ACTOR_EN_ARROW ? (a->parent || a->speed < 1.f || (!Brawl_IsMine(a) && Math_CosS(a->world.rot.y - link->actor.shape.rot.y) > 0.f)) : !(a->id == ACTOR_EN_NUTSBALL || (a->id == ACTOR_EN_OKUTA && a->params == 0x10)))
                     continue;
@@ -626,12 +626,12 @@ static void Gear_Pan(PlayState* play, Player* link)
         mid.y += sGear.rocks[n].vel.y;
         mid.z += sGear.rocks[n].vel.z;
         sGear.rocks[n].vel.y -= 0.2f;
-        if (Brawl_Blocked(play, &sGear.rocks[n].pos, &mid))
+        if (Pack_Blocked(play, &sGear.rocks[n].pos, &mid))
             sGear.rocks[n].life = 0;
         sGear.rocks[n].pos = mid;
         EACH_ACTOR(e, play, ACTORCAT_ENEMY)
         {
-            if (!Pack_LiveEnemy(e) || Wild_DistXZ(&e->world.pos, &mid) > 34.f || fabsf(e->focus.pos.y - mid.y) > 60.f)
+            if (!Pack_LiveEnemy(e) || Pack_DistXZ(&e->world.pos, &mid) > 34.f || fabsf(e->focus.pos.y - mid.y) > 60.f)
                 continue;
             Wild_Hit(play, e);
             Wild_Stun(e, 2 * FPS);
@@ -669,7 +669,7 @@ static void Gear_Pop(PlayState* play, Player* link)
     PlaySound(NA_SE_EN_AWA_BREAK);
     Pack_Burst(&sGear.stuckAt, PART_STAR, 10, 5.f, 0xffe060ff);
     Pack_FloatText(&sGear.stuckAt, "POP!", 0xffa0a0ff, 1);
-    if (sGear.stuck == 1 && Brawl_EnemyOk(play, sGear.stuckTo))
+    if (sGear.stuck == 1 && Pack_EnemyOk(play, sGear.stuckTo))
     {
         sGear.stuckTo->freezeTimer = 0;
         Brawl_Knock(sGear.stuckTo, yaw, 130.f);
@@ -711,8 +711,8 @@ static void Gear_Plunge(PlayState* play, Player* link)
         }
         if (!sGear.stuck && link->meleeWeaponState && gPackEv.ground)
         {
-            to = Wild_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, 44.f, 0.f);
-            if (Brawl_Blocked(play, &link->actor.world.pos, &to))
+            to = Pack_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, 44.f, 0.f);
+            if (Pack_Blocked(play, &link->actor.world.pos, &to))
             {
                 sGear.stuck = 2;
                 sGear.stuckAt = Gear_Along(link, 26.f);
@@ -726,7 +726,7 @@ static void Gear_Plunge(PlayState* play, Player* link)
         Pack_Note(play, "SPLUTCH!", 0xffa0a0ff);
         return;
     }
-    if (sGear.stuck == 1 && (!Brawl_EnemyOk(play, sGear.stuckTo) || sGear.stuckTo->id != sGear.stuckId || !Pack_LiveEnemy(sGear.stuckTo)))
+    if (sGear.stuck == 1 && (!Pack_EnemyOk(play, sGear.stuckTo) || sGear.stuckTo->id != sGear.stuckId || !Pack_LiveEnemy(sGear.stuckTo)))
     {
         sGear.stuck = 0;
         sGear.stuckTo = NULL;
@@ -751,12 +751,12 @@ static void Gear_Plunge(PlayState* play, Player* link)
             return;
         }
     }
-    Brawl_Release(input, B_BUTTON | A_BUTTON);
+    Pack_Release(input, B_BUTTON | A_BUTTON);
     if (sGear.stuck == 1)
     {
         /* Wherever he goes, it comes along */
-        to = Wild_Ahead(&link->actor.world.pos, yaw, 46.f + sGear.pull * -1.5f, 0.f);
-        to.y = Brawl_FloorAt(play, &to, 40.f);
+        to = Pack_Ahead(&link->actor.world.pos, yaw, 46.f + sGear.pull * -1.5f, 0.f);
+        to.y = Pack_FloorAt(play, &to, 40.f);
         if (fabsf(to.y - link->actor.world.pos.y) > 70.f)
             to.y = link->actor.world.pos.y;
         sGear.stuckTo->world.pos = sGear.stuckTo->prevPos = to;
@@ -798,8 +798,8 @@ static void Gear_DrawPlunger(PlayState* play, Player* link)
     }
     /* From his hand to what it is stuck to, stretched when he pulls */
     hand = link->bodyPartsPos[BP_L_HAND];
-    K3_Frame(&f, &hand, 0, Wild_Yaw(&hand, &sGear.stuckAt) - 0x4000, Wild_Way(sGear.stuckAt.y - hand.y, Wild_DistXZ(&hand, &sGear.stuckAt)), 1.f);
-    K3_ModelR(K3M_PLUNGER, &f, 0.f, 0.f, 0.f, 0, 0, 0, Wild_Clamp(Wild_Dist(&hand, &sGear.stuckAt) / 29.f, 0.6f, 2.f), 1.f - sGear.pull * 0.03f, 1.f - sGear.pull * 0.03f, 0);
+    K3_Frame(&f, &hand, 0, Wild_Yaw(&hand, &sGear.stuckAt) - 0x4000, Wild_Way(sGear.stuckAt.y - hand.y, Pack_DistXZ(&hand, &sGear.stuckAt)), 1.f);
+    K3_ModelR(K3M_PLUNGER, &f, 0.f, 0.f, 0.f, 0, 0, 0, Wild_Clamp(Pack_Dist(&hand, &sGear.stuckAt) / 29.f, 0.6f, 2.f), 1.f - sGear.pull * 0.03f, 1.f - sGear.pull * 0.03f, 0);
 }
 
 /*
@@ -834,12 +834,12 @@ static void Gear_Blow(PlayState* play, Player* link)
         return;
     input = Wild_Input(play);
     sGear.blow = (input->cur.button & B_BUTTON) && Pack_Free(link) && !(link->stateFlags1 & P1_FIRST_PERSON);
-    Brawl_Release(input, B_BUTTON);
+    Pack_Release(input, B_BUTTON);
     if (!sGear.blow)
         return;
     if (sGear.frames % 5 == 0)
         PlaySound(SFX_LOOP(NA_SE_EV_WIND_TRAP));
-    from = Wild_Ahead(&link->actor.world.pos, yaw, 30.f, 24.f);
+    from = Pack_Ahead(&link->actor.world.pos, yaw, 30.f, 24.f);
     for (int k = 0; k < 2; ++k)
     {
         for (n = 0; n < LEAVES && sGear.leaves[n].life; ++n)
@@ -862,16 +862,16 @@ static void Gear_Blow(PlayState* play, Player* link)
         {
             if (c == 0 ? !Pack_LiveEnemy(a) : c == 1 ? !Wild_IsPot(a) || a == link->heldActor : !Pack_Person(a))
                 continue;
-            d = Wild_DistXZ(&a->world.pos, &link->actor.world.pos);
+            d = Pack_DistXZ(&a->world.pos, &link->actor.world.pos);
             way = Wild_Yaw(&link->actor.world.pos, &a->world.pos);
             if (d > BLOW_REACH || Math_CosS(way - yaw) < 0.8f)
                 continue;
-            to = Wild_Ahead(&a->world.pos, way, 60.f, 0.f);
-            Brawl_StepToward(play, a, &to, 16.f * (1.f - d / BLOW_REACH) + 5.f);
+            to = Pack_Ahead(&a->world.pos, way, 60.f, 0.f);
+            Pack_StepToward(play, a, &to, 16.f * (1.f - d / BLOW_REACH) + 5.f);
             a->shape.rot.y += 0x1400;
             if (c == 0)
                 Wild_Stun(a, 4);
-            else if (c == 1 && Brawl_Blocked(play, &a->world.pos, &to))
+            else if (c == 1 && Pack_Blocked(play, &a->world.pos, &to))
                 Wild_Hit(play, a);
         }
     }
@@ -927,7 +927,7 @@ static void Gear_Backfire(PlayState* play, Player* link)
     {
         if (!sGear.seen[i])
             continue;
-        there = Brawl_ActorOk(play, sGear.seen[i], ACTORCAT_ITEMACTION) || Brawl_ActorOk(play, sGear.seen[i], ACTORCAT_EXPLOSIVE);
+        there = Pack_ActorOk(play, sGear.seen[i], ACTORCAT_ITEMACTION) || Pack_ActorOk(play, sGear.seen[i], ACTORCAT_EXPLOSIVE);
         if (!there)
             sGear.seen[i] = NULL;
     }
@@ -936,9 +936,9 @@ static void Gear_Backfire(PlayState* play, Player* link)
     {
         if (a->id != ACTOR_EN_ARROW || a->parent || !a->update || a->speed <= 1.f || Brawl_IsMine(a) || Gear_Seen(a))
             continue;
-        if (Wild_Dist(&a->world.pos, &link->bodyPartsPos[BP_WAIST]) > 200.f)
+        if (Pack_Dist(&a->world.pos, &link->bodyPartsPos[BP_WAIST]) > 200.f)
             continue;
-        a->world.pos = Wild_Ahead(&link->bodyPartsPos[BP_WAIST], yaw, -24.f, 10.f);
+        a->world.pos = Pack_Ahead(&link->bodyPartsPos[BP_WAIST], yaw, -24.f, 10.f);
         a->prevPos = a->world.pos;
         a->world.rot.y += 0x8000;
         a->shape.rot.y += 0x8000;
@@ -951,10 +951,10 @@ static void Gear_Backfire(PlayState* play, Player* link)
     }
     EACH_ACTOR(a, play, ACTORCAT_EXPLOSIVE)
     {
-        if (!a->update || a->parent || a == link->heldActor || Wild_Dist(&a->world.pos, &link->actor.world.pos) > 90.f || Brawl_IsMine(a) || Gear_Seen(a))
+        if (!a->update || a->parent || a == link->heldActor || Pack_Dist(&a->world.pos, &link->actor.world.pos) > 90.f || Brawl_IsMine(a) || Gear_Seen(a))
             continue;
         /* Out of the back of the hand */
-        a->world.pos = Wild_Ahead(&link->actor.world.pos, yaw, -30.f, 20.f);
+        a->world.pos = Pack_Ahead(&link->actor.world.pos, yaw, -30.f, 20.f);
         a->prevPos = a->world.pos;
         a->world.rot.y = yaw + 0x8000;
         a->shape.rot.y = yaw + 0x8000;
@@ -980,7 +980,7 @@ static void Gear_Haunt(PlayState* play, Player* link)
     for (int i = 0; i < HAUNTS; ++i)
     {
         round = (s16)(sGear.frames * 0x160 + i * (0x10000 / HAUNTS));
-        to = Wild_Ahead(&link->actor.world.pos, round, 46.f, 58.f + 8.f * Math_SinS((s16)(sGear.frames * 0x480 + i * 0x4000)));
+        to = Pack_Ahead(&link->actor.world.pos, round, 46.f, 58.f + 8.f * Math_SinS((s16)(sGear.frames * 0x480 + i * 0x4000)));
         sGear.haunts[i].pos.x += (to.x - sGear.haunts[i].pos.x) * 0.22f;
         sGear.haunts[i].pos.y += (to.y - sGear.haunts[i].pos.y) * 0.22f;
         sGear.haunts[i].pos.z += (to.z - sGear.haunts[i].pos.z) * 0.22f;
@@ -990,7 +990,7 @@ static void Gear_Haunt(PlayState* play, Player* link)
         foe = (sGear.frames / 90 + i) & 1 ? Brawl_NearestEnemy(play, &link->actor.world.pos, 600.f) : NULL;
         to = foe ? foe->focus.pos : at;
         Math_ScaledStepToS(&sGear.haunts[i].yaw, Wild_Yaw(&sGear.haunts[i].pos, &to), 0x900);
-        Math_ScaledStepToS(&sGear.haunts[i].pitch, -Wild_Way(to.y - sGear.haunts[i].pos.y, Wild_DistXZ(&sGear.haunts[i].pos, &to)), 0x900);
+        Math_ScaledStepToS(&sGear.haunts[i].pitch, -Wild_Way(to.y - sGear.haunts[i].pos.y, Pack_DistXZ(&sGear.haunts[i].pos, &to)), 0x900);
         if (!gChaosState.ctrl)
             continue;
         if (sGear.haunts[i].wait)
@@ -1035,9 +1035,9 @@ static void Gear_Haunt(PlayState* play, Player* link)
     if (sGear.shotLife)
     {
         sGear.shotLife--;
-        if (!Brawl_ActorOk(play, sGear.shot, ACTORCAT_ITEMACTION) || sGear.shot->speed < 1.f)
+        if (!Pack_ActorOk(play, sGear.shot, ACTORCAT_ITEMACTION) || sGear.shot->speed < 1.f)
             sGear.shotLife = 0;
-        else if (Wild_Dist(&sGear.shot->world.pos, &at) < 24.f)
+        else if (Pack_Dist(&sGear.shot->world.pos, &at) < 24.f)
         {
             Actor_Kill(sGear.shot);
             sGear.shotLife = 0;
@@ -1049,7 +1049,7 @@ static void Gear_Haunt(PlayState* play, Player* link)
     }
     if (sGear.fuse)
     {
-        d = Brawl_FloorAt(play, &sGear.dropped, 20.f) + 10.f;
+        d = Pack_FloorAt(play, &sGear.dropped, 20.f) + 10.f;
         sGear.dropV -= 1.f;
         sGear.dropped.y += sGear.dropV;
         if (sGear.dropped.y < d)
@@ -1067,17 +1067,17 @@ static void Gear_Haunt(PlayState* play, Player* link)
     switch (sGear.hooked)
     {
     case 1:
-        to = Wild_Ahead(&sGear.hook, sGear.haunts[HAUNT_HOOK].yaw, 17.f, 0.f);
+        to = Pack_Ahead(&sGear.hook, sGear.haunts[HAUNT_HOOK].yaw, 17.f, 0.f);
         to.y += (at.y - sGear.hook.y) * 0.3f;
         sGear.hook = to;
-        if (gChaosState.ctrl && Wild_Dist(&sGear.hook, &at) < 28.f && Pack_Free(link))
+        if (gChaosState.ctrl && Pack_Dist(&sGear.hook, &at) < 28.f && Pack_Free(link))
         {
             sGear.hooked = 2;
             PlaySound(NA_SE_IT_HOOKSHOT_STICK_OBJ);
             Pack_Voice(link, VOICE_SURPRISE);
             break;
         }
-        if (Wild_Dist(&sGear.hook, &sGear.haunts[HAUNT_HOOK].pos) > HOOK_REACH)
+        if (Pack_Dist(&sGear.hook, &sGear.haunts[HAUNT_HOOK].pos) > HOOK_REACH)
             sGear.hooked = 3;
         break;
     case 2:
@@ -1091,7 +1091,7 @@ static void Gear_Haunt(PlayState* play, Player* link)
         sGear.hook.x += (sGear.haunts[HAUNT_HOOK].pos.x - sGear.hook.x) * 0.35f;
         sGear.hook.y += (sGear.haunts[HAUNT_HOOK].pos.y - sGear.hook.y) * 0.35f;
         sGear.hook.z += (sGear.haunts[HAUNT_HOOK].pos.z - sGear.hook.z) * 0.35f;
-        if (Wild_Dist(&sGear.hook, &sGear.haunts[HAUNT_HOOK].pos) < 16.f)
+        if (Pack_Dist(&sGear.hook, &sGear.haunts[HAUNT_HOOK].pos) < 16.f)
             sGear.hooked = 0;
         break;
     }
@@ -1108,7 +1108,7 @@ static void Gear_DrawHaunt(PlayState* play)
     for (int i = 0; i < HAUNTS; ++i)
     {
         back = sGear.haunts[i].act ? sGear.haunts[i].act * 0.6f : 0.f;
-        p = Wild_Ahead(&sGear.haunts[i].pos, sGear.haunts[i].yaw, -back, 0.f);
+        p = Pack_Ahead(&sGear.haunts[i].pos, sGear.haunts[i].yaw, -back, 0.f);
         K3_Frame(&f, &p, sGear.haunts[i].pitch, sGear.haunts[i].yaw, (s16)(Math_SinS((s16)(sGear.frames * 0x700 + i * 0x2000)) * 0x500), 1.f);
         if (i == HAUNT_BOMB)
             K3_Bomb(&f, 0);
@@ -1122,7 +1122,7 @@ static void Gear_DrawHaunt(PlayState* play)
     }
     if (sGear.hooked)
     {
-        n = Wild_Dist(&sGear.haunts[HAUNT_HOOK].pos, &sGear.hook) / 9.f;
+        n = Pack_Dist(&sGear.haunts[HAUNT_HOOK].pos, &sGear.hook) / 9.f;
         for (int i = 0; i < (int)n && i < 26; ++i)
         {
             p.x = sGear.haunts[HAUNT_HOOK].pos.x + (sGear.hook.x - sGear.haunts[HAUNT_HOOK].pos.x) * i / n;
@@ -1257,13 +1257,13 @@ static void Gear_End(PlayState* play, int effect)
         for (int n = 0; n < PEGS; ++n)
         {
             a = sGear.pegs[n].actor;
-            if (!a || !Brawl_EnemyOk(play, a) || a->id != sGear.pegs[n].id)
+            if (!a || !Pack_EnemyOk(play, a) || a->id != sGear.pegs[n].id)
                 continue;
             a->world.pos = sGear.pegs[n].pos;
             a->freezeTimer = 0;
         }
     }
-    if (effect == CHAOS_PLUNGER && sGear.stuck == 1 && Brawl_EnemyOk(play, sGear.stuckTo))
+    if (effect == CHAOS_PLUNGER && sGear.stuck == 1 && Pack_EnemyOk(play, sGear.stuckTo))
         sGear.stuckTo->freezeTimer = 0;
 }
 

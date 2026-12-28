@@ -12,7 +12,7 @@
  */
 #include "chaos_3d.h"
 #include "chaos_3d_shapes.inc"
-#include "chaos_unpack.h"
+#include "chaos_reader.h"
 #include <combo/custom.h>
 
 #define K3_LIGHTS       7       /* Directional lights the RSP takes, with the ambient */
@@ -25,16 +25,13 @@
 #define MODEL_GIVEN     0
 #define MODEL_POLISHED  1
 #define MODEL_SLOTS     20              /* In memory at once */
-#define MODEL_LOADS     3               /* ...and read in one frame: it takes a few milliseconds each */
+#define MODEL_ASKED     (20000 >> 4)    /* ...and read in one frame, unless it's just one: this many questions (a millisecond for a thousand of them) */
 #define MODEL_TRY       40              /* Frames before trying again to find memory for one */
 #if defined(GAME_OOT)
 # define MODEL_RESERVE  0x8000
 #else
 # define MODEL_RESERVE  0x4000          /* As much as a pack leaves the game */
 #endif
-
-#define MODEL_TEXTURE       512     /* Bytes: 32x32, 4 bits each */
-#define MODEL_TEXTURES_AT   ((K3M_MAX * sizeof(K3ModelInfo) + 0xf) & ~0xf)
 
 typedef struct
 {
@@ -44,7 +41,7 @@ typedef struct
     s16 mid[3];
     u16 dim[3];
     u32 rgba;       /* What it mostly is: with no memory for it, a plain shape is drawn. MODEL_GIVEN, MODEL_POLISHED: the color given */
-    u16 packed;     /* What it is packed from: how many bytes */
+    u16 asked;      /* How long it takes to read: how many questions (Custom_Chaos_Reader/model.c), in 16s */
     u8  textures[6];    /* + 1 (0: none) */
 }
 K3ModelInfo;
@@ -80,7 +77,7 @@ static struct
     u8                  skewed;     /* The last shape's lights were turned: bind them back */
     u8                  ready;
     u8                  place;      /* ChaosInfo.places when the models were read */
-    u8                  loads;      /* Models read this frame */
+    u16                 asked;      /* What the models read this frame took */
     /* The last soft thing: where its texture stops being set, and the end of its commands. Another right after it goes on from there */
     Gfx*                softOff;
     Gfx*                softEnd;
@@ -232,7 +229,7 @@ void K3_Begin(PlayState* play, int xlu)
     if (sK3.frame != play->gameplayFrames)
     {
         sK3.frame = play->gameplayFrames;
-        sK3.loads = 0;
+        sK3.asked = 0;
         sK3.budget = K3_HI_BUDGET;
     }
     if (xlu)
@@ -455,133 +452,33 @@ static void K3_ModelMemoryFree(K3ModelSlot* s)
     s->game = 0;
 }
 
-/* One value of every vertex: each is how far it is from the last one's, its
- * sign in the last bit. A byte, or for the wide ones 255 and two more */
-static const u8* K3_ModelColumn(const u8* in, u8* at, int count, int wide, int scale)
-{
-    s32 value;
-    s32 more;
-
-    value = 0;
-    while (count--)
-    {
-        more = *in++;
-        if (wide && more == 0xff)
-        {
-            more = in[0] << 8 | in[1];
-            in += 2;
-        }
-        value += (more >> 1) ^ -(more & 1);
-        if (wide)
-            *(s16*)at = value * scale;
-        else
-            *(s8*)at = value * scale;
-        at += sizeof(Vtx);
-    }
-    return in;
-}
-
-/* A triangle: its first corner from the last one's, the others from it */
-static u32 K3_ModelTriangle(const u8** in, u8* corner)
-{
-    const u8* t;
-    u8 a;
-
-    t = *in;
-    *in += 3;
-    a = *corner += t[0];
-    return (a * 2) << 16 | (u8)(a + t[1]) * 2 << 8 | (u8)(a + t[2]) * 2;
-}
-
-/* A model's vertices and display list, from what they were packed as (write_model in scripts/chaos-models.py) */
-static void K3_ModelUnpack(const K3ModelSlot* s, const u8* in, u8* vtx)
-{
-    static const u32 kCommands[] = { K3M_DL_COMMANDS };
-    const u32* same;
-    Gfx* g;
-    int count;
-    u32 op;
-    u8 corner;
-
-    count = (s->mem + s->info.list - vtx) / sizeof(Vtx);
-    for (int i = 0; i < count; ++i)
-        ((Vtx*)vtx)[i].v.cn[3] = 0xff;
-    for (int i = 0; i < 3; ++i)
-        in = K3_ModelColumn(in, vtx + offsetof(Vtx_t, ob) + 2 * i, count, 1, 1);
-    for (int i = 0; i < 2; ++i)
-        in = K3_ModelColumn(in, vtx + offsetof(Vtx_t, tc) + 2 * i, count, 1, 4);
-    for (int i = 0; i < 3; ++i)
-        in = K3_ModelColumn(in, vtx + offsetof(Vtx_t, cn) + i, count, 0, 2);
-
-    g = (Gfx*)(s->mem + s->info.list);
-    corner = 0;
-    do
-    {
-        op = *in++;
-        switch (op)
-        {
-        case K3M_DL_PRIM:
-        case K3M_DL_ENV:
-            g->words.w0 = (op == K3M_DL_PRIM ? G_SETPRIMCOLOR : G_SETENVCOLOR) << 24;
-            g->words.w1 = in[0] << 24 | in[1] << 16 | in[2] << 8 | 0xff;
-            in += 3;
-            g++;
-            break;
-        case K3M_DL_VERTICES:
-            gSPVertex(g++, vtx, in[0], in[1]);
-            vtx += in[0] * sizeof(Vtx);
-            in += 2;
-            break;
-        case K3M_DL_TRIANGLE:
-            g->words.w0 = G_TRI1 << 24 | K3_ModelTriangle(&in, &corner);
-            g->words.w1 = 0;
-            g++;
-            break;
-        case K3M_DL_TWO:
-            g->words.w0 = G_TRI2 << 24 | K3_ModelTriangle(&in, &corner);
-            g->words.w1 = K3_ModelTriangle(&in, &corner);
-            g++;
-            break;
-        default:
-            same = kCommands;
-            for (u32 i = 0; i < op; ++i)
-                same += 1 + 2 * same[0];
-            memcpy(g, same + 1, same[0] * sizeof(Gfx));
-            if (op == K3M_DL_TEXTURE)
-                g->words.w1 = (u32)s->mem + *in++ * MODEL_TEXTURE;
-            g += same[0];
-            break;
-        }
-    }
-    while (op != K3M_DL_END);
-}
-
 static void K3_ModelLoad(K3ModelSlot* s)
 {
-    Unpack* z;
+    const ChaosReader* reader;
     u8* at;
+    int ok;
 
     s->tried = gChaosState.ticks;
     K3_ModelMemory(s);
     if (!s->mem)
         return;
-    z = Unpack_Memory(sizeof(Unpack) + s->info.packed);
-    if (!z)
-    {
-        K3_ModelMemoryFree(s);
-        return;
-    }
     at = s->mem;
     for (int i = 0; i < ARRAY_COUNT(s->info.textures) && s->info.textures[i]; ++i)
     {
         comboDmaLoadFilePartial(at, CHAOS_MODELS_VROM, MODEL_TEXTURES_AT + (s->info.textures[i] - 1) * MODEL_TEXTURE, MODEL_TEXTURE);
         at += MODEL_TEXTURE;
     }
-    bzero(at, s->mem + s->info.size - at);
-    Unpack_Read(z, (u8*)(z + 1), CHAOS_MODELS_VROM, s->info.offset, NULL);
-    K3_ModelUnpack(s, (u8*)(z + 1), at);
-    Unpack_MemoryFree();
-    osWritebackDCache(s->mem, s->info.size);
+    ok = 0;
+    reader = Chaos_ReaderGet();
+    if (reader)
+    {
+        ok = reader->model(s->info.offset, (Vtx*)at, (Gfx*)(s->mem + s->info.list), (Gfx*)(s->mem + s->info.size), s->mem);
+        Chaos_ReaderFree();
+    }
+    if (ok)
+        osWritebackDCache(s->mem, s->info.size);
+    else
+        K3_ModelMemoryFree(s);
 }
 
 static K3ModelSlot* K3_ModelGet(int model)
@@ -605,11 +502,13 @@ static K3ModelSlot* K3_ModelGet(int model)
         if (!s->model)
             spare = s;
     }
-    /* The next ones come with the next frames */
-    if (!spare || sK3.loads >= MODEL_LOADS)
+    if (!spare)
         return NULL;
-    sK3.loads++;
     comboDmaLoadFilePartial(&info, CHAOS_MODELS_VROM, model * sizeof(K3ModelInfo), sizeof(K3ModelInfo));
+    /* The next ones come with the next frames */
+    if (sK3.asked && sK3.asked + info.asked > MODEL_ASKED)
+        return NULL;
+    sK3.asked += info.asked;
     spare->info = info;
     spare->model = model + 1;
     spare->used = gChaosState.ticks;

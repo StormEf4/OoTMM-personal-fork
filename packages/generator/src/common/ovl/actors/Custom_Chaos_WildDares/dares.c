@@ -252,7 +252,7 @@ static void Dare_DrawSkull(PlayState* play)
     if (!sDare.skull)
         return;
     k = sDare.skull < 8 ? sDare.skull / 8.f : 1.f;
-    K3_Frame(&f, &sDare.skullAt, 0, Brawl_CamYaw(play) + 0x8000 + (s16)(Math_SinS((s16)(sDare.skull * 0x1000)) * 0x1000), 0, k);
+    K3_Frame(&f, &sDare.skullAt, 0, Pack_CamYaw(play) + 0x8000 + (s16)(Math_SinS((s16)(sDare.skull * 0x1000)) * 0x1000), 0, k);
     K3_Begin(play, 0);
     K3_Model(K3M_POISON_SKULL, &f, 0x90f050ff);
 }
@@ -271,11 +271,11 @@ static void Dare_Toll(PlayState* play, Player* link)
         sDare.toll = 1;
         sDare.paid = 0;
         sDare.boothYaw = link->actor.shape.rot.y;
-        to = Wild_Ahead(&link->actor.world.pos, sDare.boothYaw, 62.f, 0.f);
-        if (Brawl_Blocked(play, &link->actor.world.pos, &to))
+        to = Pack_Ahead(&link->actor.world.pos, sDare.boothYaw, 62.f, 0.f);
+        if (Pack_Blocked(play, &link->actor.world.pos, &to))
             to = link->actor.world.pos;
-        sDare.boothAt = Wild_Ahead(&to, sDare.boothYaw - 0x4000, 78.f, 0.f);
-        sDare.boothAt.y = Brawl_FloorAt(play, &to, 40.f);
+        sDare.boothAt = Pack_Ahead(&to, sDare.boothYaw - 0x4000, 78.f, 0.f);
+        sDare.boothAt.y = Pack_FloorAt(play, &to, 40.f);
         if (fabsf(sDare.boothAt.y - link->actor.world.pos.y) > 60.f)
             sDare.boothAt.y = link->actor.world.pos.y;
         PlaySound(SFX_BELL);
@@ -333,7 +333,7 @@ static void Dare_DrawBooth(PlayState* play)
     up = sDare.toll <= TOLL_PAY + 4 ? 0.f : (sDare.toll - TOLL_PAY - 4) / 12.f;
     if (up > 1.f)
         up = 1.f;
-    hinge = Wild_Ahead(&sDare.boothAt, sDare.boothYaw + 0x4000, 32.f * k, 30.f * k);
+    hinge = Pack_Ahead(&sDare.boothAt, sDare.boothYaw + 0x4000, 32.f * k, 30.f * k);
     /* (Its arm goes to his left, up it turns) */
     K3_Frame(&f, &hinge, 0, sDare.boothYaw, (s16)(up * 0x3c00), k);
     K3_Model(K3M_TOLL_ARM, &f, 0);
@@ -347,7 +347,7 @@ static void Dare_DrawBooth(PlayState* play)
  */
 static int Dare_DancerOk(PlayState* play)
 {
-    return sDare.dancer && Brawl_EnemyOk(play, sDare.dancer);
+    return sDare.dancer && Pack_EnemyOk(play, sDare.dancer);
 }
 
 static void Dare_DanceOver(PlayState* play)
@@ -381,7 +381,7 @@ static void Dare_MoveAt(int move, int age, s16 cam, Vec3f* out)
     out->x = out->y = out->z = 0.f;
     if (move == MOVE_LEFT || move == MOVE_RIGHT)
     {
-        *out = Wild_Ahead(out, cam + (move == MOVE_LEFT ? 0x4000 : -0x4000), 20.f * k, 9.f * k);
+        *out = Pack_Ahead(out, cam + (move == MOVE_LEFT ? 0x4000 : -0x4000), 20.f * k, 9.f * k);
         return;
     }
     if (move == MOVE_UP)
@@ -405,7 +405,7 @@ static void Dare_Dance(PlayState* play, Player* link)
         if (!sDare.dancer)
             return;
         sDare.dancerAt = sDare.dancer->world.pos;
-        if (Brawl_Blocked(play, &link->actor.world.pos, &sDare.dancerAt))
+        if (Pack_Blocked(play, &link->actor.world.pos, &sDare.dancerAt))
         {
             sDare.dancer = NULL;
             return;
@@ -538,9 +538,9 @@ static void Dare_DanceView(PlayState* play, Player* link)
     f32 d;
 
     /* Both of them from the side, Link on the left */
-    d = Wild_DistXZ(&link->actor.world.pos, &sDare.dancerAt);
-    at = Wild_Ahead(&link->actor.world.pos, sDare.danceCam, d * 0.5f, 30.f);
-    eye = Wild_Ahead(&at, sDare.danceCam - 0x4000, 130.f + d * 0.7f, 34.f);
+    d = Pack_DistXZ(&link->actor.world.pos, &sDare.dancerAt);
+    at = Pack_Ahead(&link->actor.world.pos, sDare.danceCam, d * 0.5f, 30.f);
+    eye = Pack_Ahead(&at, sDare.danceCam - 0x4000, 130.f + d * 0.7f, 34.f);
     Pack_Camera(play, &at, &eye, 0);
     play->view.eye = eye;
     play->view.at = at;
@@ -943,7 +943,7 @@ static void Dare_Hearts(char* buf, int quarters)
         Brawl_Copy(buf, kPart[quarters & 3] + 1);
         return;
     }
-    Brawl_Number(buf, quarters / 4);
+    Pack_Number(buf, quarters / 4);
     Brawl_Cat(buf, kPart[quarters & 3]);
 }
 
@@ -980,7 +980,7 @@ static void Dare_DrawQuiz(Gfx** dl)
         if (sDare.ask == ASK_HEARTS)
             Dare_Hearts(buf, sDare.answers[b]);
         else
-            Brawl_Number(buf, sDare.answers[b]);
+            Pack_Number(buf, sDare.answers[b]);
         Art_Text(dl, 132, y + 2, buf, 0xffffffff, 17.f, ART_OUTLINE);
         y += 26;
     }
@@ -989,7 +989,7 @@ static void Dare_DrawQuiz(Gfx** dl)
         slot = Pack_Slot(CHAOS_POP_QUIZ);
         if (slot && slot->left > QUIZ_SHOW)
         {
-            Brawl_Number(buf, (slot->left - QUIZ_SHOW + FPS - 1) / FPS);
+            Pack_Number(buf, (slot->left - QUIZ_SHOW + FPS - 1) / FPS);
             Art_Center(dl, 176, buf, 0xc02828ff, 20.f, 0);
         }
         return;
@@ -1045,7 +1045,7 @@ static void Dare_Dice(PlayState* play, Player* link)
     for (int i = 0; i < gPackEv.enemyHits && i < PACK_HITS; ++i)
     {
         e = gPackEv.hitEnemy[i];
-        dead = !Brawl_EnemyOk(play, e) || e->colChkInfo.health == 0;
+        dead = !Pack_EnemyOk(play, e) || e->colChkInfo.health == 0;
         for (int k = 0; k < gPackEv.kills && k < PACK_HITS; ++k)
             dead |= gPackEv.killed[k] == e;
         if (dead)
@@ -1062,7 +1062,7 @@ static void Dare_Dice(PlayState* play, Player* link)
         d->age++;
         if (d->age < ROLL && d->age % 5 == 0)
             PlaySound(NA_SE_EV_WOOD_BOUND);
-        if (d->enemy && Brawl_EnemyOk(play, d->enemy))
+        if (d->enemy && Pack_EnemyOk(play, d->enemy))
             d->pos = d->enemy->focus.pos;
         else if (!d->enemy)
             d->pos = link->actor.focus.pos;
@@ -1080,7 +1080,7 @@ static void Dare_Dice(PlayState* play, Player* link)
                 Pack_Voice(link, VOICE_FALL);
             continue;
         }
-        if (!Brawl_EnemyOk(play, d->enemy))
+        if (!Pack_EnemyOk(play, d->enemy))
             continue;
         if (d->enemy->colChkInfo.health > d->roll)
             d->enemy->colChkInfo.health -= d->roll;
@@ -1190,7 +1190,7 @@ static void Dare_Juggle(PlayState* play, Player* link)
     }
     input = Wild_Input(play);
     press = input->press.button & A_BUTTON;
-    Brawl_Release(input, A_BUTTON | B_BUTTON);
+    Pack_Release(input, A_BUTTON | B_BUTTON);
     if (!Pack_Free(link) || (link->stateFlags1 & P1_WATER))
     {
         sDare.juggling = 0;
@@ -1247,9 +1247,9 @@ static void Dare_DrawJuggle(PlayState* play, Player* link)
     {
         /* From hand to hand, over his head */
         side = (i + sDare.juggled) & 1 ? 1 : -1;
-        from = Wild_Ahead(&link->actor.world.pos, yaw, 15.f, 0.f);
-        to = Wild_Ahead(&from, yaw + 0x4000, 13.f * side, 0.f);
-        from = Wild_Ahead(&from, yaw - 0x4000, 13.f * side, 0.f);
+        from = Pack_Ahead(&link->actor.world.pos, yaw, 15.f, 0.f);
+        to = Pack_Ahead(&from, yaw + 0x4000, 13.f * side, 0.f);
+        from = Pack_Ahead(&from, yaw - 0x4000, 13.f * side, 0.f);
         k = Wild_Clamp((f32)sDare.flight[i] / Dare_ThrowTime(), 0.f, 1.f);
         pos.x = from.x + (to.x - from.x) * k;
         pos.z = from.z + (to.z - from.z) * k;

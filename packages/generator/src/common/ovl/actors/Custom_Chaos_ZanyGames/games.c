@@ -143,7 +143,7 @@ static f32 Games_Near(Player* link, const Vec3f* at)
 {
     if (fabsf(at->y - link->actor.world.pos.y) > 70.f)
         return 9999.f;
-    return Wild_DistXZ(at, &link->actor.world.pos);
+    return Pack_DistXZ(at, &link->actor.world.pos);
 }
 
 /* Fire that stands at `at`, about 40 * size tall: after K3_Begin(play, 1) */
@@ -170,7 +170,7 @@ static void Games_TyrantComes(PlayState* play, Player* link)
     {
         /* Through the same door as he, once he is out of the way */
         at = sGames.door;
-        if (Wild_DistXZ(&at, &link->actor.world.pos) < 90.f && sGames.tyrantDoor++ < 60)
+        if (Pack_DistXZ(&at, &link->actor.world.pos) < 90.f && sGames.tyrantDoor++ < 60)
         {
             sGames.tyrantTime = 2;
             return;
@@ -182,12 +182,12 @@ static void Games_TyrantComes(PlayState* play, Player* link)
         /* From behind the camera, if there is room */
         for (int i = 0; ; ++i)
         {
-            if (!Wild_Spot(play, &link->actor.world.pos, 230.f, 420.f, &at))
+            if (!Pack_Spot(play, &link->actor.world.pos, 230.f, 420.f, &at))
             {
                 sGames.tyrantTime = FPS / 2;
                 return;
             }
-            if (i == 5 || Brawl_Outside(play, &at, 0.f))
+            if (i == 5 || Pack_Outside(play, &at, 0.f))
                 break;
         }
     }
@@ -197,7 +197,7 @@ static void Games_TyrantComes(PlayState* play, Player* link)
     sGames.tyrantTime = 0;
     PlaySound(NA_SE_EV_IRON_DOOR_OPEN);
     PlaySound(NA_SE_EN_VALVAISA_LAND);
-    Brawl_Quake(play, 4, 8);
+    Pack_Quake(play, 4, 8);
 }
 
 static void Games_Tyrant(PlayState* play, Player* link)
@@ -242,7 +242,7 @@ static void Games_Tyrant(PlayState* play, Player* link)
     case TYRANT_KNEELS_DOWN:
         sGames.tyrant.speed = 0.f;
         if (sGames.tyrantTime == 8)
-            Brawl_Quake(play, 4, 8);
+            Pack_Quake(play, 4, 8);
         if (sGames.tyrantTime > 4 * FPS)
         {
             sGames.tyrantDoes = TYRANT_WALKS;
@@ -259,7 +259,7 @@ static void Games_Tyrant(PlayState* play, Player* link)
                 PlaySound(NA_SE_EN_VALVAISA_LAND);
                 Games_Strike(play, link, ONE_HEART + HALF_HEART, sGames.tyrant.yaw, 17.f);
                 Zany_Launch(link, 9.f);
-                Brawl_Quake(play, 5, 8);
+                Pack_Quake(play, 5, 8);
             }
         }
         if (sGames.tyrantTime > 26)
@@ -274,7 +274,7 @@ static void Games_Tyrant(PlayState* play, Player* link)
         /* Those steps */
         PlaySound(d < 240.f ? NA_SE_EN_IRONNACK_WALK : NA_SE_EV_KNIGHT_WALK);
         if (d < 200.f)
-            Brawl_Quake(play, 2, 4);
+            Pack_Quake(play, 2, 4);
     }
     if (d < 58.f)
     {
@@ -284,7 +284,7 @@ static void Games_Tyrant(PlayState* play, Player* link)
     }
     sGames.tyrantStuck = sGames.tyrant.speed > 0.f && fabsf(sGames.tyrant.pos.y - link->actor.world.pos.y) < 120.f ? 0 : sGames.tyrantStuck + 1;
     /* A wall, or too far: he knows another way */
-    if (sGames.tyrantStuck > 2 * FPS || Wild_DistXZ(&sGames.tyrant.pos, &link->actor.world.pos) > 850.f)
+    if (sGames.tyrantStuck > 2 * FPS || Pack_DistXZ(&sGames.tyrant.pos, &link->actor.world.pos) > 850.f)
         Games_TyrantHides(2 * FPS);
 }
 
@@ -340,7 +340,7 @@ static void Games_TyrantDark(Player* link, Gfx** dl)
 
     if (sGames.tyrantDoes == TYRANT_AWAY)
         return;
-    k = Wild_Clamp((330.f - Wild_DistXZ(&sGames.tyrant.pos, &link->actor.world.pos)) / 260.f, 0.f, 1.f);
+    k = Wild_Clamp((330.f - Pack_DistXZ(&sGames.tyrant.pos, &link->actor.world.pos)) / 260.f, 0.f, 1.f);
     if (k > 0.f)
         Art_Vignette(dl, 0.5f + k * 0.3f, 0x18000000 | (u32)(k * (170.f + 40.f * Math_SinS((s16)(sGames.frames * 0xc00)))));
 }
@@ -357,11 +357,11 @@ static void Games_OwlMoves(PlayState* play, Player* link)
     {
         for (int i = 0; i < 6; ++i)
         {
-            sGames.owl = Wild_Ahead(&link->actor.world.pos, (s16)(Brawl_CamYaw(play) + Pack_Rand(0x2400) - 0x1200), kFar[sGames.stage], 0.f);
-            if (!Brawl_Blocked(play, &link->actor.world.pos, &sGames.owl))
+            sGames.owl = Pack_Ahead(&link->actor.world.pos, (s16)(Pack_CamYaw(play) + Pack_Rand(0x2400) - 0x1200), kFar[sGames.stage], 0.f);
+            if (!Pack_Blocked(play, &link->actor.world.pos, &sGames.owl))
                 break;
         }
-        sGames.owl.y = Brawl_FloorAt(play, &sGames.owl, 60.f);
+        sGames.owl.y = Pack_FloorAt(play, &sGames.owl, 60.f);
         if (fabsf(sGames.owl.y - link->actor.world.pos.y) > 120.f)
             sGames.owl.y = link->actor.world.pos.y;
         sGames.stageTime = 2 * FPS + Pack_Rand(2 * FPS);
@@ -380,7 +380,7 @@ static void Games_Night(PlayState* play, Player* link)
         return;
     input = Wild_Input(play);
     down = (input->cur.button & L_TRIG) && sGames.power > 0.f && !sGames.scare;
-    Brawl_Release(input, L_TRIG);
+    Pack_Release(input, L_TRIG);
     if (down && sGames.shut == 0.f)
         PlaySound(NA_SE_EV_METALDOOR_CLOSE);
     else if (!down && sGames.shut == 1.f)
@@ -406,7 +406,7 @@ static void Games_Night(PlayState* play, Player* link)
         if (sGames.stageTime % 8 == 0)
         {
             PlaySound(NA_SE_EV_IRON_DOOR_CLOSE);
-            Brawl_Quake(play, 4, 6);
+            Pack_Quake(play, 4, 6);
             sGames.bangs++;
         }
         if (sGames.bangs > 3)
@@ -434,7 +434,7 @@ static void Games_Night(PlayState* play, Player* link)
     sGames.stage = 0;
     PlaySound(NA_SE_EN_KAICHO_ATTACK);
     PlaySound(NA_SE_EN_REDEAD_AIM);
-    Brawl_Quake(play, 9, SCARE);
+    Pack_Quake(play, 9, SCARE);
     Pack_Hurt(play, link, 2 * ONE_HEART, 0);
     Pack_Trip(play, link);
     Games_OwlMoves(play, link);
@@ -542,7 +542,7 @@ static void Games_NightHud(Gfx** dl)
     char buf[24];
 
     Brawl_Copy(buf, "POWER ");
-    Brawl_Number(buf + 6, (int)(sGames.power * 100.f + 0.5f));
+    Pack_Number(buf + 6, (int)(sGames.power * 100.f + 0.5f));
     Brawl_Cat(buf, "%");
     Art_Panel(dl, 14.f, LOW(196.f), 112.f, LOW(226.f), 0x182018e0, 0x080c08e0, 0x50a050ff);
     Art_Text(dl, 21.f, LOW(199.f), buf, sGames.power > 0.25f ? 0x80ff80ff : 0xff6050ff, 11.f, ART_SHADOW);
@@ -605,33 +605,33 @@ static void Games_Ghosts(PlayState* play, Player* link)
         {
             to = sGames.maze;
             speed = 12.f;
-            if (Wild_DistXZ(&g->pos, &to) < 14.f)
+            if (Pack_DistXZ(&g->pos, &to) < 14.f)
                 g->eyes = 0;
         }
         else if (sGames.mighty || sGames.scatter)
         {
             /* Away from him */
-            to = Wild_Ahead(&g->pos, (s16)(Wild_Yaw(&link->actor.world.pos, &g->pos) + (i - 1.5f) * 0x900), 100.f, 0.f);
+            to = Pack_Ahead(&g->pos, (s16)(Wild_Yaw(&link->actor.world.pos, &g->pos) + (i - 1.5f) * 0x900), 100.f, 0.f);
             to.y = link->actor.world.pos.y;
-            speed = Wild_DistXZ(&g->pos, &link->actor.world.pos) > 420.f ? 0.f : 2.7f;
+            speed = Pack_DistXZ(&g->pos, &link->actor.world.pos) > 420.f ? 0.f : 2.7f;
         }
         else if (i == 1)
-            to = Wild_Ahead(&to, link->actor.shape.rot.y, 115.f, 0.f);
+            to = Pack_Ahead(&to, link->actor.shape.rot.y, 115.f, 0.f);
         else if (i == 2)
         {
             /* From the other side than the first */
             to.x += (to.x - sGames.ghosts[0].pos.x) * 0.8f;
             to.z += (to.z - sGames.ghosts[0].pos.z) * 0.8f;
         }
-        else if (i == 3 && Wild_DistXZ(&g->pos, &to) < 130.f && (sGames.frames & 0x100))
+        else if (i == 3 && Pack_DistXZ(&g->pos, &to) < 130.f && (sGames.frames & 0x100))
             to = sGames.maze;
-        d = Wild_DistXZ(&g->pos, &link->actor.world.pos);
+        d = Pack_DistXZ(&g->pos, &link->actor.world.pos);
         /* An ambush only makes sense from afar */
         if (d < 100.f && !g->eyes && !sGames.mighty && !sGames.scatter)
             to = link->actor.world.pos;
         Math_ScaledStepToS(&g->yaw, Wild_Yaw(&g->pos, &to), 0xa00);
         if (speed > 0.f)
-            g->pos = Wild_Ahead(&g->pos, g->yaw, speed, 0.f);
+            g->pos = Pack_Ahead(&g->pos, g->yaw, speed, 0.f);
         Math_StepToF(&g->pos.y, to.y, 4.f);
         if (g->eyes || d > 25.f || fabsf(g->pos.y - link->actor.world.pos.y) > 40.f || !Pack_Free(link))
             continue;
@@ -641,7 +641,7 @@ static void Games_Ghosts(PlayState* play, Player* link)
             PlaySound(NA_SE_EN_PO_DEAD);
             PlaySound(NA_SE_EN_DODO_J_EAT);
             Pack_AddRupees(kPoints[sGames.eaten]);
-            Brawl_Number(buf, kPoints[sGames.eaten] * 40);
+            Pack_Number(buf, kPoints[sGames.eaten] * 40);
             Pack_FloatText(&g->pos, buf, 0x80ffffff, 1);
             Pack_Burst(&g->pos, PART_STAR, 10, 4.f, kGhosts[i]);
             if (sGames.eaten < GHOSTS - 1)
@@ -670,7 +670,7 @@ static void Games_DrawGhosts(PlayState* play)
     {
         pos = sGames.ghosts[i].pos;
         pos.y += 4.f + Math_SinS((s16)(sGames.frames * 0x800 + i * 0x4000)) * 3.f;
-        if (Brawl_Outside(play, &pos, 40.f))
+        if (Pack_Outside(play, &pos, 40.f))
             continue;
         K3_Frame(&f, &pos, 0, sGames.ghosts[i].yaw, 0, 1.2f);
         if (sGames.ghosts[i].eyes)
@@ -713,7 +713,7 @@ static void Games_Cross(PlayState* play, Player* link)
     /* A few more bombs than he has himself */
     if (sGames.bombWait)
         sGames.bombWait--;
-    else if (Wild_Spot(play, &link->actor.world.pos, 70.f, 230.f, &at))
+    else if (Pack_Spot(play, &link->actor.world.pos, 70.f, 230.f, &at))
     {
         a = Actor_Spawn(&play->actorCtx, play, ACTOR_EN_BOM, at.x, at.y + 60.f, at.z, 0, 0, 0, 0);
         if (a)
@@ -723,7 +723,7 @@ static void Games_Cross(PlayState* play, Player* link)
     /* One that blows up right now */
     for (int i = 0; i < CROSSES; ++i)
     {
-        if (sGames.blown[i] && !Brawl_ActorOk(play, sGames.blown[i], ACTORCAT_EXPLOSIVE))
+        if (sGames.blown[i] && !Pack_ActorOk(play, sGames.blown[i], ACTORCAT_EXPLOSIVE))
             sGames.blown[i] = NULL;
     }
     EACH_ACTOR(b, play, ACTORCAT_EXPLOSIVE)
@@ -764,8 +764,8 @@ static void Games_Cross(PlayState* play, Player* link)
             at.y += 16.f;
             if (c->age < 16 && c->reach[k] < CROSS_REACH)
             {
-                to = Wild_Ahead(&at, (s16)(k * 0x4000), c->reach[k] + 46.f, 0.f);
-                if (!Brawl_Blocked(play, &c->pos, &to))
+                to = Pack_Ahead(&at, (s16)(k * 0x4000), c->reach[k] + 46.f, 0.f);
+                if (!Pack_Blocked(play, &c->pos, &to))
                     c->reach[k] += 46.f;
             }
             if (c->age > CROSS_FRAMES - 8)
@@ -774,7 +774,7 @@ static void Games_Cross(PlayState* play, Player* link)
             {
                 /* The next one, at once */
                 along = (b->world.pos.x - at.x) * Math_SinS((s16)(k * 0x4000)) + (b->world.pos.z - at.z) * Math_CosS((s16)(k * 0x4000));
-                side = Wild_DistXZ(&b->world.pos, &at);
+                side = Pack_DistXZ(&b->world.pos, &at);
                 side = side * side - along * along;
                 if (b->id == ACTOR_EN_BOM && b->params == 0 && along > 0.f && along < c->reach[k] && side < 500.f && BOMB_TIMER(b) > 3)
                     BOMB_TIMER(b) = 3;
@@ -782,13 +782,13 @@ static void Games_Cross(PlayState* play, Player* link)
             EACH_ACTOR(b, play, ACTORCAT_ENEMY)
             {
                 along = (b->world.pos.x - at.x) * Math_SinS((s16)(k * 0x4000)) + (b->world.pos.z - at.z) * Math_CosS((s16)(k * 0x4000));
-                side = Wild_DistXZ(&b->world.pos, &at);
+                side = Pack_DistXZ(&b->world.pos, &at);
                 side = side * side - along * along;
                 if (c->age % 12 == 5 && Pack_LiveEnemy(b) && along > 0.f && along < c->reach[k] && side < 800.f && fabsf(b->world.pos.y - at.y) < 70.f)
                     Wild_Hit(play, b);
             }
             along = (link->actor.world.pos.x - at.x) * Math_SinS((s16)(k * 0x4000)) + (link->actor.world.pos.z - at.z) * Math_CosS((s16)(k * 0x4000));
-            side = Wild_DistXZ(&link->actor.world.pos, &at);
+            side = Pack_DistXZ(&link->actor.world.pos, &at);
             side = side * side - along * along;
             if (c->hit || along < 0.f || along > c->reach[k] || side > 480.f || Games_Near(link, &c->pos) > CROSS_REACH || link->actor.world.pos.y > at.y + 26.f)
                 continue;
@@ -816,14 +816,14 @@ static void Games_DrawCross(PlayState* play)
         at = c->pos;
         at.y += 16.f;
         /* (Nothing right at the camera: it would fill the picture) */
-        if (Wild_Dist(&at, &play->view.eye) > 170.f)
+        if (Pack_Dist(&at, &play->view.eye) > 170.f)
             K3_LowHalo(&at, 230.f * k, 0xffa040c0);
         for (int w = 0; w < 4; ++w)
         {
             for (f32 d = 0.f; d < c->reach[w]; d += 52.f)
             {
-                at = Wild_Ahead(&c->pos, (s16)(w * 0x4000), d, 16.f);
-                if (Brawl_Outside(play, &at, 60.f) || Wild_Dist(&at, &play->view.eye) < 110.f)
+                at = Pack_Ahead(&c->pos, (s16)(w * 0x4000), d, 16.f);
+                if (Pack_Outside(play, &at, 60.f) || Pack_Dist(&at, &play->view.eye) < 110.f)
                     continue;
                 K3_LowHalo(&at, 96.f * k, 0xff701870);
                 K3_Glow(1);
@@ -849,7 +849,7 @@ static f32 Games_Pull(void)
 /* Where the cucco sits in its band */
 static Vec3f Games_Pouch(f32 pull)
 {
-    return Wild_Ahead(&sGames.sling, (s16)(sGames.slingYaw + 0x8000), pull * 74.f - 6.f, SLING_UP - pull * 34.f);
+    return Pack_Ahead(&sGames.sling, (s16)(sGames.slingYaw + 0x8000), pull * 74.f - 6.f, SLING_UP - pull * 34.f);
 }
 
 static void Games_Sling(PlayState* play, Player* link)
@@ -861,7 +861,7 @@ static void Games_Sling(PlayState* play, Player* link)
 
     if (!gChaosState.ctrl)
         return;
-    d = Wild_DistXZ(&sGames.sling, &link->actor.world.pos);
+    d = Pack_DistXZ(&sGames.sling, &link->actor.world.pos);
     if (!sGames.slingOn || d > 900.f)
     {
         /* At the edge of things: as far away as there is room */
@@ -900,7 +900,7 @@ static void Games_Sling(PlayState* play, Player* link)
             b->pos = Games_Pouch(1.f);
             /* In a high arc, to where he is about to be */
             t = Wild_Clamp(d / 15.f, 14.f, 40.f);
-            to = Wild_Ahead(&link->actor.world.pos, link->actor.world.rot.y, LINK_SPEED(link) * t * 0.6f, 10.f);
+            to = Pack_Ahead(&link->actor.world.pos, link->actor.world.rot.y, LINK_SPEED(link) * t * 0.6f, 10.f);
             b->vel.x = (to.x - b->pos.x) / t;
             b->vel.z = (to.z - b->pos.z) / t;
             b->vel.y = (to.y - b->pos.y) / t + BIRD_G * t * 0.5f;
@@ -923,7 +923,7 @@ static void Games_Sling(PlayState* play, Player* link)
             /* At its highest, straight at him */
             to = link->actor.world.pos;
             to.y += 20.f;
-            t = Wild_Dist(&b->pos, &to) / 21.f;
+            t = Pack_Dist(&b->pos, &to) / 21.f;
             if (t > 2.f)
             {
                 b->vel.x = (to.x - b->pos.x) / t;
@@ -936,7 +936,7 @@ static void Games_Sling(PlayState* play, Player* link)
         to.x = b->pos.x + b->vel.x;
         to.y = b->pos.y + b->vel.y;
         to.z = b->pos.z + b->vel.z;
-        if (Brawl_Blocked(play, &b->pos, &to))
+        if (Pack_Blocked(play, &b->pos, &to))
         {
             b->vel.x *= -0.5f;
             b->vel.z *= -0.5f;
@@ -948,7 +948,7 @@ static void Games_Sling(PlayState* play, Player* link)
         t = b->kind - 1 == BIRD_BIG ? 34.f : 24.f;
         to = b->pos;
         to.y -= 20.f;
-        if (!b->down && Wild_DistXZ(&b->pos, &link->actor.world.pos) < t && b->pos.y > link->actor.world.pos.y - 10.f && b->pos.y < link->actor.world.pos.y + 60.f)
+        if (!b->down && Pack_DistXZ(&b->pos, &link->actor.world.pos) < t && b->pos.y > link->actor.world.pos.y - 10.f && b->pos.y < link->actor.world.pos.y + 60.f)
         {
             b->down = 1;
             if (b->kind - 1 != BIRD_BOMB)
@@ -959,7 +959,7 @@ static void Games_Sling(PlayState* play, Player* link)
                 b->vel.y = 6.f;
             }
         }
-        floor = Brawl_FloorAt(play, &b->pos, 40.f);
+        floor = Pack_FloorAt(play, &b->pos, 40.f);
         if (b->pos.y < floor + 6.f || b->age > 8 * FPS || b->pos.y < link->actor.world.pos.y - 600.f)
         {
             b->pos.y = floor + 6.f;
@@ -1003,7 +1003,7 @@ static void Games_DrawSling(PlayState* play)
     {
         __typeof__(&sGames.birds[0]) b = &sGames.birds[i];
 
-        if (!b->kind || Brawl_Outside(play, &b->pos, 60.f))
+        if (!b->kind || Pack_Outside(play, &b->pos, 60.f))
             continue;
         k = b->kind - 1 == BIRD_BIG ? 1.6f : 1.1f;
         next = b->pos;
@@ -1073,7 +1073,7 @@ static void Games_Bonfire(PlayState* play, Player* link)
             n = Pack_BringBack(play);
             if (n)
             {
-                Brawl_Number(buf, n);
+                Pack_Number(buf, n);
                 Brawl_Cat(buf, n == 1 ? " enemy is back" : " enemies are back");
                 Pack_Note(play, buf, 0xff8060ff);
                 PlaySound(NA_SE_EN_PO_BIG_CRY);
@@ -1173,7 +1173,7 @@ static void Games_Sanity(PlayState* play, Player* link)
         PlaySound(NA_SE_EV_BURN_OUT);
         Pack_Burst(&sGames.torch, PART_SMOKE, 10, 3.f, 0x605850c0);
     }
-    if (Wild_DistXZ(&sGames.torch, &link->actor.world.pos) > 700.f)
+    if (Pack_DistXZ(&sGames.torch, &link->actor.world.pos) > 700.f)
         sGames.torchOn = 0;
     if (sGames.scare)
         sGames.scare--;
@@ -1193,8 +1193,8 @@ static void Games_Sanity(PlayState* play, Player* link)
         {
             if (bad > 0.42f + i * 0.15f && Pack_Rand(50) == 0)
             {
-                v->pos = Wild_Ahead(&link->actor.world.pos, (s16)(Brawl_CamYaw(play) + Pack_Rand(0x3000) - 0x1800), Pack_RandF(130.f, 260.f), 0.f);
-                v->pos.y = Brawl_FloorAt(play, &v->pos, 60.f);
+                v->pos = Pack_Ahead(&link->actor.world.pos, (s16)(Pack_CamYaw(play) + Pack_Rand(0x3000) - 0x1800), Pack_RandF(130.f, 260.f), 0.f);
+                v->pos.y = Pack_FloorAt(play, &v->pos, 60.f);
                 if (fabsf(v->pos.y - link->actor.world.pos.y) < 80.f)
                     v->kind = 1 + Pack_Rand(2);
                 v->time = 0;
@@ -1203,8 +1203,8 @@ static void Games_Sanity(PlayState* play, Player* link)
         }
         /* Look closer, and there is nothing */
         if (v->kind == 1 && v->time > 20)
-            v->pos = Wild_Ahead(&v->pos, Wild_Yaw(&v->pos, &link->actor.world.pos), 3.f, 0.f);
-        if (++v->time < 5 * FPS && Wild_DistXZ(&v->pos, &link->actor.world.pos) > 48.f)
+            v->pos = Pack_Ahead(&v->pos, Wild_Yaw(&v->pos, &link->actor.world.pos), 3.f, 0.f);
+        if (++v->time < 5 * FPS && Pack_DistXZ(&v->pos, &link->actor.world.pos) > 48.f)
             continue;
         Pack_Burst(&v->pos, PART_SMOKE, 8, 3.f, 0x181018d0);
         PlaySound(NA_SE_EN_PO_DISAPPEAR);
@@ -1218,7 +1218,7 @@ static void Games_Sanity(PlayState* play, Player* link)
         sGames.scareWait = 5 * FPS + Pack_Rand(4 * FPS);
         PlaySound(NA_SE_EN_REDEAD_AIM);
         PlaySound(NA_SE_EN_STAL_SAKEBI);
-        Brawl_Quake(play, 8, 14);
+        Pack_Quake(play, 8, 14);
         Pack_Voice(link, VOICE_FALL);
     }
     if (sGames.sane <= 0.f && sGames.frames % (2 * FPS) == 0)
@@ -1313,10 +1313,10 @@ static void Games_Start(PlayState* play, int effect)
         break;
     case CHAOS_POWER_PELLET:
         if (!Zany_SpotSeen(play, 230.f, 380.f, &sGames.maze))
-            sGames.maze = Wild_Ahead(&link->actor.world.pos, 0, 300.f, 0.f);
+            sGames.maze = Pack_Ahead(&link->actor.world.pos, 0, 300.f, 0.f);
         for (int i = 0; i < GHOSTS; ++i)
         {
-            sGames.ghosts[i].pos = Wild_Ahead(&sGames.maze, (s16)(i * 0x4000), 28.f, 0.f);
+            sGames.ghosts[i].pos = Pack_Ahead(&sGames.maze, (s16)(i * 0x4000), 28.f, 0.f);
             sGames.ghosts[i].yaw = (s16)(i * 0x4000);
             sGames.ghosts[i].eyes = 0;
         }
@@ -1374,9 +1374,9 @@ static void Games_Update(PlayState* play, Player* link)
             Games_TyrantHides(2 * FPS);
             sGames.tyrantDoor = 1;
         }
-        for (int i = 0; i < GHOSTS && Wild_DistXZ(&sGames.maze, &link->actor.world.pos) > 900.f; ++i)
-            sGames.ghosts[i].pos = Wild_Ahead(&link->actor.world.pos, (s16)(i * 0x4000), 320.f, 0.f);
-        if (Wild_DistXZ(&sGames.maze, &link->actor.world.pos) > 900.f)
+        for (int i = 0; i < GHOSTS && Pack_DistXZ(&sGames.maze, &link->actor.world.pos) > 900.f; ++i)
+            sGames.ghosts[i].pos = Pack_Ahead(&link->actor.world.pos, (s16)(i * 0x4000), 320.f, 0.f);
+        if (Pack_DistXZ(&sGames.maze, &link->actor.world.pos) > 900.f)
             sGames.maze = link->actor.world.pos;
     }
     if (Games_On(CHAOS_TYRANT))
@@ -1435,7 +1435,7 @@ static void Games_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, 
     /* On the ground, his knees up */
     Wild_SitLimb(limbIndex, rot, 0x7000);
     if (limbIndex == LIMB_L_THIGH || limbIndex == LIMB_R_THIGH)
-        rot->z = 0x5800;
+        rot->z = -0x6400;
 }
 
 static void Games_DrawWorld(PlayState* play)

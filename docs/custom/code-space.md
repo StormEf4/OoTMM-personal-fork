@@ -149,20 +149,14 @@ compressed by us and not by the ROM builder, which uses Yaz0, the games' own way
 | The models and their textures | 1,556 KB | 807 KB |
 | All of Chaos Mode, with the module, small textures and names | 3,098 KB | 1,750 KB |
 
-- **Deflate**, as in a zip, does better than Yaz0 by about a tenth on code and more on the rest. `Custom_Chaos/unpack.c`
-  reads it (1.6 KB of code): 256 bytes of the ROM at a time, the codes of up to 8 bits looked up in a table, 3 KB of
-  memory while it works, from the game's own arena in Majora's Mask.
 - **A pack for Majora's Mask is what differs from Ocarina of Time's.** They are the same source built twice, so the second
-  one, packed with the first as deflate's dictionary, takes 30% of the room. To load one, MM unpacks OoT's into the
+  one, packed as what follows the first, takes a quarter of the room. To load one, MM unpacks OoT's into the
   game's arena first, then its own after it. So both games get every pack that one of them needs (`chaosPacks`).
   `lib/build/pack-chaos.ts` does it when the app is built, not with every seed: a pack in the build's `bin/ovl` is
-  already compressed, one in `build/tree` isn't.
-- **Models aren't stored as the game draws them.** A vertex is 16 bytes and a display list's command 8; in
-  `chaos_models.bin` the vertices are nine columns (every x, then every y...), each value as how far it is from the one before,
-  and a command is a byte and what it needs (`write_model` in `scripts/chaos-models.py`). That alone is 55% of the
-  room, and what is left compresses twice as well. `K3_ModelUnpack` makes them what the game draws. The textures, which the
-  models share, are there once. Normals are in 63 steps and places on a texture in eighths of a texel, which can't be seen.
-- One is read when it is first drawn, 3 a frame at most, so that ten new things at once don't hold up the picture.
+  already packed, one in `build/tree` isn't.
+- **Models aren't stored as the game draws them** (see the next part). The textures, which the models share, are there once.
+- One is read when it is first drawn, a few a frame at most, so that ten new things at once don't hold up the picture.
+- Both were written with deflate, as in a zip, until 2026-12-28.
 
 Measured in the emulator's ROMs: a seed with only Chaos Test Mode has 1,570 KB free (217 before), and the one that didn't
 fit has 850 KB. The unpacking code gives back every pack and model byte for byte (it was built for the computer too, and
@@ -170,6 +164,62 @@ run over all of them). `python3 scripts/chaos-size.py` still shows them before t
 
 Since 2026-12-27 the models are rounder, shaded and have more surfaces (`chaos-art.md`): 1,058 KB instead of 807. The
 seed with everything on has 592 KB free with them.
+
+The ninth list (2026-12-28, 95 effects) made it 68 packs with the test one (1,375 KB in memory added up, none over 31.2 KB; packed
+1,057 KB for both games) and 395 models (1,268 KB packed). The seed with everything on has 113 KB free.
+
+### Codes of their own (2026-12-28)
+
+Elijah asked (2026-12-28) to "focus on freeing space in memory and optimizing the chaos in every aspect so there isnt wasted
+memory". In the ROM, in bytes:
+
+| | Before | Now |
+|---|---|---|
+| The packs of both games | 1,082,573 | 715,797 |
+| The models and their textures | 1,298,452 | 658,055 |
+| The effects' names, hints and sounds | 35,456 | 19,310 |
+| Free in a seed with everything on | 113 KB | **1,107 KB** |
+
+An effect of the ninth list takes 2,950 bytes on average: 1,838 for its code in both games, 1,083 for its models, the rest for
+its name and settings. So **about 380 more** of that kind fit in the seed with everything on. (Pack numbers go up to 91
+with the addresses as they are, `CHAOS_PACK_VROM`: past that the files after them have to move.)
+
+What made the difference:
+
+- **Packs share their codes.** A zip brings its Huffman codes along in every file, and has one for all bytes. Here there are 64
+  for symbols and 4 for distances, in one file that both games read (`chaos_codes.bin`, 7 KB, at `CHAOS_CODES_VROM`). Which one
+  is next depends on what is being written: which byte of an instruction, what the instruction does, what the byte before
+  was (`chaosContext`; 512 cases, the ones that are alike share a code). They are made for the very packs they write, five times
+  over (7 seconds of the app's build). A copy can be as far back as one of the last three, for next to nothing.
+- **Models are answers to yes or no questions** (`scripts/chaos_pack.py`, which says how; an arithmetic coder writes them). A triangle
+  mostly shares an edge with one just before it, and its third corner is about where a parallelogram would have it: what
+  is stored is how far off that is. A normal is stored as how far it is from what the triangles around it say, and
+  mostly it isn't. How likely each answer is at first comes from all the models together. The game puts the loads of 32 vertices together itself.
+  Places are in at least 512 steps along the model's longest side, normals in 31 each way and places on a texture in quarters
+  of a texel: too fine to see a difference.
+- **What reads them isn't in memory** except while it does: `Custom_Chaos_Reader`, a file of its own of 11 KB. The module gets it
+  (`Chaos_ReaderGet`), uses it and gives the memory back. While it works it needs up to 57 KB (packs, 27 in Ocarina of Time) or 65 KB (models) more. In Majora's Mask
+  that comes from the game's own arena, and the reader itself from the 16 KB that packs always leave in ours.
+- **14 helpers that nearly every pack had a copy of** (`Pack_StepToward`, `Pack_Spot`, `Pack_Blocked`...) are in the module: 61
+  KB less in all the packs of a game added up, 1.4 KB in each of the 44 that had them. Worth it from about half of the packs on: less, and
+  the module, which is always there, grows by more than what the running packs lose.
+- **Names** are right after each other, with a table of where each is, instead of 40 bytes for each.
+
+Reading them (counted by running the code for the N64 on the computer, with what each instruction costs there): a pack takes 11 ms
+after 7 for the codes (15 with deflate; Majora's Mask reads two), a model 18 ms on average, 60 the biggest (6 before). So at most
+20,000 questions a frame (`MODEL_ASKED` in `chaos_3d.inc`, about 20 ms), unless it is just one model. Everything is read when an effect
+starts, and kept while it is drawn.
+
+Left for when more room is needed (measured, not done): Majora's Mask's packs would be about 18 KB smaller if the addresses in Ocarina of
+Time's were first turned into its own, and both games' about 18 KB if the relocations of jumps weren't stored but found
+in the code. More of the helpers that packs of the same family have a copy of could be in the module (`Zany_Walk`, `Zany_SpotSeen`, `Wild_Glass`,
+`Zany_Lie`...: about 20 KB of the ROM), but then the module, which is always in memory, grows by 4 KB.
+
+In memory, in Majora's Mask, where it is tight: the module takes 95 KB (96 before) with those 14 helpers in it, and the 44 packs that
+had them 1.4 KB less each.
+
+Checked: every pack read with the game's own code on the computer comes out byte for byte (136 of 136), and every model
+corner for corner (640,770, places, textures and normals); then in the game, see the check notes at the end of `chaos-mode.md`.
 
 Measuring: `python3 scripts/chaos-size.py mm` (memory, code and data, file, for the module and each pack). The
 instructions were counted in an emulator, around the module's three calls a frame, 16 frames an effect. When the sound's

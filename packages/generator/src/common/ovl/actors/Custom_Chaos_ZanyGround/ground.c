@@ -160,7 +160,7 @@ static void Ground_PushOut(Player* link, const Vec3f* at, f32 r)
     f32 d;
     s16 yaw;
 
-    d = Wild_DistXZ(at, &link->actor.world.pos);
+    d = Pack_DistXZ(at, &link->actor.world.pos);
     if (d >= r || fabsf(at->y - link->actor.world.pos.y) > 120.f)
         return;
     yaw = d < 1.f ? link->actor.shape.rot.y : Wild_Yaw(at, &link->actor.world.pos);
@@ -172,12 +172,12 @@ static void Ground_Clear(PlayState* play, const Vec3f* at, f32 r)
 {
     EACH_ACTOR(a, play, ACTORCAT_ENEMY)
     {
-        if (Pack_LiveEnemy(a) && Wild_DistXZ(at, &a->world.pos) < r && fabsf(at->y - a->world.pos.y) < 120.f)
+        if (Pack_LiveEnemy(a) && Pack_DistXZ(at, &a->world.pos) < r && fabsf(at->y - a->world.pos.y) < 120.f)
             Brawl_Defeat(play, a, ARROW_PLAIN);
     }
     EACH_ACTOR(a, play, ACTORCAT_PROP)
     {
-        if (Wild_IsPot(a) && Wild_DistXZ(at, &a->world.pos) < r && fabsf(at->y - a->world.pos.y) < 80.f)
+        if (Wild_IsPot(a) && Pack_DistXZ(at, &a->world.pos) < r && fabsf(at->y - a->world.pos.y) < 80.f)
             Wild_Hit(play, a);
     }
 }
@@ -223,14 +223,14 @@ static void Ground_Flying(PlayState* play)
         a = sGround.thrown[i].actor;
         if (!a)
             continue;
-        if (!Brawl_ActorOk(play, a, sGround.thrown[i].cat) || (sGround.thrown[i].cat == ACTORCAT_ENEMY && !Pack_LiveEnemy(a)))
+        if (!Pack_ActorOk(play, a, sGround.thrown[i].cat) || (sGround.thrown[i].cat == ACTORCAT_ENEMY && !Pack_LiveEnemy(a)))
         {
             sGround.thrown[i].actor = NULL;
             continue;
         }
         sGround.thrown[i].speed -= 1.1f;
         sGround.thrown[i].high += sGround.thrown[i].speed;
-        floor = Brawl_FloorAt(play, &a->world.pos, 20.f);
+        floor = Pack_FloorAt(play, &a->world.pos, 20.f);
         if (floor < a->world.pos.y - 900.f)
             floor = a->home.pos.y;
         a->world.pos.y = floor + Wild_Clamp(sGround.thrown[i].high, 0.f, 900.f);
@@ -254,15 +254,15 @@ static void Ground_Geysers(PlayState* play, Player* link)
     for (int i = 0; i < VENTS; ++i)
     {
         v = &sGround.vent[i];
-        if (v->on && Wild_DistXZ(&v->pos, &link->actor.world.pos) > 620.f)
+        if (v->on && Pack_DistXZ(&v->pos, &link->actor.world.pos) > 620.f)
             v->on = 0;
         if (!v->on)
         {
-            if ((sGround.frames + i * 2) % 8 || !Wild_Spot(play, &link->actor.world.pos, 40.f, 400.f, &v->pos))
+            if ((sGround.frames + i * 2) % 8 || !Pack_Spot(play, &link->actor.world.pos, 40.f, 400.f, &v->pos))
                 continue;
             for (int j = 0; j < VENTS; ++j)
             {
-                if (j != i && sGround.vent[j].on && Wild_DistXZ(&sGround.vent[j].pos, &v->pos) < 95.f)
+                if (j != i && sGround.vent[j].on && Pack_DistXZ(&sGround.vent[j].pos, &v->pos) < 95.f)
                     v->pos.y = -32000.f;
             }
             if (v->pos.y < -30000.f)
@@ -277,7 +277,7 @@ static void Ground_Geysers(PlayState* play, Player* link)
         if (v->t < VENT_REST)
         {
             /* Somebody on it: it won't wait much longer */
-            if (Wild_DistXZ(&v->pos, &link->actor.world.pos) < 26.f && v->t < VENT_REST - 6)
+            if (Pack_DistXZ(&v->pos, &link->actor.world.pos) < 26.f && v->t < VENT_REST - 6)
                 v->t += 3;
             if (v->t % 14 == 0)
                 Pack_Burst(&at, PART_SMOKE, 1, 1.f, 0xf0f8ff90);
@@ -306,7 +306,7 @@ static void Ground_Geysers(PlayState* play, Player* link)
         }
         if (blow > VENT_BLOW - 8)
             continue;
-        if (Wild_DistXZ(&v->pos, &link->actor.world.pos) < 27.f && link->actor.world.pos.y < v->pos.y + 90.f && link->actor.world.pos.y > v->pos.y - 30.f && link->actor.velocity.y < 10.f && Pack_Free(link))
+        if (Pack_DistXZ(&v->pos, &link->actor.world.pos) < 27.f && link->actor.world.pos.y < v->pos.y + 90.f && link->actor.world.pos.y > v->pos.y - 30.f && link->actor.velocity.y < 10.f && Pack_Free(link))
         {
             Pack_Hurt(play, link, QUARTER_HEART, 0);
             Pack_Voice(link, VOICE_FALL);
@@ -315,12 +315,12 @@ static void Ground_Geysers(PlayState* play, Player* link)
         }
         EACH_ACTOR(a, play, ACTORCAT_ENEMY)
         {
-            if (Pack_LiveEnemy(a) && Wild_DistXZ(&v->pos, &a->world.pos) < 32.f && fabsf(a->world.pos.y - v->pos.y) < 70.f)
+            if (Pack_LiveEnemy(a) && Pack_DistXZ(&v->pos, &a->world.pos) < 32.f && fabsf(a->world.pos.y - v->pos.y) < 70.f)
                 Ground_Throw(a, ACTORCAT_ENEMY, 19.f);
         }
         EACH_ACTOR(a, play, ACTORCAT_PROP)
         {
-            if (Wild_IsPot(a) && a != link->heldActor && Wild_DistXZ(&v->pos, &a->world.pos) < 32.f && fabsf(a->world.pos.y - v->pos.y) < 50.f)
+            if (Wild_IsPot(a) && a != link->heldActor && Pack_DistXZ(&v->pos, &a->world.pos) < 32.f && fabsf(a->world.pos.y - v->pos.y) < 50.f)
                 Ground_Throw(a, ACTORCAT_PROP, 21.f);
         }
     }
@@ -339,7 +339,7 @@ static void Ground_DrawGeysers(PlayState* play)
     for (int i = 0; i < VENTS; ++i)
     {
         v = &sGround.vent[i];
-        if (v->on && !Brawl_Outside(play, &v->pos, 60.f) && Zany_FlatFrame(play, &f, &v->pos, v->yaw, 0.f, 1.f))
+        if (v->on && !Pack_Outside(play, &v->pos, 60.f) && Zany_FlatFrame(play, &f, &v->pos, v->yaw, 0.f, 1.f))
             K3_Model(K3M_GEYSER_VENT, &f, 0);
     }
     K3_Begin(play, 1);
@@ -380,14 +380,14 @@ static void Ground_Pour(PlayState* play)
     for (int i = 0; i < 4; ++i)
     {
         yaw = n < 5 ? (s16)(n * 0x3333 + Pack_Rand(0x1000)) : (s16)(Wild_Yaw(&sGround.volcano.pos, from) + Pack_Rand(0x7000) - 0x3800);
-        p = Wild_Ahead(from, yaw, n < 5 ? VOLCANO_R + 8.f : LAVA_R * 1.15f, 0.f);
-        y = Brawl_FloorAt(play, &p, 30.f);
-        if (y < from->y - 90.f || Brawl_Blocked(play, from, &p))
+        p = Pack_Ahead(from, yaw, n < 5 ? VOLCANO_R + 8.f : LAVA_R * 1.15f, 0.f);
+        y = Pack_FloorAt(play, &p, 30.f);
+        if (y < from->y - 90.f || Pack_Blocked(play, from, &p))
             continue;
         p.y = y;
         for (int j = 0; j < n; ++j)
         {
-            if (Wild_DistXZ(&sGround.lava[j].pos, &p) < LAVA_R * 0.7f)
+            if (Pack_DistXZ(&sGround.lava[j].pos, &p) < LAVA_R * 0.7f)
                 y = 32000.f;
         }
         if (y < low)
@@ -413,7 +413,7 @@ static void Ground_Volcano(PlayState* play, Player* link)
     int i;
 
     v = &sGround.volcano;
-    if (v->on && Wild_DistXZ(&v->pos, &link->actor.world.pos) > 1100.f)
+    if (v->on && Pack_DistXZ(&v->pos, &link->actor.world.pos) > 1100.f)
         v->on = 0;
     if (!v->on)
     {
@@ -432,10 +432,10 @@ static void Ground_Volcano(PlayState* play, Player* link)
     if (v->up < 1.f)
     {
         v->up += 0.018f;
-        Brawl_Quake(play, 3, 3);
+        Pack_Quake(play, 3, 3);
         if (sGround.frames % 4 == 0)
         {
-            to = Wild_Ahead(&v->pos, (s16)Pack_Rand(0x10000), VOLCANO_R * 0.9f, 6.f);
+            to = Pack_Ahead(&v->pos, (s16)Pack_Rand(0x10000), VOLCANO_R * 0.9f, 6.f);
             Pack_Burst(&to, PART_SMOKE, 2, 3.f, 0x907860d0);
         }
         if (v->up >= 1.f)
@@ -456,7 +456,7 @@ static void Ground_Volcano(PlayState* play, Player* link)
             if (sGround.rock[i].on || sGround.frames % 23 || !gChaosState.ctrl)
                 continue;
             /* One more at him, more or less */
-            to = Wild_Ahead(&link->actor.world.pos, (s16)Pack_Rand(0x10000), Pack_RandF(0.f, 110.f), 0.f);
+            to = Pack_Ahead(&link->actor.world.pos, (s16)Pack_Rand(0x10000), Pack_RandF(0.f, 110.f), 0.f);
             sGround.rock[i].on = 1;
             sGround.rock[i].pos = top;
             sGround.rock[i].vel.x = (to.x - top.x) / ROCK_FRAMES;
@@ -480,18 +480,18 @@ static void Ground_Volcano(PlayState* play, Player* link)
         sGround.rock[i].pos = to;
         if (sGround.frames & 1)
             Pack_Burst(&to, PART_FLAME, 1, 1.f, 0xff7020ff);
-        t = Brawl_FloorAt(play, &to, 60.f);
+        t = Pack_FloorAt(play, &to, 60.f);
         if (sGround.rock[i].vel.y > 0.f || to.y > t + 8.f)
             continue;
         sGround.rock[i].on = 0;
         Pack_Burst(&to, PART_FLAME, 12, 5.f, 0xff8020ff);
         Pack_Burst(&to, PART_SMOKE, 6, 4.f, 0x706050c0);
         Zany_SoundAt(play, &to, NA_SE_EV_ROCK_BROKEN);
-        if (Wild_Dist(&to, &link->actor.world.pos) < 40.f)
+        if (Pack_Dist(&to, &link->actor.world.pos) < 40.f)
             Ground_Strike(play, link, &to, HALF_HEART, 9.f, 6.f);
         EACH_ACTOR(a, play, ACTORCAT_ENEMY)
         {
-            if (Pack_LiveEnemy(a) && Wild_Dist(&to, &a->world.pos) < 46.f)
+            if (Pack_LiveEnemy(a) && Pack_Dist(&to, &a->world.pos) < 46.f)
                 Wild_Hit(play, a);
         }
     }
@@ -500,7 +500,7 @@ static void Ground_Volcano(PlayState* play, Player* link)
     {
         if (sGround.lava[i].size < 1.f)
             sGround.lava[i].size += 0.02f;
-        if (v->burnt || !gPackEv.ground || Wild_DistXZ(&sGround.lava[i].pos, &link->actor.world.pos) > LAVA_R * 0.82f * sGround.lava[i].size || fabsf(sGround.lava[i].pos.y - link->actor.world.pos.y) > 40.f)
+        if (v->burnt || !gPackEv.ground || Pack_DistXZ(&sGround.lava[i].pos, &link->actor.world.pos) > LAVA_R * 0.82f * sGround.lava[i].size || fabsf(sGround.lava[i].pos.y - link->actor.world.pos.y) > 40.f)
             continue;
         v->burnt = 14;
         Pack_Hurt(play, link, QUARTER_HEART, 0);
@@ -514,7 +514,7 @@ static void Ground_Volcano(PlayState* play, Player* link)
         i = Pack_Rand(v->count);
         EACH_ACTOR(a, play, ACTORCAT_ENEMY)
         {
-            if (Pack_LiveEnemy(a) && Wild_DistXZ(&sGround.lava[i].pos, &a->world.pos) < LAVA_R)
+            if (Pack_LiveEnemy(a) && Pack_DistXZ(&sGround.lava[i].pos, &a->world.pos) < LAVA_R)
                 Wild_Hit(play, a);
         }
     }
@@ -541,7 +541,7 @@ static void Ground_DrawVolcano(PlayState* play)
     for (int i = 0; i < v->count; ++i)
     {
         k = sGround.lava[i].size;
-        if (Brawl_Outside(play, &sGround.lava[i].pos, 60.f) || !Zany_FlatFrame(play, &f, &sGround.lava[i].pos, sGround.lava[i].yaw, 0.8f + (i % 5) * 0.35f, k * LAVA_R / 40.f * (1.f + 0.02f * Math_SinS((s16)(sGround.frames * 0x500 + i * 0x2300)))))
+        if (Pack_Outside(play, &sGround.lava[i].pos, 60.f) || !Zany_FlatFrame(play, &f, &sGround.lava[i].pos, sGround.lava[i].yaw, 0.8f + (i % 5) * 0.35f, k * LAVA_R / 40.f * (1.f + 0.02f * Math_SinS((s16)(sGround.frames * 0x500 + i * 0x2300)))))
             continue;
         K3_Model(K3M_LAVA_POOL, &f, 0);
     }
@@ -564,7 +564,7 @@ static void Ground_DrawVolcano(PlayState* play)
             continue;
         K3_Halo(&sGround.rock[i].pos, 60.f, 0xff802090);
         pos = sGround.rock[i].pos;
-        pos.y = Brawl_FloorAt(play, &pos, 60.f);
+        pos.y = Pack_FloorAt(play, &pos, 60.f);
         Zany_Shadow(&pos, 30.f, 0x90);
     }
 }
@@ -587,13 +587,13 @@ static void Ground_FallIn(PlayState* play, Player* link)
     /* Gone. And back, out of the sky, a little way off */
     sGround.fall = 0;
     sGround.dropped = 1;
-    if (!Wild_Spot(play, &sGround.fallTo, 70.f, 140.f, &to))
+    if (!Pack_Spot(play, &sGround.fallTo, 70.f, 140.f, &to))
         to = sGround.fallTo;
     for (int i = 0; i < 4; ++i)
     {
         up = to;
         up.y += kHigh[i];
-        if (!Brawl_Blocked(play, &to, &up))
+        if (!Pack_Blocked(play, &to, &up))
             break;
     }
     link->actor.world.pos = up;
@@ -627,7 +627,7 @@ static void Ground_Holes(PlayState* play, Player* link)
     {
         h = &sGround.hole[i];
         h->t++;
-        d = Wild_DistXZ(&h->pos, &link->actor.world.pos);
+        d = Pack_DistXZ(&h->pos, &link->actor.world.pos);
         if (h->step && d > 640.f)
             h->step = HOLE_NONE;
         switch (h->step)
@@ -637,11 +637,11 @@ static void Ground_Holes(PlayState* play, Player* link)
                 break;
             if (i % 3 == 0)
                 h->pos = link->actor.world.pos;     /* Right under him */
-            else if (!Wild_Spot(play, &link->actor.world.pos, 50.f, 320.f, &h->pos))
+            else if (!Pack_Spot(play, &link->actor.world.pos, 50.f, 320.f, &h->pos))
                 break;
             for (int j = 0; j < HOLES; ++j)
             {
-                if (j != i && sGround.hole[j].step && Wild_DistXZ(&sGround.hole[j].pos, &h->pos) < HOLE_R * 2.4f)
+                if (j != i && sGround.hole[j].step && Pack_DistXZ(&sGround.hole[j].pos, &h->pos) < HOLE_R * 2.4f)
                     d = -1.f;
             }
             if (d < 0.f)
@@ -655,7 +655,7 @@ static void Ground_Holes(PlayState* play, Player* link)
         case HOLE_CRACKS:
             if (h->t % 5 == 0)
             {
-                Vec3f at = Wild_Ahead(&h->pos, (s16)Pack_Rand(0x10000), HOLE_R * h->size * 0.7f, 2.f);
+                Vec3f at = Pack_Ahead(&h->pos, (s16)Pack_Rand(0x10000), HOLE_R * h->size * 0.7f, 2.f);
 
                 Pack_Burst(&at, PART_SMOKE, 1, 1.5f, 0xb8a080b0);
             }
@@ -701,7 +701,7 @@ static void Ground_DrawHoles(PlayState* play)
     for (int i = 0; i < HOLES; ++i)
     {
         h = &sGround.hole[i];
-        if (!h->step || Brawl_Outside(play, &h->pos, 70.f))
+        if (!h->step || Pack_Outside(play, &h->pos, 70.f))
             continue;
         k = h->step == HOLE_CRACKS ? Wild_Clamp(h->t / 26.f, 0.2f, 1.f) : h->step == HOLE_CLOSES ? 1.f - h->t / 16.f : Wild_Clamp(0.4f + h->t * 0.12f, 0.f, 1.f);
         if (k > 0.05f && Zany_FlatFrame(play, &f, &h->pos, h->yaw, 0.7f, h->size * k * HOLE_R / 40.f))
@@ -726,7 +726,7 @@ static void Ground_Roller(PlayState* play, Player* link)
         else
         {
             /* Up again, but thin as paper: a light step, a slow fall */
-            Brawl_Release(Wild_Input(play), B_BUTTON | A_BUTTON);
+            Pack_Release(Wild_Input(play), B_BUTTON | A_BUTTON);
             if (link->actor.velocity.y < -2.5f)
                 link->actor.velocity.y = -2.5f;
         }
@@ -740,7 +740,7 @@ static void Ground_Roller(PlayState* play, Player* link)
     }
     if (!Ground_On(CHAOS_STEAMROLLER))
         return;
-    d = Wild_DistXZ(&sGround.roller.pos, &link->actor.world.pos);
+    d = Pack_DistXZ(&sGround.roller.pos, &link->actor.world.pos);
     if (d > 900.f || fabsf(sGround.roller.pos.y - link->actor.world.pos.y) > 260.f)
     {
         if (!Zany_SpotSeen(play, 300.f, 460.f, &sGround.roller.pos))
@@ -758,14 +758,14 @@ static void Ground_Roller(PlayState* play, Player* link)
     Zany_SoundAt(play, &sGround.roller.pos, SFX_LOOP(NA_SE_EV_ROLL_STAND));
     if (sGround.frames % 22 == 0)
     {
-        stack = Wild_Ahead(&sGround.roller.pos, sGround.roller.yaw, 4.f, 92.f);
+        stack = Pack_Ahead(&sGround.roller.pos, sGround.roller.yaw, 4.f, 92.f);
         Pack_Burst(&stack, PART_SMOKE, 3, 2.f, 0x505050d0);
         Zany_SoundAt(play, &stack, NA_SE_EV_STONE_ROLLING);
     }
-    front = Wild_Ahead(&sGround.roller.pos, sGround.roller.yaw, 34.f, 0.f);
+    front = Pack_Ahead(&sGround.roller.pos, sGround.roller.yaw, 34.f, 0.f);
     if (sGround.frames % 6 == 0)
         Ground_Clear(play, &front, 34.f);
-    if (!sGround.flat && (Wild_DistXZ(&front, &link->actor.world.pos) < 31.f || d < 26.f) && fabsf(link->actor.world.pos.y - front.y) < 34.f)
+    if (!sGround.flat && (Pack_DistXZ(&front, &link->actor.world.pos) < 31.f || d < 26.f) && fabsf(link->actor.world.pos.y - front.y) < 34.f)
     {
         sGround.flat = FLAT_FRAMES;
         Pack_Hurt(play, link, HALF_HEART, 0);
@@ -785,7 +785,7 @@ static void Ground_DrawRoller(PlayState* play)
     s16 shake;
 
     pos = sGround.roller.pos;
-    if (Brawl_Outside(play, &pos, 120.f))
+    if (Pack_Outside(play, &pos, 120.f))
         return;
     shake = (s16)(Math_SinS((s16)(sGround.frames * 0x3000)) * 0x60);
     K3_Begin(play, 0);
@@ -830,7 +830,7 @@ static int Ground_Spark(PlayState* play, Player* link, Vec3f* at)
         *at = a->world.pos;
         return 1;
     }
-    if (link->meleeWeaponState > 0 && Brawl_Blocked(play, &link->bodyPartsPos[BP_WAIST], &link->meleeWeaponInfo[0].tip))
+    if (link->meleeWeaponState > 0 && Pack_Blocked(play, &link->bodyPartsPos[BP_WAIST], &link->meleeWeaponInfo[0].tip))
     {
         *at = link->meleeWeaponInfo[0].tip;
         Brawl_HitMark(play, HITMARK_METAL, at);
@@ -840,7 +840,7 @@ static int Ground_Spark(PlayState* play, Player* link, Vec3f* at)
         sGround.clang = 12;
     if (sGround.clang && !--sGround.clang)
     {
-        *at = Wild_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, 40.f, 0.f);
+        *at = Pack_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, 40.f, 0.f);
         return 1;
     }
     return 0;
@@ -855,7 +855,7 @@ static void Ground_Gas(PlayState* play, Player* link)
     {
         /* All of it, one cloud after the other */
         sGround.boom--;
-        at = Wild_Ahead(&link->actor.world.pos, (s16)(sGround.boom * 0x2b00), 60.f + sGround.boom * 22.f, 20.f);
+        at = Pack_Ahead(&link->actor.world.pos, (s16)(sGround.boom * 0x2b00), 60.f + sGround.boom * 22.f, 20.f);
         Pack_Blast(play, &at);
         return;
     }
@@ -873,7 +873,7 @@ static void Ground_Gas(PlayState* play, Player* link)
     sGround.gas = 0.f;
     sGround.boom = 12;
     ChaosBase_Flash(5);
-    Brawl_Quake(play, 12, 20);
+    Pack_Quake(play, 12, 20);
     Pack_Blast(play, &at);
     PlaySound(NA_SE_EV_EXPLOSION);
     Ground_Strike(play, link, &at, (s16)(ONE_HEART * (0.5f + strong * 2.f)), 10.f + strong * 9.f, 7.f + strong * 7.f);
@@ -907,7 +907,7 @@ static void Ground_DrawGas(PlayState* play, Player* link)
             pos.x = (gx + i + 0.5f) * GAS_CELL + Math_SinS((s16)(sGround.frames * 0xb0 + h)) * 40.f;
             pos.z = (gz + j + 0.5f) * GAS_CELL + Math_CosS((s16)(sGround.frames * 0x90 + (h >> 4))) * 40.f;
             pos.y = link->actor.world.pos.y + 24.f + ((h >> 8) & 0x1f) + sGround.gas * 18.f;
-            if (Brawl_Outside(play, &pos, 120.f))
+            if (Pack_Outside(play, &pos, 120.f))
                 continue;
             K3_LowHalo(&pos, 170.f + ((h >> 12) & 0x3f) + sGround.gas * 60.f, 0x70d83000 | (u32)(k * 0x88));
         }
@@ -931,10 +931,10 @@ static int Ground_LayFuse(PlayState* play, Player* link)
     for (int tries = 0; n < FUSE_KNOTS && tries < 160; ++tries)
     {
         yaw += (s16)(Pack_Rand(0x2400) - 0x1200);
-        p = Wild_Ahead(&sGround.knot[n - 1], yaw, FUSE_STEP, 0.f);
-        y = Brawl_FloorAt(play, &p, 30.f);
+        p = Pack_Ahead(&sGround.knot[n - 1], yaw, FUSE_STEP, 0.f);
+        y = Pack_FloorAt(play, &p, 30.f);
         /* Never out of his sight, never through a wall */
-        if (fabsf(y - sGround.knot[n - 1].y) > 24.f || Wild_DistXZ(&p, &link->actor.world.pos) > 330.f || Brawl_Blocked(play, &sGround.knot[n - 1], &p))
+        if (fabsf(y - sGround.knot[n - 1].y) > 24.f || Pack_DistXZ(&p, &link->actor.world.pos) > 330.f || Pack_Blocked(play, &sGround.knot[n - 1], &p))
         {
             yaw += 0x2f00;
             continue;
@@ -978,7 +978,7 @@ static void Ground_Fuse(PlayState* play, Player* link)
     {
         /* Keg after keg */
         sGround.blast--;
-        at = Wild_Ahead(&sGround.knot[0], (s16)(sGround.blast * 0x3700), 20.f + sGround.blast * 7.f, 20.f);
+        at = Pack_Ahead(&sGround.knot[0], (s16)(sGround.blast * 0x3700), 20.f + sGround.blast * 7.f, 20.f);
         Pack_Blast(play, &at);
         if (!sGround.blast)
             Pack_End(CHAOS_LIT_FUSE);
@@ -991,7 +991,7 @@ static void Ground_Fuse(PlayState* play, Player* link)
     if (sGround.frames & 1)
         Pack_Burst(&at, PART_STAR, 1, 3.f, 0xffd040ff);
     Zany_SoundAt(play, &at, SFX_FUSE);
-    if (gPackEv.ground && Wild_DistXZ(&at, &link->actor.world.pos) < 16.f)
+    if (gPackEv.ground && Pack_DistXZ(&at, &link->actor.world.pos) < 16.f)
     {
         /* Out with it: a few steps on it do */
         if (++sGround.stamped % 3 == 1)
@@ -1012,11 +1012,11 @@ static void Ground_Fuse(PlayState* play, Player* link)
         return;
     sGround.blast = 9;
     at = sGround.knot[0];
-    Brawl_Quake(play, 14, 26);
+    Pack_Quake(play, 14, 26);
     ChaosBase_Flash(4);
     PlaySound(NA_SE_EV_EXPLOSION);
     Ground_Clear(play, &at, 260.f);
-    d = Wild_Dist(&at, &link->actor.world.pos);
+    d = Pack_Dist(&at, &link->actor.world.pos);
     if (d < 270.f)
         Ground_Strike(play, link, &at, d < 110.f ? 2 * ONE_HEART : ONE_HEART, 19.f - d * 0.03f, 13.f - d * 0.02f);
 }
@@ -1037,7 +1037,7 @@ static void Ground_DrawFuse(PlayState* play)
     {
         a = sGround.knot[i];
         b = i == lit ? Ground_Flame() : sGround.knot[i + 1];
-        if (Brawl_Outside(play, &a, 40.f))
+        if (Pack_Outside(play, &a, 40.f))
             continue;
         a.y += i <= lit ? 1.8f : 0.4f;
         b.y += i <= lit ? 1.8f : 0.4f;
@@ -1065,8 +1065,8 @@ static void Ground_DrawFuse(PlayState* play)
 static void Ground_FogStart(PlayState* play, Player* link)
 {
     /* From somewhere ahead, toward him */
-    sGround.fogYaw = (s16)(Brawl_CamYaw(play) + 0x8000 + Pack_Rand(0x6000) - 0x3000);
-    sGround.fogFrom = Wild_Ahead(&link->actor.world.pos, (s16)(sGround.fogYaw + 0x8000), 430.f, 0.f);
+    sGround.fogYaw = (s16)(Pack_CamYaw(play) + 0x8000 + Pack_Rand(0x6000) - 0x3000);
+    sGround.fogFrom = Pack_Ahead(&link->actor.world.pos, (s16)(sGround.fogYaw + 0x8000), 430.f, 0.f);
     sGround.fogWay = 0.f;
     sGround.inside = sGround.held = 0;
 }
@@ -1131,7 +1131,7 @@ static void Ground_Fog(PlayState* play, Player* link)
     if (sGround.inside % 16 == 15)
     {
         /* Steps, closer each time */
-        Brawl_Quake(play, 1 + sGround.inside / 16, 6);
+        Pack_Quake(play, 1 + sGround.inside / 16, 6);
         PlaySound(NA_SE_EN_VALVAISA_LAND);
     }
     if (sGround.inside >= FOG_GRABS && Pack_Free(link))
@@ -1173,12 +1173,12 @@ static void Ground_DrawFog(PlayState* play, Player* link)
         {
             u32 h = Wild_Hash(at + i, r, 997);
 
-            pos = Wild_Ahead(&sGround.fogFrom, sGround.fogYaw, sGround.fogWay - kRows[r][0] - (h & 0x1f) + Math_SinS((s16)(sGround.frames * 0x120 + h)) * 16.f, 0.f);
+            pos = Pack_Ahead(&sGround.fogFrom, sGround.fogYaw, sGround.fogWay - kRows[r][0] - (h & 0x1f) + Math_SinS((s16)(sGround.frames * 0x120 + h)) * 16.f, 0.f);
             way = (at + i + 0.5f) * 100.f;
             pos.x += Math_CosS(sGround.fogYaw) * way;
             pos.z -= Math_SinS(sGround.fogYaw) * way;
             pos.y = link->actor.world.pos.y + kRows[r][1] + ((h >> 6) & 0x1f);
-            if (Brawl_Outside(play, &pos, 170.f))
+            if (Pack_Outside(play, &pos, 170.f))
                 continue;
             K3_LowHalo(&pos, 250.f + ((h >> 11) & 0x3f), 0xc8d0dc00 | (u32)kRows[r][2]);
         }
@@ -1201,7 +1201,7 @@ static void Ground_Veil(PlayState* play, Gfx** dl)
         return;
     /* Two eyes in there, high up, coming closer */
     near = sGround.held ? 1.f : Wild_Clamp((f32)sGround.inside / FOG_GRABS, 0.f, 1.f);
-    eyes = Wild_Ahead(&GET_PLAYER(play)->actor.world.pos, (s16)(sGround.fogYaw + 0x8000 + Math_SinS((s16)(sGround.frames * 0x300)) * 0x800), 300.f - near * 190.f, 150.f + Math_SinS((s16)(sGround.frames * 0x900)) * 8.f);
+    eyes = Pack_Ahead(&GET_PLAYER(play)->actor.world.pos, (s16)(sGround.fogYaw + 0x8000 + Math_SinS((s16)(sGround.frames * 0x300)) * 0x800), 300.f - near * 190.f, 150.f + Math_SinS((s16)(sGround.frames * 0x900)) * 8.f);
     if (!Pack_Project(play, &eyes, &x, &y, &w))
     {
         x = 160.f + Math_SinS((s16)(sGround.frames * 0x260)) * 40.f;
@@ -1276,14 +1276,14 @@ static void Ground_Pit(PlayState* play, Player* link)
         LINK_SPEED(link) = 3.1f;
     if (LINK_SPEED(link) > 1.5f && sGround.frames % 5 == 0)
     {
-        at = Wild_Ahead(&link->actor.world.pos, link->actor.world.rot.y, 16.f, WAIST);
+        at = Pack_Ahead(&link->actor.world.pos, link->actor.world.rot.y, 16.f, WAIST);
         Ground_Toss(&at, 1, 5.f);
         if (sGround.frames % 10 == 0)
             PlaySound(NA_SE_EV_WOODPLATE_BOUND);
     }
     if (gPackEv.swung)
     {
-        at = Wild_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, 30.f, WAIST);
+        at = Pack_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, 30.f, WAIST);
         Ground_Toss(&at, 6, 9.f);
     }
     for (int i = 0; i < LURKERS; ++i)
@@ -1292,20 +1292,20 @@ static void Ground_Pit(PlayState* play, Player* link)
         l->bob += 0x900;
         if (l->wait)
         {
-            if (!--l->wait && !Wild_Spot(play, &link->actor.world.pos, 150.f, 260.f, &l->pos))
+            if (!--l->wait && !Pack_Spot(play, &link->actor.world.pos, 150.f, 260.f, &l->pos))
                 l->wait = 10;
             continue;
         }
-        d = Wild_DistXZ(&l->pos, &link->actor.world.pos);
+        d = Pack_DistXZ(&l->pos, &link->actor.world.pos);
         if (d > 420.f || fabsf(l->pos.y - link->actor.world.pos.y) > 90.f)
         {
             l->wait = 10;
             continue;
         }
         yaw = (s16)(Wild_Yaw(&l->pos, &link->actor.world.pos) + Math_SinS(l->bob / 4) * 0x2000);
-        at = Wild_Ahead(&l->pos, yaw, 2.5f, 0.f);
-        at.y = Brawl_FloorAt(play, &at, 40.f);
-        if (fabsf(at.y - l->pos.y) < 40.f && !Brawl_Blocked(play, &l->pos, &at))
+        at = Pack_Ahead(&l->pos, yaw, 2.5f, 0.f);
+        at.y = Pack_FloorAt(play, &at, 40.f);
+        if (fabsf(at.y - l->pos.y) < 40.f && !Pack_Blocked(play, &l->pos, &at))
             l->pos = at;
         if (d > 19.f)
             continue;
@@ -1356,7 +1356,7 @@ static void Ground_DrawPit(PlayState* play, Player* link)
             pos.y = link->actor.world.pos.y;
             pos.z = (gz + j + 0.5f) * PIT_TILE;
             near = i >= -1 && i <= 1 && j >= -1 && j <= 1;
-            if (!near && Brawl_Outside(play, &pos, 80.f))
+            if (!near && Pack_Outside(play, &pos, 80.f))
                 continue;
             if (Zany_FlatFrame(play, &f, &pos, (s16)((Wild_Hash(gx + i, gz + j, 998) & 3) << 14), up + Math_SinS((s16)(sGround.frames * 0x300 + (gx + i) * 0x3100 + (gz + j) * 0x1900)) * 1.4f, 1.f))
                 K3_Model(near ? K3M_BALL_PATCH : K3M_BALL_PATCH_FAR, &f, 0);
@@ -1375,7 +1375,7 @@ static void Ground_DrawPit(PlayState* play, Player* link)
             continue;
         for (int b = 0; b < 7; ++b)
         {
-            pos = b ? Wild_Ahead(&l->pos, (s16)(b * 0x2aab + (l->bob >> 4)), 15.f, 0.f) : l->pos;
+            pos = b ? Pack_Ahead(&l->pos, (s16)(b * 0x2aab + (l->bob >> 4)), 15.f, 0.f) : l->pos;
             bump = (b ? 2.f : 9.f) + Math_SinS((s16)(l->bob + b * 0x2300)) * 2.5f;
             pos.y = l->pos.y + up + 5.f + bump;
             K3_At(K3_BALL, &pos, 17.5f, kBalls[(b + i * 2) % 5]);

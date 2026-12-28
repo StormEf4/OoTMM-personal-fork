@@ -456,8 +456,8 @@ def finish(mesh, crease=100):
         if len(set(face)) == 3:
             faces.append(tuple(face))
     # What is given its color first: K3_Model sets it before the list
-    # (and what is seen from both sides last: nothing after it hides its back)
-    order = sorted(mats, key=lambda k: (groups[k][0].two, groups[k][0].color is not None, groups[k][0].tex or '', groups[k][0].shine is not None))
+    # (and of the rest, what is seen from both sides last: nothing after it hides its back)
+    order = sorted(mats, key=lambda k: (groups[k][0].color is not None, groups[k][0].two, groups[k][0].tex or '', groups[k][0].shine is not None))
     return [groups[k][:3] for k in order]
 
 

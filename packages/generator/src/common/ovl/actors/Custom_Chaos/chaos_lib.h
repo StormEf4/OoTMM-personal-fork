@@ -72,7 +72,7 @@ f32 BgCheck_EntityRaycastFloor1(CollisionContext* colCtx, CollisionPoly** outPol
 
 /* Vanilla EnBom: the frames to its explosion */
 #if defined(GAME_OOT)
-# define BOMB_TIMER(a)  (*(s16*)((u8*)(a) + 0x1f8))
+# define BOMB_TIMER(a)  (*(s16*)((u8*)(a) + 0x1e8))
 #else
 # define BOMB_TIMER(a)  (*(s16*)((u8*)(a) + 0x1f0))
 #endif
@@ -161,6 +161,7 @@ void        Pack_Heal(s16 amount);
 void        Pack_SetHealth(s16 health);         /* Health set by an effect: not damage for Double Damage */
 void        Pack_AddRupees(s16 n);              /* Rupees added at once, not counted as rupees he got */
 void        Pack_Voice(Player* link, u16 sfx);
+void        Pack_Tone(u16 sfx, int semitones);  /* A sound, that much higher or lower (-12 to 12): notes of a tune */
 int         Pack_Standing(Player* link);         /* On his own feet, on the ground, out of water */
 int         Pack_Free(Player* link);             /* Not climbing, riding, talking... */
 f32         Pack_Floor(PlayState* play, const Vec3f* pos);
@@ -168,6 +169,22 @@ void        Pack_FreezeAll(PlayState* play, u8 frames, int link);
 void        Pack_Camera(PlayState* play, const Vec3f* at, Vec3f* eye, int swing);     /* A camera at eye, kept out of the walls (swing: it may go around to a side with more room) */
 void        Pack_Blast(PlayState* play, const Vec3f* pos);   /* Looks and sounds like a bomb, hurts nothing */
 void        Pack_Push(f32 x, f32 z);             /* Pushes Link this frame (every effect's push adds up: PackLib_ApplyPush) */
+
+/* Moving about, and where things are */
+int         Pack_ActorOk(PlayState* play, Actor* a, int cat);   /* Still there (the pointer may be stale) */
+int         Pack_EnemyOk(PlayState* play, Actor* a);
+void        Pack_StepToward(PlayState* play, Actor* a, const Vec3f* to, f32 speed);  /* Along the floor, never through a wall */
+f32         Pack_FloorAt(PlayState* play, const Vec3f* pos, f32 up);     /* The floor below the place that far over it */
+int         Pack_Blocked(PlayState* play, const Vec3f* from, const Vec3f* to);   /* A wall between */
+int         Pack_Spot(PlayState* play, const Vec3f* around, f32 r0, f32 r1, Vec3f* out);     /* A place on the ground r0 to r1 away from `around`, in sight of it. 0: none found */
+Vec3f       Pack_Ahead(const Vec3f* from, s16 yaw, f32 d, f32 up);       /* The place `d` units from `from` toward yaw */
+f32         Pack_Dist(const Vec3f* a, const Vec3f* b);
+f32         Pack_DistXZ(const Vec3f* a, const Vec3f* b);
+int         Pack_Outside(PlayState* play, const Vec3f* pos, f32 margin); /* Off the screen */
+s16         Pack_CamYaw(PlayState* play);
+void        Pack_Quake(PlayState* play, s16 y, s16 frames);
+void        Pack_Release(Input* input, u16 buttons);
+void        Pack_Number(char* buf, int n);
 
 /* Drawing on the screen */
 void        Pack_HideHud(PlayState* play);       /* From preDraw: the game's HUD isn't drawn this frame */
@@ -406,6 +423,8 @@ void        PackLib_Update(PlayState* play, Player* link);     /* Every frame wh
 void        PackLib_Idle(void);                                 /* Every frame while none is: the next frame seen starts afresh */
 void        PackLib_NewScene(void);
 void        PackLib_DrawFloats(PlayState* play, Gfx** dl);     /* Before the packs' drawHud: the floating words */
+#define LIST_LINES  7                                              /* How many names of effects fit on the screen */
+void        PackLib_NameAt(int line, int y, int end);          /* Where one of them is: the floating words stay beside it */
 int         PackLib_FullScreen(void);                           /* Something covers the screen this frame */
 void        PackLib_ShowHud(PlayState* play);                   /* After the drawing: undoes Pack_HideHud */
 void        PackLib_ApplyPush(Player* link);                   /* After the packs' update: this frame's pushes, on Link's own pushed speed */

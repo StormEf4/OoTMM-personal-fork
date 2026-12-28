@@ -14,7 +14,7 @@
  * Notes: docs/custom/chaos-art.md.
  */
 #include "chaos_lib.h"
-#include "chaos_unpack.h"
+#include "chaos_reader.h"
 #include <combo/custom.h>
 
 /* nes_font_static: the letters of the text boxes, 16x16 I4 each, from ' ',

@@ -140,10 +140,10 @@ static Vec3f Memes_Lead(PlayState* play, Player* link, f32 frames)
 {
     Vec3f to;
 
-    to = Wild_Ahead(&link->actor.world.pos, link->actor.world.rot.y, LINK_SPEED(link) * frames, 0.f);
-    if (Brawl_Blocked(play, &link->actor.world.pos, &to))
+    to = Pack_Ahead(&link->actor.world.pos, link->actor.world.rot.y, LINK_SPEED(link) * frames, 0.f);
+    if (Pack_Blocked(play, &link->actor.world.pos, &to))
         to = link->actor.world.pos;
-    to.y = Brawl_FloorAt(play, &to, 45.f);
+    to.y = Pack_FloorAt(play, &to, 45.f);
     if (fabsf(to.y - link->actor.world.pos.y) > 260.f)
         to.y = link->actor.world.pos.y;
     return to;
@@ -193,7 +193,7 @@ static void Memes_Freak(PlayState* play, Player* link, int kind)
     Vec3f at;
     s16 yaw;
 
-    yaw = Brawl_CamYaw(play) + (Pack_Rand(2) ? 0x4000 : -0x4000) + (s16)Pack_Rand(0x2800) - 0x1400;
+    yaw = Pack_CamYaw(play) + (Pack_Rand(2) ? 0x4000 : -0x4000) + (s16)Pack_Rand(0x2800) - 0x1400;
     switch (kind)
     {
     case MIS_SIGN:
@@ -201,10 +201,10 @@ static void Memes_Freak(PlayState* play, Player* link, int kind)
         /* From one side, as far away as there is room */
         for (f32 d = 380.f; d > 120.f; d -= 60.f)
         {
-            at = Wild_Ahead(&link->actor.world.pos, yaw, d, 0.f);
-            if (Brawl_Blocked(play, &link->actor.world.pos, &at))
+            at = Pack_Ahead(&link->actor.world.pos, yaw, d, 0.f);
+            if (Pack_Blocked(play, &link->actor.world.pos, &at))
                 continue;
-            at.y = Brawl_FloorAt(play, &at, 60.f);
+            at.y = Pack_FloorAt(play, &at, 60.f);
             if (fabsf(at.y - link->actor.world.pos.y) > 90.f)
                 continue;
             if (kind == MIS_SIGN)
@@ -218,10 +218,10 @@ static void Memes_Freak(PlayState* play, Player* link, int kind)
     case MIS_RAKE:
         /* Right where he is about to step */
         at = Memes_Lead(play, link, 14.f);
-        if (Wild_DistXZ(&at, &link->actor.world.pos) < 40.f)
-            at = Wild_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, 55.f, 0.f);
-        at.y = Brawl_FloorAt(play, &at, 40.f);
-        if (fabsf(at.y - link->actor.world.pos.y) < 50.f && !Brawl_Blocked(play, &link->actor.world.pos, &at))
+        if (Pack_DistXZ(&at, &link->actor.world.pos) < 40.f)
+            at = Pack_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, 55.f, 0.f);
+        at.y = Pack_FloorAt(play, &at, 40.f);
+        if (fabsf(at.y - link->actor.world.pos.y) < 50.f && !Pack_Blocked(play, &link->actor.world.pos, &at))
         {
             Memes_Mishap(kind, &at, Wild_Yaw(&at, &link->actor.world.pos));
             PlaySound(NA_SE_EV_WOOD_BOUND);
@@ -244,7 +244,7 @@ static void Memes_Land(PlayState* play, Player* link, Mishap* m)
 
     at = m->pos;
     at.y += 14.f;
-    d = Wild_DistXZ(&m->pos, &link->actor.world.pos);
+    d = Pack_DistXZ(&m->pos, &link->actor.world.pos);
     if (fabsf(m->pos.y - link->actor.world.pos.y) > 60.f)
         d = 9999.f;
     switch (m->kind)
@@ -259,12 +259,12 @@ static void Memes_Land(PlayState* play, Player* link, Mishap* m)
         Zany_SoundAt(play, &at, NA_SE_EV_WOODBOX_BREAK);
         Zany_SoundAt(play, &at, NA_SE_EV_BLOCK_BOUND);
         Zany_SoundAt(play, &at, NA_SE_SY_OCARINA_ERROR);
-        Brawl_Quake(play, 6, 12);
+        Pack_Quake(play, 6, 12);
         break;
     case MIS_METEOR:
         Pack_Explode(play, &at);
         Pack_Burst(&at, PART_FLAME, 12, 6.f, 0xff8020ff);
-        Brawl_Quake(play, 4, 8);
+        Pack_Quake(play, 4, 8);
         break;
     case MIS_ROCK:
         Wild_Shards(&at, 14, 6.f, 0xa09078ff, 0x54483cff);
@@ -279,7 +279,7 @@ static void Memes_Land(PlayState* play, Player* link, Mishap* m)
     }
     EACH_ACTOR(a, play, ACTORCAT_ENEMY)
     {
-        if (Pack_LiveEnemy(a) && Wild_Dist(&a->world.pos, &m->pos) < kFalls[m->kind].reach + 8.f)
+        if (Pack_LiveEnemy(a) && Pack_Dist(&a->world.pos, &m->pos) < kFalls[m->kind].reach + 8.f)
             Wild_Hit(play, a);
     }
     m->kind = MIS_NONE;
@@ -292,7 +292,7 @@ static void Memes_MishapUpdate(PlayState* play, Player* link, Mishap* m)
     f32 y;
 
     m->age++;
-    d = Wild_DistXZ(&m->pos, &link->actor.world.pos);
+    d = Pack_DistXZ(&m->pos, &link->actor.world.pos);
     y = fabsf(m->pos.y - link->actor.world.pos.y);
     switch (m->kind)
     {
@@ -306,12 +306,12 @@ static void Memes_MishapUpdate(PlayState* play, Player* link, Mishap* m)
         if (m->age == 14)
             Zany_SoundAt(play, &m->pos, NA_SE_IT_MASTER_SWORD_SWING);
         m->spin += 0x1500;
-        next = Wild_Ahead(&m->pos, m->yaw, 15.f, 0.f);
+        next = Pack_Ahead(&m->pos, m->yaw, 15.f, 0.f);
         if (m->age % 8 == 0)
             Zany_SoundAt(play, &m->pos, SFX_SWING);
         if (d < 34.f && y < 50.f && !sMemes.struck)
             Memes_Strike(play, link, HALF_HEART, m->yaw, 9.f);
-        else if (!Brawl_Blocked(play, &m->pos, &next) && m->age < 80)
+        else if (!Pack_Blocked(play, &m->pos, &next) && m->age < 80)
         {
             m->pos = next;
             return;
@@ -325,8 +325,8 @@ static void Memes_MishapUpdate(PlayState* play, Player* link, Mishap* m)
         if (m->age < 90)
             Math_ScaledStepToS(&m->yaw, Wild_Yaw(&m->pos, &link->actor.world.pos), 0x90);
         m->spin += 0x700;
-        next = Wild_Ahead(&m->pos, m->yaw, 9.5f, 0.f);
-        y = Brawl_FloorAt(play, &next, 50.f);
+        next = Pack_Ahead(&m->pos, m->yaw, 9.5f, 0.f);
+        y = Pack_FloorAt(play, &next, 50.f);
         if (m->age % 7 == 0)
             Zany_SoundAt(play, &m->pos, NA_SE_EV_BIGBALL_ROLL);
         if (d < 36.f && fabsf(m->pos.y - link->actor.world.pos.y) < 50.f && !sMemes.struck)
@@ -334,7 +334,7 @@ static void Memes_MishapUpdate(PlayState* play, Player* link, Mishap* m)
             Memes_Strike(play, link, HALF_HEART, m->yaw, 11.f);
             Zany_Launch(link, 8.f);
         }
-        else if (m->age < 110 && y > m->pos.y - 120.f && !Brawl_Blocked(play, &m->pos, &next))
+        else if (m->age < 110 && y > m->pos.y - 120.f && !Pack_Blocked(play, &m->pos, &next))
         {
             m->pos.x = next.x;
             m->pos.z = next.z;
@@ -388,7 +388,7 @@ static void Memes_MishapUpdate(PlayState* play, Player* link, Mishap* m)
         }
         EACH_ACTOR(a, play, ACTORCAT_ENEMY)
         {
-            if (Pack_LiveEnemy(a) && Wild_Dist(&a->world.pos, &m->pos) < 42.f)
+            if (Pack_LiveEnemy(a) && Pack_Dist(&a->world.pos, &m->pos) < 42.f)
                 Wild_Hit(play, a);
         }
         return;
@@ -413,8 +413,8 @@ static void Memes_DrawBolt(const Mishap* m)
         K3_LowHalo(&m->pos, 30.f + m->age * 4.f, 0x90c0ff80);
         for (int k = 0; k < 4; ++k)
         {
-            a = Wild_Ahead(&m->pos, (s16)(k * 0x4000 + sMemes.frames * 0x1300), 20.f, 2.f);
-            b = Wild_Ahead(&m->pos, (s16)(k * 0x4000 + sMemes.frames * 0x1300 + 0x1800), 11.f, 12.f + Pack_RandF(0.f, 12.f));
+            a = Pack_Ahead(&m->pos, (s16)(k * 0x4000 + sMemes.frames * 0x1300), 20.f, 2.f);
+            b = Pack_Ahead(&m->pos, (s16)(k * 0x4000 + sMemes.frames * 0x1300 + 0x1800), 11.f, 12.f + Pack_RandF(0.f, 12.f));
             K3_Bolt(&a, &b, 4.f, 0x90c0ffff, sMemes.frames / 2 * 4 + k);
         }
         K3_Glow(0);
@@ -574,7 +574,7 @@ static int Memes_BadGoesOn(PlayState* play, Player* link)
         {
             at = Memes_Lead(play, link, Pack_RandF(0.f, 24.f));
             if (t % 24)
-                Wild_Spot(play, &link->actor.world.pos, 30.f, 130.f, &at);
+                Pack_Spot(play, &link->actor.world.pos, 30.f, 130.f, &at);
             Memes_Mishap(sMemes.bad - 1 == BAD_METEORS ? MIS_METEOR : sMemes.bad - 1 == BAD_THUNDER ? MIS_BOLT : MIS_PIANO, &at, (s16)Pack_Rand(0x10000));
             PlaySound(NA_SE_EV_DROP_FALL);
         }
@@ -582,7 +582,7 @@ static int Memes_BadGoesOn(PlayState* play, Player* link)
             return 1;
         break;
     case BAD_BOMBS:
-        if (t % 7 == 0 && Wild_Spot(play, &link->actor.world.pos, 20.f, 120.f, &at))
+        if (t % 7 == 0 && Pack_Spot(play, &link->actor.world.pos, 20.f, 120.f, &at))
         {
             a = Actor_Spawn(&play->actorCtx, play, ACTOR_EN_BOM, at.x, at.y + 170.f, at.z, 0, 0, 0, 0);
             if (a)
@@ -600,7 +600,7 @@ static int Memes_BadGoesOn(PlayState* play, Player* link)
         PlaySound(SFX_LOOP(NA_SE_EV_WIND_TRAP));
         if (t < 34 && Pack_Free(link))
         {
-            at = Wild_Ahead(&sMemes.teaPos, (s16)(t * 0x1a00), 14.f + t * 0.9f, t * 6.f);
+            at = Pack_Ahead(&sMemes.teaPos, (s16)(t * 0x1a00), 14.f + t * 0.9f, t * 6.f);
             Zany_Carry(play, link, &at);
             Brawl_Turn(link, (s16)(t * 0x1a00 + 0x4000));
         }
@@ -614,11 +614,11 @@ static int Memes_BadGoesOn(PlayState* play, Player* link)
         break;
     case BAD_QUAKE:
         if (t % 10 == 0)
-            Brawl_Quake(play, 7, 14);
+            Pack_Quake(play, 7, 14);
         PlaySound(SFX_LOOP(NA_SE_EV_EARTHQUAKE));
         if ((t == 14 || t == 48) && Pack_Standing(link))
             Pack_Trip(play, link);
-        if (t % 11 == 5 && Wild_Spot(play, &link->actor.world.pos, 0.f, 150.f, &at))
+        if (t % 11 == 5 && Pack_Spot(play, &link->actor.world.pos, 0.f, 150.f, &at))
             Memes_Mishap(MIS_ROCK, &at, 0);
         if (t < 80)
             return 1;
@@ -677,8 +677,8 @@ static void Memes_Fine(PlayState* play, Player* link)
         sMemes.teaYaw = link->actor.shape.rot.y;
         for (int i = 0; i < FIRES; ++i)
         {
-            if (!Wild_Spot(play, &sMemes.teaPos, 58.f, i < 8 ? 130.f : 340.f, &sMemes.fires[i]))
-                sMemes.fires[i] = Wild_Ahead(&sMemes.teaPos, (s16)(i * 0x10000 / FIRES), 75.f, 0.f);
+            if (!Pack_Spot(play, &sMemes.teaPos, 58.f, i < 8 ? 130.f : 340.f, &sMemes.fires[i]))
+                sMemes.fires[i] = Pack_Ahead(&sMemes.teaPos, (s16)(i * 0x10000 / FIRES), 75.f, 0.f);
         }
         PlaySound(SFX_IGNITE);
         PlaySound(NA_SE_EV_EXPLOSION);
@@ -709,7 +709,7 @@ static void Memes_Fine(PlayState* play, Player* link)
         Pack_Voice(link, VOICE_SURPRISE);
     for (int i = 0; i < FIRES; ++i)
     {
-        d = Wild_DistXZ(&sMemes.fires[i], &link->actor.world.pos);
+        d = Pack_DistXZ(&sMemes.fires[i], &link->actor.world.pos);
         if (d < 24.f && !sMemes.scorched && fabsf(sMemes.fires[i].y - link->actor.world.pos.y) < 30.f)
         {
             sMemes.scorched = 2 * FPS;
@@ -717,7 +717,7 @@ static void Memes_Fine(PlayState* play, Player* link)
         }
         EACH_ACTOR(a, play, ACTORCAT_ENEMY)
         {
-            if (sMemes.frames % 20 == 0 && Pack_LiveEnemy(a) && Wild_Dist(&a->world.pos, &sMemes.fires[i]) < 30.f)
+            if (sMemes.frames % 20 == 0 && Pack_LiveEnemy(a) && Pack_Dist(&a->world.pos, &sMemes.fires[i]) < 30.f)
                 Wild_Hit(play, a);
         }
     }
@@ -751,13 +751,13 @@ static void Memes_DrawFine(PlayState* play, Player* link)
     K3_Begin(play, 1);
     for (int i = 0; i < FIRES; ++i)
     {
-        if (Brawl_Outside(play, &sMemes.fires[i], 60.f))
+        if (Pack_Outside(play, &sMemes.fires[i], 60.f))
             continue;
         h = Wild_Hash(i, 1, 1024);
         k = Wild_Clamp((sMemes.tea - i) / 12.f, 0.f, 1.f) * (1.f + (h & 7) * 0.1f);
         /* None right at the camera: it would hide everything */
         pos = sMemes.fires[i];
-        if (k > 0.f && Wild_DistXZ(&pos, &play->view.eye) > 70.f && !Zany_InTheWay(play, &pos, 45.f))
+        if (k > 0.f && Pack_DistXZ(&pos, &play->view.eye) > 70.f && !Zany_InTheWay(play, &pos, 45.f))
             Zany_Fire(&pos, k * 0.9f, sMemes.frames, i * 0x2300);
     }
 }
@@ -769,10 +769,10 @@ static int Memes_ShakeFire(PlayState* play, Player* link)
 {
     if (sMemes.shake)
         return 1;
-    if (!Pack_Standing(link) || !Pack_Free(link) || !Wild_Spot(play, &link->actor.world.pos, 220.f, 620.f, &sMemes.shakeTo))
+    if (!Pack_Standing(link) || !Pack_Free(link) || !Pack_Spot(play, &link->actor.world.pos, 220.f, 620.f, &sMemes.shakeTo))
         return 0;
     sMemes.shake = 1;
-    sMemes.shakeYaw = Brawl_CamYaw(play) + 0x8000;
+    sMemes.shakeYaw = Pack_CamYaw(play) + 0x8000;
     PlaySound(NA_SE_EV_BOTTLE_CAP_OPEN);
     Pack_Note(play, "Ooh, purple!", 0xc880f0ff);
     return 1;
@@ -836,7 +836,7 @@ static void Memes_DrawShake(PlayState* play, Player* link)
         return;
     }
     /* What is left of it */
-    pos = Wild_Ahead(&link->actor.world.pos, link->actor.shape.rot.y + 0x1c00, 38.f, 1.f);
+    pos = Pack_Ahead(&link->actor.world.pos, link->actor.shape.rot.y + 0x1c00, 38.f, 1.f);
     if (Zany_FlatFrame(play, &f, &pos, sMemes.shakeYaw, 0.6f, 1.15f))
         K3_Model(K3M_PUDDLE, &f, 0xa040d8ff);
     pos.y += 4.f;
@@ -918,7 +918,7 @@ static void Memes_Pepper(PlayState* play, Player* link)
         return;
     case 1:
         pressed = input->press.button & PEPPER_KEYS;
-        Brawl_Release(input, PEPPER_KEYS);
+        Pack_Release(input, PEPPER_KEYS);
         if (pressed == kPepperKeys[sMemes.pepperKey])
         {
             sMemes.pepperStep = 2;
@@ -1052,7 +1052,7 @@ static void Memes_Button(PlayState* play, Player* link)
         n = 0;
         EACH_ACTOR(a, play, ACTORCAT_NPC)
         {
-            if (n < 2 && Pack_Person(a) && Wild_DistXZ(&a->world.pos, &sMemes.button) < 700.f)
+            if (n < 2 && Pack_Person(a) && Pack_DistXZ(&a->world.pos, &sMemes.button) < 700.f)
             {
                 sMemes.people[n].actor = a;
                 sMemes.people[n].id = a->id;
@@ -1072,12 +1072,12 @@ static void Memes_Button(PlayState* play, Player* link)
     /* Enemies */
     EACH_ACTOR(a, play, ACTORCAT_ENEMY)
     {
-        d = Wild_DistXZ(&a->world.pos, &sMemes.button);
+        d = Pack_DistXZ(&a->world.pos, &sMemes.button);
         if (!Pack_LiveEnemy(a) || d > 750.f || a->colorFilterTimer)
             continue;
         if (d > 24.f && !sMemes.buttonWait)
         {
-            Brawl_StepToward(play, a, &sMemes.button, 4.f);
+            Pack_StepToward(play, a, &sMemes.button, 4.f);
             a->shape.rot.y = Wild_Yaw(&a->world.pos, &sMemes.button);
         }
         else if (d <= 24.f)
@@ -1088,15 +1088,15 @@ static void Memes_Button(PlayState* play, Player* link)
     {
         if (!sMemes.people[i].actor)
             continue;
-        if (!Brawl_ActorOk(play, sMemes.people[i].actor, ACTORCAT_NPC) || sMemes.people[i].actor->id != sMemes.people[i].id)
+        if (!Pack_ActorOk(play, sMemes.people[i].actor, ACTORCAT_NPC) || sMemes.people[i].actor->id != sMemes.people[i].id)
         {
             sMemes.people[i].actor = NULL;
             continue;
         }
-        d = Wild_DistXZ(&sMemes.people[i].actor->world.pos, &sMemes.button);
+        d = Pack_DistXZ(&sMemes.people[i].actor->world.pos, &sMemes.button);
         if (d > 28.f && !sMemes.buttonWait)
         {
-            Brawl_StepToward(play, sMemes.people[i].actor, &sMemes.button, 3.2f);
+            Pack_StepToward(play, sMemes.people[i].actor, &sMemes.button, 3.2f);
             sMemes.people[i].actor->shape.rot.y = Wild_Yaw(&sMemes.people[i].actor->world.pos, &sMemes.button);
         }
         n |= d <= 28.f;
@@ -1109,7 +1109,7 @@ static void Memes_Button(PlayState* play, Player* link)
             p->time--;
         if (!p->on)
         {
-            if (p->time || !Wild_Spot(play, &sMemes.button, 300.f, 480.f, &p->w.pos))
+            if (p->time || !Pack_Spot(play, &sMemes.button, 300.f, 480.f, &p->w.pos))
                 continue;
             p->on = 1;
             p->look = Pack_Rand(3);
@@ -1131,21 +1131,21 @@ static void Memes_Button(PlayState* play, Player* link)
             p->time = 4 * FPS + Pack_Rand(4 * FPS);
             continue;
         }
-        d = Zany_Walk(play, &p->w, &sMemes.button, sMemes.buttonWait && Wild_DistXZ(&p->w.pos, &sMemes.button) < 70.f ? 0.f : 5.2f, 0x700);
+        d = Zany_Walk(play, &p->w, &sMemes.button, sMemes.buttonWait && Pack_DistXZ(&p->w.pos, &sMemes.button) < 70.f ? 0.f : 5.2f, 0x700);
         n |= d < 26.f;
         mid = p->w.pos;
         mid.y += 24.f;
-        if (Zany_Struck(play, link, &mid, 44.f) || (Pack_Rolling(link) && Wild_DistXZ(&p->w.pos, &link->actor.world.pos) < 28.f))
+        if (Zany_Struck(play, link, &mid, 44.f) || (Pack_Rolling(link) && Pack_DistXZ(&p->w.pos, &link->actor.world.pos) < 28.f))
         {
             p->on = 2;
             p->time = FPS + 6;
-            p->vel = Wild_Ahead(&(Vec3f){ 0.f, 0.f, 0.f }, Wild_Yaw(&link->actor.world.pos, &p->w.pos), 9.f, 10.f);
+            p->vel = Pack_Ahead(&(Vec3f){ 0.f, 0.f, 0.f }, Wild_Yaw(&link->actor.world.pos, &p->w.pos), 9.f, 10.f);
             PlaySound(SFX_STRIKE);
             Pack_Burst(&mid, PART_STAR, 8, 4.f, 0xffe060ff);
         }
     }
     /* He is no better */
-    if (gPackEv.ground && Wild_DistXZ(&link->actor.world.pos, &sMemes.button) < 18.f && fabsf(link->actor.world.pos.y - sMemes.button.y) < 20.f)
+    if (gPackEv.ground && Pack_DistXZ(&link->actor.world.pos, &sMemes.button) < 18.f && fabsf(link->actor.world.pos.y - sMemes.button.y) < 20.f)
         n = 1;
     if (n && !sMemes.buttonWait && !sMemes.bad)
         Memes_Pressed(play, link);
@@ -1155,7 +1155,7 @@ static void Memes_ButtonEnd(PlayState* play)
 {
     for (int i = 0; i < 2; ++i)
     {
-        if (play && sMemes.people[i].actor && Brawl_ActorOk(play, sMemes.people[i].actor, ACTORCAT_NPC) && sMemes.people[i].actor->id == sMemes.people[i].id)
+        if (play && sMemes.people[i].actor && Pack_ActorOk(play, sMemes.people[i].actor, ACTORCAT_NPC) && sMemes.people[i].actor->id == sMemes.people[i].id)
             sMemes.people[i].actor->world.pos = sMemes.people[i].home;
         sMemes.people[i].actor = NULL;
     }
@@ -1178,13 +1178,13 @@ static void Memes_DrawButton(PlayState* play)
     K3_Model(K3M_RED_BUTTON, &f, 0);
     k = sMemes.pressed ? -5.f : 0.f;
     K3_ModelR(K3M_BUTTON_CAP, &f, 0.f, 13.6f + k, 0.f, 0, 0, 0, 1.f, 1.f, 1.f, (sMemes.pressed & 4) ? 0xff9080ff : 0xe02020ff);
-    pos = Wild_Ahead(&sMemes.button, sMemes.buttonYaw + 0x4000, 38.f, 6.f);
+    pos = Pack_Ahead(&sMemes.button, sMemes.buttonYaw + 0x4000, 38.f, 6.f);
     K3_Frame(&f, &pos, 0, (s16)(sMemes.buttonYaw - 0x800), 0x180, 1.3f);
     K3_Model(K3M_PRESS_SIGN, &f, 0);
     for (int i = 0; i < PRESSERS; ++i)
     {
         p = &sMemes.pressers[i];
-        if (!p->on || Brawl_Outside(play, &p->w.pos, 60.f))
+        if (!p->on || Pack_Outside(play, &p->w.pos, 60.f))
             continue;
         if (p->on == 2)
         {
@@ -1215,7 +1215,7 @@ static void Memes_ButtonSay(PlayState* play, Gfx** dl)
             continue;
         at = sMemes.pressers[i].w.pos;
         at.y += 56.f;
-        if (!Brawl_Outside(play, &at, 0.f))
+        if (!Pack_Outside(play, &at, 0.f))
             Folk_Say(play, dl, &at, kSay[i], 0xfffff0f0, 0x302820ff);
     }
 }
@@ -1225,7 +1225,7 @@ static void Memes_ButtonSay(PlayState* play, Gfx** dl)
  */
 static void Memes_FlyTo(Player* link, int i, f32 r0, f32 r1)
 {
-    sMemes.flies[i].to = Wild_Ahead(&link->actor.world.pos, (s16)Pack_Rand(0x10000), Pack_RandF(r0, r1), Pack_RandF(14.f, 52.f));
+    sMemes.flies[i].to = Pack_Ahead(&link->actor.world.pos, (s16)Pack_Rand(0x10000), Pack_RandF(r0, r1), Pack_RandF(14.f, 52.f));
 }
 
 static void Memes_Butterflies(PlayState* play, Player* link)
@@ -1248,14 +1248,14 @@ static void Memes_Butterflies(PlayState* play, Player* link)
             Memes_FlyTo(link, i, 170.f, 240.f);
             *p = sMemes.flies[i].to;
         }
-        d = Wild_Dist(p, &sMemes.flies[i].to);
-        if (d < 12.f || Wild_DistXZ(p, &link->actor.world.pos) > 330.f || Pack_Rand(70) == 0)
+        d = Pack_Dist(p, &sMemes.flies[i].to);
+        if (d < 12.f || Pack_DistXZ(p, &link->actor.world.pos) > 330.f || Pack_Rand(70) == 0)
             Memes_FlyTo(link, i, 34.f, 190.f);
         Math_ScaledStepToS(&sMemes.flies[i].yaw, Wild_Yaw(p, &sMemes.flies[i].to), 0x900);
-        *p = Wild_Ahead(p, sMemes.flies[i].yaw, 2.1f, Wild_Clamp((sMemes.flies[i].to.y - p->y) * 0.05f, -1.4f, 1.4f) + Math_SinS((s16)(sMemes.frames * 0x1500 + i * 0x1300)) * 1.3f);
+        *p = Pack_Ahead(p, sMemes.flies[i].yaw, 2.1f, Wild_Clamp((sMemes.flies[i].to.y - p->y) * 0.05f, -1.4f, 1.4f) + Math_SinS((s16)(sMemes.frames * 0x1500 + i * 0x1300)) * 1.3f);
         if (!gChaosState.ctrl || sMemes.flyWait || sMemes.bad || !Pack_Free(link))
             continue;
-        if (Wild_DistXZ(p, &mid) > 15.f || fabsf(p->y - mid.y) > 30.f)
+        if (Pack_DistXZ(p, &mid) > 15.f || fabsf(p->y - mid.y) > 30.f)
         {
             if (!Zany_Struck(play, link, p, 26.f))
                 continue;
@@ -1278,7 +1278,7 @@ static void Memes_DrawFlies(PlayState* play)
     K3_Begin(play, 0);
     for (int i = 0; i < FLIES; ++i)
     {
-        if (sMemes.flies[i].gone || Brawl_Outside(play, &sMemes.flies[i].pos, 20.f))
+        if (sMemes.flies[i].gone || Pack_Outside(play, &sMemes.flies[i].pos, 20.f))
             continue;
         flap = (s16)(0x1800 + Math_SinS((s16)(sMemes.frames * 0x2f00 + i * 0x2700)) * 0x2400);
         K3_Frame(&f, &sMemes.flies[i].pos, 0x400, (s16)(sMemes.flies[i].yaw + 0x8000), 0, 1.15f);

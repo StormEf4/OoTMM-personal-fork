@@ -121,7 +121,7 @@ static void Dares_Doors(PlayState* play, Player* link)
     pos = door->world.pos;
     pos.y += 50.f;
     Pack_Blast(play, &pos);
-    Brawl_Quake(play, 5, 10);
+    Pack_Quake(play, 5, 10);
     Pack_Hurt(play, link, ONE_HEART, 0);
     ChaosLink_Fling(Math_Vec3f_Yaw(&door->world.pos, &link->actor.world.pos), 9.f, 8);
 }
@@ -401,7 +401,7 @@ static void Dares_Overheat(PlayState* play, Player* link)
             input = Dares_Input(play);
             if (input->press.button & B_BUTTON)
                 PlaySound(NA_SE_SY_ERROR);
-            Brawl_Release(input, B_BUTTON);
+            Pack_Release(input, B_BUTTON);
         }
         if (!(sDares.lockLeft & 3))
         {
@@ -451,7 +451,7 @@ static void Dares_DrawOverheat(PlayState* play, Gfx** dl)
     Art_Bar(dl, 101, 33, sDares.lockLeft ? 138 : 151, 40, k, color);
     if (sDares.lockLeft)
     {
-        Brawl_Number(buf, (sDares.lockLeft + FPS - 1) / FPS);
+        Pack_Number(buf, (sDares.lockLeft + FPS - 1) / FPS);
         Art_Text(dl, 143, 28, buf, 0xff6050ff, 15.f, ART_OUTLINE);
     }
 }

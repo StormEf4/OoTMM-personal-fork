@@ -161,7 +161,7 @@ static FoeInfo* Foes_Info(PlayState* play, Actor* a, int create)
     {
         if (sFoes.info[i].actor == a)
             return &sFoes.info[i];
-        if (!free && (!sFoes.info[i].actor || !Brawl_EnemyOk(play, sFoes.info[i].actor)))
+        if (!free && (!sFoes.info[i].actor || !Pack_EnemyOk(play, sFoes.info[i].actor)))
             free = &sFoes.info[i];
     }
     if (!create || !free)
@@ -196,7 +196,7 @@ static void Foes_Shrink(PlayState* play, u8 why)
         if (!f->actor || !(f->grown & why))
             continue;
         f->grown &= ~why;
-        if (f->grown || !Brawl_EnemyOk(play, f->actor))
+        if (f->grown || !Pack_EnemyOk(play, f->actor))
             continue;
         f->grow = 1.f;
         f->actor->scale = f->scale0;
@@ -208,7 +208,7 @@ static void Foes_Chase(PlayState* play, Player* link, Actor* a, f32 speed)
 {
     if (speed <= 0.f || a->xzDistToPlayer < 45.f || a->xzDistToPlayer > 700.f)
         return;
-    Brawl_StepToward(play, a, &link->actor.world.pos, speed);
+    Pack_StepToward(play, a, &link->actor.world.pos, speed);
 }
 
 static int Foes_Pending(Actor* a)
@@ -322,7 +322,7 @@ static void Foes_DrawShields(PlayState* play)
     {
         f = &sFoes.info[i];
         a = f->actor;
-        if (!a || !f->shield || !Brawl_EnemyOk(play, a) || !a->draw || a->xzDistToPlayer > 1200.f)
+        if (!a || !f->shield || !Pack_EnemyOk(play, a) || !a->draw || a->xzDistToPlayer > 1200.f)
             continue;
         count++;
         Foes_Size(a, &radius, &height);
@@ -423,8 +423,8 @@ static void Foes_Twins(PlayState* play, Player* link)
         pos.y = list[i]->world.pos.y;
         if (list[i]->gravity != 0.f)
         {
-            y0 = Brawl_FloorAt(play, &list[i]->world.pos, 30.f);
-            y1 = Brawl_FloorAt(play, &pos, 80.f);
+            y0 = Pack_FloorAt(play, &list[i]->world.pos, 30.f);
+            y1 = Pack_FloorAt(play, &pos, 80.f);
             if (y0 > -30000.f && y1 > -30000.f)
                 pos.y += y1 - y0;
         }
@@ -503,7 +503,7 @@ static void Foes_DrawTwins(Actor* linkActor, PlayState* play)
     {
         t = &sFoes.twins[i];
         a = t->actor;
-        if (!Brawl_EnemyOk(play, a) || !a->draw || a->objectSlot < 0)
+        if (!Pack_EnemyOk(play, a) || !a->draw || a->objectSlot < 0)
             continue;
         pos = a->world.pos;
         rot = a->shape.rot;
@@ -581,7 +581,7 @@ static void Foes_Hungry(PlayState* play, Player* link)
         }
         if (!food)
             continue;
-        Brawl_StepToward(play, a, &food->world.pos, 4.f);
+        Pack_StepToward(play, a, &food->world.pos, 4.f);
         a->shape.rot.y = a->world.rot.y = Math_Vec3f_Yaw(&a->world.pos, &food->world.pos);
         if (best > 25.f || fabsf(a->world.pos.y - food->world.pos.y) > 60.f)
             continue;
@@ -630,8 +630,8 @@ static void Foes_LoserMove(PlayState* play, FoeLoser* c, s16 yaw, f32 speed)
     next = c->pos;
     next.x += Math_SinS(yaw) * speed;
     next.z += Math_CosS(yaw) * speed;
-    y = Brawl_FloorAt(play, &next, 40.f);
-    if (y < c->pos.y - 60.f || y > c->pos.y + 40.f || Brawl_Blocked(play, &c->pos, &next))
+    y = Pack_FloorAt(play, &next, 40.f);
+    if (y < c->pos.y - 60.f || y > c->pos.y + 40.f || Pack_Blocked(play, &c->pos, &next))
         return;
     next.y = y;
     c->pos = next;
@@ -736,7 +736,7 @@ static Actor* Foes_PickHeckler(PlayState* play, Player* link)
     {
         if (!Pack_Person(a) || !a->draw || a->xzDistToPlayer > 700.f || a->xzDistToPlayer < 40.f)
             continue;
-        if (Brawl_Outside(play, &a->focus.pos, 0.f))
+        if (Pack_Outside(play, &a->focus.pos, 0.f))
             continue;
         list[n++] = a;
     }
@@ -795,7 +795,7 @@ static void Foes_Hecklers(PlayState* play, Player* link)
             Pack_FloatText(&link->actor.focus.pos, "BONK", 0xffffffff, 1);
             continue;
         }
-        if (r->vel.y < 0.f && r->pos.y < Brawl_FloorAt(play, &r->pos, 20.f))
+        if (r->vel.y < 0.f && r->pos.y < Pack_FloorAt(play, &r->pos, 20.f))
         {
             Vec3f still = { 0.f, 0.f, 0.f };
             Pack_Particle(&r->pos, &still, PART_SMOKE, 12, 0xa09080c0);
@@ -847,7 +847,7 @@ static void Foes_DrawHecklers(PlayState* play, Gfx** dl)
     f32 y;
     f32 w;
 
-    if (sFoes.heckleLeft && Brawl_ActorOk(play, sFoes.heckler, sFoes.hecklerCat)
+    if (sFoes.heckleLeft && Pack_ActorOk(play, sFoes.heckler, sFoes.hecklerCat)
         && Foes_Screen(play, &sFoes.heckler->focus.pos, 25.f, &x, &y, &w))
         Art_Bubble(dl, x, y, kHeckles[sFoes.heckleLine], 0xffffffe8, 0x000000ff);
 }
@@ -884,7 +884,7 @@ static void Foes_Bounty(PlayState* play, Player* link)
         Pack_End(CHAOS_BOUNTY_TARGET);
         return;
     }
-    if (!sFoes.bounty || !Brawl_EnemyOk(play, sFoes.bounty))
+    if (!sFoes.bounty || !Pack_EnemyOk(play, sFoes.bounty))
     {
         sFoes.bounty = NULL;
         if (sFoes.bountyWait)
@@ -917,7 +917,7 @@ static void Foes_DrawBounty(PlayState* play, Gfx** dl)
     f32 y;
     f32 w;
 
-    if (!sFoes.bounty || !Brawl_EnemyOk(play, sFoes.bounty) || !Foes_Screen(play, &sFoes.bounty->focus.pos, 40.f, &x, &y, &w))
+    if (!sFoes.bounty || !Pack_EnemyOk(play, sFoes.bounty) || !Foes_Screen(play, &sFoes.bounty->focus.pos, 40.f, &x, &y, &w))
         return;
     /* Not over the hearts and names, nor over the buttons */
     w = (x < 105.f) ? 136.f : (x > 145.f) ? 126.f : 72.f;
@@ -952,7 +952,7 @@ static void Foes_Tactics(PlayState* play, Player* link)
     /* The ones that left are dropped */
     for (i = 0; i < sFoes.readyCount;)
     {
-        if (!Brawl_EnemyOk(play, sFoes.ready[i]) || !Pack_LiveEnemy(sFoes.ready[i]))
+        if (!Pack_EnemyOk(play, sFoes.ready[i]) || !Pack_LiveEnemy(sFoes.ready[i]))
             sFoes.ready[i] = sFoes.ready[--sFoes.readyCount];
         else
             i++;
@@ -1074,7 +1074,7 @@ static void Foes_Grudge(PlayState* play, Player* link)
         Pack_End(CHAOS_GRUDGE_HOLDER);
         return;
     }
-    if (sFoes.grudge && Brawl_EnemyOk(play, sFoes.grudge))
+    if (sFoes.grudge && Pack_EnemyOk(play, sFoes.grudge))
         return;
     /* Gone (another room, another area): it comes after him */
     sFoes.grudge = NULL;
@@ -1092,9 +1092,9 @@ static void Foes_Grudge(PlayState* play, Player* link)
     pos = link->actor.world.pos;
     pos.x += Math_SinS(yaw) * 150.f;
     pos.z += Math_CosS(yaw) * 150.f;
-    pos.y = Brawl_FloorAt(play, &pos, 60.f);
+    pos.y = Pack_FloorAt(play, &pos, 60.f);
     if (pos.y < link->actor.world.pos.y - 80.f || pos.y > link->actor.world.pos.y + 60.f
-        || Brawl_Blocked(play, &link->actor.world.pos, &pos))
+        || Pack_Blocked(play, &link->actor.world.pos, &pos))
         return;
     a = Actor_Spawn(&play->actorCtx, play, sFoes.grudgeId, pos.x, pos.y, pos.z, 0, yaw + 0x8000, 0, sFoes.grudgeParams);
     if (!a)
@@ -1123,7 +1123,7 @@ static void Foes_DrawGrudge(PlayState* play, Gfx** dl)
     f32 w;
     f32 puff;
 
-    if (!sFoes.grudge || !Brawl_EnemyOk(play, sFoes.grudge) || !Foes_Screen(play, &sFoes.grudge->focus.pos, 30.f, &x, &y, &w))
+    if (!sFoes.grudge || !Pack_EnemyOk(play, sFoes.grudge) || !Foes_Screen(play, &sFoes.grudge->focus.pos, 30.f, &x, &y, &w))
         return;
     y -= 14.f;
     x += (gChaosState.ticks & 1) ? 0.7f : -0.7f;
@@ -1170,7 +1170,7 @@ static void Foes_Healers(PlayState* play, Player* link)
 
     if (!sFoes.healer)
         return;
-    if (Foes_Killed(sFoes.healer) || !Brawl_EnemyOk(play, sFoes.healer))
+    if (Foes_Killed(sFoes.healer) || !Pack_EnemyOk(play, sFoes.healer))
     {
         if (Foes_Killed(sFoes.healer))
             Brawl_Banner("The healer is down!", 0x40ff40ff, 40);
@@ -1223,7 +1223,7 @@ static void Foes_DrawHealer(PlayState* play, Gfx** dl)
     f32 t;
     f32 r;
 
-    if (!sFoes.healer || !Brawl_EnemyOk(play, sFoes.healer) || !Foes_Screen(play, &sFoes.healer->focus.pos, 30.f, &x, &y, &w))
+    if (!sFoes.healer || !Pack_EnemyOk(play, sFoes.healer) || !Foes_Screen(play, &sFoes.healer->focus.pos, 30.f, &x, &y, &w))
         return;
     /* Waves of light going out from it */
     r = 30.f * 208.f / (w < 1.f ? 1.f : w);
@@ -1258,7 +1258,7 @@ static void Foes_Adaptive(PlayState* play, Player* link)
         buf[0] = 'L';
         buf[1] = 'V';
         buf[2] = ' ';
-        Brawl_Number(buf + 3, f->level + 1);
+        Pack_Number(buf + 3, f->level + 1);
         Pack_FloatText(&a->focus.pos, buf, 0xffa040ff, 0);
     }
     /* The ones that learned hit harder */
@@ -1319,7 +1319,7 @@ static void Foes_Faster(PlayState* play, Player* link)
             continue;
         if (f->bubble)
             f->bubble--;
-        if (!gChaosState.ctrl || !Brawl_EnemyOk(play, f->actor))
+        if (!gChaosState.ctrl || !Pack_EnemyOk(play, f->actor))
             continue;
         speed = 0.f;
         if (Pack_Running(CHAOS_ADAPTIVE_ENEMIES))
@@ -1340,7 +1340,7 @@ static void Foes_DrawRevenge(PlayState* play, Gfx** dl)
     for (int i = 0; i < MAX_FOES; ++i)
     {
         f = &sFoes.info[i];
-        if (!f->actor || !f->bubble || !Brawl_EnemyOk(play, f->actor))
+        if (!f->actor || !f->bubble || !Pack_EnemyOk(play, f->actor))
             continue;
         if (Foes_Screen(play, &f->actor->focus.pos, 30.f, &x, &y, &w))
             Art_Bubble(dl, x, y, "You killed my brother!", 0xffe0e0f0, 0xa00000ff);
@@ -1356,7 +1356,7 @@ static void Foes_HitAndRun(PlayState* play, Player* link)
     Vec3f to;
     f32 d;
 
-    if (sFoes.run != RUN_WAIT && (!Brawl_EnemyOk(play, sFoes.runner) || !Pack_LiveEnemy(sFoes.runner)))
+    if (sFoes.run != RUN_WAIT && (!Pack_EnemyOk(play, sFoes.runner) || !Pack_LiveEnemy(sFoes.runner)))
     {
         sFoes.run = RUN_WAIT;
         sFoes.runWait = 2 * FPS;
@@ -1402,7 +1402,7 @@ static void Foes_HitAndRun(PlayState* play, Player* link)
         if (d > 38.f)
         {
             to = a->world.pos;
-            Brawl_StepToward(play, a, &link->actor.world.pos, 9.f);
+            Pack_StepToward(play, a, &link->actor.world.pos, 9.f);
             if ((to.x == a->world.pos.x && to.z == a->world.pos.z) || !--sFoes.runLeft)
             {
                 /* Stuck: it gives up */
@@ -1424,7 +1424,7 @@ static void Foes_HitAndRun(PlayState* play, Player* link)
         to = a->world.pos;
         to.x += Math_SinS(sFoes.runYaw) * 10.f;
         to.z += Math_CosS(sFoes.runYaw) * 10.f;
-        Brawl_StepToward(play, a, &to, 9.f);
+        Pack_StepToward(play, a, &to, 9.f);
         a->shape.rot.y = a->world.rot.y = sFoes.runYaw;
         if (!--sFoes.runLeft)
         {
@@ -1663,7 +1663,7 @@ static void Foes_End(PlayState* play, int effect)
             sFoes.info[i].level = 0;
         break;
     case CHAOS_BOUNTY_TARGET:
-        if (sFoes.bounty && Brawl_EnemyOk(play, sFoes.bounty) && sFoes.bounty->colChkInfo.health > sFoes.bountyHealth0)
+        if (sFoes.bounty && Pack_EnemyOk(play, sFoes.bounty) && sFoes.bounty->colChkInfo.health > sFoes.bountyHealth0)
             sFoes.bounty->colChkInfo.health = sFoes.bountyHealth0;
         sFoes.bounty = NULL;
         break;

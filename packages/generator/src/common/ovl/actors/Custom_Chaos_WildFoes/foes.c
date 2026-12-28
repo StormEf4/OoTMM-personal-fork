@@ -146,7 +146,7 @@ static void Foe_Forget(void)
 
 static int Foe_Is(PlayState* play, Actor* a, s16 id)
 {
-    return a && Brawl_EnemyOk(play, a) && a->id == id && Pack_LiveEnemy(a);
+    return a && Pack_EnemyOk(play, a) && a->id == id && Pack_LiveEnemy(a);
 }
 
 /*
@@ -170,13 +170,13 @@ static void Foe_Cage(PlayState* play, Player* link)
         if (!sFoe.rival)
             return;
         sFoe.rivalId = sFoe.rival->id;
-        d = Wild_DistXZ(&sFoe.rival->world.pos, &link->actor.world.pos);
-        sFoe.ring = Wild_Ahead(&link->actor.world.pos, Wild_Yaw(&link->actor.world.pos, &sFoe.rival->world.pos), Wild_Clamp(d * 0.5f, 0.f, RING - 60.f), 0.f);
+        d = Pack_DistXZ(&sFoe.rival->world.pos, &link->actor.world.pos);
+        sFoe.ring = Pack_Ahead(&link->actor.world.pos, Wild_Yaw(&link->actor.world.pos, &sFoe.rival->world.pos), Wild_Clamp(d * 0.5f, 0.f, RING - 60.f), 0.f);
         if (d > RING * 1.5f)
         {
             /* It is brought in */
-            to = Wild_Ahead(&sFoe.ring, Wild_Yaw(&link->actor.world.pos, &sFoe.rival->world.pos), RING - 70.f, 0.f);
-            to.y = Brawl_FloorAt(play, &to, 60.f);
+            to = Pack_Ahead(&sFoe.ring, Wild_Yaw(&link->actor.world.pos, &sFoe.rival->world.pos), RING - 70.f, 0.f);
+            to.y = Pack_FloorAt(play, &to, 60.f);
             if (to.y > sFoe.ring.y - 100.f)
             {
                 Pack_Burst(&sFoe.rival->world.pos, PART_SMOKE, 8, 3.f, 0xffffffc0);
@@ -255,10 +255,10 @@ static void Foe_DrawCage(PlayState* play)
     {
         /* This side: its post, and the ropes to the next one's */
         yaw = (s16)(i * 0x4000);
-        a = Wild_Ahead(&sFoe.ring, (s16)(yaw - 0x2000), RING * 1.414f, 0.f);
-        b = Wild_Ahead(&sFoe.ring, (s16)(yaw + 0x2000), RING * 1.414f, 0.f);
+        a = Pack_Ahead(&sFoe.ring, (s16)(yaw - 0x2000), RING * 1.414f, 0.f);
+        b = Pack_Ahead(&sFoe.ring, (s16)(yaw + 0x2000), RING * 1.414f, 0.f);
         K3_Frame(&f, &a, 0, (s16)(yaw - 0x2000), 0, 1.f);
-        if (Wild_DistXZ(&a, &play->view.eye) > 40.f)
+        if (Pack_DistXZ(&a, &play->view.eye) > 40.f)
             K3_ModelR(K3M_RING_POST, &f, 0.f, 0.f, 0.f, 0, 0, 0, 1.f, k, 1.f, 0);
         /* Not over the whole picture, where the camera stands between them */
         c = play->view.eye;
@@ -269,7 +269,7 @@ static void Foe_DrawCage(PlayState* play)
         for (int r = 0; r < 3; ++r)
         {
             h = (16.f + r * 17.f) * k;
-            c = Wild_Ahead(&sFoe.ring, yaw, RING + give, h - 2.f);
+            c = Pack_Ahead(&sFoe.ring, yaw, RING + give, h - 2.f);
             a.y = b.y = sFoe.ring.y + h;
             K3_Beam(&a, &c, 2.4f, kRopes[r]);
             K3_Beam(&c, &b, 2.4f, kRopes[r]);
@@ -291,11 +291,11 @@ static void Foe_Slime(PlayState* play, Player* link)
     {
         if (!Pack_LiveEnemy(a) || !a->draw || (f = Foe_Info(a)) == NULL)
             continue;
-        if (Wild_DistXZ(&a->world.pos, &f->last) < SLIME_STEP)
+        if (Pack_DistXZ(&a->world.pos, &f->last) < SLIME_STEP)
             continue;
         f->last = a->world.pos;
         pos = a->world.pos;
-        pos.y = Brawl_FloorAt(play, &pos, 30.f);
+        pos.y = Pack_FloorAt(play, &pos, 30.f);
         if (pos.y < a->world.pos.y - 130.f)
             continue;
         s = &sFoe.slime[sFoe.slimeAt];
@@ -313,7 +313,7 @@ static void Foe_Slime(PlayState* play, Player* link)
         if (!s->life)
             continue;
         s->life--;
-        if (Wild_DistXZ(&s->pos, &link->actor.world.pos) < s->size * 2.6f && fabsf(s->pos.y - link->actor.world.pos.y) < 12.f)
+        if (Pack_DistXZ(&s->pos, &link->actor.world.pos) < s->size * 2.6f && fabsf(s->pos.y - link->actor.world.pos.y) < 12.f)
             in = 1;
     }
     if (!in || !gChaosState.ctrl || !Pack_Standing(link))
@@ -339,7 +339,7 @@ static void Foe_DrawSlime(PlayState* play)
     for (int i = 0; i < SLIMES; ++i)
     {
         s = &sFoe.slime[i];
-        if (!s->life || Brawl_Outside(play, &s->pos, 30.f))
+        if (!s->life || Pack_Outside(play, &s->pos, 30.f))
             continue;
         k = s->life < FPS ? (f32)s->life / FPS : 1.f;
         if (SLIME_LIFE - s->life < 6)
@@ -398,7 +398,7 @@ static void Foe_Links(PlayState* play, Player* link)
             f = Foe_Info(a);
             if (f)
             {
-                f->moved = Wild_DistXZ(&f->was, &a->world.pos) > 0.6f;
+                f->moved = Pack_DistXZ(&f->was, &a->world.pos) > 0.6f;
                 f->was = a->world.pos;
                 if (f->moved)
                     f->step++;
@@ -410,10 +410,10 @@ static void Foe_Links(PlayState* play, Player* link)
             }
             /* In the place of the farthest */
             n = -1;
-            far = Wild_DistXZ(&a->world.pos, &link->actor.world.pos);
+            far = Pack_DistXZ(&a->world.pos, &link->actor.world.pos);
             for (int i = 0; i < LINKS; ++i)
             {
-                d = Wild_DistXZ(&sFoe.links[i]->world.pos, &link->actor.world.pos);
+                d = Pack_DistXZ(&sFoe.links[i]->world.pos, &link->actor.world.pos);
                 if (d > far)
                 {
                     far = d;
@@ -454,10 +454,10 @@ static void Foe_DrawLinks(PlayState* play, Player* link)
         if (f && f->moved && sFoe.walkCount == POSES)
             joints = sFoe.walk[(f->step / 2) % POSES];
         pos = a->world.pos;
-        floor = Brawl_FloorAt(play, &pos, 40.f);
+        floor = Pack_FloorAt(play, &pos, 40.f);
         if (floor > pos.y - 60.f)
             pos.y = floor;
-        if (Brawl_Outside(play, &pos, 90.f))
+        if (Pack_Outside(play, &pos, 90.f))
             continue;
         Wild_DrawLink(play, &pos, 0, a->shape.rot.y, 0, link->actor.scale.x * 100.f, NULL, 0, joints, NULL, NULL);
     }
@@ -479,13 +479,13 @@ static void Foe_Help(PlayState* play, Player* link)
         a = sFoe.chutes[i];
         if (!a)
             continue;
-        if (!Brawl_EnemyOk(play, a) || !Pack_LiveEnemy(a))
+        if (!Pack_EnemyOk(play, a) || !Pack_LiveEnemy(a))
         {
             sFoe.chutes[i] = NULL;
             continue;
         }
         /* Down it floats, swinging */
-        floor = Brawl_FloorAt(play, &a->world.pos, 10.f);
+        floor = Pack_FloorAt(play, &a->world.pos, 10.f);
         a->world.pos.y -= 4.f;
         a->world.pos.x += Math_CosS((s16)(sFoe.frames * 0x500 + i * 0x3000)) * 1.6f;
         a->velocity.y = 0.f;
@@ -516,7 +516,7 @@ static void Foe_Help(PlayState* play, Player* link)
         if (Pack_LiveEnemy(e) && Wild_CanCopy(e) && Pack_Rand(++n) == 0)
             model = e;
     }
-    if (!model || !Wild_Spot(play, &link->actor.world.pos, 120.f, 260.f, &pos))
+    if (!model || !Pack_Spot(play, &link->actor.world.pos, 120.f, 260.f, &pos))
         return;
     for (int i = 0; i < CHUTES; ++i)
     {
@@ -568,7 +568,7 @@ static void Foe_Bombs(PlayState* play, Player* link)
         if (!Pack_LiveEnemy(a) || !a->draw || (f = Foe_Info(a)) == NULL || !f->fuse)
             continue;
         f->fuse--;
-        if (f->fuse && f->fuse <= 5 * FPS && f->fuse % (f->fuse < 2 * FPS ? 5 : FPS) == 0 && Wild_DistXZ(&a->world.pos, &link->actor.world.pos) < 700.f)
+        if (f->fuse && f->fuse <= 5 * FPS && f->fuse % (f->fuse < 2 * FPS ? 5 : FPS) == 0 && Pack_DistXZ(&a->world.pos, &link->actor.world.pos) < 700.f)
             PlaySound(SFX_TICK);
         if (f->fuse)
             continue;
@@ -596,7 +596,7 @@ static void Foe_DrawFuses(PlayState* play)
     K3_Begin(play, 0);
     EACH_ACTOR(a, play, ACTORCAT_ENEMY)
     {
-        if (!Pack_LiveEnemy(a) || !a->draw || (w = Foe_Info(a)) == NULL || !w->fuse || Brawl_Outside(play, &a->focus.pos, 30.f))
+        if (!Pack_LiveEnemy(a) || !a->draw || (w = Foe_Info(a)) == NULL || !w->fuse || Pack_Outside(play, &a->focus.pos, 30.f))
             continue;
         /* A bomb tied on its head, red and swelling at the end */
         pos = a->focus.pos;
@@ -625,7 +625,7 @@ static void Foe_HudFuses(PlayState* play, Gfx** dl)
         if (!Pack_Project(play, &pos, &x, &y, &d) || d > 1500.f)
             continue;
         size = Wild_Clamp(6500.f / d, 9.f, 26.f);
-        Brawl_Number(buf, w->fuse / FPS + 1);
+        Pack_Number(buf, w->fuse / FPS + 1);
         Art_Text(dl, x - Art_TextWidth(buf, size) * 0.5f, y - size, buf, w->fuse < 5 * FPS ? 0xff4030ff : 0xffe060ff, size, ART_TITLE);
     }
 }
@@ -682,7 +682,7 @@ static void Foe_Ghosts(PlayState* play, Player* link)
         g = &sFoe.ghosts[n];
         if (!g->life)
             continue;
-        if (!Brawl_EnemyOk(play, g->actor) || g->actor->id != g->id)
+        if (!Pack_EnemyOk(play, g->actor) || g->actor->id != g->id)
         {
             Foe_GhostOut(g, 1);
             continue;
@@ -696,7 +696,7 @@ static void Foe_Ghosts(PlayState* play, Player* link)
                 g->bite--;
             at = link->actor.world.pos;
             at.y += 8.f;
-            d = Wild_Dist(&g->pos, &at);
+            d = Pack_Dist(&g->pos, &at);
             step = g->bite ? -3.f : GHOST_LIFE - g->life < 14 ? 0.f : 4.6f;
             if (d > 1.f)
             {
@@ -753,7 +753,7 @@ static void Foe_Roll(PlayState* play, Player* link)
     {
         if (!Pack_LiveEnemy(a) || !a->draw || (f = Foe_Info(a)) == NULL)
             continue;
-        if (!gChaosState.ctrl || Wild_DistXZ(&a->world.pos, &link->actor.world.pos) > 900.f)
+        if (!gChaosState.ctrl || Pack_DistXZ(&a->world.pos, &link->actor.world.pos) > 900.f)
             continue;
         Brawl_Hold(a);
         if (!f->rolling)
@@ -781,19 +781,19 @@ static void Foe_Roll(PlayState* play, Player* link)
         f->spin += 0x1800;
         from = a->world.pos;
         from.y += 18.f;
-        to = Wild_Ahead(&from, f->yaw, 30.f, 0.f);
+        to = Pack_Ahead(&from, f->yaw, 30.f, 0.f);
         if (BgCheck_EntityLineTest1(&play->colCtx, &from, &to, &hit, &poly, 1, 0, 0, 1, &bgId))
         {
             /* Off the wall it comes back */
             wall = Wild_Way(poly->normal.x, poly->normal.z);
             f->yaw = (s16)(2 * wall - f->yaw + 0x8000);
-            if (Wild_DistXZ(&a->world.pos, &link->actor.world.pos) < 500.f)
+            if (Pack_DistXZ(&a->world.pos, &link->actor.world.pos) < 500.f)
                 PlaySound(SFX_THUD);
             Pack_Burst(&hit, PART_STAR, 4, 3.f, 0xffe080ff);
             continue;
         }
-        to = Wild_Ahead(&a->world.pos, f->yaw, 10.5f, 0.f);
-        floor = Brawl_FloorAt(play, &to, 45.f);
+        to = Pack_Ahead(&a->world.pos, f->yaw, 10.5f, 0.f);
+        floor = Pack_FloorAt(play, &to, 45.f);
         if (floor < a->world.pos.y - 90.f)
         {
             f->yaw += 0x8000;               /* Not off a ledge */
@@ -805,7 +805,7 @@ static void Foe_Roll(PlayState* play, Player* link)
         a->prevPos = a->world.pos;
         if (sFoe.frames % 4 == 0)
             Pack_Particle(&a->world.pos, &(Vec3f){ 0.f, 1.f, 0.f }, PART_SMOKE, 10, 0xc8c0b090);
-        if (Wild_DistXZ(&a->world.pos, &link->actor.world.pos) < 32.f && fabsf(a->world.pos.y - link->actor.world.pos.y) < 45.f && link->invincibilityTimer == 0)
+        if (Pack_DistXZ(&a->world.pos, &link->actor.world.pos) < 32.f && fabsf(a->world.pos.y - link->actor.world.pos.y) < 45.f && link->invincibilityTimer == 0)
         {
             if (link->stateFlags1 & P1_SHIELDING)
             {
@@ -865,7 +865,7 @@ static void Foe_Duel(PlayState* play, Player* link)
         return;
     }
     /* The ring follows him, slowly */
-    if (Wild_DistXZ(&sFoe.duel, &link->actor.world.pos) > 90.f)
+    if (Pack_DistXZ(&sFoe.duel, &link->actor.world.pos) > 90.f)
     {
         sFoe.duel.x += (link->actor.world.pos.x - sFoe.duel.x) * 0.05f;
         sFoe.duel.z += (link->actor.world.pos.z - sFoe.duel.z) * 0.05f;
@@ -878,13 +878,13 @@ static void Foe_Duel(PlayState* play, Player* link)
     {
         if (!Pack_LiveEnemy(a) || a == sFoe.chosen || !a->draw || (f = Foe_Info(a)) == NULL)
             continue;
-        if (Wild_DistXZ(&a->world.pos, &link->actor.world.pos) > 1400.f)
+        if (Pack_DistXZ(&a->world.pos, &link->actor.world.pos) > 1400.f)
             continue;
         /* To its place in the ring, and there it stands and cheers */
-        to = Wild_Ahead(&sFoe.duel, (s16)(i * 0x10000 / (n > 0 ? n : 1) + 0x1000), DUEL_RING, 0.f);
+        to = Pack_Ahead(&sFoe.duel, (s16)(i * 0x10000 / (n > 0 ? n : 1) + 0x1000), DUEL_RING, 0.f);
         i++;
-        if (Wild_DistXZ(&to, &a->world.pos) > 14.f)
-            Brawl_StepToward(play, a, &to, 6.f);
+        if (Pack_DistXZ(&to, &a->world.pos) > 14.f)
+            Pack_StepToward(play, a, &to, 6.f);
         Math_ScaledStepToS(&a->shape.rot.y, Wild_Yaw(&a->world.pos, &sFoe.duel), 0x900);
         a->world.rot.y = a->shape.rot.y;
         if (a->freezeTimer < 2)
@@ -965,7 +965,7 @@ static void Foe_End(PlayState* play, int effect)
         /* Those in the air drop */
         for (int i = 0; i < CHUTES; ++i)
         {
-            if (sFoe.chutes[i] && Brawl_EnemyOk(play, sFoe.chutes[i]))
+            if (sFoe.chutes[i] && Pack_EnemyOk(play, sFoe.chutes[i]))
                 sFoe.chutes[i]->freezeTimer = 0;
             sFoe.chutes[i] = NULL;
         }
@@ -974,7 +974,7 @@ static void Foe_End(PlayState* play, int effect)
         for (int i = 0; i < GHOSTS; ++i)
         {
             if (sFoe.ghosts[i].life)
-                Foe_GhostOut(&sFoe.ghosts[i], !Brawl_EnemyOk(play, sFoe.ghosts[i].actor));
+                Foe_GhostOut(&sFoe.ghosts[i], !Pack_EnemyOk(play, sFoe.ghosts[i].actor));
         }
         break;
     }
@@ -1028,7 +1028,7 @@ static void Foe_PreDraw(PlayState* play)
     {
         for (int i = 0; i < GHOSTS; ++i)
         {
-            if (sFoe.ghosts[i].life && Brawl_EnemyOk(play, sFoe.ghosts[i].actor))
+            if (sFoe.ghosts[i].life && Pack_EnemyOk(play, sFoe.ghosts[i].actor))
                 Wild_Swap(&sFoe.swaps, sFoe.ghosts[i].actor, Foe_GhostDraw);
         }
     }

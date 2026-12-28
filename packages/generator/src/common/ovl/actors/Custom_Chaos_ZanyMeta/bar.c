@@ -76,11 +76,11 @@ static void Bar_Drop(PlayState* play, Player* link)
 {
     Vec3f at;
 
-    if (!Wild_Spot(play, &link->actor.world.pos, 110.f, 220.f, &at))
-        at = Wild_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, 60.f, 0.f);
+    if (!Pack_Spot(play, &link->actor.world.pos, 110.f, 220.f, &at))
+        at = Pack_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, 60.f, 0.f);
     sBar.yaw = Wild_Yaw(&at, &link->actor.world.pos) + 0x4000;
     for (int i = 0; i <= PIECES; ++i)
-        sBar.body[i] = Wild_Ahead(&at, sBar.yaw + 0x8000, (i - PIECES / 2) * PIECE, 0.f);
+        sBar.body[i] = Pack_Ahead(&at, sBar.yaw + 0x8000, (i - PIECES / 2) * PIECE, 0.f);
     sBar.high = 0.f;
     sBar.fall = 330.f;
     sBar.jaw = 0.f;
@@ -99,9 +99,9 @@ static void Bar_Slither(PlayState* play, f32 speed)
     f32 d;
 
     sBar.wave += (s16)(speed * 0x380);
-    next = Wild_Ahead(&sBar.body[0], sBar.yaw + (s16)(Math_SinS(sBar.wave) * 0x2600), speed, 0.f);
-    y = Brawl_FloorAt(play, &next, 45.f);
-    if (Brawl_Blocked(play, &sBar.body[0], &next) || y > sBar.body[0].y + 45.f || y < sBar.body[0].y - 120.f)
+    next = Pack_Ahead(&sBar.body[0], sBar.yaw + (s16)(Math_SinS(sBar.wave) * 0x2600), speed, 0.f);
+    y = Pack_FloorAt(play, &next, 45.f);
+    if (Pack_Blocked(play, &sBar.body[0], &next) || y > sBar.body[0].y + 45.f || y < sBar.body[0].y - 120.f)
         sBar.yaw += 0x1400;
     else
     {
@@ -111,7 +111,7 @@ static void Bar_Slither(PlayState* play, f32 speed)
     for (int i = 1; i <= PIECES; ++i)
     {
         p = &sBar.body[i];
-        d = Wild_Dist(p, p - 1);
+        d = Pack_Dist(p, p - 1);
         if (d <= PIECE)
             continue;
         d = (d - PIECE) / d;
@@ -130,7 +130,7 @@ static void Bar_Snake(PlayState* play, Player* link)
     s16 yaw;
 
     at = &link->actor.world.pos;
-    if (!sBar.set || Wild_DistXZ(&sBar.body[0], at) > 1000.f)
+    if (!sBar.set || Pack_DistXZ(&sBar.body[0], at) > 1000.f)
     {
         if (gChaosState.ctrl && Pack_Standing(link))
             Bar_Drop(play, link);
@@ -141,7 +141,7 @@ static void Bar_Snake(PlayState* play, Player* link)
     if (sBar.left)
         sBar.left--;
     yaw = Wild_Yaw(&sBar.body[0], at);
-    d = Wild_DistXZ(&sBar.body[0], at);
+    d = Pack_DistXZ(&sBar.body[0], at);
     high = 0.f;
     switch (sBar.state)
     {
@@ -155,7 +155,7 @@ static void Bar_Snake(PlayState* play, Player* link)
         Bar_SnakeState(SNAKE_AWAY, FPS);
         PlaySound(SFX_HAMMER);
         PlaySound(NA_SE_EN_IRONNACK_HIT_GND);
-        Brawl_Quake(play, 5, 10);
+        Pack_Quake(play, 5, 10);
         for (int i = 0; i <= PIECES; i += 3)
             Pack_Burst(&sBar.body[i], PART_SMOKE, 3, 3.f, 0xc8c0b0c0);
         return;
@@ -264,7 +264,7 @@ static void Bar_DrawSnake(PlayState* play)
         b = sBar.body[i - 1];
         a.y += 5.f + Bar_PieceHigh(i) + sBar.fall;
         b.y += 5.f + Bar_PieceHigh(i - 1) + sBar.fall;
-        d = Wild_DistXZ(&a, &b);
+        d = Pack_DistXZ(&a, &b);
         yaw = d > 0.5f ? Wild_Yaw(&a, &b) : sBar.yaw;
         pitch = -Wild_Way(b.y - a.y, d);
         /* Full from its tail to its head: a piece of the bar each */

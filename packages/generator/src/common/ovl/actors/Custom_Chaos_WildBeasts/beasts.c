@@ -110,10 +110,10 @@ static void Beast_Shake(PlayState* play, Player* link, const Vec3f* at, s16 y)
 {
     f32 d;
 
-    d = Wild_DistXZ(at, &link->actor.world.pos);
+    d = Pack_DistXZ(at, &link->actor.world.pos);
     y = (s16)(y * Wild_Clamp(1.3f - d / 900.f, 0.f, 1.f));
     if (y > 0)
-        Brawl_Quake(play, y, 8);
+        Pack_Quake(play, y, 8);
 }
 
 /*
@@ -134,15 +134,15 @@ static void Beast_Hen(PlayState* play, Player* link)
     {
         if (!gChaosState.ctrl)
             return;
-        if (!Wild_Spot(play, &link->actor.world.pos, 380.f, 700.f, &sBeast.hen) && !Wild_Spot(play, &link->actor.world.pos, 200.f, 420.f, &sBeast.hen))
+        if (!Pack_Spot(play, &link->actor.world.pos, 380.f, 700.f, &sBeast.hen) && !Pack_Spot(play, &link->actor.world.pos, 200.f, 420.f, &sBeast.hen))
             return;
         /* Best where he sees her come */
         for (int i = 0; i < 12; ++i)
         {
-            yaw = Wild_Yaw(&link->actor.world.pos, &sBeast.hen) - Brawl_CamYaw(play);
+            yaw = Wild_Yaw(&link->actor.world.pos, &sBeast.hen) - Pack_CamYaw(play);
             if (yaw < 0x1400 && yaw > -0x1400)
                 break;
-            if (Wild_Spot(play, &link->actor.world.pos, 300.f, 600.f, &to))
+            if (Pack_Spot(play, &link->actor.world.pos, 300.f, 600.f, &to))
                 sBeast.hen = to;
         }
         sBeast.henSet = 1;
@@ -153,7 +153,7 @@ static void Beast_Hen(PlayState* play, Player* link)
     }
     if (!gChaosState.ctrl)
         return;
-    if (Wild_DistXZ(&sBeast.hen, &link->actor.world.pos) > 1900.f)
+    if (Pack_DistXZ(&sBeast.hen, &link->actor.world.pos) > 1900.f)
     {
         sBeast.henSet = 0;
         return;
@@ -168,14 +168,14 @@ static void Beast_Hen(PlayState* play, Player* link)
         PlaySound(SFX_HAMMER);
         PlaySound(SFX_CLUCK);
         Pack_Burst(&sBeast.peckAt, PART_SMOKE, 10, 4.f, 0xd8d0c0d0);
-        if (Wild_DistXZ(&sBeast.peckAt, &link->actor.world.pos) < 48.f && fabsf(sBeast.peckAt.y - link->actor.world.pos.y) < 80.f && link->invincibilityTimer == 0)
+        if (Pack_DistXZ(&sBeast.peckAt, &link->actor.world.pos) < 48.f && fabsf(sBeast.peckAt.y - link->actor.world.pos.y) < 80.f && link->invincibilityTimer == 0)
         {
             Pack_Hurt(play, link, ONE_HEART, 0);
             ChaosBase_Fling(sBeast.henYaw, 11.f, 9);
         }
         EACH_ACTOR(a, play, ACTORCAT_ENEMY)
         {
-            if (Pack_LiveEnemy(a) && Wild_DistXZ(&sBeast.peckAt, &a->world.pos) < 60.f)
+            if (Pack_LiveEnemy(a) && Pack_DistXZ(&sBeast.peckAt, &a->world.pos) < 60.f)
             {
                 Wild_Hit(play, a);
                 Brawl_Knock(a, sBeast.henYaw, 90.f);
@@ -191,7 +191,7 @@ static void Beast_Hen(PlayState* play, Player* link)
     range = 520.f;
     if (LINK_SPEED(link) > 2.f)
     {
-        d = Wild_DistXZ(&sBeast.hen, &link->actor.world.pos);
+        d = Pack_DistXZ(&sBeast.hen, &link->actor.world.pos);
         if (d < range)
         {
             range = d;
@@ -202,9 +202,9 @@ static void Beast_Hen(PlayState* play, Player* link)
     best = NULL;
     EACH_ACTOR(a, play, ACTORCAT_ENEMY)
     {
-        if (!Pack_LiveEnemy(a) || Wild_DistXZ(&a->world.pos, &a->prevPos) < 1.f)
+        if (!Pack_LiveEnemy(a) || Pack_DistXZ(&a->world.pos, &a->prevPos) < 1.f)
             continue;
-        d = Wild_DistXZ(&sBeast.hen, &a->world.pos);
+        d = Pack_DistXZ(&sBeast.hen, &a->world.pos);
         if (d < range)
         {
             range = d;
@@ -233,18 +233,18 @@ static void Beast_Hen(PlayState* play, Player* link)
             }
         }
     }
-    else if (Wild_DistXZ(&sBeast.hen, &sBeast.henTo) < 60.f)
+    else if (Pack_DistXZ(&sBeast.hen, &sBeast.henTo) < 60.f)
     {
-        if (!Wild_Spot(play, &link->actor.world.pos, 120.f, 700.f, &sBeast.henTo))
+        if (!Pack_Spot(play, &link->actor.world.pos, 120.f, 700.f, &sBeast.henTo))
             sBeast.henTo = sBeast.hen;
     }
     /* On she walks: two steps a second, the ground shakes with each */
-    d = Wild_DistXZ(&sBeast.hen, &sBeast.henTo);
+    d = Pack_DistXZ(&sBeast.hen, &sBeast.henTo);
     Math_ScaledStepToS(&sBeast.henYaw, Wild_Yaw(&sBeast.hen, &sBeast.henTo), 0x280);
     if (d > (mover ? HEN_REACH - 40.f : 50.f))
     {
-        to = Wild_Ahead(&sBeast.hen, sBeast.henYaw, mover ? 4.6f : 3.f, 0.f);
-        y = Brawl_FloorAt(play, &to, 120.f);
+        to = Pack_Ahead(&sBeast.hen, sBeast.henYaw, mover ? 4.6f : 3.f, 0.f);
+        y = Pack_FloorAt(play, &to, 120.f);
         if (y > sBeast.hen.y - 150.f && y < sBeast.hen.y + 120.f)
         {
             sBeast.hen.x = to.x;
@@ -256,14 +256,14 @@ static void Beast_Hen(PlayState* play, Player* link)
         if (sBeast.frames % 10 == 0)
         {
             Beast_Shake(play, link, &sBeast.hen, 5);
-            if (Wild_DistXZ(&sBeast.hen, &link->actor.world.pos) < 900.f)
+            if (Pack_DistXZ(&sBeast.hen, &link->actor.world.pos) < 900.f)
                 PlaySound(SFX_THUD);
         }
     }
     if (Pack_Rand(5 * FPS) == 0)
         PlaySound(Pack_Rand(3) ? SFX_CLUCK : SFX_CROW);
     /* Her feet are where they are */
-    d = Wild_DistXZ(&sBeast.hen, &link->actor.world.pos);
+    d = Pack_DistXZ(&sBeast.hen, &link->actor.world.pos);
     if (d < 62.f && link->actor.world.pos.y < sBeast.hen.y + 180.f)
         Brawl_Push(link, Wild_Yaw(&sBeast.hen, &link->actor.world.pos), 9.f);
 }
@@ -276,7 +276,7 @@ static void Beast_DrawHen(PlayState* play)
     s16 roll;
     int moving;
 
-    moving = !sBeast.peck && Wild_DistXZ(&sBeast.hen, &sBeast.henTo) > 50.f;
+    moving = !sBeast.peck && Pack_DistXZ(&sBeast.hen, &sBeast.henTo) > 50.f;
     pitch = 0;
     roll = moving ? (s16)(Math_SinS((s16)(sBeast.frames * 0xccc)) * 0x500) : 0;
     if (sBeast.peck)
@@ -317,8 +317,8 @@ static void Beast_FindPrey(PlayState* play)
         {
             if (!a->draw || Beast_Seen(a) || (c == 0 ? !Pack_LiveEnemy(a) : c == 1 ? !Wild_IsPot(a) : !Pack_Person(a)))
                 continue;
-            d = Wild_DistXZ(&a->world.pos, &sBeast.dog);
-            if (d >= best || fabsf(a->world.pos.y - sBeast.dog.y) > 150.f || Brawl_Blocked(play, &sBeast.dog, &a->world.pos))
+            d = Pack_DistXZ(&a->world.pos, &sBeast.dog);
+            if (d >= best || fabsf(a->world.pos.y - sBeast.dog.y) > 150.f || Pack_Blocked(play, &sBeast.dog, &a->world.pos))
                 continue;
             best = d;
             sBeast.prey = a;
@@ -346,8 +346,8 @@ static void Beast_Dog(PlayState* play, Player* link)
     {
         if (!Pack_Standing(link))
             return;
-        sBeast.dog = Wild_Ahead(&link->actor.world.pos, link->actor.shape.rot.y + 0x2000, 60.f, 0.f);
-        if (Brawl_Blocked(play, &link->actor.world.pos, &sBeast.dog))
+        sBeast.dog = Pack_Ahead(&link->actor.world.pos, link->actor.shape.rot.y + 0x2000, 60.f, 0.f);
+        if (Pack_Blocked(play, &link->actor.world.pos, &sBeast.dog))
             sBeast.dog = link->actor.world.pos;
         sBeast.dogYaw = link->actor.shape.rot.y;
         sBeast.dogSet = 1;
@@ -357,7 +357,7 @@ static void Beast_Dog(PlayState* play, Player* link)
     }
     if (!gChaosState.ctrl)
         return;
-    if (sBeast.prey && (!Brawl_ActorOk(play, sBeast.prey, sBeast.preyCat) || sBeast.prey->id != sBeast.preyId))
+    if (sBeast.prey && (!Pack_ActorOk(play, sBeast.prey, sBeast.preyCat) || sBeast.prey->id != sBeast.preyId))
         sBeast.prey = NULL;
     if (sBeast.dogTired)
         sBeast.dogTired--;
@@ -367,13 +367,13 @@ static void Beast_Dog(PlayState* play, Player* link)
         if (!sBeast.prey && sBeast.frames % 100 == 0)
             memset(sBeast.visited, 0, sizeof(sBeast.visited));
     }
-    d = Wild_DistXZ(&sBeast.dog, &link->actor.world.pos);
+    d = Pack_DistXZ(&sBeast.dog, &link->actor.world.pos);
     speed = 0.f;
     if (sBeast.prey)
     {
         to = sBeast.prey->world.pos;
         speed = 10.f;
-        if (Wild_DistXZ(&to, &sBeast.dog) < 42.f)
+        if (Pack_DistXZ(&to, &sBeast.dog) < 42.f)
         {
             /* Got it */
             pos = sBeast.prey->focus.pos;
@@ -400,8 +400,8 @@ static void Beast_Dog(PlayState* play, Player* link)
     else
     {
         /* Nothing to run after: beside him, a bit ahead */
-        to = Wild_Ahead(&link->actor.world.pos, link->actor.shape.rot.y + 0x1800, 75.f, 0.f);
-        d = Wild_DistXZ(&to, &sBeast.dog);
+        to = Pack_Ahead(&link->actor.world.pos, link->actor.shape.rot.y + 0x1800, 75.f, 0.f);
+        d = Pack_DistXZ(&to, &sBeast.dog);
         if (d > 40.f)
             speed = Wild_Clamp(d * 0.12f, 2.f, 9.f);
     }
@@ -410,9 +410,9 @@ static void Beast_Dog(PlayState* play, Player* link)
     {
         yaw = Wild_Yaw(&sBeast.dog, &to);
         Math_ScaledStepToS(&sBeast.dogYaw, yaw, 0xc00);
-        pos = Wild_Ahead(&sBeast.dog, sBeast.dogYaw, speed, 0.f);
-        y = Brawl_FloorAt(play, &pos, 60.f);
-        if (y > sBeast.dog.y - 90.f && !Brawl_Blocked(play, &sBeast.dog, &pos))
+        pos = Pack_Ahead(&sBeast.dog, sBeast.dogYaw, speed, 0.f);
+        y = Pack_FloorAt(play, &pos, 60.f);
+        if (y > sBeast.dog.y - 90.f && !Pack_Blocked(play, &sBeast.dog, &pos))
         {
             sBeast.dog = pos;
             sBeast.dog.y += Wild_Clamp(y - sBeast.dog.y, -12.f, 12.f);
@@ -423,7 +423,7 @@ static void Beast_Dog(PlayState* play, Player* link)
             Pack_Burst(&sBeast.dog, PART_SMOKE, 1, 1.5f, 0xc8c0b0a0);
     }
     /* The leash is tight: he goes along, on his belly if need be */
-    d = Wild_DistXZ(&sBeast.dog, &link->actor.world.pos);
+    d = Pack_DistXZ(&sBeast.dog, &link->actor.world.pos);
     if (d > LEASH)
     {
         yaw = Wild_Yaw(&link->actor.world.pos, &sBeast.dog);
@@ -467,8 +467,8 @@ static void Beast_DrawDog(PlayState* play, Player* link)
     K3_ModelR(K3M_DOG_TAIL, &f, 0.f, 24.f, -17.f, 0, (s16)(Math_SinS((s16)(sBeast.frames * 0x2800)) * 0x1800), 0, 1.f, 1.f, 1.f, 0);
     /* The leash, from his hand to its collar */
     a = link->bodyPartsPos[BP_R_HAND];
-    b = Wild_Ahead(&pos, sBeast.dogYaw, 25.f, 44.f);
-    d = Wild_Dist(&a, &b);
+    b = Pack_Ahead(&pos, sBeast.dogYaw, 25.f, 44.f);
+    d = Pack_Dist(&a, &b);
     sag = Wild_Clamp((LEASH - d) * 0.4f, 0.f, 30.f);
     p = a;
     for (int i = 1; i <= 6; ++i)
@@ -494,7 +494,7 @@ static void Beast_Sun(PlayState* play, Player* link)
 
     if (sBeast.sunHit)
         sBeast.sunHit--;
-    to = Wild_Ahead(&link->actor.world.pos, sBeast.sunAngle, 150.f, SUN_HIGH);
+    to = Pack_Ahead(&link->actor.world.pos, sBeast.sunAngle, 150.f, SUN_HIGH);
     if (!sBeast.sunSet)
     {
         /* Down from the sky */
@@ -538,7 +538,7 @@ static void Beast_Sun(PlayState* play, Player* link)
     Pack_Particle(&sBeast.sun, &vel, PART_FLAME, 14, 0xff9020ff);
     to = link->actor.world.pos;
     to.y += 24.f;
-    if (Wild_Dist(&sBeast.sun, &to) < 48.f && !sBeast.sunHit && link->invincibilityTimer == 0)
+    if (Pack_Dist(&sBeast.sun, &to) < 48.f && !sBeast.sunHit && link->invincibilityTimer == 0)
     {
         sBeast.sunHit = FPS;
         Pack_Hurt(play, link, ONE_HEART, 0);
@@ -577,14 +577,14 @@ static Vec3f Beast_Alien(int row, int col)
 {
     Vec3f p;
 
-    p = Wild_Ahead(&sBeast.fleet, sBeast.fleetYaw + 0x4000, (col - (COLS - 1) * 0.5f) * INV_GAP + sBeast.fleetSide, (ROWS - 1 - row) * INV_GAP * 0.8f);
+    p = Pack_Ahead(&sBeast.fleet, sBeast.fleetYaw + 0x4000, (col - (COLS - 1) * 0.5f) * INV_GAP + sBeast.fleetSide, (ROWS - 1 - row) * INV_GAP * 0.8f);
     return p;
 }
 
 static void Beast_FleetOut(PlayState* play, Player* link)
 {
-    sBeast.fleetYaw = Brawl_CamYaw(play);
-    sBeast.fleet = Wild_Ahead(&link->actor.world.pos, sBeast.fleetYaw, 300.f, 100.f);
+    sBeast.fleetYaw = Pack_CamYaw(play);
+    sBeast.fleet = Pack_Ahead(&link->actor.world.pos, sBeast.fleetYaw, 300.f, 100.f);
     memset(sBeast.alive, 1, sizeof(sBeast.alive));
     memset(sBeast.shots, 0, sizeof(sBeast.shots));
     sBeast.fleetSet = 1;
@@ -614,7 +614,7 @@ static void Beast_Fleet(PlayState* play, Player* link)
         }
         Beast_FleetOut(play, link);
     }
-    if (Wild_DistXZ(&sBeast.fleet, &link->actor.world.pos) > 700.f)
+    if (Pack_DistXZ(&sBeast.fleet, &link->actor.world.pos) > 700.f)
     {
         sBeast.fleetSet = 0;
         return;
@@ -658,13 +658,13 @@ static void Beast_Fleet(PlayState* play, Player* link)
             pos = Beast_Alien(r, c);
             hit = 0;
             body = link->bodyPartsPos[BP_L_HAND];
-            if (link->meleeWeaponState && Wild_Dist(&pos, &body) < 78.f)
+            if (link->meleeWeaponState && Pack_Dist(&pos, &body) < 78.f)
                 hit = 1;
             for (int k = 0; k < 2 && !hit; ++k)
             {
                 EACH_ACTOR(a, play, kArrows[k])
                 {
-                    if (a->update && Wild_Dist(&a->world.pos, &pos) < 34.f)
+                    if (a->update && Pack_Dist(&a->world.pos, &pos) < 34.f)
                     {
                         hit = 1;
                         break;
@@ -715,7 +715,7 @@ static void Beast_Fleet(PlayState* play, Player* link)
         sBeast.shots[i].pos.x += Wild_Clamp(link->actor.world.pos.x - sBeast.shots[i].pos.x, -5.f, 5.f);
         sBeast.shots[i].pos.z += Wild_Clamp(link->actor.world.pos.z - sBeast.shots[i].pos.z, -5.f, 5.f);
         body = link->bodyPartsPos[BP_WAIST];
-        if (Wild_Dist(&sBeast.shots[i].pos, &body) < 28.f)
+        if (Pack_Dist(&sBeast.shots[i].pos, &body) < 28.f)
         {
             sBeast.shots[i].on = 0;
             if (link->stateFlags1 & P1_SHIELDING)
@@ -772,7 +772,7 @@ static void Beast_DrawFleet(PlayState* play)
  */
 static int Beast_MateOk(PlayState* play)
 {
-    return Brawl_ActorOk(play, sBeast.mate, sBeast.mateCat) && sBeast.mate->id == sBeast.mateId && (sBeast.mateCat != ACTORCAT_ENEMY || Pack_LiveEnemy(sBeast.mate));
+    return Pack_ActorOk(play, sBeast.mate, sBeast.mateCat) && sBeast.mate->id == sBeast.mateId && (sBeast.mateCat != ACTORCAT_ENEMY || Pack_LiveEnemy(sBeast.mate));
 }
 
 static void Beast_Chain(PlayState* play, Player* link)
@@ -794,7 +794,7 @@ static void Beast_Chain(PlayState* play, Player* link)
             {
                 if (!a->draw || (c ? !Pack_Person(a) : !Pack_LiveEnemy(a)))
                     continue;
-                d = Wild_Dist(&a->world.pos, &link->actor.world.pos);
+                d = Pack_Dist(&a->world.pos, &link->actor.world.pos);
                 if (d >= best)
                     continue;
                 best = d;
@@ -813,14 +813,14 @@ static void Beast_Chain(PlayState* play, Player* link)
     }
     if (!gChaosState.ctrl)
         return;
-    d = Wild_DistXZ(&sBeast.mate->world.pos, &link->actor.world.pos);
+    d = Pack_DistXZ(&sBeast.mate->world.pos, &link->actor.world.pos);
     if (d <= CHAIN)
         return;
     /* Tight: each drags the other */
     yaw = Wild_Yaw(&link->actor.world.pos, &sBeast.mate->world.pos);
     if (Pack_Free(link))
         Brawl_Push(link, yaw, Wild_Clamp((d - CHAIN) * 0.12f, 0.f, 7.f));
-    Brawl_StepToward(play, sBeast.mate, &link->actor.world.pos, Wild_Clamp((d - CHAIN) * 0.3f, 1.f, 9.f));
+    Pack_StepToward(play, sBeast.mate, &link->actor.world.pos, Wild_Clamp((d - CHAIN) * 0.3f, 1.f, 9.f));
     if (sBeast.frames % 10 == 0)
     {
         PlaySound(NA_SE_EV_CHAIN_KEY_UNLOCK_B);
@@ -844,7 +844,7 @@ static void Beast_DrawChain(PlayState* play, Player* link)
     a.y += 4.f;
     b = sBeast.mate->world.pos;
     b.y += 6.f;
-    d = Wild_Dist(&a, &b);
+    d = Pack_Dist(&a, &b);
     yaw = Wild_Yaw(&a, &b);
     sag = Wild_Clamp((CHAIN - d) * 0.25f, 0.f, 4.f);
     K3_Begin(play, 0);
@@ -900,7 +900,7 @@ static void Beast_Space(PlayState* play, Player* link)
         if (s->kind == 3)
             Pack_Confetti(&pos, 30, 6.f);
     }
-    Brawl_Number(buf + 1, n);
+    Pack_Number(buf + 1, n);
     Pack_FloatText(&pos, buf, s->kind == 2 ? 0xff6060ff : s->kind == 3 ? 0xffe040ff : 0x60a0ffff, 1);
 }
 
@@ -938,7 +938,7 @@ static void Beast_Board(PlayState* play, Player* link)
         PlaySound(SFX_DECIDE);
         return;
     }
-    d = Wild_DistXZ(&link->actor.world.pos, &sBeast.last);
+    d = Pack_DistXZ(&link->actor.world.pos, &sBeast.last);
     sBeast.last = link->actor.world.pos;
     if (d < 60.f && Pack_Standing(link))
         sBeast.walked += d;
@@ -966,7 +966,7 @@ static void Beast_DrawBoard(PlayState* play, Player* link)
     for (int i = 0; i < SPACES; ++i)
     {
         s = &sBeast.spaces[i];
-        if (!s->kind || Brawl_Outside(play, &s->pos, 40.f))
+        if (!s->kind || Pack_Outside(play, &s->pos, 40.f))
             continue;
         k = s->age < 7 ? s->age / 7.f * 1.2f : 1.f;
         pos = s->pos;
@@ -974,7 +974,7 @@ static void Beast_DrawBoard(PlayState* play, Player* link)
         K3_Frame(&f, &pos, 0, 0, 0, k);
         K3_Model(K3M_BOARD_SPACE, &f, s->kind == 3 ? 0xffc820ff : s->kind == 1 ? 0x3878f0ff : 0xe83030ff);
     }
-    cam = Brawl_CamYaw(play) + 0x8000;
+    cam = Pack_CamYaw(play) + 0x8000;
     pos = link->actor.focus.pos;
     pos.y += 38.f + (sBeast.roll ? fabsf(Math_SinS((s16)(sBeast.roll * 0x1000))) * 14.f : 0.f);
     if (sBeast.roll > 6)
@@ -1036,10 +1036,10 @@ static void Beast_Swat(PlayState* play, Player* link)
     Beast_Shake(play, link, &sBeast.swat, 9);
     for (int i = 0; i < 10; ++i)
     {
-        at = Wild_Ahead(&sBeast.swat, (s16)(i * 0x1999), 50.f, 3.f);
+        at = Pack_Ahead(&sBeast.swat, (s16)(i * 0x1999), 50.f, 3.f);
         Pack_Burst(&at, PART_SMOKE, 1, 4.f, 0xe0d8d0d0);
     }
-    if (Wild_DistXZ(&sBeast.swat, &link->actor.world.pos) < SWAT_REACH && link->actor.world.pos.y < sBeast.swat.y + 60.f && link->invincibilityTimer == 0)
+    if (Pack_DistXZ(&sBeast.swat, &link->actor.world.pos) < SWAT_REACH && link->actor.world.pos.y < sBeast.swat.y + 60.f && link->invincibilityTimer == 0)
     {
         Pack_Hurt(play, link, ONE_HEART, 0);
         Pack_Trip(play, link);
@@ -1047,7 +1047,7 @@ static void Beast_Swat(PlayState* play, Player* link)
     }
     EACH_ACTOR(a, play, ACTORCAT_ENEMY)
     {
-        if (Pack_LiveEnemy(a) && Wild_DistXZ(&sBeast.swat, &a->world.pos) < SWAT_REACH)
+        if (Pack_LiveEnemy(a) && Pack_DistXZ(&sBeast.swat, &a->world.pos) < SWAT_REACH)
             Wild_Hit(play, a);
     }
 }
@@ -1061,7 +1061,7 @@ static void Beast_DrawSwat(PlayState* play)
     s16 pitch;
     s16 yaw;
 
-    yaw = Brawl_CamYaw(play);
+    yaw = Pack_CamYaw(play);
     if (sBeast.slam)
     {
         up = sBeast.slam < 12 ? 2.f : 2.f + (sBeast.slam - 12) * 9.f;
@@ -1102,7 +1102,7 @@ static int Beast_CanPick(PlayState* play, int effect)
     switch (effect)
     {
     case CHAOS_GIANT_CUCCO:
-        return Wild_Spot(play, &link->actor.world.pos, 200.f, 700.f, &spot);
+        return Pack_Spot(play, &link->actor.world.pos, 200.f, 700.f, &spot);
     case CHAOS_WALK_THE_DOG:
         return Pack_Standing(link);
     case CHAOS_CHAINED_TOGETHER:

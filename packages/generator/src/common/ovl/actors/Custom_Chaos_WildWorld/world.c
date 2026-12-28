@@ -132,15 +132,15 @@ static void World_Wave(PlayState* play, Player* link)
             sWorld.waveYaw = (s16)Pack_Rand(0x10000);
         }
         if (sWorld.waveWait && sWorld.waveWait < 2 * FPS && sWorld.frames % 6 == 0)
-            Brawl_Quake(play, 2, 6);
+            Pack_Quake(play, 2, 6);
         if (sWorld.waveWait)
             return;
         sWorld.waveOn = 1;
         sWorld.soaked = 0;
-        sWorld.wave = Wild_Ahead(&link->actor.world.pos, sWorld.waveYaw, -WAVE_FAR, 0.f);
+        sWorld.wave = Pack_Ahead(&link->actor.world.pos, sWorld.waveYaw, -WAVE_FAR, 0.f);
     }
     PlaySound(SFX_WATER);
-    sWorld.wave = Wild_Ahead(&sWorld.wave, sWorld.waveYaw, WAVE_SPEED, 0.f);
+    sWorld.wave = Pack_Ahead(&sWorld.wave, sWorld.waveYaw, WAVE_SPEED, 0.f);
     x = Math_SinS(sWorld.waveYaw);
     z = Math_CosS(sWorld.waveYaw);
     along = (sWorld.wave.x - link->actor.world.pos.x) * x + (sWorld.wave.z - link->actor.world.pos.z) * z;
@@ -154,7 +154,7 @@ static void World_Wave(PlayState* play, Player* link)
     if (along < -120.f)
         sWorld.wave.y += Wild_Clamp(link->actor.world.pos.y - sWorld.wave.y, -8.f, 8.f);
     if (fabsf(along) < 260.f)
-        Brawl_Quake(play, 2, 4);
+        Pack_Quake(play, 2, 4);
     /* Whoever is in it goes with it */
     if (along > -46.f && along < 40.f && link->actor.world.pos.y < sWorld.wave.y + WAVE_HIGH && link->actor.world.pos.y > sWorld.wave.y - 90.f)
     {
@@ -185,8 +185,8 @@ static void World_Wave(PlayState* play, Player* link)
             along = (sWorld.wave.x - a->world.pos.x) * x + (sWorld.wave.z - a->world.pos.z) * z;
             if (along < -46.f || along > 40.f || fabsf(a->world.pos.y - sWorld.wave.y) > WAVE_HIGH)
                 continue;
-            to = Wild_Ahead(&a->world.pos, sWorld.waveYaw, 60.f, 0.f);
-            Brawl_StepToward(play, a, &to, WAVE_SPEED + 1.f);
+            to = Pack_Ahead(&a->world.pos, sWorld.waveYaw, 60.f, 0.f);
+            Pack_StepToward(play, a, &to, WAVE_SPEED + 1.f);
         }
     }
     /* Pots don't last */
@@ -200,7 +200,7 @@ static void World_Wave(PlayState* play, Player* link)
     }
     if (sWorld.frames & 1)
         return;
-    to = Wild_Ahead(&sWorld.wave, sWorld.waveYaw + 0x4000, Pack_RandF(-300.f, 300.f), Pack_RandF(70.f, 110.f));
+    to = Pack_Ahead(&sWorld.wave, sWorld.waveYaw + 0x4000, Pack_RandF(-300.f, 300.f), Pack_RandF(70.f, 110.f));
     Pack_Burst(&to, PART_DROP, 3, 5.f, 0xe0f8ffff);
 }
 
@@ -215,7 +215,7 @@ static void World_DrawWave(PlayState* play)
         K3_Begin(play, xlu);
         for (int i = -WAVE_WIDE; i <= WAVE_WIDE; ++i)
         {
-            pos = Wild_Ahead(&sWorld.wave, sWorld.waveYaw + 0x4000, i * 119.f, -4.f);
+            pos = Pack_Ahead(&sWorld.wave, sWorld.waveYaw + 0x4000, i * 119.f, -4.f);
             y = 1.f + 0.07f * Math_SinS((s16)(sWorld.frames * 0x700 + i * 0x2c00));
             K3_Frame(&f, &pos, 0, sWorld.waveYaw, 0, 1.f);
             if (xlu)
@@ -234,14 +234,14 @@ static void World_WallsSet(PlayState* play, Player* link)
 {
     sWorld.walls = link->actor.world.pos;
     /* From the left and the right of the picture: one ahead would soon be over the camera */
-    sWorld.wallYaw = Brawl_CamYaw(play) + 0x4000;
+    sWorld.wallYaw = Pack_CamYaw(play) + 0x4000;
     sWorld.wallHalf = WALL_START;
     /* One in each, never the same, near enough to be reached */
     sWorld.gap[0] = Pack_Rand(2) ? 1 + Pack_Rand(2) : -1 - Pack_Rand(2);
     sWorld.gap[1] = -sWorld.gap[0] + (Pack_Rand(2) ? 1 : 0);
     sWorld.wallShut = 0;
     PlaySound(SFX_HAMMER);
-    Brawl_Quake(play, 4, 12);
+    Pack_Quake(play, 4, 12);
 }
 
 /* Where that is: across (0 in the middle), along the walls */
@@ -291,7 +291,7 @@ static void World_Walls(PlayState* play, Player* link)
     sWorld.wallHalf -= WALL_SPEED;
     PlaySound(SFX_STONE);
     if (sWorld.frames % 6 == 0)
-        Brawl_Quake(play, 1, 6);
+        Pack_Quake(play, 1, 6);
     side = across > 0.f;
     deep = fabsf(across) - (sWorld.wallHalf - 30.f);      /* (The spikes) */
     if (link->actor.world.pos.y < sWorld.walls.y + 100.f && deep > 0.f && deep < 62.f && !World_InGap(side, along))
@@ -309,12 +309,12 @@ static void World_Walls(PlayState* play, Player* link)
     /* Shut */
     sWorld.wallHalf = 20.f;
     sWorld.wallShut = 2 * FPS;
-    Brawl_Quake(play, 9, 14);
+    Pack_Quake(play, 9, 14);
     PlaySound(SFX_EXPLOSION);
     PlaySound(SFX_HAMMER);
     for (int i = -3; i <= 3; ++i)
     {
-        pos = Wild_Ahead(&sWorld.walls, sWorld.wallYaw + 0x4000, i * WALL_PIECE, 40.f);
+        pos = Pack_Ahead(&sWorld.walls, sWorld.wallYaw + 0x4000, i * WALL_PIECE, 40.f);
         Pack_Burst(&pos, PART_SMOKE, 3, 5.f, 0xc8c0b0d0);
     }
     if (fabsf(across) < 44.f && link->actor.world.pos.y < sWorld.walls.y + 100.f && !World_InGap(0, along) && !World_InGap(1, along))
@@ -357,9 +357,9 @@ static void World_DrawWalls(PlayState* play, Player* link)
         {
             if (i == sWorld.gap[side])
                 continue;
-            pos = Wild_Ahead(&sWorld.walls, sWorld.wallYaw + 0x4000, i * WALL_PIECE, up);
-            pos = Wild_Ahead(&pos, sWorld.wallYaw + (side ? 0 : 0x8000), sWorld.wallHalf, 0.f);
-            if (Brawl_Outside(play, &pos, 140.f))
+            pos = Pack_Ahead(&sWorld.walls, sWorld.wallYaw + 0x4000, i * WALL_PIECE, up);
+            pos = Pack_Ahead(&pos, sWorld.wallYaw + (side ? 0 : 0x8000), sWorld.wallHalf, 0.f);
+            if (Pack_Outside(play, &pos, 140.f))
                 continue;
             K3_Frame(&f, &pos, 0, sWorld.wallYaw + (side ? 0x8000 : 0), 0, 1.f);
             K3_Model(K3M_SPIKE_WALL, &f, 0);
@@ -415,7 +415,7 @@ static void World_Flood(PlayState* play, Player* link)
     }
     if (gChaosState.ctrl)
     {
-        floor = Brawl_FloorAt(play, &link->actor.world.pos, 30.f);
+        floor = Pack_FloorAt(play, &link->actor.world.pos, 30.f);
         if (floor < link->actor.world.pos.y - 400.f)
             floor = link->actor.world.pos.y - 400.f;
         want = floor + (World_CanSwim(link) ? FLOOD_DEEP : 14.f);
@@ -521,29 +521,29 @@ static void World_Foot(PlayState* play, Player* link)
     {
         /* Where he will be, about */
         lead = LINK_SPEED(link) * 12.f;
-        at = Wild_Ahead(&link->actor.world.pos, LINK_YAW(link), lead, 0.f);
+        at = Pack_Ahead(&link->actor.world.pos, LINK_YAW(link), lead, 0.f);
         at.x += Pack_RandF(-20.f, 20.f);
         at.z += Pack_RandF(-20.f, 20.f);
-        if (Brawl_Blocked(play, &link->actor.world.pos, &at))
+        if (Pack_Blocked(play, &link->actor.world.pos, &at))
             at = link->actor.world.pos;
         sWorld.foot = at;
-        sWorld.foot.y = Brawl_FloorAt(play, &at, 60.f);
+        sWorld.foot.y = Pack_FloorAt(play, &at, 60.f);
         if (sWorld.foot.y < link->actor.world.pos.y - 200.f)
             sWorld.foot = link->actor.world.pos;
-        sWorld.footYaw = Brawl_CamYaw(play) + 0x8000 + (s16)Pack_RandF(-0x2000, 0x2000);
+        sWorld.footYaw = Pack_CamYaw(play) + 0x8000 + (s16)Pack_RandF(-0x2000, 0x2000);
     }
     if (sWorld.footWait)
         return;
     sWorld.footDown = 1;
     PlaySound(SFX_EXPLOSION);
     PlaySound(SFX_HAMMER);
-    Brawl_Quake(play, 12, 16);
+    Pack_Quake(play, 12, 16);
     for (int i = 0; i < 12; ++i)
     {
-        at = Wild_Ahead(&sWorld.foot, (s16)(i * 0x1555), 54.f, 3.f);
+        at = Pack_Ahead(&sWorld.foot, (s16)(i * 0x1555), 54.f, 3.f);
         Pack_Burst(&at, PART_SMOKE, 1, 5.f, 0xd8d0c0d8);
     }
-    if (Wild_DistXZ(&sWorld.foot, &link->actor.world.pos) < FOOT_REACH && fabsf(link->actor.world.pos.y - sWorld.foot.y) < 90.f && link->invincibilityTimer == 0)
+    if (Pack_DistXZ(&sWorld.foot, &link->actor.world.pos) < FOOT_REACH && fabsf(link->actor.world.pos.y - sWorld.foot.y) < 90.f && link->invincibilityTimer == 0)
     {
         Pack_Hurt(play, link, ONE_HEART + HALF_HEART, 0);
         Pack_Note(play, "SPLAT!", 0xffb080ff);
@@ -551,12 +551,12 @@ static void World_Foot(PlayState* play, Player* link)
     }
     EACH_ACTOR(a, play, ACTORCAT_ENEMY)
     {
-        if (Pack_LiveEnemy(a) && Wild_DistXZ(&sWorld.foot, &a->world.pos) < FOOT_REACH + 10.f)
+        if (Pack_LiveEnemy(a) && Pack_DistXZ(&sWorld.foot, &a->world.pos) < FOOT_REACH + 10.f)
             Wild_Hit(play, a);
     }
     EACH_ACTOR(a, play, ACTORCAT_PROP)
     {
-        if (Wild_IsPot(a) && Wild_DistXZ(&sWorld.foot, &a->world.pos) < FOOT_REACH + 10.f)
+        if (Wild_IsPot(a) && Pack_DistXZ(&sWorld.foot, &a->world.pos) < FOOT_REACH + 10.f)
             Wild_Hit(play, a);
     }
 }
@@ -622,7 +622,7 @@ static void World_Flies(PlayState* play, Player* link)
     {
         for (int i = 0; i < FIREFLIES; ++i)
         {
-            sWorld.flies[i] = Wild_Ahead(&link->actor.world.pos, (s16)(i * 0x1555), 130.f, 40.f);
+            sWorld.flies[i] = Pack_Ahead(&link->actor.world.pos, (s16)(i * 0x1555), 130.f, 40.f);
             sWorld.flyAim[i] = sWorld.flies[i];
         }
         sWorld.fliesSet = 1;
@@ -639,9 +639,9 @@ static void World_Flies(PlayState* play, Player* link)
     for (int i = 0; i < FIREFLIES; ++i)
     {
         k = 45.f + (i % 4) * 22.f + (1.f - sWorld.calm) * 420.f;
-        if (Pack_Rand(18) == 0 || Wild_DistXZ(&sWorld.flyAim[i], &link->actor.world.pos) > k + 90.f)
+        if (Pack_Rand(18) == 0 || Pack_DistXZ(&sWorld.flyAim[i], &link->actor.world.pos) > k + 90.f)
         {
-            to = Wild_Ahead(&link->actor.world.pos, (s16)(i * 0x1555 + Pack_Rand(0x2000)), k, Pack_RandF(14.f, 78.f));
+            to = Pack_Ahead(&link->actor.world.pos, (s16)(i * 0x1555 + Pack_Rand(0x2000)), k, Pack_RandF(14.f, 78.f));
             sWorld.flyAim[i] = to;
         }
         to = sWorld.flyAim[i];
@@ -714,7 +714,7 @@ static void World_Webs(PlayState* play, Player* link)
         if (!w->left)
         {
             /* A new one, across a way he might take */
-            if (sWorld.webWait || !Wild_Spot(play, &link->actor.world.pos, 90.f, 420.f, &w->pos))
+            if (sWorld.webWait || !Pack_Spot(play, &link->actor.world.pos, 90.f, 420.f, &w->pos))
                 continue;
             w->pos.y += 44.f;
             w->yaw = Wild_Yaw(&w->pos, &link->actor.world.pos) + (s16)Pack_RandF(-0x1c00, 0x1c00);
@@ -725,7 +725,7 @@ static void World_Webs(PlayState* play, Player* link)
         }
         if (w->age < 255)
             w->age++;
-        d = Wild_DistXZ(&w->pos, &link->actor.world.pos);
+        d = Pack_DistXZ(&w->pos, &link->actor.world.pos);
         if (d > 760.f)
         {
             w->left = 0;
@@ -737,7 +737,7 @@ static void World_Webs(PlayState* play, Player* link)
         {
             EACH_ACTOR(a, play, kShots[c])
             {
-                if (!a->update || Wild_Dist(&a->world.pos, &w->pos) > (c ? 80.f : 52.f))
+                if (!a->update || Pack_Dist(&a->world.pos, &w->pos) > (c ? 80.f : 52.f))
                     continue;
                 fire = a->id == ACTOR_EN_ARROW ? a->params >= ARROW_FIRE : a->id == ACTOR_EN_BOM && a->params != 0;
                 if (a->id == ACTOR_EN_ARROW || fire)
@@ -780,7 +780,7 @@ static void World_Webs(PlayState* play, Player* link)
     /* Held where he hangs: only his arms are free */
     LINK_SPEED(link) = 0.f;
     Brawl_SetStick(input, 0, 0);
-    Brawl_Release(input, A_BUTTON);
+    Pack_Release(input, A_BUTTON);
     along = (w->pos.x - link->actor.world.pos.x) * Math_SinS(w->yaw) + (w->pos.z - link->actor.world.pos.z) * Math_CosS(w->yaw);
     Pack_Push(Math_SinS(w->yaw) * along * 0.2f, Math_CosS(w->yaw) * along * 0.2f);
     if (!gPackEv.swung && !gPackEv.spin && !((input->press.button & B_BUTTON) && !Brawl_SwordOnB()))
@@ -804,7 +804,7 @@ static void World_DrawWebs(PlayState* play)
     for (int i = 0; i < WEBS; ++i)
     {
         w = &sWorld.webs[i];
-        if (!w->left || Brawl_Outside(play, &w->pos, 100.f))
+        if (!w->left || Pack_Outside(play, &w->pos, 100.f))
             continue;
         k = w->age < 12 ? w->age / 12.f : 1.f;
         if (sWorld.caught == i)
@@ -876,7 +876,7 @@ static void World_Plants(PlayState* play, Player* link)
                     continue;
                 p->y = (s16)link->actor.world.pos.y;
                 World_PlantPos(p, &pos);
-                d = Brawl_FloorAt(play, &pos, 90.f);
+                d = Pack_FloorAt(play, &pos, 90.f);
                 if (d < link->actor.world.pos.y - 150.f || d > link->actor.world.pos.y + 90.f)
                     p->kind = 0;
                 p->y = (s16)d;
@@ -885,7 +885,7 @@ static void World_Plants(PlayState* play, Player* link)
         if (!sWorld.plotSet)
         {
             PlaySound(NA_SE_EV_DIG_UP);
-            Brawl_Quake(play, 3, 14);
+            Pack_Quake(play, 3, 14);
         }
         sWorld.plotSet = 1;
         sWorld.plotX = gx;
@@ -901,7 +901,7 @@ static void World_Plants(PlayState* play, Player* link)
         if (ABS(p->gx - gx) > 2 || ABS(p->gz - gz) > 2)
             continue;
         World_PlantPos(p, &pos);
-        d = Wild_DistXZ(&pos, &link->actor.world.pos);
+        d = Pack_DistXZ(&pos, &link->actor.world.pos);
         if (fabsf(pos.y - link->actor.world.pos.y) > 90.f)
             continue;
         diff = Wild_Yaw(&link->actor.world.pos, &pos) - link->actor.shape.rot.y;
@@ -913,7 +913,7 @@ static void World_Plants(PlayState* play, Player* link)
         h = d < reach;
         EACH_ACTOR(a, play, kShots[0])
         {
-            if (a->id == ACTOR_EN_BOM && a->params != 0 && Wild_DistXZ(&a->world.pos, &pos) < 110.f)
+            if (a->id == ACTOR_EN_BOM && a->params != 0 && Pack_DistXZ(&a->world.pos, &pos) < 110.f)
                 h = 1;
         }
         if (h)
@@ -954,7 +954,7 @@ static void World_DrawPlants(PlayState* play)
         if (!p->kind || p->age == 255)
             continue;
         World_PlantPos(p, &pos);
-        if (Brawl_Outside(play, &pos, 90.f))
+        if (Pack_Outside(play, &pos, 90.f))
             continue;
         h = Wild_Hash(p->gx, p->gz, 11);
         k = p->age / 20.f;

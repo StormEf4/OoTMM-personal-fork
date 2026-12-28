@@ -120,7 +120,7 @@ static void Body_Muscle(PlayState* play, Player* link)
         if (a && gPackEv.swordHit[i])
         {
             Brawl_Knock(a, Math_Vec3f_Yaw(&link->actor.world.pos, &a->world.pos), 260.f);
-            Brawl_Quake(play, 3, 6);
+            Pack_Quake(play, 3, 6);
         }
     }
 }

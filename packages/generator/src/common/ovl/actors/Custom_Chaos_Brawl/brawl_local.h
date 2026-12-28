@@ -70,6 +70,22 @@ extern const ChaosPart kZanyGames;
 extern const ChaosPart kZanyDares;
 extern const ChaosPart kZanyCrowd;
 extern const ChaosPart kZanyTrials;
+/* The packs of the ninth list (loony_local.h) */
+extern const ChaosPart kLoonyMeta;
+extern const ChaosPart kLoonyThings;
+extern const ChaosPart kLoonyBody;
+extern const ChaosPart kLoonyLimbs;
+extern const ChaosPart kLoonyMoves;
+extern const ChaosPart kLoonyFoes;
+extern const ChaosPart kLoonyFolk;
+extern const ChaosPart kLoonyGear;
+extern const ChaosPart kLoonyWorld;
+extern const ChaosPart kLoonyLens;
+extern const ChaosPart kLoonyMemes;
+extern const ChaosPart kLoonyManager;
+extern const ChaosPart kLoonySlap;
+extern const ChaosPart kLoonyGames;
+extern const ChaosPart kLoonyDares;
 
 #define QUARTER_HEART   0x04
 #define HALF_HEART      0x08
@@ -104,34 +120,24 @@ extern const ChaosPart kZanyTrials;
  * brawl.c: what the files share
  */
 void    Brawl_Hold(Actor* a);                   /* Held still this frame, but a hit still lands */
-int     Brawl_ActorOk(PlayState* play, Actor* a, int cat);  /* Still there (the pointer may be stale) */
-int     Brawl_EnemyOk(PlayState* play, Actor* a);
 void    Brawl_ShootAt(PlayState* play, Actor* target, f32 back, s16 params);
 void    Brawl_Defeat(PlayState* play, Actor* a, s16 params);
 Actor*  Brawl_NearestEnemy(PlayState* play, const Vec3f* pos, f32 range);
-s16     Brawl_CamYaw(PlayState* play);
 void    Brawl_SetStick(Input* input, s8 x, s8 y);
 void    Brawl_StickWorld(PlayState* play, Input* input, s16 yaw, f32 amount);
 s16     Brawl_StickYaw(PlayState* play, Input* input);
 f32     Brawl_StickAmount(Input* input);
 void    Brawl_Press(Input* input, u16 buttons);
-void    Brawl_Release(Input* input, u16 buttons);
 void    Brawl_BlockInput(Input* input);
 void    Brawl_Turn(Player* link, s16 yaw);
 void    Brawl_Stop(PlayState* play, Input* input);
 int     Brawl_Pixels(f32 units, f32 w);
-void    Brawl_Quake(PlayState* play, s16 y, s16 frames);
-void    Brawl_Number(char* buf, int n);
 void    Brawl_Cat(char* dst, const char* src);
 void    Brawl_Copy(char* dst, const char* src);
 void    Brawl_Banner(const char* text, u32 rgba, u8 frames);
 int     Brawl_HurtTaken(void);                  /* Health lost this frame (vs. the last frame) */
 int     Brawl_HitPending(Player* link);         /* A hit on Link the game is about to count */
 void    Brawl_CancelHit(Player* link);          /* That hit costs him no health */
-f32     Brawl_FloorAt(PlayState* play, const Vec3f* pos, f32 up);
-int     Brawl_Blocked(PlayState* play, const Vec3f* from, const Vec3f* to);   /* A wall between */
-void    Brawl_StepToward(PlayState* play, Actor* a, const Vec3f* to, f32 speed);  /* Along the floor, never through a wall */
-int     Brawl_Outside(PlayState* play, const Vec3f* pos, f32 margin);   /* Off the screen */
 int     Brawl_SwordOnB(void);
 void    Brawl_VoidOut(PlayState* play);         /* Back to where Link came into the area, as from a pit */
 

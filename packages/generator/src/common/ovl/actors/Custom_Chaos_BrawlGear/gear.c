@@ -310,7 +310,7 @@ static void Gear_Shots(PlayState* play, Player* link)
         if (!s->kind)
             continue;
         /* A wall (or the floor) stops it */
-        if (Brawl_Blocked(play, &s->pos, &next) || next.y < Brawl_FloorAt(play, &next, 10.f))
+        if (Pack_Blocked(play, &s->pos, &next) || next.y < Pack_FloorAt(play, &next, 10.f))
         {
             Gear_ShotEnd(play, s);
             continue;
@@ -438,7 +438,7 @@ static void Gear_Sticky(PlayState* play, Player* link)
         bomb = s->bomb;
         if (!bomb)
             continue;
-        if (!Brawl_ActorOk(play, bomb, ACTORCAT_EXPLOSIVE))
+        if (!Pack_ActorOk(play, bomb, ACTORCAT_EXPLOSIVE))
         {
             s->bomb = NULL;
             continue;
@@ -470,7 +470,7 @@ static void Gear_Sticky(PlayState* play, Player* link)
                 Gear_Stick(s, STICK_LINK, &link->actor);
             break;
         case STICK_ENEMY:
-            if (!Brawl_EnemyOk(play, s->target))
+            if (!Pack_EnemyOk(play, s->target))
             {
                 s->kind = STICK_WALL;
                 s->off = bomb->world.pos;
@@ -536,12 +536,12 @@ static void Gear_Chus(PlayState* play, Player* link)
         c = &sGear.chus[i];
         if (!c->chu)
             continue;
-        if (!Brawl_ActorOk(play, c->chu, ACTORCAT_EXPLOSIVE))
+        if (!Pack_ActorOk(play, c->chu, ACTORCAT_EXPLOSIVE))
         {
             c->chu = NULL;
             continue;
         }
-        if (!c->target || !Brawl_EnemyOk(play, c->target) || !Pack_LiveEnemy(c->target))
+        if (!c->target || !Pack_EnemyOk(play, c->target) || !Pack_LiveEnemy(c->target))
             c->target = Brawl_NearestEnemy(play, &c->chu->world.pos, 1500.f);
         if (!c->target)
             continue;
@@ -585,7 +585,7 @@ static void Gear_Throws(PlayState* play, Player* link)
         sGear.lastHeldCat = sGear.lastHeld->category;
     if (sGear.thrown)
     {
-        if (!Brawl_ActorOk(play, sGear.thrown, sGear.thrownCat) || !sGear.thrownWait--)
+        if (!Pack_ActorOk(play, sGear.thrown, sGear.thrownCat) || !sGear.thrownWait--)
             sGear.thrown = NULL;
         else if (sGear.thrown->speed > 2.f || sGear.thrown->velocity.y > 2.f)
         {
@@ -609,7 +609,7 @@ static void Gear_Throws(PlayState* play, Player* link)
         r = &sGear.returns[i];
         if (!r->actor)
             continue;
-        if (!Brawl_ActorOk(play, r->actor, r->cat) || r->actor == link->heldActor)
+        if (!Pack_ActorOk(play, r->actor, r->cat) || r->actor == link->heldActor)
         {
             r->actor = NULL;
             continue;
@@ -717,7 +717,7 @@ static void Gear_DrawCooldown(PlayState* play, Gfx** dl)
 
             Art_Circle(dl, kCx[c] + Math_SinS(a) * 11.f, kCy[c] + Math_CosS(a) * 11.f, 1.f + i * 0.3f, 0x80d0ff00 | (60 + i * 48));
         }
-        Brawl_Number(buf, (sGear.cool[c] + FPS - 1) / FPS);
+        Pack_Number(buf, (sGear.cool[c] + FPS - 1) / FPS);
         Art_Text(dl, kCx[c] - Art_TextWidth(buf, 16.f) * 0.5f, kCy[c] - 8, buf, 0xffffffff, 16.f, ART_OUTLINE);
     }
 }
@@ -817,14 +817,14 @@ static void Gear_DrawLoot(PlayState* play, Gfx** dl)
     }
     Art_Center(dl, 159, kRarity[r], color, 17.f, ART_TITLE);
     Brawl_Copy(buf, "+");
-    Brawl_Number(buf + 1, kRarityRupees[r]);
+    Pack_Number(buf + 1, kRarityRupees[r]);
     x = Art_TextWidth(buf, 14.f) * 0.5f;
     Art_Badge(dl, ART_RUPEE, 160 - x - 3, 184, 7, 0x40e070ff);
     Art_Text(dl, 160 - x + 6, 176, buf, 0xffffffff, 14.f, ART_SHADOW);
     if (sGear.boxes)
     {
         Brawl_Copy(buf, "x");
-        Brawl_Number(buf + 1, sGear.boxes);
+        Pack_Number(buf + 1, sGear.boxes);
         Art_Circle(dl, 224, 145, 9, 0xd02030ff);
         Art_Text(dl, 224 - Art_TextWidth(buf, 11.f) * 0.5f, 139, buf, 0xffffffff, 11.f, 0);
     }
@@ -857,7 +857,7 @@ static void Gear_PayToWin(PlayState* play, Player* link)
             sGear.coinLeft = FPS;
             PlaySound(NA_SE_SY_ERROR);
         }
-        Brawl_Release(input, B_BUTTON);
+        Pack_Release(input, B_BUTTON);
     }
 }
 
@@ -1115,7 +1115,7 @@ static void Gear_End(PlayState* play, int effect)
         for (int i = 0; i < MAX_RETURNS; ++i)
         {
             r = &sGear.returns[i];
-            if (r->actor && Brawl_ActorOk(play, r->actor, r->cat))
+            if (r->actor && Pack_ActorOk(play, r->actor, r->cat))
                 r->actor->gravity = r->gravity;
             r->actor = NULL;
         }
