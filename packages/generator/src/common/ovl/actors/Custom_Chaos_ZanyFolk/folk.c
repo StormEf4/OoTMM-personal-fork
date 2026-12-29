@@ -825,14 +825,14 @@ static void Folk_HudSale(PlayState* play, Gfx** dl)
     pos.y += 60.f;
     Folk_Say(play, dl, &pos, kOffers[sFolk.saleOffer], 0xfff8e0f4, 0x603810ff);
     y = LOW(178.f);
-    Art_Panel(dl, 74.f, y, 246.f, y + 40.f, 0x583818e8, 0x302010e8, 0xf0c860ff);
+    Art_Board(dl, ART_WOOD, 74.f, y, 246.f, y + 40.f, 0x8c5c28f0, 0x402408f0, 0xffd878ff);
     for (int i = 0; i < 2; ++i)
     {
         x = i ? 164.f : 84.f;
         Art_Panel(dl, x, y + 7.f, x + 72.f, y + 27.f, i == sFolk.salePick ? 0xf0b030ff : 0x705030c0, i == sFolk.salePick ? 0xb07010ff : 0x503820c0, i == sFolk.salePick ? 0xffffffff : 0x907050c0);
         Art_Text(dl, x + 36.f - Art_TextWidth((i == 0) == sFolk.saleYesLeft ? "YES" : "NO", 14.f) * 0.5f, y + 10.f, (i == 0) == sFolk.saleYesLeft ? "YES" : "NO", 0xffffffff, 14.f, ART_SHADOW);
     }
-    Art_Bar(dl, 84.f, y + 31.f, 236.f, y + 35.f, (f32)sFolk.saleTime / SALE_FRAMES, 0xffd060ff);
+    Art_Bar(dl, 84.f, y + 30.5f, 236.f, y + 36.f, (f32)sFolk.saleTime / SALE_FRAMES, 0xffd060ff);
 }
 
 /*
@@ -1017,8 +1017,9 @@ static void Folk_HudCreditors(PlayState* play, Gfx** dl)
         Folk_Say(play, dl, &pos, broke ? "Broke?! Put 'em up!" : "Where are my 20 Rupees?!", 0xfff0e8f4, 0x801810ff);
         if (broke)
             continue;
-        Art_Panel(dl, 112.f, LOW(196.f), 208.f, LOW(218.f), 0x301818e0, 0x180c0ce0, 0xffb080ff);
-        Art_Text(dl, 160.f - Art_TextWidth(ART_A " Pay 20", 12.f) * 0.5f, LOW(201.f), ART_A " Pay 20", 0xffffffff, 12.f, ART_SHADOW);
+        Art_Board(dl, ART_WEAVE, 106.f, LOW(195.f), 214.f, LOW(219.f), 0x702828f0, 0x280c0cf0, 0xffc090ff);
+        Art_Text(dl, 113.f, LOW(200.f), ART_A " Pay 20", 0xffffffff, 14.f, ART_SHADOW);
+        Art_Badge(dl, ART_RUPEE, 203.f, LOW(207.f), 8.f, 0x40e060ff);
     }
 }
 

@@ -385,8 +385,9 @@ static void Gear_DrawStuckHud(PlayState* play, Player* link, Gfx** dl)
     pos.y += 30.f;
     if (!Pack_Project(play, &pos, &x, &y, &w))
         return;
-    s = (sGear.frames & 4) ? 26.f : 20.f;
-    Art_Text(dl, (int)(x - s * 0.5f), (int)(y - s), ART_B, 0xffffffff, s, ART_SHADOW);
+    s = (sGear.frames & 4) ? 13.f : 10.f;
+    Art_Glow(dl, x, y - 12.f, s * 2.f, 0x60ff6070);
+    Art_Button(dl, ART_B, x, y - 12.f, s, 0);
     Art_Bar(dl, x - 22.f, y + 4.f, x + 22.f, y + 11.f, (f32)(TUGS - sGear.tugs) / TUGS, 0xffb040ff);
 }
 

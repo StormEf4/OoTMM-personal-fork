@@ -555,10 +555,9 @@ static void Dare_Arrow(Gfx** dl, f32 x, f32 y, f32 r, int move, u32 rgba)
     f32 b;
     f32 side;
 
-    s = r * 0.62f;
+    s = r * 0.56f;
     Art_Circle(dl, x, y + 1.5f, r, 0x00000090);
-    Art_Circle(dl, x, y, r, Art_Shade(rgba, -0.35f));
-    Art_Ring(dl, x, y, r, 2.f, rgba);
+    Art_Badge(dl, ART_KNOB, x, y, r * 1.06f, rgba);
     switch (move)
     {
     case MOVE_UP:
@@ -963,7 +962,13 @@ static void Dare_DrawQuiz(Gfx** dl)
     /* A sheet of paper from the teacher */
     Art_Vignette(dl, 0.35f, 0x080020c0);
     Art_Panel(dl, 40, 42, 284, 206, 0x00000060, 0x00000060, 0x00000000);
-    Art_Panel(dl, 36, 38, 280, 202, 0xfffcf0ff, 0xe8e0ccff, 0xb0a488ff);
+    Art_Board(dl, ART_PAPER, 36, 38, 280, 202, 0xfffcf0ff, 0xe8e0ccff, 0xb0a488ff);
+    for (int i = 0; i < 4; ++i)
+    {
+        /* Its holes */
+        Art_Circle(dl, 47, 62 + i * 38, 4.f, 0xa0967cff);
+        Art_Circle(dl, 47.4f, 62.8f + i * 38, 3.4f, 0x181420ff);
+    }
     for (int i = 0; i < 9; ++i)
         Art_Fill(dl, 40, 66 + i * 15, 276, 67 + i * 15, 0x90b8e060);
     Art_Fill(dl, 58, 40, 59, 200, 0xe0607080);
@@ -976,7 +981,7 @@ static void Dare_DrawQuiz(Gfx** dl)
     {
         right = over && b == sDare.right;
         Art_Panel(dl, 92, y, 236, y + 22, right ? 0x60e070ff : Art_Shade(kAnswer[b], over ? -0.5f : 0.f), right ? 0x209030ff : Art_Shade(kAnswer[b], over ? -0.75f : -0.4f), 0xffffff80);
-        Art_Text(dl, 98, y + 2, kLabels[b], 0xffffffff, 17.f, 0);
+        Art_Button(dl, kLabels[b], 107, y + 10.5f, 8.5f, 0);
         if (sDare.ask == ASK_HEARTS)
             Dare_Hearts(buf, sDare.answers[b]);
         else
@@ -1269,11 +1274,13 @@ static void Dare_JuggleHud(Gfx** dl)
     now = 0;
     for (int i = 0; i < BOMBS; ++i)
         now |= Dare_ComesDown(i);
-    r = now ? 20.f : 14.f;
-    Art_Circle(dl, 160.f, LOW(196.f), r, now ? 0xffd040e0 : 0x00000080);
+    r = now ? 18.f : 13.f;
     if (now)
-        Art_Glow(dl, 160.f, LOW(196.f), 44.f, 0xffe06090);
-    Art_Text(dl, 160.f - r * 0.62f, LOW(196.f) - r * 0.72f, ART_A, sDare.tapped ? 0xa0ffa0ff : 0xffffffff, r * 1.4f, 0);
+    {
+        Art_Glow(dl, 160.f, LOW(196.f), 48.f, 0xffe060b0);
+        Art_Ring(dl, 160.f, LOW(196.f), r + 5.f, 2.f, 0xffffffe0);
+    }
+    Art_Button(dl, ART_A, 160.f, LOW(196.f), r, !now && !sDare.tapped);
 }
 
 /*

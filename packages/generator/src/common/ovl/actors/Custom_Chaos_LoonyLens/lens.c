@@ -796,8 +796,7 @@ static void Lens_ThiefHud(Gfx** dl)
         Brawl_Cat(text, "0");
     Pack_Number(num, s % 60);
     Brawl_Cat(text, num);
-    if (sLens.frames / 10 & 1)
-        Art_Circle(dl, 128.f, LOW(207.f), 3.6f, 0xff2020ff);
+    Art_Lamp(dl, 128.f, LOW(206.f), 4.f, 0xff2020ff, sLens.frames / 10 & 1);
     Art_Text(dl, 136.f, LOW(201.f), text, 0xffffffff, 12.f, ART_SHADOW);
 }
 
@@ -911,7 +910,12 @@ static void Lens_DrawMap(PlayState* play, Player* link, Gfx** dl)
 
     Art_Fill(dl, 0.f, 0.f, SCREEN_W, SCREEN_H, 0x0c0806ff);
     /* Old paper, its edges torn and burnt */
-    Art_Gradient(dl, 14.f, 27.f, 306.f, 221.f, 0xeed8a4ff, 0xd4b47cff);
+    Art_Gradient(dl, 14.f, 27.f, 306.f, 221.f, 0xf4e0b0ff, 0xd0ac70ff);
+    Art_Flow(dl, ART_PAPER, 14.f, 27.f, 306.f, 221.f, 0.f, 0.f, 0.4f, 0x50300860);
+    /* Folded once each way */
+    Art_Gradient(dl, 14.f, 121.f, 306.f, 124.f, 0x50300800, 0x50300850);
+    Art_Fill(dl, 14.f, 124.f, 306.f, 124.8f, 0xfff4d470);
+    Art_Fill(dl, 159.f, 27.f, 159.8f, 221.f, 0x50300848);
     for (int i = 0; i < 25; ++i)
     {
         h = Wild_Hash(i, 3, 822);
@@ -990,6 +994,7 @@ static void Lens_DrawMap(PlayState* play, Player* link, Gfx** dl)
     }
     /* Which way is north */
     Art_Circle(dl, 280.f, 196.f, 13.f, 0x4c2c1430);
+    Art_Ring(dl, 280.f, 196.f, 13.f, 1.f, 0x4c2c14c0);
     Art_Triangle(dl, 280.f, 182.f, 4.f, 14.f, 0xa03020ff);
     Art_Triangle(dl, 280.f, 210.f, 4.f, -14.f, 0x4c2c14ff);
     Art_Text(dl, 277.f, 169.f, "N", 0xa03020ff, 11.f, ART_DARK_INK);

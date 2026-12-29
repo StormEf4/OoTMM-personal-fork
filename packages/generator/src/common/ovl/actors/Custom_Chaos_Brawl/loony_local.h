@@ -335,10 +335,9 @@ WILD_SHARED void Loony_Plaque(Gfx** dl, f32 y, int glyph, const char* text, u32 
     f32 w;
 
     w = Art_TextWidth(text, 11.f);
-    Art_Panel(dl, 294.f - w, y - 7.f, 316.f, y + 7.f, 0x2c2446e0, 0x0a0714e8, (accent & 0xffffff00) | 0xb0);
+    Art_Panel(dl, 294.f - w, y - 7.f, 316.f, y + 7.f, 0x3c3060e8, 0x0c0818f0, (accent & 0xffffff00) | 0xd0);
     Art_Text(dl, 299.f - w, y - 5.5f, text, 0xffffffff, 11.f, ART_SHADOW);
-    Art_Circle(dl, 307.f, y, 6.4f, Art_Shade(accent, -0.3f));
-    Art_Circle(dl, 307.f, y - 0.4f, 5.6f, Art_Shade(accent, -0.72f));
+    Art_Badge(dl, ART_KNOB, 307.f, y, 7.f, Art_Shade(accent, -0.35f));
     Art_Glyph(dl, glyph, 307.f, y, 4.f, Art_Shade(accent, 0.3f));
 }
 
@@ -363,7 +362,7 @@ WILD_SHARED void Loony_Prompt(Gfx** dl, f32 y, const char* text, f32 fill, u32 a
     if (fill >= 0.f && w < 50.f)
         w = 50.f;
     Pack_PromptAt(&x, &y, w + 8.f);
-    Art_Panel(dl, x - 8.f - w, y - 9.f, x + 8.f + w, fill >= 0.f ? y + 18.f : y + 9.f, 0x2c2446e8, 0x0a0714f0, (accent & 0xffffff00) | 0xc0);
+    Art_Panel(dl, x - 8.f - w, y - 9.f, x + 8.f + w, fill >= 0.f ? y + 18.f : y + 9.f, 0x403468f0, 0x0c0818f4, (accent & 0xffffff00) | 0xe0);
     Art_Text(dl, x - Art_TextWidth(text, size) * 0.5f, y - 0.5f - size * 0.5f, text, 0xffffffff, size, ART_SHADOW);
     if (fill >= 0.f)
         Art_Bar(dl, x - w, y + 8.f, x + w, y + 13.f, fill > 1.f ? 1.f : fill, accent);

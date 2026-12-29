@@ -219,8 +219,13 @@ enum
     ART_STREAM,     /* ...streaks from top to bottom... */
     ART_LIQUID,     /* ...and swirls with a line of light along each */
     ART_LEAF,       /* A leaf, narrow a feather */
-    ART_GLYPHS,     /* The glyphs, four to a picture (Art_Glyph) */
-    ART_GLYPHS_END = ART_GLYPHS + 3,
+    ART_WOOD,       /* What things are made of, repeating too: over a panel, faint, black or white (Art_Flow)... */
+    ART_PAPER,
+    ART_STEEL,
+    ART_WEAVE,
+    ART_DOTS,       /* ...print, as in a comic */
+    ART_GLYPHS,     /* The glyphs (Art_Glyph) */
+    ART_GLYPHS_END = ART_GLYPHS + 15,
     ART_TEXTURES,
 };
 
@@ -254,6 +259,16 @@ enum
     ART_RUPEE,
     ART_STAR,
     ART_SKULL,
+    ART_BALL,       /* Anything round: a lamp, a knob, a head */
+    ART_COIN,       /* Blank: its picture goes on it */
+    ART_KNOB,       /* A button in its ring (Art_Button) */
+    ART_BOMB,
+    ART_BOLT,
+    ART_LOCK,
+    ART_CROWN,
+    ART_BELL,
+    ART_MEAT,
+    ART_CLOCK,      /* A dial without its hands */
     ART_BADGES,
 };
 
@@ -273,6 +288,8 @@ typedef struct
 }
 ArtPiece;
 
+#define ART_FOOT(half, shift)   (((u32)(u16)(shift) << 16) | (u16)(half))
+
 enum
 {
     ART_FILL,
@@ -281,8 +298,10 @@ enum
     ART_OVAL,
     ART_RING,
     ART_TRIANGLE,   /* Its tip at (x, y), w its base's half, h its height (< 0: the tip down) */
-    ART_SOFT,       /* + ART_GLOW, ART_SPARK... */
+    ART_TAPER,      /* Straight sides: its top's middle at (x, y), w half as wide as its top, h its height; ART_FOOT(half its bottom's width, how far right that is) as the third color */
+    ART_SOFT,       /* + ART_GLOW, ART_SPARK...; ART_WOOD and on: from (x, y) to (w, h) */
     ART_MIRROR = 0x40,
+    ART_SHADED = 0x80,  /* + ART_HEART...: a badge */
 };
 
 /* Text styles (Art_Text) */
@@ -307,6 +326,7 @@ enum
 
 #define TEXT_SIZE       12.f            /* The list's letters, Pack_TextCentered's...: a line 12 pixels high */
 
+u32         Art_Mix(u32 a, u32 b, f32 k);                   /* From a (k = 0) to b (1) */
 u32         Art_Shade(u32 rgba, f32 amount);                /* Lighter toward white (> 0) or darker (< 0) */
 void        Art_Fill(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, u32 rgba);
 void        Art_Gradient(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, u32 top, u32 bottom);
@@ -314,21 +334,29 @@ void        Art_Circle(Gfx** dl, f32 cx, f32 cy, f32 r, u32 rgba);
 void        Art_Oval(Gfx** dl, f32 cx, f32 cy, f32 rx, f32 ry, u32 rgba);
 void        Art_Ring(Gfx** dl, f32 cx, f32 cy, f32 r, f32 thick, u32 rgba);
 void        Art_Glow(Gfx** dl, f32 cx, f32 cy, f32 r, u32 rgba);
+void        Art_GlowWide(Gfx** dl, f32 cx, f32 cy, f32 rx, f32 ry, u32 rgba);
 void        Art_Icon(Gfx** dl, int kind, f32 cx, f32 cy, f32 r, u32 rgba);      /* One of the textures above, flat */
 void        Art_Flow(Gfx** dl, int kind, f32 x0, f32 y0, f32 x1, f32 y1, f32 s, f32 t, f32 zoom, u32 rgba);  /* One of those that repeat, over a rectangle, from (s, t), zoom texels a pixel */
 void        Art_Vignette(Gfx** dl, f32 reach, u32 rgba);                         /* The screen's edges darkened: reach 0 (corners) to 1 */
 void        Art_Line(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, f32 thick, u32 rgba);
 void        Art_Triangle(Gfx** dl, f32 x, f32 y, f32 w, f32 h, u32 rgba);       /* Its tip at (x, y), w its base's half, h its height (< 0: the tip down) */
+void        Art_Taper(Gfx** dl, f32 cx, f32 y, f32 w0, f32 w1, f32 h, f32 shift, u32 top, u32 bottom);  /* From 2 * w0 wide to 2 * w1, `shift` further right */
 void        Art_Pieces(Gfx** dl, const ArtPiece* p, int count, f32 cx, f32 cy, f32 k);    /* A drawing at (cx, cy), k times its size */
 void        Art_Spot(Gfx** dl, f32 cx, f32 cy, f32 hw, f32 hh, u32 rgba);       /* Dark but a clear oval (smooth edge) */
 void        Art_Dark(Gfx** dl, f32 cx, f32 cy, f32 hw, f32 hh, u32 rgba);       /* The same as light has it: darker and darker toward hw and hh */
 void        Art_Badge(Gfx** dl, int kind, f32 cx, f32 cy, f32 r, u32 rgba);       /* A badge (ART_HEART...), r its half size */
+void        Art_BadgeWide(Gfx** dl, int kind, f32 cx, f32 cy, f32 rx, f32 ry, u32 rgba);   /* ...narrower or lower: a coin turning */
+void        Art_Lamp(Gfx** dl, f32 cx, f32 cy, f32 r, u32 rgba, int lit);           /* A lamp, lit or dark */
+void        Art_Screw(Gfx** dl, f32 cx, f32 cy, f32 r);
+void        Art_Button(Gfx** dl, const char* icon, f32 cx, f32 cy, f32 r, int pressed);   /* A button of the controller (ART_A...), r its half size */
 void        Art_Glyph(Gfx** dl, int glyph, f32 cx, f32 cy, f32 r, u32 rgba);      /* A glyph (GLYPH_SWIRL...), r its half size */
 void        Art_Panel(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, u32 top, u32 bottom, u32 border);
+void        Art_Board(Gfx** dl, int kind, f32 x0, f32 y0, f32 x1, f32 y1, u32 top, u32 bottom, u32 border);   /* A panel of something: ART_WOOD, ART_PAPER, ART_STEEL, ART_WEAVE */
 void        Art_Bar(Gfx** dl, f32 x0, f32 y0, f32 x1, f32 y1, f32 fill, u32 rgba);
 void        Art_Picture(Gfx** dl, const void* tex, int fmt, int siz, int tw, int th, f32 x, f32 y, f32 w, f32 h, u32 rgba); /* 8, 16 or 32 bits a texel */
 void        Art_Text(Gfx** dl, f32 x, f32 y, const char* str, u32 rgba, f32 size, int style);
 f32         Art_TextWidth(const char* str, f32 size);
+void        Art_Mark(Gfx** dl, f32 cx, f32 cy, const char* str, u32 rgba, f32 size, int style);   /* Its middle at (cx, cy) */
 void        Art_Center(Gfx** dl, f32 y, const char* str, u32 rgba, f32 size, int style);        /* In the middle of the screen */
 void        Art_Bubble(Gfx** dl, f32 cx, f32 bottom, const char* text, u32 fill, u32 ink);      /* A speech bubble, its tail's tip at (cx, bottom) */
 void        Art_Banner(Gfx** dl, const char* text, u32 rgba, int left);                         /* A ribbon across the screen, fading out in its last 10 frames */
@@ -438,6 +466,8 @@ void        Art_Open(Gfx* end);                                 /* What is drawn
 void        Art_Begin(void);                                    /* What the drawing helpers know of the RDP's state is no longer so */
 void        Art_NewFrame(void);                                 /* Once a frame, before drawing */
 const u8*   Art_Texture(int kind);                              /* One of the textures (ART_GLOW...), 32x32 I4 */
+#define     BADGE_SCALE 0xc000                                      /* gSPTexture's, for a badge on something with texture coordinates of 0 to 32 */
+Gfx*        Art_BadgeTiles(Gfx* dl, int kind);                 /* A badge into both tiles: TEXEL0 its light and cover, TEXEL1 its shine. NULL: no room for it now */
 int         Art_UnderBox(f32 x1, f32 y0, f32 y1);              /* What is at the left of the screen, up to x1, would cover a big box already drawn in this frame */
 /* signs.c */
 void        Signs_Begin(PlayState* play, Player* link);        /* Before the packs' update... */

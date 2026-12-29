@@ -397,52 +397,77 @@ static void Trials_Update(PlayState* play, Player* link)
  */
 static void Trials_DrawButton(Gfx** dl, int x, int y, int b, int state)
 {
-    f32 size;
+    f32 r;
 
-    /* The game's own button. Pressed already: dim; the one to press: bigger,
-     * in a pulsing light */
-    size = 22.f;
+    /* The controller's own button. Pressed already: dark; the one to press:
+     * bigger, in a pulsing light */
+    r = 10.f;
     if (state == 2)
     {
-        size = 26.f + Math_SinS((s16)(gChaosState.ticks * 0x1400)) * 2.f;
-        Art_Glow(dl, x, y, 24, 0xffffff90);
-        Art_Ring(dl, x, y, 15, 2, 0xffffffc0);
+        r = 12.f + Math_SinS((s16)(gChaosState.ticks * 0x1400));
+        Art_Glow(dl, x, y, 25, 0xfff0b0a0);
+        Art_Ring(dl, x, y, r + 3.f, 1.5f, 0xffffffd0);
     }
-    Art_Text(dl, x - Art_TextWidth(kButtonNames[b], size) * 0.5f, y - size * 0.5f, kButtonNames[b], state == 1 ? 0xffffff48 : 0xffffffff, size, state == 1 ? 0 : ART_SHADOW);
+    Art_Button(dl, kButtonNames[b], x, y, r, state == 1);
 }
 
 static void Trials_DrawMash(Gfx** dl)
 {
+    /* A steel plate, the button's socket and its red ring */
+    static const ArtPiece kSocket[] = {
+        { ART_OVAL, 0, 2, 31, 29, { 0x00000070 } },
+        { ART_SHADED + ART_KNOB, 0, 0, 31, 31, { 0x70747cff } },
+        { ART_OVAL, 0, 0, 26, 26, { 0x100c10ff } },
+        { ART_RING, 0, 0, 26, 2, { 0xe03828ff } },
+    };
     ChaosSlot* slot;
     const char* text;
-    f32 size;
+    int down;
+    f32 r;
+    s16 a;
 
     text = (sTrials.state == GAME_RESULT) ? (sTrials.won ? "Nice!" : "Too slow!") : "MASH IT!";
-    Art_Panel(dl, 64, 74, 256, 166, 0x3a3a70f0, 0x14142cf0, 0xb0b8ffff);
-    Art_Text(dl, 160 - Art_TextWidth(text, 18.f) * 0.5f, 78, text, 0xffe060ff, 18.f, ART_TITLE);
-    /* The A button, jumping, light flying off it */
-    size = (gChaosState.ticks & 4) ? 40.f : 33.f;
-    Art_Glow(dl, 160, 118, size, 0x60a0ff90);
-    if (gChaosState.ticks & 4)
-        Art_Ring(dl, 160, 118, 26, 2, 0xffffff80);
-    Art_Text(dl, 160 - Art_TextWidth(ART_A, size) * 0.5f, 118 - size * 0.5f, ART_A, 0xffffffff, size, ART_SHADOW);
-    Art_Bar(dl, 76, 141, 244, 153, sTrials.mash / 100.f, 0x40e040ff);
+    down = !(gChaosState.ticks & 4);
+    Art_Board(dl, ART_STEEL, 64, 74, 256, 170, 0x4c5488f0, 0x1c1c38f0, 0xc0c8ffff);
+    for (int i = 0; i < 4; ++i)
+        Art_Screw(dl, (i & 1) ? 248 : 72, (i & 2) ? 162 : 82, 2.6f);
+    Art_Mark(dl, 160, 86, text, 0xffe060ff, 20.f, ART_TITLE);
+    Art_Pieces(dl, kSocket, ARRAY_COUNT(kSocket), 160, 122, 0.8f);
+    /* The A button hammered down and springing up, light flying off it */
+    r = down ? 15.f : 18.f;
+    Art_Glow(dl, 160, 121, r * 2.2f, 0x60a0ffa0);
+    Art_Button(dl, ART_A, 160, down ? 123 : 119, r, 0);
+    if (down)
+    {
+        for (int i = 0; i < 8; ++i)
+        {
+            a = (s16)(i * 0x2000 + 0x1000);
+            Art_Line(dl, 160 + Math_SinS(a) * 29, 122 + Math_CosS(a) * 26, 160 + Math_SinS(a) * 37, 122 + Math_CosS(a) * 33, 2.f, 0xffffffd0);
+        }
+    }
+    Art_Bar(dl, 76, 147, 244, 158, sTrials.mash / 100.f, Art_Mix(0xffb030ff, 0x40e840ff, sTrials.mash / 100.f));
     slot = Pack_Slot(CHAOS_BUTTON_MASH);
     if (slot && slot->total && sTrials.state == GAME_PLAYING)
-        Art_Bar(dl, 76, 156, 244, 161, (f32)slot->left / slot->total, 0xff8040ff);
+        Art_Bar(dl, 76, 161, 244, 166, (f32)slot->left / slot->total, 0xff8040ff);
 }
 
 static void Trials_DrawBalance(Gfx** dl)
 {
-    /* A dial: red at its ends, green in the middle */
-    static const ArtPiece kDial[] = {
-        { ART_PANEL, -72, 18, 72, 32, { 0x101014ff, 0x303038ff, 0x808088ff } },
-        { ART_RAMP | ART_MIRROR, 50, 20, 70, 30, { 0xff6050ff, 0xb01810ff } },
-        { ART_RAMP | ART_MIRROR, 22, 20, 50, 30, { 0xffd848ff, 0xc08010ff } },
-        { ART_RAMP, -22, 20, 22, 30, { 0x70f070ff, 0x189028ff } },
-        { ART_FILL, -1, 20, 1, 30, { 0xffffffc0 } },
-        { ART_FILL | ART_MIRROR, 21, 20, 22, 30, { 0x00000060 } },
-        { ART_FILL | ART_MIRROR, 49, 20, 50, 30, { 0x00000060 } },
+    /* A spirit level: brass on wood, a tube of green, two marks around its middle */
+    static const ArtPiece kLevel[] = {
+        { ART_PANEL, -76, 16, 76, 38, { 0xa86830ff, 0x5c3010ff, 0xe0a860ff } },
+        { ART_SOFT + ART_WOOD, -74, 18, 74, 36, { 0x20080060 } },
+        { ART_PANEL, -62, 18, 62, 35, { 0xf0d080ff, 0x906820ff, 0x503008ff } },
+        { ART_PANEL, -57, 20, 57, 33, { 0x284808ff, 0x101c04ff } },
+        { ART_RAMP, -56, 21, 56, 32, { 0xb8f050ff, 0x509018ff } },
+        { ART_RAMP | ART_MIRROR, 36, 21, 56, 32, { 0xff705090, 0xc0180890 } },
+    };
+    /* ...over its bubble: the glass, and the marks on it */
+    static const ArtPiece kGlass[] = {
+        { ART_RAMP, -56, 21, 56, 25, { 0xffffffa0, 0xffffff20 } },
+        { ART_FILL, -56, 31, 56, 32, { 0x00000050 } },
+        { ART_FILL | ART_MIRROR, 13, 20, 14, 33, { 0x102000ff } },
+        { ART_FILL | ART_MIRROR, 36, 20, 37, 33, { 0x400800c0 } },
     };
     const char* text;
     int danger;
@@ -450,77 +475,123 @@ static void Trials_DrawBalance(Gfx** dl)
 
     text = sTrials.fallen ? "Whoops!" : "Push " ART_STICK " against the lean!";
     danger = sTrials.tilt > 20.f || sTrials.tilt < -20.f;
-    Art_Panel(dl, 74, 176, 246, 222, 0x303038e8, 0x0c0c12e8, (danger && (gChaosState.ticks & 4)) ? 0xff4040ff : 0xc0c0c8ff);
-    Art_Text(dl, 160 - Art_TextWidth(text, 13.f) * 0.5f, 179, text, 0xffffffff, 13.f, ART_SHADOW);
-    Art_Pieces(dl, kDial, ARRAY_COUNT(kDial), 160, 180, 1.f);
-    /* The needle */
-    x = 160 + sTrials.tilt / TILT_MAX * 68.f;
-    Art_Fill(dl, x - 1.5f, 197, x + 2.5f, 214, 0x00000080);
-    Art_Triangle(dl, x, 205, 6, -10, 0xffffffff);
-    Art_Fill(dl, x - 1, 200, x + 1, 212, 0xffffffff);
+    Art_Panel(dl, 74, 176, 246, 223, 0x303038e8, 0x0c0c12e8, (danger && (gChaosState.ticks & 4)) ? 0xff4040ff : 0xc0c0c8ff);
+    Art_Mark(dl, 160, 187, text, 0xffffffff, 13.f, ART_SHADOW);
+    Art_Pieces(dl, kLevel, ARRAY_COUNT(kLevel), 160, 180, 1.f);
+    for (int i = -1; i <= 1; i += 2)
+        Art_Screw(dl, 160 + i * 69, 207, 2.4f);
+    /* The bubble: a light rim, a glint */
+    x = 160 + sTrials.tilt / TILT_MAX * 45.f;
+    Art_Oval(dl, x, 206.5f, 10.f, 5.f, 0x407010ff);
+    Art_Oval(dl, x, 206, 9.f, 4.2f, danger ? 0xffc890ff : 0xe8ffa8ff);
+    Art_Oval(dl, x - 3.f, 204.8f, 3.5f, 1.2f, 0xffffffff);
+    Art_Pieces(dl, kGlass, ARRAY_COUNT(kGlass), 160, 180, 1.f);
 }
 
 static void Trials_DrawCowboy(Gfx** dl, int x, int y, int drawn)
 {
-    /* Black against the sunset, a red light down his side */
+    /* Black against the sunset, the low sun down one side of him: hat, scarf, a long coat, spurs */
     static const ArtPiece kCowboy[] = {
-        { ART_OVAL, 0, 29, 22, 3, { 0x20080080 } },
-        { ART_OVAL, 0, -28, 14, 3, { 0x180804ff } },    /* Hat */
-        { ART_PANEL, -7, -39, 7, -28, { 0x281008ff, 0x180804ff } },
-        { ART_FILL, -7, -31, 7, -29, { 0x902810ff } },
-        { ART_OVAL, 0, -21, 6, 7, { 0x180804ff } },     /* Head, scarf */
-        { ART_TRIANGLE, 0, -8, 7, -7, { 0xa02010ff } },
-        { ART_TRIANGLE, 0, -22, 14, 34, { 0x180804ff } },   /* The coat, flaring */
-        { ART_PANEL, -10, -14, 10, 4, { 0x201008ff, 0x180804ff } },
-        { ART_FILL, -9, 4, 9, 7, { 0x603018ff } },      /* Belt, buckle */
-        { ART_FILL, -2, 4, 2, 7, { 0xffd060ff } },
-        { ART_FILL, -8, 10, -3, 28, { 0x180804ff } },   /* Legs, boots */
-        { ART_FILL, 3, 10, 8, 28, { 0x180804ff } },
-        { ART_FILL, -11, 26, -3, 29, { 0x100402ff } },
-        { ART_FILL, 1, 26, 9, 29, { 0x100402ff } },
-        { ART_FILL, 8, -12, 10, 3, { 0xff704080 } },
+        { ART_OVAL, 8, 30, 34, 3, { 0x20080070 } },
+        { ART_TAPER, -4, 4, 4, 25, { 0x301408ff, 0x100402ff, ART_FOOT(3, -4) } },    /* Legs, apart */
+        { ART_TAPER, 4, 4, 4, 25, { 0x301408ff, 0x100402ff, ART_FOOT(3, 5) } },
+        { ART_OVAL, -10, 29, 5, 2, { 0x100402ff } },
+        { ART_OVAL, 11, 29, 5, 2, { 0x100402ff } },
+        { ART_SHADED + ART_BALL, -13, 26, 1, 1, { 0xffd060ff } },    /* Spur */
+        { ART_TAPER, -5, -12, 5, 34, { 0x3c1c10ff, 0x180804ff, ART_FOOT(5, -8) } },    /* The coat, open, blowing */
+        { ART_TAPER, 6, -12, 5, 32, { 0x3c1c10ff, 0x180804ff, ART_FOOT(6, 12) } },
+        { ART_TAPER, 0, -14, 9, 18, { 0x4c2414ff, 0x241008ff, ART_FOOT(7, 0) } },    /* Vest */
+        { ART_RAMP, -7, 3, 7, 7, { 0x905028ff, 0x502810ff } },      /* Belt, buckle */
+        { ART_SHADED + ART_COIN, 0, 5, 3, 2, { 0xffd060ff } },
+        { ART_OVAL, 0, -20, 5, 7, { 0x301408ff } },     /* Head */
+        { ART_FILL, 3, -23, 5, -17, { 0xd8703cc0 } },
+        { ART_TAPER, 0, -15, 7, 8, { 0xd03018ff, 0x701008ff, ART_FOOT(1, 0) } },    /* Scarf */
+        { ART_OVAL, 0, -26, 15, 3, { 0x200c06ff } },    /* Hat: its brim, the crown and its band */
+        { ART_OVAL, 0, -27, 14, 2, { 0x48200cff } },
+        { ART_TAPER, 0, -37, 5, 10, { 0x502810ff, 0x281008ff, ART_FOOT(8, 0) } },
+        { ART_OVAL | ART_MIRROR, 3, -37, 3, 2, { 0x502810ff } },
+        { ART_RAMP, -8, -30, 8, -28, { 0xd04820ff, 0x802010ff } },
+        { ART_FILL, 13, -10, 14, 18, { 0xff9050a0 } },    /* The sun on his side */
+        { ART_FILL, 7, -36, 8, -30, { 0xff9050a0 } },
     };
 
     Art_Pieces(dl, kCowboy, ARRAY_COUNT(kCowboy), x, y, 1.f);
     if (drawn)
     {
-        Art_Line(dl, x - 8, y - 10, x - 22, y - 9, 5.f, 0x180804ff);
-        Art_Fill(dl, x - 34, y - 13, x - 22, y - 9, 0x404048ff);
-        Art_Fill(dl, x - 25, y - 10, x - 21, y - 4, 0x603018ff);
+        /* His arm out, the revolver's barrel and drum */
+        Art_Line(dl, x - 8, y - 9, x - 22, y - 8, 5.f, 0x281008ff);
+        Art_Circle(dl, x - 23, y - 8, 2.6f, 0xa06040ff);
+        Art_Line(dl, x - 23, y - 9, x - 22, y - 4, 3.f, 0x704020ff);
+        Art_Gradient(dl, x - 37, y - 12, x - 24, y - 9.5f, 0xb0b4c0ff, 0x40444cff);
+        Art_Badge(dl, ART_BALL, x - 27, y - 9.5f, 2.6f, 0x8c909cff);
         if (gChaosState.ticks & 2)
         {
-            Art_Glow(dl, x - 38, y - 11, 16, 0xffa020ff);
-            Art_Icon(dl, ART_SPARK, x - 38, y - 11, 14, 0xffffc0ff);
+            Art_Glow(dl, x - 40, y - 11, 22, 0xffa020ff);
+            Art_Icon(dl, ART_SPARK, x - 40, y - 11, 18, 0xffffd0ff);
         }
+        Art_Icon(dl, ART_SMOKE, x - 42, y - 17 - (int)(gChaosState.ticks & 7), 8, 0xf0e0d080);
     }
     else
-        Art_Line(dl, x - 9, y - 10, x - 13, y + 5, 5.f, 0x180804ff);
+    {
+        /* His hand over the holster, the fingers restless */
+        Art_Line(dl, x - 8, y - 9, x - 14, y, 5.f, 0x281008ff);
+        Art_Line(dl, x - 14, y, x - 12, y + 7, 4.f, 0x281008ff);
+        Art_Circle(dl, x - 12 + Math_SinS((s16)(gChaosState.ticks * 0x1800)) * 0.8f, y + 8, 2.4f, 0xa06040ff);
+        Art_Panel(dl, x - 11, y + 6, x - 7, y + 15, 0x704020ff, 0x381808ff, 0x200c04ff);
+    }
 }
 
 static void Trials_DrawQuickDraw(Gfx** dl)
 {
     /* High noon has come and gone: the sun going down behind the mesas */
     static const ArtPiece kDesert[] = {
-        { ART_PANEL, -104, -64, 104, 64, { 0x301008ff, 0x301008ff, 0xe0a050ff } },
-        { ART_RAMP, -101, -61, 101, 0, { 0x702860ff, 0xf06030ff } },
-        { ART_RAMP, -101, 0, 101, 34, { 0xf06030ff, 0xffc860ff } },
-        { ART_SOFT + ART_GLOW, -30, 18, 62, 56, { 0xffe080c0 } },
-        { ART_OVAL, -30, 16, 19, 19, { 0xfff0a0ff } },
-        { ART_RAMP, -86, 6, -58, 34, { 0xa84038ff, 0x803028ff } },
-        { ART_RAMP, -92, 18, -50, 34, { 0xa84038ff, 0x803028ff } },
-        { ART_RAMP, 66, 14, 90, 34, { 0xa84038ff, 0x803028ff } },
-        { ART_RAMP, -101, 34, 101, 61, { 0xd88848ff, 0x7c3c20ff } },
-        { ART_FILL, -101, 34, 101, 35, { 0xffd890ff } },
-        { ART_FILL, -72, 26, -69, 46, { 0x204020ff } },     /* A cactus */
-        { ART_FILL, -78, 34, -72, 36, { 0x204020ff } },
-        { ART_FILL, -78, 29, -76, 36, { 0x204020ff } },
-        { ART_FILL, -69, 37, -63, 39, { 0x204020ff } },
-        { ART_FILL, -65, 31, -63, 39, { 0x204020ff } },
+        { ART_PANEL, -104, -64, 104, 64, { 0x8c5020ff, 0x482008ff, 0xf0b860ff } },
+        { ART_SOFT + ART_WOOD, -102, -62, 102, 62, { 0x20080080 } },
+        { ART_FILL, -100, -60, 100, 60, { 0x200800ff } },
+        { ART_RAMP, -99, -59, 99, -10, { 0x482058ff, 0xc84850ff } },
+        { ART_RAMP, -99, -10, 99, 34, { 0xc84850ff, 0xffd070ff } },
+        { ART_SOFT + ART_GLOW, -30, 14, 84, 66, { 0xffd070b0 } },
+        { ART_SOFT + ART_GLOW, -30, 14, 40, 38, { 0xfff0a0ff } },
+        { ART_OVAL, -30, 14, 19, 19, { 0xfffce0ff } },
+        { ART_SOFT + ART_SMOKE, 40, -30, 44, 6, { 0xff907090 } },    /* Clouds, lit from below */
+        { ART_SOFT + ART_SMOKE, 62, -25, 30, 5, { 0xffc09080 } },
+        { ART_SOFT + ART_SMOKE, -72, -40, 36, 5, { 0xe0608080 } },
+        { ART_FILL, -49, 17, -11, 18, { 0xf07848a0 } },    /* Bands of haze across the sun */
+        { ART_FILL, -48, 22, -12, 24, { 0xf07848c0 } },
+        { ART_TAPER, 34, 20, 20, 14, { 0xc06058ff, 0xd07858ff, ART_FOOT(26, 0) } },    /* Far mesas, then near ones */
+        { ART_TAPER, -4, 26, 14, 8, { 0xc06058ff, 0xd07858ff, ART_FOOT(20, 0) } },
+        { ART_TAPER, -72, 4, 13, 30, { 0x984038ff, 0x6c2828ff, ART_FOOT(19, 0) } },
+        { ART_TAPER, -86, 16, 10, 18, { 0x883830ff, 0x602424ff, ART_FOOT(16, 0) } },
+        { ART_FILL, -61, 5, -59, 30, { 0xe8805880 } },
+        { ART_TAPER, 78, 10, 14, 24, { 0x984038ff, 0x6c2828ff, ART_FOOT(20, 0) } },
+        { ART_RAMP, -99, 34, 99, 59, { 0xe09850ff, 0x6c3018ff } },
+        { ART_FILL, -99, 34, 99, 35, { 0xffe0a0ff } },
+        { ART_SOFT + ART_GLOW, -30, 36, 60, 10, { 0xffe8a0a0 } },
+        { ART_OVAL, -44, 50, 14, 2, { 0x60280ca0 } },
+        { ART_OVAL, 30, 45, 9, 1, { 0x60280ca0 } },
+        { ART_OVAL, -76, 47, 14, 2, { 0x40180890 } },     /* A cactus, its arms round */
+        { ART_PANEL, -81, 20, -74, 47, { 0x386038ff, 0x183018ff } },
+        { ART_PANEL, -88, 31, -79, 35, { 0x305430ff, 0x204020ff } },
+        { ART_PANEL, -89, 24, -85, 35, { 0x386038ff, 0x284828ff } },
+        { ART_PANEL, -76, 34, -67, 38, { 0x305430ff, 0x204020ff } },
+        { ART_PANEL, -70, 26, -66, 38, { 0x386038ff, 0x284828ff } },
+        { ART_FILL, -75, 22, -74, 44, { 0xffb06090 } },
     };
     const char* text;
     int drawn;
+    f32 x;
 
     Art_Pieces(dl, kDesert, ARRAY_COUNT(kDesert), 160, 120, 1.f);
+    /* A tumbleweed rolls through */
+    x = 64 + (gChaosState.ticks * 2) % 260;
+    if (x < 250.f)
+    {
+        f32 hop = fabsf(Math_SinS((s16)(gChaosState.ticks * 0x900))) * 6.f;
+
+        Art_Oval(dl, x, 172, 6, 1.5f, 0x40180870);
+        for (int i = 0; i < 3; ++i)
+            Art_Ring(dl, x + (i - 1) * 1.5f, 166 - hop + (i & 1), 5.f - i * 0.8f, 1.f, i ? 0x704020ff : 0xb07838ff);
+    }
     drawn = (sTrials.state == GAME_PLAYING && sTrials.frames >= sTrials.drawAt + DRAW_REACTION) || (sTrials.state == GAME_RESULT && !sTrials.won);
     Trials_DrawCowboy(dl, 214, 136, drawn);
     if (sTrials.state == GAME_RESULT)
@@ -533,47 +604,69 @@ static void Trials_DrawQuickDraw(Gfx** dl)
     }
     else
         text = "Press " ART_B " when it says DRAW...";
-    Art_Text(dl, 160 - Art_TextWidth(text, 14.f) * 0.5f, 64, text, 0xffffffff, 14.f, ART_OUTLINE);
+    Art_Mark(dl, 160, 71, text, 0xffffffff, 14.f, ART_OUTLINE);
 }
 
 static void Trials_DrawDefuse(Gfx** dl)
 {
-    /* A steel case with its screws and warning stripes, the bomb set into it,
-     * wires to its clock */
+    /* A steel case, warning stripes along its top, the bomb set into it with
+     * its clock, four terminals */
     static const ArtPiece kCase[] = {
-        { ART_PANEL, -122, -72, 122, 72, { 0x70747cff, 0x34363cff, 0xc0c4ccff } },
-        { ART_PANEL, -116, -66, 116, 66, { 0x4c5058ff, 0x26282eff } },
-        { ART_OVAL | ART_MIRROR, 110, -60, 3, 3, { 0xb0b4bcff } },
-        { ART_OVAL | ART_MIRROR, 110, 60, 3, 3, { 0xb0b4bcff } },
-        { ART_FILL | ART_MIRROR, 108, -61, 113, -60, { 0x202228ff } },
-        { ART_FILL | ART_MIRROR, 108, 59, 113, 60, { 0x202228ff } },
-        { ART_OVAL, 0, -24, 40, 36, { 0x00000060 } },
-        { ART_OVAL, 0, -26, 33, 33, { 0x0c1020ff } },
-        { ART_OVAL, -2, -28, 30, 30, { 0x242c4cff } },
-        { ART_SOFT + ART_GLOW, -12, -40, 18, 16, { 0xa0b0ffb0 } },
-        { ART_PANEL, -7, -64, 7, -56, { 0xa0a8b8ff, 0x505868ff } },
-        { ART_FILL, -1, -70, 2, -62, { 0xc8a868ff } },
-        { ART_PANEL, -22, -36, 22, -14, { 0x080404ff, 0x180808ff, 0x707480ff } },
+        { ART_PANEL, -122, -72, 122, 72, { 0x888c98ff, 0x3c3e48ff, 0xd8dce4ff } },
+        { ART_SOFT + ART_STEEL, -120, -70, 120, 70, { 0x00000060 } },
+        { ART_PANEL, -112, -62, 112, 22, { 0x3c4048ff, 0x1c1e24ff, 0x101014ff } },
+        { ART_SOFT + ART_STEEL, -110, -60, 110, 20, { 0x00000050 } },
+        { ART_FILL, -110, -60, 110, -54, { 0x18181cff } },
+        { ART_OVAL, 0, -20, 42, 38, { 0x00000070 } },
+        { ART_SHADED + ART_BALL, 0, -24, 35, 35, { 0x384068ff } },
+        { ART_PANEL, -8, -64, 8, -55, { 0xc0c8d8ff, 0x505868ff, 0x202430ff } },
+        { ART_PANEL, -25, -38, 25, -12, { 0x9098a8ff, 0x484c58ff, 0x181c24ff } },
+        { ART_PANEL, -22, -35, 22, -15, { 0x100404ff, 0x280808ff, 0x080404ff } },
     };
+    static const u32 kWires[] = { 0xe83028ff, 0x3878f0ff, 0xf0c828ff, 0x38b848ff };
     ChaosSlot* slot;
     char buf[4];
     const char* text;
     int sec;
+    f32 x;
+    f32 y;
+    f32 px;
+    f32 py;
+    f32 k;
 
     Pack_FullScreen(NULL);
     Art_Pieces(dl, kCase, ARRAY_COUNT(kCase), 160, 122, 1.f);
+    for (int i = 0; i < 18; ++i)
+        Art_Taper(dl, 58 + i * 12, 62, 3, 3, 6, -5, 0xf0c020ff, 0xc08810ff);
     for (int i = 0; i < 4; ++i)
     {
-        Art_Circle(dl, (i & 1) ? 240 : 80, (i & 2) ? 105 : 80, 6, 0x14161cff);
-        Art_Circle(dl, (i & 1) ? 240 : 80, (i & 2) ? 105 : 80, 4, 0xd0b060ff);
+        Art_Screw(dl, (i & 1) ? 276 : 44, (i & 2) ? 188 : 56, 3.2f);
+        /* A wire from its terminal, sagging to the bomb: dark below, a light along it */
+        x = (i & 1) ? 246 : 74;
+        y = (i & 2) ? 122 : 84;
+        Art_Badge(dl, ART_KNOB, x, y, 7, 0xd8b868ff);
+        px = x;
+        py = y;
+        for (int j = 1; j <= 5; ++j)
+        {
+            f32 nx;
+            f32 ny;
+
+            k = j / 5.f;
+            nx = x + ((i & 1 ? 186.f : 134.f) - x) * k;
+            ny = y + (((i & 2) ? 103.f : 95.f) - y) * k + 14.f * k * (1.f - k) * 2.f;
+            Art_Line(dl, px, py + 1.f, nx, ny + 1.f, 4.f, 0x00000060);
+            Art_Line(dl, px, py, nx, ny, 3.2f, kWires[i]);
+            Art_Line(dl, px, py - 0.8f, nx, ny - 0.8f, 0.9f, Art_Shade(kWires[i], 0.6f));
+            px = nx;
+            py = ny;
+        }
     }
-    Art_Line(dl, 138, 96, 80, 80, 3.f, 0xd02020ff);
-    Art_Line(dl, 138, 100, 80, 105, 3.f, 0x2060d0ff);
-    Art_Line(dl, 182, 96, 240, 80, 3.f, 0xe0c020ff);
-    Art_Line(dl, 182, 100, 240, 105, 3.f, 0x30a040ff);
-    Art_Glow(dl, 161, 50, 12, 0xff8020c0);
-    Art_Icon(dl, ART_SPARK, 161, 50, (gChaosState.ticks & 2) ? 13 : 9, 0xffe880ff);
-    /* The clock's red digits */
+    /* The fuse burns */
+    Art_Line(dl, 160, 58, 163, 51, 2.6f, 0xc8a868ff);
+    Art_Glow(dl, 164, 49, 15, 0xff8020c0);
+    Art_Icon(dl, ART_SPARK, 164, 49, (gChaosState.ticks & 2) ? 14 : 9, 0xffe880ff);
+    /* The clock's red digits, the dark segments of an 88 behind them */
     slot = Pack_Slot(CHAOS_BOMB_DEFUSE);
     sec = slot ? (slot->left + FPS - 1) / FPS : 0;
     if (sec > 99)
@@ -581,53 +674,68 @@ static void Trials_DrawDefuse(Gfx** dl)
     buf[0] = '0' + sec / 10;
     buf[1] = '0' + sec % 10;
     buf[2] = 0;
-    Art_Glow(dl, 160, 97, 26, 0xff202070);
-    Art_Text(dl, 160 - Art_TextWidth(buf, 20.f) * 0.5f, 87, buf, 0xff3828ff, 20.f, ART_SHINE);
+    Art_Glow(dl, 160, 97, 28, 0xff202080);
+    Art_Mark(dl, 160, 97, buf, 0xff4030ff, 21.f, ART_SHINE);
+    Art_Lamp(dl, 201, 78, 4.f, 0xff3020ff, gChaosState.ticks & 8);
     if (sTrials.state == GAME_RESULT)
     {
         Plus_BigCentered(dl, 144, sTrials.won ? "Defused!" : "BOOM", sTrials.won ? 0x50ff50ff : 0xff4040ff, 2);
         return;
     }
     text = "Enter the code:";
-    Art_Text(dl, 160 - Art_TextWidth(text, 13.f) * 0.5f, 132, text, 0xffffffff, 13.f, ART_SHADOW);
-    Art_Panel(dl, 45, 149, 275, 181, 0x141418ff, 0x24262cff, 0x60646cff);
+    Art_Mark(dl, 160, 154, text, 0xffffffff, 13.f, ART_SHADOW);
+    Art_Panel(dl, 45, 161, 275, 187, 0x101014ff, 0x24262cff, 0x787c88ff);
     for (int i = 0; i < CODE_LENGTH; ++i)
-        Trials_DrawButton(dl, 62 + i * 28, 165, sTrials.code[i], (i < sTrials.codeDone) ? 1 : (i == sTrials.codeDone) ? 2 : 0);
+        Trials_DrawButton(dl, 62 + i * 28, 174, sTrials.code[i], (i < sTrials.codeDone) ? 1 : (i == sTrials.codeDone) ? 2 : 0);
 }
 
 static void Trials_DrawStare(Gfx** dl)
 {
-    /* A face, staring right at him: shiny, its eyes wide and veined */
+    /* A face, staring right at him: round and shiny, its eyes wide and veined, sweat on its brow */
     static const ArtPiece kFace[] = {
-        { ART_OVAL, 3, 5, 52, 52, { 0x00000060 } },
-        { ART_OVAL, 0, 0, 52, 52, { 0xb06c10ff } },
-        { ART_OVAL, 0, -1, 50, 50, { 0xf0b028ff } },
-        { ART_OVAL, 0, -4, 46, 45, { 0xffd850ff } },
-        { ART_SOFT + ART_GLOW, -14, -28, 34, 24, { 0xffffd0c0 } },
-        { ART_SOFT + ART_GLOW, 0, 40, 44, 22, { 0xc06010a0 } },
-        { ART_OVAL | ART_MIRROR, 20, -11, 15, 16, { 0x905010ff } },
-        { ART_OVAL | ART_MIRROR, 20, -12, 14, 15, { 0xffffffff } },
-        { ART_SOFT + ART_GLOW, -31, -8, 7, 9, { 0xff404070 } },
-        { ART_SOFT + ART_GLOW, 31, -8, 7, 9, { 0xff404070 } },
-        { ART_PANEL, -20, 21, 20, 26, { 0x602008ff, 0x803010ff } },
-        { ART_FILL | ART_MIRROR, 20, 19, 22, 23, { 0x602008ff } },
+        { ART_OVAL, 3, 6, 53, 52, { 0x00000060 } },
+        { ART_SHADED + ART_BALL, 0, 0, 52, 52, { 0xffa81cff } },
+        { ART_OVAL, -2, -3, 47, 46, { 0xffcc30a0 } },
+        { ART_SOFT + ART_GLOW, -18, -28, 26, 18, { 0xffffc090 } },
+        { ART_SOFT + ART_GLOW, 0, 36, 40, 20, { 0xd0681080 } },
+        { ART_OVAL | ART_MIRROR, 20, -10, 16, 17, { 0x90480cff } },
+        { (ART_SHADED + ART_BALL) | ART_MIRROR, 20, -12, 15, 16, { 0xffffffff } },
+        { ART_OVAL | ART_MIRROR, 20, -12, 14, 14, { 0xffffffe0 } },
+        { (ART_SOFT + ART_GLOW) | ART_MIRROR, 31, -8, 9, 12, { 0xff404090 } },
+        { (ART_SOFT + ART_GLOW) | ART_MIRROR, 11, -6, 7, 9, { 0xff404060 } },
+        { ART_OVAL, 0, 24, 21, 5, { 0x501c04ff } },     /* Its teeth clenched */
+        { ART_RAMP, -18, 21, 18, 27, { 0xffffffff, 0xd0c8c0ff } },
+        { ART_FILL, -18, 24, 18, 25, { 0x501c0490 } },
+        { ART_FILL | ART_MIRROR, 5, 21, 6, 27, { 0x501c0490 } },
+        { ART_FILL | ART_MIRROR, 11, 21, 12, 27, { 0x501c0490 } },
     };
     static const ArtPiece kPupil[] = {
-        { ART_OVAL, 0, 0, 7, 7, { 0x3870c0ff } },
+        { ART_SHADED + ART_BALL, 0, 0, 7, 7, { 0x4890f0ff } },
         { ART_OVAL, 0, 0, 4, 4, { 0x000000ff } },
         { ART_OVAL, -3, -3, 2, 2, { 0xffffffff } },
     };
     const char* text;
-    int px;
+    f32 px;
+    f32 y;
     int left;
 
-    px = (gChaosState.ticks & 32) ? 1 : -1;
+    px = (gChaosState.ticks & 32) ? 1.f : -1.f;
+    if (gChaosState.ticks & 1)
+        px += 0.4f;
     Art_Pieces(dl, kFace, ARRAY_COUNT(kFace), 160, 110, 1.f);
     for (int s = -1; s <= 1; s += 2)
     {
+        /* Little red veins, the pupil, a brow drawn down */
+        for (int i = 0; i < 3; ++i)
+            Art_Line(dl, 160 + s * 33, 94 + i * 5, 160 + s * (27 - (i & 1) * 2), 95 + i * 4, 0.9f, 0xe03030c0);
         Art_Pieces(dl, kPupil, ARRAY_COUNT(kPupil), 160 + s * 20 + px, 100, 1.f);
-        Art_Line(dl, 160 + s * 8, 86, 160 + s * 32, 80, 4.f, 0x804008ff);
+        Art_Line(dl, 160 + s * 7, 87, 160 + s * 32, 79, 5.f, 0x703808ff);
+        Art_Line(dl, 160 + s * 8, 86, 160 + s * 31, 78, 1.6f, 0xa86020ff);
     }
+    y = (gChaosState.ticks % 60) * 0.6f;
+    Art_Oval(dl, 194, 72 + y, 2.6f, 3.8f, 0x90d8ffe0);
+    Art_Triangle(dl, 194, 66 + y, 2.2f, 5, 0x90d8ffe0);
+    Art_Circle(dl, 193, 72 + y, 0.9f, 0xffffffff);
     if (sTrials.state == GAME_RESULT)
         text = sTrials.won ? "You win. I blinked." : "You moved!";
     else if (sTrials.frames <= STARE_GRACE)
@@ -638,30 +746,29 @@ static void Trials_DrawStare(Gfx** dl)
         Art_Bar(dl, 104, 170, 216, 180, (f32)left / STARE_TIME, 0xffe060ff);
         return;
     }
-    Art_Text(dl, 160 - Art_TextWidth(text, 14.f) * 0.5f, 168, text, 0xffffffff, 14.f, ART_OUTLINE);
+    Art_Mark(dl, 160, 175, text, 0xffffffff, 14.f, ART_OUTLINE);
 }
 
 static void Trials_DrawLight(Gfx** dl)
 {
-    /* A traffic light: its housing, a hood over each lamp */
+    /* A traffic light: its housing, the hoods over its lamps */
     static const ArtPiece kHousing[] = {
-        { ART_PANEL, -15, -26, 15, 28, { 0x484c54ff, 0x181a20ff, 0x08080cff } },
-        { ART_OVAL, 0, -12, 11, 11, { 0x08080cff } },
-        { ART_OVAL, 0, 13, 11, 11, { 0x08080cff } },
+        { ART_PANEL, -4, 28, 4, 36, { 0x70747cff, 0x34363cff, 0x18181cff } },
+        { ART_PANEL, -17, -28, 17, 30, { 0x5c6068ff, 0x1c1e24ff, 0x0c0c10ff } },
+        { ART_SOFT + ART_STEEL, -15, -26, 15, 28, { 0x00000050 } },
+        { ART_OVAL, 0, -13, 12, 12, { 0x08080cff } },
+        { ART_OVAL, 0, 14, 12, 12, { 0x08080cff } },
     };
     u32 color;
-    int y;
 
     color = sTrials.red ? 0xff2818ff : 0x28ff48ff;
-    y = sTrials.red ? 76 : 101;
     Art_Pieces(dl, kHousing, ARRAY_COUNT(kHousing), 160, 88, 1.f);
-    Art_Circle(dl, 160, 76, 9, 0x481010ff);
-    Art_Circle(dl, 160, 101, 9, 0x104818ff);
-    Art_Glow(dl, 160, y, 34, (color & 0xffffff00) | 0x90);
-    Art_Circle(dl, 160, y, 9, color);
-    Art_Glow(dl, 157, y - 3, 8, 0xffffffd0);
+    Art_Lamp(dl, 160, 102, 9.f, 0x28ff48ff, !sTrials.red);
+    Art_Lamp(dl, 160, 76, 9.f, 0xff2818ff, sTrials.red);
+    for (int i = 0; i < 2; ++i)
+        Art_Taper(dl, 160, 63 + i * 26, 9, 13, 5, 0, 0x50545cff, 0x202228ff);
     if (sTrials.lightFrames < FPS)
-        Plus_BigCentered(dl, 122, sTrials.red ? "RED LIGHT" : "GREEN LIGHT", color, 2);
+        Plus_BigCentered(dl, 126, sTrials.red ? "RED LIGHT" : "GREEN LIGHT", color, 2);
 }
 
 /* The dark all around the spot, band by band */

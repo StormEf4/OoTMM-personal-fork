@@ -710,6 +710,7 @@ static void Gear_DrawCooldown(PlayState* play, Gfx** dl)
         if (!sGear.cool[c])
             continue;
         Art_Circle(dl, kCx[c], kCy[c], 12, 0x080c18c0);
+        Art_Ring(dl, kCx[c], kCy[c], 12, 1.4f, 0x406080c0);
         /* A light going around while it waits */
         for (int i = 0; i < 5; ++i)
         {
@@ -794,7 +795,14 @@ static void Gear_DrawLoot(PlayState* play, Gfx** dl)
             Art_Icon(dl, ART_SPARK, 160 + Math_SinS(a) * 84.f * k, 170 + Math_CosS(a) * 34.f * k, 6 + r * 2, (color & 0xffffff00) | 0xe0);
         }
     }
-    Art_Panel(dl, 92, 142, 228, 198, 0x4a3868ff, 0x1c1030ff, 0xe8c870ff);
+    /* A chest's lid: wood, gold bands, studs */
+    Art_Board(dl, ART_WOOD, 92, 142, 228, 198, 0x7850a8ff, 0x28143cff, 0xffe088ff);
+    for (int i = 0; i < 2; ++i)
+    {
+        Art_Gradient(dl, i ? 212 : 100, 144, i ? 218 : 106, 196, 0xffe890ff, 0xa06818ff);
+        Art_Screw(dl, i ? 215 : 103, 149, 1.8f);
+        Art_Screw(dl, i ? 215 : 103, 194, 1.8f);
+    }
     Art_Center(dl, 143, "LOOT BOX", 0xffe090ff, 14.f, ART_TITLE);
     Art_Panel(dl, 98, 160, 222, 192, 0x0c0818ff, 0x241838ff, 0x000000ff);
     if (sGear.reelLeft)
@@ -812,7 +820,11 @@ static void Gear_DrawLoot(PlayState* play, Gfx** dl)
             Art_Panel(dl, x - 28, 163, x + 28, 189, Art_Shade(kRarityColor[r], -0.3f), Art_Shade(kRarityColor[r], -0.65f), kRarityColor[r]);
             Art_Text(dl, x - Art_TextWidth(kRarity[r], 11.f) * 0.5f, 170, kRarity[r], 0xffffffff, 11.f, ART_OUTLINE);
         }
-        Art_Fill(dl, 159, 160, 161, 192, 0xffe060ff);
+        /* The drum's shade, the pointers */
+        Art_Gradient(dl, 98, 161, 222, 169, 0x000000b0, 0x00000000);
+        Art_Gradient(dl, 98, 183, 222, 191, 0x00000000, 0x000000b0);
+        Art_Triangle(dl, 160, 168, 5, -8, 0xffe060ff);
+        Art_Triangle(dl, 160, 184, 5, 8, 0xffe060ff);
         return;
     }
     Art_Center(dl, 159, kRarity[r], color, 17.f, ART_TITLE);
@@ -825,7 +837,7 @@ static void Gear_DrawLoot(PlayState* play, Gfx** dl)
     {
         Brawl_Copy(buf, "x");
         Pack_Number(buf + 1, sGear.boxes);
-        Art_Circle(dl, 224, 145, 9, 0xd02030ff);
+        Art_Badge(dl, ART_BALL, 224, 145, 10, 0xf02838ff);
         Art_Text(dl, 224 - Art_TextWidth(buf, 11.f) * 0.5f, 139, buf, 0xffffffff, 11.f, 0);
     }
 }
@@ -872,11 +884,11 @@ static void Gear_DrawPay(PlayState* play, Gfx** dl)
     y = 96.f + 6.f * Math_SinS((s16)(gChaosState.ticks * 0x900));
     turn = Math_CosS((s16)(gChaosState.ticks * 0x1200));
     turn = turn < 0.f ? -turn : turn;
-    Art_Glow(dl, 160, y, 30, 0xffc02090);
-    Art_Oval(dl, 160, y, 2.f + 13.f * turn, 15, 0x905008ff);
-    Art_Oval(dl, 159, y, 1.f + 13.f * turn, 14, 0xffd030ff);
-    Art_Oval(dl, 159, y, 0.6f + 9.f * turn, 10, 0xd89018ff);
-    Art_Oval(dl, 158, y - 1, 0.5f + 8.f * turn, 9, 0xffe878ff);
+    Art_Glow(dl, 160, y, 34, 0xffc02090);
+    Art_BadgeWide(dl, ART_COIN, 161.5f, y, 2.f + 14.f * turn, 16, 0x986010ff);
+    Art_BadgeWide(dl, ART_COIN, 160, y, 1.f + 14.f * turn, 16, 0xffd848ff);
+    if (turn > 0.3f)
+        Art_BadgeWide(dl, ART_STAR, 160, y, 8.f * turn, 8, 0xffb020ff);
     if (gChaosState.ticks & 8)
         Art_Center(dl, 118, "INSERT COIN", 0xffe040ff, 26.f, ART_TITLE);
     else
@@ -962,21 +974,14 @@ static void Gear_Dlc(PlayState* play, Player* link)
 
 static void Gear_DrawDlc(PlayState* play, Gfx** dl)
 {
-    /* A padlock */
-    static const ArtPiece kLock[] = {
-        { ART_RING, 0, -5, 7, 3, { 0xd8dce8ff } },
-        { ART_PANEL, -9, -4, 9, 10, { 0xffd860ff, 0xc08010ff, 0x583808ff } },
-        { ART_OVAL, 0, 2, 2, 2, { 0x402808ff } },
-        { ART_FILL, -1, 2, 1, 7, { 0x402808ff } },
-    };
     char buf[40];
 
     for (int c = 0; c < 3; ++c)
     {
         if (!sGear.dlc[c])
             continue;
-        Art_Circle(dl, kCx[c], kCy[c], 12, 0x00000070);
-        Art_Pieces(dl, kLock, ARRAY_COUNT(kLock), kCx[c], kCy[c], 0.7f);
+        Art_Circle(dl, kCx[c], kCy[c], 12, 0x00000090);
+        Art_Badge(dl, ART_LOCK, kCx[c], kCy[c], 10, 0xffc83cff);
     }
     if (!sGear.prompt)
         return;
@@ -985,15 +990,17 @@ static void Gear_DrawDlc(PlayState* play, Gfx** dl)
     Art_Panel(dl, 40, 66, 280, 172, 0x283850ff, 0x101828ff, 0x60c8ffff);
     Art_Gradient(dl, 43, 69, 277, 90, 0x40a8f0ff, 0x1860b0ff);
     Art_Center(dl, 70, "DLC REQUIRED", 0xffffffff, 17.f, ART_OUTLINE);
-    Art_Glow(dl, 76, 120, 34, 0xffd04060);
-    Art_Pieces(dl, kLock, ARRAY_COUNT(kLock), 76, 120, 2.f);
+    Art_Glow(dl, 76, 118, 40, 0xffd04070);
+    Art_Badge(dl, ART_LOCK, 76, 118, 25, 0xffc83cff);
     Brawl_Copy(buf, "Unlock ");
     Brawl_Cat(buf, kCNames[sGear.prompt - 1]);
     Brawl_Cat(buf, " item");
     Art_Text(dl, 108, 98, buf, 0xffffffff, 14.f, ART_SHADOW);
     Art_Badge(dl, ART_RUPEE, 114, 126, 9, 0xff5040ff);
     Art_Text(dl, 127, 116, "50", 0xffe060ff, 20.f, ART_TITLE);
-    Art_Text(dl, 156, 120, "ONLY TODAY!", 0xff7060ff, 12.f, ART_SHADOW);
+    /* A red tag */
+    Art_Panel(dl, 160, 117, 252, 135, 0xff6850ff, 0xb01818ff, 0xffd0c0ff);
+    Art_Mark(dl, 206, 126, "ONLY TODAY!", 0xffffffff, 13.f, ART_SHADOW);
     Art_Panel(dl, 62, 145, 154, 165, 0x50c860ff, 0x188030ff, 0xffffffa0);
     Art_Text(dl, 84, 147, ART_A " Buy", 0xffffffff, 15.f, ART_SHADOW);
     Art_Panel(dl, 166, 145, 258, 165, 0x687080ff, 0x343840ff, 0xffffffa0);

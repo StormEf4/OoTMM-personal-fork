@@ -1132,7 +1132,13 @@ static void BasicCrowd_DrawHud(PlayState* play, Gfx** dl)
     if (!ChaosFx_Running(CHAOS_WANTED))
         return;
     stars = Crowd_WantedStars();
-    Art_Panel(dl, 110, 48, 210, 70, 0x141824c0, 0x080a10c0, 0x00000000);
+    /* Red and blue light in turn past the third star */
+    if (stars >= 3)
+    {
+        Art_Glow(dl, 112, 59, 34, (gChaosState.ticks & 8) ? 0xff202080 : 0);
+        Art_Glow(dl, 208, 59, 34, (gChaosState.ticks & 8) ? 0 : 0x2050ff90);
+    }
+    Art_Board(dl, ART_STEEL, 108, 46, 212, 72, 0x2c3448e0, 0x0c1018e0, 0x8898b8c0);
     for (int i = 0; i < 5; ++i)
     {
         x = 122 + i * 19;
@@ -1140,8 +1146,8 @@ static void BasicCrowd_DrawHud(PlayState* play, Gfx** dl)
         {
             if (i == stars - 1 && (gChaosState.ticks & 8))
             {
-                Art_Glow(dl, x, 59, 14, 0xff403090);
-                Art_Badge(dl, ART_STAR, x, 59, 10, 0xffffffff);
+                Art_Glow(dl, x, 59, 18, 0xffe080a0);
+                Art_Badge(dl, ART_STAR, x, 59, 11, 0xffffffff);
             }
             else
                 Art_Badge(dl, ART_STAR, x, 59, 9, 0xffd040ff);

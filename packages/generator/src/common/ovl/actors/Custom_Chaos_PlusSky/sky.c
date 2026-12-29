@@ -1296,15 +1296,17 @@ static void Sky_DrawHeat(Gfx** dl)
 {
     /* A thermometer's glass; its red is drawn over it, as high as it's hot */
     static const ArtPiece kGlass[] = {
-        { ART_PANEL, -5, -30, 5, 16, { 0xf4f8ffff, 0xc8d0dcff, 0x404858ff } },
-        { ART_OVAL, 0, 18, 10, 10, { 0x404858ff } },
-        { ART_OVAL, 0, 18, 9, 9, { 0xe8ecf4ff } },
-        { ART_OVAL, 0, 18, 7, 7, { 0xe02818ff } },
-        { ART_OVAL, -2, 15, 2, 2, { 0xffb0a0ff } },
-        { ART_FILL, 1, -22, 5, -21, { 0x404858ff } },
-        { ART_FILL, 1, -14, 5, -13, { 0x404858ff } },
-        { ART_FILL, 1, -6, 5, -5, { 0x404858ff } },
-        { ART_FILL, 1, 2, 5, 3, { 0x404858ff } },
+        { ART_PANEL, -6, -31, 6, 14, { 0xffffffff, 0xa8b4c8ff, 0x303848ff } },
+        { ART_OVAL, 0, 18, 11, 11, { 0x303848ff } },
+        { ART_OVAL, 0, 18, 10, 10, { 0xd8e0ecff } },
+        { ART_FILL, -3, -27, 3, 14, { 0x605058ff } },
+        { ART_SOFT + ART_GLOW, 0, 18, 15, 15, { 0xff602080 } },
+        { ART_SHADED + ART_BALL, 0, 18, 8, 8, { 0xff3020ff } },
+        { ART_FILL, 2, -22, 6, -21, { 0x303848ff } },
+        { ART_FILL, 3, -16, 6, -15, { 0x303848c0 } },
+        { ART_FILL, 2, -10, 6, -9, { 0x303848ff } },
+        { ART_FILL, 3, -4, 6, -3, { 0x303848c0 } },
+        { ART_FILL, 2, 2, 6, 3, { 0x303848ff } },
     };
     char buf[12];
     f32 k;
@@ -1334,7 +1336,9 @@ static void Sky_DrawHeat(Gfx** dl)
     Art_Panel(dl, 116, 68, 204, 98, 0x702808e8, 0x300c00e8, 0xff9040ff);
     Art_Text(dl, 144, 69, buf, (late && (gChaosState.ticks & 8)) ? 0xff4020ff : 0xffffffff, 24.f, ART_TITLE);
     Art_Pieces(dl, kGlass, ARRAY_COUNT(kGlass), 130, 84, 0.95f);
-    Art_Fill(dl, 128.5f, 99 - 40.f * (0.15f + 0.85f * k), 131.5f, 99, 0xe02818ff);
+    /* Its red, a light along the glass */
+    Art_Gradient(dl, 128.f, 98 - 40.f * (0.15f + 0.85f * k), 132.f, 98, 0xff7040ff, 0xe02010ff);
+    Art_Fill(dl, 128.5f, 58, 129.5f, 96, 0xffffff90);
 }
 
 /* The wall itself is in the world (Sky_WorldCircle) */
@@ -1349,23 +1353,9 @@ static void Sky_DrawCircle(PlayState* play, Gfx** dl)
 
 static void Sky_DrawHunger(Gfx** dl)
 {
-    /* A drumstick: its bone, the meat's rim, the meat, its shine. Eaten: only the dark shape */
-    static const ArtPiece kMeat[] = {
-        { ART_OVAL, -5, 4, 2, 2, { 0x281808ff } },
-        { ART_OVAL, -3, 5, 2, 2, { 0x281808ff } },
-        { ART_OVAL, 1, -1, 5, 5, { 0x281808ff } },
-        { ART_OVAL, -4, 4, 1, 1, { 0xf8f0d8ff } },
-        { ART_FILL, -4, 2, -2, 5, { 0xf0e4c8ff } },
-        { ART_OVAL, 1, -1, 4, 4, { 0xb86830ff } },
-        { ART_OVAL, 0, -2, 2, 2, { 0xf0a868ff } },
-    };
-    static const ArtPiece kEaten[] = {
-        { ART_OVAL, -5, 4, 2, 2, { 0x18100890 } },
-        { ART_OVAL, 1, -1, 5, 5, { 0x181008a0 } },
-        { ART_OVAL, 1, -1, 4, 4, { 0x504038a0 } },
-    };
     f32 x;
     f32 y;
+    f32 size;
     int full;
     int bite;
 
@@ -1378,9 +1368,17 @@ static void Sky_DrawHunger(Gfx** dl)
         if (sSky.food < FOOD_MAX / 5 && (gChaosState.ticks & 4))
             y += (i & 1) ? 1.f : -1.f;
         bite = full - i * 2;
-        Art_Pieces(dl, kEaten, ARRAY_COUNT(kEaten), x, y, 1.1f);
-        if (bite > 0)
-            Art_Pieces(dl, kMeat, ARRAY_COUNT(kMeat), x, y, (bite > 1) ? 1.1f : 0.75f);
+        Art_Badge(dl, ART_MEAT, x, y + 1.f, 7.8f, 0x000000a0);
+        Art_Badge(dl, ART_MEAT, x, y, 7.f, 0x403028d0);
+        if (bite <= 0)
+            continue;
+        /* Roasted meat, and its bone sticks out */
+        x -= (bite > 1) ? 0.f : 1.f;
+        size = (bite > 1) ? 7.f : 5.f;
+        Art_Badge(dl, ART_MEAT, x, y, size, 0xe08848ff);
+        Art_Line(dl, x + size * 0.46f, y + size * 0.46f, x + size * 0.76f, y + size * 0.76f, size * 0.26f, 0xfff4dcff);
+        Art_Circle(dl, x + size * 0.86f, y + size * 0.66f, size * 0.17f, 0xfff4dcff);
+        Art_Circle(dl, x + size * 0.68f, y + size * 0.86f, size * 0.17f, 0xf0dcb8ff);
     }
 }
 

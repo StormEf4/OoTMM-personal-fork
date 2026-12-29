@@ -1011,16 +1011,19 @@ static void Move_DrawCarrots(Gfx** dl)
 #endif
         y += (sMove.burst && i == sMove.carrots ? 3.f * Math_SinS((s16)(sMove.frames * 0x3000)) : 0.f);
         full = i < sMove.carrots;
-        Art_Icon(dl, ART_LEAF, x - 3.5f, y - 10.f, 6.f, full ? 0x40a030ff : 0x10201060);
-        Art_Icon(dl, ART_LEAF, x + 3.f, y - 11.f, 6.f, full ? 0x58c040ff : 0x10201060);
-        Art_Triangle(dl, x, y + 13.f, 6.f, -18.f, full ? 0xb04808ff : 0x20100870);
-        Art_Triangle(dl, x - 0.5f, y + 11.f, 4.6f, -15.f, full ? 0xf88020ff : 0x30180870);
-        Art_Oval(dl, x, y - 4.5f, 6.f, 3.2f, full ? 0xf88020ff : 0x30180870);
+        Art_Icon(dl, ART_LEAF, x - 4.f, y - 11.f, 7.f, full ? 0x307820ff : 0x10201060);
+        Art_Icon(dl, ART_LEAF, x + 3.5f, y - 12.f, 7.f, full ? 0x60d048ff : 0x10201060);
+        Art_Taper(dl, x, y - 5.f, 6.6f, 0.8f, 18.f, 0.f, full ? 0xa84000ff : 0x20100870, full ? 0x802c00ff : 0x20100870);
+        Art_Oval(dl, x, y - 5.f, 6.6f, 3.6f, full ? 0xa84000ff : 0x20100870);
         if (!full)
             continue;
-        Art_Line(dl, x - 4.f, y - 1.f, x - 0.5f, y - 1.f, 0.8f, 0xb85010ff);
-        Art_Line(dl, x + 0.5f, y + 3.f, x + 3.f, y + 3.f, 0.8f, 0xb85010ff);
-        Art_Oval(dl, x - 2.f, y - 5.f, 1.6f, 1.f, 0xffd090c0);
+        /* Rounder toward its left, where the light is; its rings */
+        Art_Taper(dl, x, y - 5.f, 5.6f, 0.4f, 16.5f, 0.f, 0xff9838ff, 0xf07010ff);
+        Art_Oval(dl, x, y - 5.f, 5.6f, 2.8f, 0xffa848ff);
+        Art_Taper(dl, x - 2.6f, y - 5.f, 1.1f, 0.3f, 12.f, 1.8f, 0xffe0b0ff, 0xffb06000 | 0x40);
+        Art_Fill(dl, x - 4.6f, y - 1.f, x - 0.5f, y - 0.2f, 0xb04800ff);
+        Art_Fill(dl, x + 0.3f, y + 3.f, x + 3.f, y + 3.8f, 0xb04800ff);
+        Art_Fill(dl, x - 2.f, y + 6.6f, x, y + 7.2f, 0xb04800ff);
     }
 }
 

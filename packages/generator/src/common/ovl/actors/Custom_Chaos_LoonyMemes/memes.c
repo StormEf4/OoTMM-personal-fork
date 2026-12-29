@@ -1045,14 +1045,17 @@ static void Memes_DrawPaper(Gfx** dl)
     y = 114.f;
     /* A front page, in from the left */
     Art_Fill(dl, x + 3.f, y + 3.f, x + 125.f, y + 77.f, 0x00000070);
-    Art_Gradient(dl, x, y, x + 122.f, y + 74.f, 0xf6f0dcff, 0xd8ceb0ff);
+    Art_Gradient(dl, x, y, x + 122.f, y + 74.f, 0xf8f4e4ff, 0xd4c8a8ff);
+    Art_Flow(dl, ART_PAPER, x, y, x + 122.f, y + 74.f, 0.f, 0.f, 0.5f, 0x40300850);
     Art_Fill(dl, x, y + 72.f, x + 122.f, y + 74.f, 0xa89c7cff);
     w = Art_TextWidth("The Hyrule Times", 12.f);
     Art_Text(dl, x + 61.f - w * 0.5f, y + 2.f, "The Hyrule Times", 0x181410ff, 12.f, 0);
     Art_Fill(dl, x + 5.f, y + 15.f, x + 117.f, y + 15.8f, 0x181410ff);
     Art_Fill(dl, x + 5.f, y + 17.f, x + 117.f, y + 17.5f, 0x181410ff);
     /* The picture that goes with it */
-    Art_Gradient(dl, x + 6.f, y + 21.f, x + 34.f, y + 45.f, 0xa09c94ff, 0x605c58ff);
+    Art_Gradient(dl, x + 5.5f, y + 20.5f, x + 34.5f, y + 45.5f, 0x181410ff, 0x181410ff);
+    Art_Gradient(dl, x + 6.f, y + 21.f, x + 34.f, y + 45.f, 0xd8d4ccff, 0x605c58ff);
+    Art_Flow(dl, ART_DOTS, x + 6.f, y + 21.f, x + 34.f, y + 45.f, 0.f, 0.f, 1.6f, 0x20180c60);
     Art_Glyph(dl, n == DO_BOMB ? GLYPH_BOMB : n == DO_ENEMY ? GLYPH_SWORD : n == DO_NAP ? GLYPH_EYE : n == DO_CLOUD ? GLYPH_TALK : GLYPH_MASK, x + 20.f, y + 33.f, 10.f, 0x201c18ff);
     Art_Text(dl, x + 38.f, y + 20.f, "Hyrule Man", 0x100c08ff, 11.f, 0);
     Art_Text(dl, x + 38.f, y + 32.f, kHeadlines[n][0], 0x100c08ff, 11.f, 0);

@@ -676,7 +676,7 @@ static void Rules_DrawSleepers(Gfx** dl)
         y = 116.f + (n / 5) * 20.f;
         n++;
         Art_Circle(dl, x, y, 8.f, 0x0a0714e0);
-        Art_Circle(dl, x, y + 1.f, 6.4f, 0xe8b890ff);
+        Art_Badge(dl, ART_BALL, x, y + 1.f, 6.8f, 0xffd0a0ff);
         Art_Oval(dl, x, y - 4.6f, 6.6f, 3.2f, 0x202028ff);
         Art_Fill(dl, x - 6.4f, y - 1.6f, x + 6.4f, y - 0.4f, 0x101014ff);
         Art_Oval(dl, x - 2.8f, y + 0.2f, 2.5f, 2.f, 0x101014ff);
@@ -1270,9 +1270,13 @@ static void Rules_DrawFourBars(Gfx** dl)
         x = 12.f + i * 75.f;
         y = 4.f + fall * (i & 1 ? 26.f : 14.f);
         k = (f32)sRules.bars[i] / (Loony_FullBar() + 1);
-        Art_Bar(dl, x, y, x + 69.f, y + 6.f, k, kBarColors[i]);
+        /* Each in a plate of its own, cut from the bar's: brass around it, a stud at either end */
+        Art_Panel(dl, x - 4.f, y - 2.5f, x + 70.f, y + 8.5f, 0x3c3054ff, 0x181024ff, 0xb89048ff);
+        Art_Lamp(dl, x - 0.5f, y + 3.f, 1.8f, kBarColors[i], k > 0.85f);
+        x += 3.f;
+        Art_Bar(dl, x, y, x + 65.f, y + 6.f, k, kBarColors[i]);
         if (k > 0.85f && (sRules.frames & 4))
-            Art_Glow(dl, x + 69.f * k, y + 3.f, 9.f, kBarColors[i]);
+            Art_Glow(dl, x + 65.f * k, y + 3.f, 9.f, kBarColors[i]);
         k = sRules.age < FPS ? 1.f - sRules.age / (f32)FPS : 0.f;
     }
 }
@@ -1443,9 +1447,7 @@ static void Rules_DrawNeedy(Gfx** dl)
         y += fabsf(Math_SinS((s16)(sRules.frames * 0x1000))) * -2.f + 1.f;
     skin = sRules.state == NEED_TANTRUM ? 0xff5040ff : sRules.state == NEED_HAPPY ? 0xff90d0ff : 0xb070ffff;
     Art_Glow(dl, x, y, 26.f, (skin & 0xffffff00) | 0x50);
-    Art_Oval(dl, x, y, 17.f, 12.f, Art_Shade(skin, -0.5f));
-    Art_Oval(dl, x, y - 0.6f, 15.8f, 10.8f, skin);
-    Art_Oval(dl, x - 5.f, y - 6.f, 6.f, 2.6f, Art_Shade(skin, 0.45f));
+    Art_BadgeWide(dl, ART_BALL, x, y, 17.4f, 12.4f, skin);
     look = sRules.state == NEED_CALM ? Math_SinS((s16)(sRules.frames * 0x240)) * 1.6f : 0.f;
     for (int i = -1; i <= 1; i += 2)
     {
@@ -1478,8 +1480,7 @@ static void Rules_DrawNeedy(Gfx** dl)
         Art_Oval(dl, x, y + 5.4f, sRules.state == NEED_ASK ? 2.2f + Math_SinS((s16)(sRules.frames * 0x1800)) * 0.8f : 2.6f, sRules.state == NEED_ASK ? 1.9f : 0.8f, 0x401030ff);
     for (int i = -1; i <= 1; i += 2)
     {
-        Art_Circle(dl, x + i * 19.f, 8.f, 3.4f, Art_Shade(skin, -0.5f));
-        Art_Circle(dl, x + i * 19.f, 7.8f, 2.7f, skin);
+        Art_Badge(dl, ART_BALL, x + i * 19.f, 8.f, 3.8f, skin);
     }
     if (sRules.state == NEED_CALM)
         return;
@@ -1551,8 +1552,7 @@ static void Rules_DrawAlarm(Gfx** dl)
         k = sRules.level * (0.5f + 0.5f * Math_SinS((s16)(sRules.frames * 0x1000 + i * 0x8000)));
         if (k > 0.02f)
             Art_Glow(dl, x, 21.f, 12.f + 18.f * k, 0xff302000 | (u32)(200.f * k));
-        Art_Circle(dl, x, 21.f, 5.6f, 0x601010ff);
-        Art_Circle(dl, x, 20.6f, 4.8f, Loony_Mix(0x982018ff, 0xffb0a0ff, k));
+        Art_Badge(dl, ART_BALL, x, 21.f, 6.2f, Loony_Mix(0xa02018ff, 0xffb0a0ff, k));
         Art_Fill(dl, x - 6.f, 13.f, x + 6.f, 17.5f, 0x505060ff);
         Art_Fill(dl, x - 6.f, 13.f, x + 6.f, 14.f, 0xa0a0b0ff);
     }

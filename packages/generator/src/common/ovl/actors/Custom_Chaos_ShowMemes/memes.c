@@ -169,8 +169,15 @@ static void Memes_DrawPressF(PlayState* play, Gfx** dl)
         /* A somber card over a darkened screen */
         Art_Fill(dl, 0, 0, SCREEN_W, SCREEN_H, 0x00000050);
         Art_Vignette(dl, 0.5f, 0x000000c0);
-        Art_Panel(dl, 40, 84, 280, 152, 0x24242cf0, 0x08080cf0, 0xffffff70);
-        Show_TextCentered(dl, 92, "An enemy has fallen.", 0xb8b8c0ff);
+        Art_Board(dl, ART_WEAVE, 40, 78, 280, 154, 0x343440f4, 0x0c0c12f4, 0xc0c0d0ff);
+        /* A gravestone's soft light, two candles */
+        for (int i = -1; i <= 1; i += 2)
+        {
+            Art_Glow(dl, 160 + i * 104, 104, 20 + (gChaosState.ticks & 3), 0xffa04070);
+            Art_Panel(dl, 157 + i * 104, 110, 163 + i * 104, 130, 0xfff8e8ff, 0xc8b898ff, 0);
+            Art_Icon(dl, ART_FLAME, 160 + i * 104, 104, 7, 0xffc050ff);
+        }
+        Show_TextCentered(dl, 90, "An enemy has fallen.", 0xd0d0d8ff);
         Show_Copy(buf, "Press ");
         Show_Cat(buf, kPressNames[sMemes.fButton]);
         Show_Cat(buf, " to pay respects");
@@ -180,6 +187,7 @@ static void Memes_DrawPressF(PlayState* play, Gfx** dl)
     {
         Show_Copy(buf, "Respects paid: ");
         Show_Number(buf + 15, sMemes.fPaid);
+        Art_Glow(dl, 40, 230, 50, 0x00000090);
         Art_Text(dl, 8, 225, buf, 0xd0d0d8ff, 12.f, ART_SHADOW);
     }
 }
@@ -309,9 +317,13 @@ static void Memes_DrawSus(PlayState* play, Gfx** dl)
     pos.y += 30.f;
     if (!Pack_Project(play, &pos, &x, &y, &w))
         return;
-    Art_Glow(dl, x, y - 2, 26, 0xff202050);
-    Art_Panel(dl, x - 18, y - 11, x + 18, y + 7, 0xf03838f0, 0xa01818f0, 0xffffffd0);
-    Art_Text(dl, x - Art_TextWidth("SUS", 13.f) * 0.5f, y - 9, "SUS", 0xffffffff, 13.f, ART_TITLE);
+    /* A red tag pointing at it, swinging a little */
+    y += Math_SinS((s16)(gChaosState.ticks * 0x600)) * 1.5f;
+    Art_Glow(dl, x, y - 2, 34, 0xff202070);
+    Art_Triangle(dl, x, y + 15, 7, -9, 0xffffffff);
+    Art_Panel(dl, x - 21, y - 13, x + 21, y + 8, 0xff5848ff, 0x981010ff, 0xffffffff);
+    Art_Triangle(dl, x, y + 13, 5, -8, 0x981010ff);
+    Art_Mark(dl, x, y - 2.5f, "SUS", 0xffffffff, 16.f, ART_TITLE);
 }
 
 /*
@@ -486,17 +498,22 @@ static void Memes_DrawCard(PlayState* play, Gfx** dl)
         half = 3;
     /* A white card with a red face, turning */
     Art_Glow(dl, cx, 120, 90, 0xffe02040);
-    Art_Panel(dl, cx - half - 3, 57, cx + half + 3, 183, 0xffffffff, 0xe0e0e0ff, 0x505050ff);
-    Art_Gradient(dl, cx - half, 60, cx + half, 180, 0xe83030ff, 0xb01818ff);
+    Art_Panel(dl, cx - half - 4, 56, cx + half + 4, 184, 0xffffffff, 0xd8d8e0ff, 0x505050ff);
+    Art_Panel(dl, cx - half, 60, cx + half, 180, 0xff4838ff, 0xa81010ff, 0);
     if (half > 24)
     {
         /* The tilted white oval and the two arrows turning back on each other */
+        Art_Oval(dl, cx + 1, 122, half - 7, 47, 0x70080880);
         Art_Oval(dl, cx, 120, half - 8, 46, 0xffffffff);
+        Art_Glow(dl, cx, 150, half - 12, 0xc0a8b060);
         ax = (half - 8) * 2 / 5;
         Show_Arrow(dl, cx - ax, 148, cx - ax, 96, 5, 0xe02020ff);
         Show_Arrow(dl, cx + ax, 92, cx + ax, 144, 5, 0xe02020ff);
-        Art_Text(dl, cx - half + 4, 63, "UNO", 0xffe020ff, 11.f, ART_TITLE);
+        Art_Text(dl, cx - half + 4, 63, "UNO", 0xffe020ff, 12.f, ART_TITLE);
+        Art_Text(dl, cx + half - 4 - Art_TextWidth("UNO", 12.f), 165, "UNO", 0xffe020ff, 12.f, ART_TITLE);
     }
+    /* The light slides over it as it turns */
+    Art_Taper(dl, cx - half * 0.4f + (t * 5 % 60) * half / 60.f, 60, half * 0.16f, half * 0.16f, 120, -half * 0.35f, 0xffffff60, 0xffffff10);
     Show_BigCentered(dl, 190, "UNO REVERSE", 0xffe020ff, 2);
 }
 
@@ -873,8 +890,10 @@ static void Memes_DrawClickbait(PlayState* play, Gfx** dl)
     Art_Text(dl, 12, 90, "YOU WON'T", 0xffe020ff, 22.f, ART_TITLE);
     Art_Text(dl, 12, 114, "BELIEVE THIS", 0xffe020ff, 22.f, ART_TITLE);
     /* His shocked face in the corner */
-    Art_Panel(dl, 242, 148, 312, 218, 0xff2828ff, 0xd01010ff, 0);
-    Art_Gradient(dl, 246, 152, 308, 214, 0x98d8ffff, 0x4888e0ff);
+    Art_Panel(dl, 241, 147, 313, 219, 0xff5040ff, 0xc00808ff, 0xffffffff);
+    Art_Gradient(dl, 246, 152, 308, 214, 0xb8e8ffff, 0x3070d8ff);
+    Art_Flow(dl, ART_DOTS, 246, 152, 308, 214, 0.f, 0.f, 0.8f, 0xffffff40);
+    Art_Glow(dl, 277, 186, 34, 0xfff8c0c0);
     Show_Face(dl, 277, 186, 40, FACE_SHOCK);
     Art_Text(dl, 277 - Art_TextWidth("(GONE WRONG)", 11.f) * 0.5f, 220, "(GONE WRONG)", 0xff4040ff, 11.f, ART_TITLE);
 }

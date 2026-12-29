@@ -953,6 +953,9 @@ static void Meme_TrolleyHud(Gfx** dl)
         return;
     Art_Fill(dl, 0, 0, 320, 22, 0x000000ff);
     Art_Fill(dl, 0, 194, 320, 240, 0x000000ff);
+    /* A film's bars, a brass line along each */
+    Art_Gradient(dl, 0, 21, 320, 22.5f, 0xffe0a0ff, 0x905820ff);
+    Art_Gradient(dl, 0, 193.5f, 320, 195, 0xffe0a0ff, 0x905820ff);
     if (sMeme.trolleyAge < INTRO)
     {
         Art_Center(dl, 202, "THE TROLLEY PROBLEM", 0xffe040ff, 20.f, ART_TITLE);

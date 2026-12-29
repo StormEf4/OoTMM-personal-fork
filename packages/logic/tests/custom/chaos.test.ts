@@ -143,7 +143,7 @@ test('The models in the ROM file are the ones the game asks for', () => {
       expect([asked[i + 1][2], size(asked[i + 1][3])], `ASK_${asked[i + 1][1]}`).toEqual([kind[1], size(kind[2])]);
   });
 
-  /* A row of 32 bytes each, the textures, how likely each answer is, then the models */
+  /* A row of 32 bytes each, the textures (0x80: four times as big a one), how likely each answer is, then the models */
   expect(file.readUInt32BE(0), 'run scripts/chaos-models.py again').toBe(names.length * 32 + textures * 512 + ((contexts + 15) & ~15));
   names.forEach((name, i) => {
     const row = file.subarray(i * 32, (i + 1) * 32);
@@ -151,7 +151,7 @@ test('The models in the ROM file are the ones the game asks for', () => {
     expect(end, `${name}: something is there`).toBeGreaterThan(row.readUInt32BE(0));
     expect(row.readUInt16BE(6), `${name}: its display list starts inside it`).toBeLessThan(row.readUInt16BE(4));
     expect(row.readUInt16BE(24), `${name}: it takes a while to read`).toBeGreaterThan(0);
-    [...row.subarray(26)].forEach(t => expect(t, `${name}: a texture that isn't there`).toBeLessThanOrEqual(textures));
+    [...row.subarray(26)].forEach(t => expect(t & 0x7f, `${name}: a texture that isn't there`).toBeLessThanOrEqual(textures));
   });
 });
 

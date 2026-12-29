@@ -2168,6 +2168,28 @@ static void Chaos_MetaKeep(void)
         gComboCtx.prank = gChaosState.metaTimer / FPS;
 }
 
+/*
+ * The hits of this frame, early. The game looks for them (what touches what,
+ * and how much it hurts) at the start of its own update and every actor takes
+ * its own right after that, so an effect, which runs before the game's update,
+ * would never see one: not what is about to hurt Link or an enemy
+ * (colChkInfo.damage), nor AC_HIT and AC_BOUNCED. So the same check is done
+ * here, just before the effects, and the game's own finds its lists empty.
+ */
+static void Chaos_Hits(PlayState* play)
+{
+    CollisionCheckContext* ctx;
+
+    /* The flash of a bomb: no actor moves, so none would take its hit */
+    if (play->actorCtx.freezeFlashTimer)
+        return;
+    ctx = &play->colChkCtx;
+    CollisionCheck_AT(play, ctx);
+    CollisionCheck_Damage(play, ctx);
+    ctx->colATCount = 0;
+    ctx->colACCount = 0;
+}
+
 static void Chaos_ModUpdate(PlayState* play)
 {
     Player* link;
@@ -2271,6 +2293,8 @@ static void Chaos_ModUpdate(PlayState* play)
         gChaosState.ticks++;
     }
 
+    if (gChaosParts[0])
+        Chaos_Hits(play);
     /* The effects themselves: each checks whether the player has control */
     ChaosBase_Update(play, link);
     /* What happened this frame, once for every pack, and only while one is loaded */
@@ -2318,7 +2342,7 @@ static void Chaos_Bounce(int* x, int* y)
  * badges and the small stick between. Returns how wide it is; dl NULL: only that */
 f32 Chaos_Hint(Gfx** dl, f32 x, f32 y, const char* hint, u32 rgba)
 {
-    static const u32 kColors[ART_BADGES] = { 0xff4858ff, 0x40e860ff, 0xffd840ff, 0xf0f0f0ff };
+    static const u32 kColors[] = { 0xff4858ff, 0x40e860ff, 0xffd840ff, 0xf4f0e4ff };    /* ART_HEART... */
     char text[CHAOS_HINT_SIZE];
     f32 x0;
     int n;
@@ -2326,7 +2350,7 @@ f32 Chaos_Hint(Gfx** dl, f32 x, f32 y, const char* hint, u32 rgba)
     x0 = x;
     while (*hint)
     {
-        if (*hint >= CHAOS_HINT_BADGE && *hint < CHAOS_HINT_BADGE + ART_BADGES)
+        if (*hint >= CHAOS_HINT_BADGE && *hint < CHAOS_HINT_BADGE + ARRAY_COUNT(kColors))
         {
             if (dl)
                 Art_Badge(dl, *hint - CHAOS_HINT_BADGE, x + 5.f, y, 5.5f, kColors[*hint - CHAOS_HINT_BADGE]);

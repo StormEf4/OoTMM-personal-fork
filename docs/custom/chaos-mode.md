@@ -1192,6 +1192,11 @@ choices below). From the sixth list, all 79 were built too (see Sixth-list choic
 - **Payload** (about 900 bytes in each game): `src/common/chaos.c`. It loads the module, calls it, and holds the one
   hook an effect needs inside Link's drawing:
   - `Chaos_Update` every frame of play, pause included (from `Multi_Update`, after `Pranks_Update`).
+    That is before the game's own update, and there the game looks for hits first and every actor takes its own right after: an
+    effect would never see one. So `Chaos_Hits` (`chaos.c`, since 2026-12-29) does the game's check early, just before the effects, while a
+    pack is loaded: in an effect's update `colChkInfo.damage`, `AC_HIT` and `AC_BOUNCED` are those of this frame, for Link and for every
+    enemy, and changing them changes the hit. Before that some 20 effects waited for a hit that they never saw (UNO Reverse, Ring Loss, Enemy
+    Shields, Sharp Sword, Rusty Sword, Glass Cannon, Healing Blade, Tax Collectors...).
   - `Chaos_PreDraw` between a frame's update and its drawing, and `Chaos_PostDraw` right after the drawing: OoT
     `PATCH_CALL(0x8009caf0, Chaos_PlayDraw)` (the call from `Play_Main` to `Play_Draw` 0x8009c0a8); MM two lines in
     `Play_DrawMainWrapper` (`src/mm/play/play.c`, upstream file). In MM the HUD is not drawn while the Pictograph Box
@@ -1362,7 +1367,7 @@ choices below). From the sixth list, all 79 were built too (see Sixth-list choic
   - Memory: the fork's heap is 1 MB in OoT, where everything fits. In MM it is 256 KB, shared with the enemy
     randomizer's arena; 16 KB are always kept free. The module's biggest parts are the art kit (15 KB of code, and in
     OoT 18 KB of letters and pictures it keeps, see `chaos-art.md`), the signs (14 KB) and the 3D kit (11 KB with its shapes); the
-    rest is in `code-space.md`. What it grows by, every pack loses in MM: check `python3 scripts/chaos-size.py mm` after a change to it (91 KB on 2026-12-26, 95 KB on 2026-12-28). Each pack is only there while one of its effects runs (and 2 s after, unless
+    rest is in `code-space.md`. What it grows by, every pack loses in MM: check `python3 scripts/chaos-size.py mm` after a change to it (91 KB on 2026-12-26, 95 KB on 2026-12-28, 99 KB on 2026-12-29). Each pack is only there while one of its effects runs (and 2 s after, unless
     another pack needs the room: then a pack none of whose effects is on goes at once), and an effect whose pack doesn't
     fit is simply skipped (the bar picks another). So in MM, with effects of many packs at once or the enemy randomizer
     on, pack effects come up less often. The extra pages of the pause screen's map (`comboMenuDraw` in
@@ -1618,6 +1623,19 @@ the MM decomp. Fixed in the fork (with `Quake_GetTimeLeft` 0x8012a940 added). Up
   - Random runs, a new effect every 5 seconds and random buttons: 3 in Ocarina of Time and 5 in Majora's Mask, no freeze.
   - A seed with everything on still fits, with 1,027 KB of the ROM free.
   - `pnpm typecheck`, `pnpm test` (274 tests). Not checked: a real console, GLideN64 (Kaleidoscope's mirrors), the sounds by ear.
+
+- Every model and every on-screen part refined (2026-12-29, `chaos-art.md`), on an emulator:
+  - All 411 models drawn large, old beside new. About 130 effects filmed in Ocarina of Time with the same steps in the old and the
+    new ROM, and every pair looked at: that is how a lamp without its glow, a gray sign and brown emoji were found.
+  - Hits (`Chaos_Hits`): his hearts and rupees and the enemies' health written down while enemies hit him and he hit them:
+    UNO Reverse, Ring Loss, Tax Collectors, Sharp Sword, Rusty Sword, Glass Cannon, Healing Blade, Enemy Shields, Reactive Shield,
+    Rubber Sword, Stilts, Stuck in a Pot in Ocarina of Time; UNO Reverse and Ring Loss in Majora's Mask, with bombs.
+  - A build in between froze Majora's Mask on its first frame: `PackLib_NewScene` wrote to the sparks before they had memory
+    (`Pack_Flying` says if they do). Run both games after a change to the module, not only the one the pictures come from.
+  - The models read with the module's own code on the computer, all 411 corner for corner.
+  - Random runs, a new effect every 5 seconds and random buttons: 3 in Ocarina of Time and 4 in
+    Majora's Mask, 76 to 90 seconds each, no freeze.
+  - `pnpm typecheck`, `pnpm test` (274 tests). Not checked: a real console, GLideN64, how it feels to play, the sounds by ear.
 
 ## Known limits and ideas
 

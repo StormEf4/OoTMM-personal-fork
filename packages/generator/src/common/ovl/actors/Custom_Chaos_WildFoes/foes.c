@@ -626,6 +626,13 @@ static void Foe_HudFuses(PlayState* play, Gfx** dl)
             continue;
         size = Wild_Clamp(6500.f / d, 9.f, 26.f);
         Pack_Number(buf, w->fuse / FPS + 1);
+        /* A bomb beside it, its fuse's spark */
+        if (size >= 12.f)
+        {
+            d = x - Art_TextWidth(buf, size) * 0.5f - size * 0.62f;
+            Art_Badge(dl, ART_BOMB, d, y - size * 0.6f, size * 0.62f, 0x4458b0ff);
+            Art_Icon(dl, ART_SPARK, d + size * 0.3f, y - size * 1.12f, size * ((gChaosState.ticks & 2) ? 0.4f : 0.28f), 0xffe080ff);
+        }
         Art_Text(dl, x - Art_TextWidth(buf, size) * 0.5f, y - size, buf, w->fuse < 5 * FPS ? 0xff4030ff : 0xffe060ff, size, ART_TITLE);
     }
 }

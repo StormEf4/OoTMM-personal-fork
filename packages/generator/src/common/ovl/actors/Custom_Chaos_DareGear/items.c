@@ -520,7 +520,8 @@ static void Items_DrawHud(PlayState* play, Gfx** dl)
         /* Over his rupees, sinking */
         Dare_Copy(buf, "-");
         Dare_Number(buf + 1, sItems.lost * 2);
-        Art_Badge(dl, ART_RUPEE, 40, 192, 11, 0xff5050ff);
+        Art_Glow(dl, 40, 192, 20, 0xff202070);
+        Art_Badge(dl, ART_RUPEE, 40, 192, 13, 0xff5050ff);
         Art_Text(dl, 54, 180, buf, 0xff5040ff, 26.f, ART_TITLE);
     }
     if (sItems.stuckShow)

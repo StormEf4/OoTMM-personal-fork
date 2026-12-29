@@ -1135,14 +1135,17 @@ static void BasicCombat_DrawHud(PlayState* play, Gfx** dl)
     if (!sCombat.aimOn || !ChaosFx_Running(CHAOS_AUTO_AIM) || !gChaosState.ctrl || !Pack_Project(play, &sCombat.aimPos, &x, &y, &w))
         return;
     r = 13.f + 2.f * Math_SinS((s16)(gChaosState.ticks * 0xa00));
-    for (int i = 0; i < 4; ++i)
+    Art_Glow(dl, x, y, r + 8.f, 0xff301050);
+    Art_Ring(dl, x, y, r - 3.f, 1.f, 0xff806090);
+    /* (Dark first, then the red on it) */
+    for (int i = 0; i < 8; ++i)
     {
         sx = (i & 1) ? 1.f : -1.f;
         sy = (i & 2) ? 1.f : -1.f;
-        Art_Line(dl, x + sx * r, y + sy * r, x + sx * (r - 6.f), y + sy * r, 2.f, 0xff4030ff);
-        Art_Line(dl, x + sx * r, y + sy * r, x + sx * r, y + sy * (r - 6.f), 2.f, 0xff4030ff);
+        Art_Line(dl, x + sx * r, y + sy * r, x + sx * (r - 6.f), y + sy * r, (i < 4) ? 3.6f : 2.f, (i < 4) ? 0x200000a0 : 0xff4030ff);
+        Art_Line(dl, x + sx * r, y + sy * r, x + sx * r, y + sy * (r - 6.f), (i < 4) ? 3.6f : 2.f, (i < 4) ? 0x200000a0 : 0xff4030ff);
     }
-    Art_Circle(dl, x, y, 1.8f, 0xff4030ff);
+    Art_Badge(dl, ART_BALL, x, y, 2.6f, 0xff5040ff);
 }
 
 const ChaosPart kBasicCombat = {

@@ -1198,9 +1198,12 @@ static void Mob_HudMarry(PlayState* play, Gfx** dl)
         y = 90.f;
     }
     Art_Bubble(dl, Wild_Clamp(x, 70.f, 250.f), Wild_Clamp(y, 60.f, LOW(170.f)), "Will you marry me?", 0xfff0f8f0, 0xa02058ff);
-    Art_Panel(dl, 92, LOW(184), 228, LOW(210), 0x601838e0, 0x300818e0, 0xffa0c0ff);
-    Art_Text(dl, 112, LOW(191), ART_A " Yes", 0xffffffff, 12.f, ART_SHADOW);
-    Art_Text(dl, 172, LOW(191), ART_B " No", 0xffffffff, 12.f, ART_SHADOW);
+    Art_Panel(dl, 92, LOW(182), 228, LOW(211), 0xa03060f0, 0x400c24f0, 0xffc0d8ff);
+    Art_Flow(dl, ART_WEAVE, 94, LOW(184), 226, LOW(209), 0.f, 0.f, 0.5f, 0x30001040);
+    for (int i = -1; i <= 1; i += 2)
+        Art_Badge(dl, ART_HEART, 160 + i * 68, LOW(183), 8.f + Math_SinS((s16)(gChaosState.ticks * 0x800)), 0xff5080ff);
+    Art_Text(dl, 107, LOW(189), ART_A " Yes", 0xffffffff, 15.f, ART_SHADOW);
+    Art_Text(dl, 172, LOW(189), ART_B " No", 0xffffffff, 15.f, ART_SHADOW);
 }
 
 /*

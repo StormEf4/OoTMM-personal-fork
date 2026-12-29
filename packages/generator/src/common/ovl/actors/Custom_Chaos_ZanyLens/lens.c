@@ -275,8 +275,8 @@ static void Lens_DrawPuzzle(Gfx** dlp)
     {
         x = (i + 1) * (TILE_W + GAP_X) - GAP_X;
         y = (i + 1) * (TILE_H + GAP_Y) - GAP_Y;
-        Art_Fill(dlp, x, 0.f, x + GAP_X, SCREEN_H, 0x181010ff);
-        Art_Fill(dlp, 0.f, y, SCREEN_W, y + GAP_Y, 0x181010ff);
+        Art_Fill(dlp, x, 0.f, x + GAP_X, SCREEN_H, 0x281810ff);
+        Art_Fill(dlp, 0.f, y, SCREEN_W, y + GAP_Y, 0x100808ff);
     }
     for (int i = 0; i < TILES; ++i)
     {
@@ -293,6 +293,8 @@ static void Lens_DrawPuzzle(Gfx** dlp)
             k = (sLens.shut > SHUTTER ? 2 * SHUTTER - sLens.shut : sLens.shut) / (f32)SHUTTER * TILE_W * 0.5f;
             Art_Gradient(dlp, x, y, x + k, y + TILE_H, 0xd8a868ff, 0x986838ff);
             Art_Gradient(dlp, x + TILE_W - k, y, x + TILE_W, y + TILE_H, 0xd8a868ff, 0x986838ff);
+            Art_Flow(dlp, ART_WOOD, x, y, x + k, y + TILE_H, 0.f, 0.f, 0.4f, 0x40180870);
+            Art_Flow(dlp, ART_WOOD, x + TILE_W - k, y, x + TILE_W, y + TILE_H, 0.f, 0.f, 0.4f, 0x40180870);
         }
     }
 }
@@ -568,9 +570,11 @@ static void Lens_CatButton(Gfx** dl)
     x = sLens.catX + 56.f;
     y = LOW(214.f);
     down = sLens.press <= CAT_PRESS / 2 ? 3.f : 0.f;
-    Art_Fill(dl, x - 13.f, y + 10.f, x + 13.f, y + 16.f, 0x00000070);
-    Art_Panel(dl, x - 14.f, y - 12.f + down, x + 14.f, y + 13.f, 0x484c5cff, 0x2c2e3aff, 0xc0c4d0ff);
-    Art_Text(dl, x - Art_TextWidth(kCatIcons[sLens.button], 16.f) * 0.5f, y - 9.f + down, kCatIcons[sLens.button], 0xffffffff, 16.f, 0);
+    /* A little box, its button pushed down by the paw */
+    Art_Oval(dl, x, y + 14.f, 18.f, 4.f, 0x00000070);
+    Art_Board(dl, ART_STEEL, x - 16.f, y - 2.f, x + 16.f, y + 14.f, 0x787e90ff, 0x2c2e3aff, 0xd0d4e0ff);
+    Art_Oval(dl, x, y, 12.f, 4.f, 0x14161cff);
+    Art_Button(dl, kCatIcons[sLens.button], x, y - 7.f + down, 9.f, down > 0.f);
 }
 
 /*

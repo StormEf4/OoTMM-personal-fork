@@ -905,13 +905,16 @@ static void Foes_DrawBounty(PlayState* play, Gfx** dl)
 {
     /* A wanted poster: worn paper with its nail, a skull, the reward */
     static const ArtPiece kPoster[] = {
-        { ART_PANEL, -25, -58, 25, 0, { 0xf4e2b0ff, 0xcfae70ff, 0x6a4818ff } },
+        { ART_PANEL, -25, -58, 25, 0, { 0xf8e8bcff, 0xc8a060ff, 0x6a4818ff } },
+        { ART_SOFT + ART_PAPER, -24, -57, 24, -1, { 0x60380870 } },
+        { ART_TAPER, 25, -8, 0, 8, { 0x00000060, 0x00000060, ART_FOOT(8, 0) } },    /* A corner turned up */
+        { ART_TAPER, 21, -7, 0, 7, { 0xfff8e0ff, 0xd8b878ff, ART_FOOT(5, 0) } },
         { ART_SOFT + ART_GLOW, -16, -8, 14, 9, { 0x80501860 } },
         { ART_SOFT + ART_GLOW, 18, -44, 11, 14, { 0x80501850 } },
         { ART_FILL, -21, -44, 21, -43, { 0x6a4818c0 } },
         { ART_FILL, -21, -17, 21, -16, { 0x6a4818c0 } },
-        { ART_OVAL, 0, -56, 3, 3, { 0x404048ff } },
-        { ART_OVAL, -1, -57, 1, 1, { 0xf0f0f0ff } },
+        { ART_OVAL, 1, -53, 3, 3, { 0x00000060 } },
+        { ART_SHADED + ART_BALL, 0, -56, 3, 3, { 0x9098a8ff } },
     };
     f32 x;
     f32 y;
@@ -1110,13 +1113,15 @@ static void Foes_DrawGrudge(PlayState* play, Gfx** dl)
     /* A furious face, steam coming off it */
     static const ArtPiece kAngry[] = {
         { ART_SOFT + ART_GLOW, 0, 0, 30, 30, { 0xff200080 } },
-        { ART_OVAL, 0, 0, 13, 13, { 0x701008ff } },
-        { ART_OVAL, 0, 0, 12, 12, { 0xe83820ff } },
-        { ART_SOFT + ART_GLOW, -3, -6, 9, 6, { 0xffb08090 } },
+        { ART_SHADED + ART_BALL, 0, 0, 14, 14, { 0xff4830ff } },
+        { ART_SOFT + ART_GLOW, 0, -8, 11, 6, { 0x90081090 } },
+        { ART_OVAL | ART_MIRROR, 5, -1, 4, 4, { 0x501008ff } },
         { ART_OVAL | ART_MIRROR, 5, -1, 3, 3, { 0xffffffff } },
         { ART_OVAL | ART_MIRROR, 4, 0, 1, 2, { 0x201010ff } },
-        { ART_OVAL, 0, 8, 6, 3, { 0x501008ff } },
-        { ART_FILL, -5, 6, 5, 8, { 0xffffffff } },
+        { ART_OVAL, 0, 8, 7, 4, { 0x501008ff } },
+        { ART_FILL, -5, 6, 5, 9, { 0xffffffff } },
+        { ART_FILL, -5, 7, 5, 8, { 0x50100890 } },
+        { ART_FILL, -1, 6, 0, 9, { 0x50100890 } },
     };
     f32 x;
     f32 y;
@@ -1210,12 +1215,13 @@ static void Foes_DrawHealer(PlayState* play, Gfx** dl)
 {
     static const ArtPiece kCross[] = {
         { ART_SOFT + ART_GLOW, 0, 0, 26, 26, { 0x40ff6090 } },
-        { ART_FILL, -4, -11, 4, 11, { 0x084818ff } },
-        { ART_FILL, -11, -4, 11, 4, { 0x084818ff } },
-        { ART_FILL, -3, -10, 3, 10, { 0x30d850ff } },
-        { ART_FILL, -10, -3, 10, 3, { 0x30d850ff } },
-        { ART_FILL, -3, -10, 0, 0, { 0xa0ffb0ff } },
-        { ART_FILL, -10, -3, 0, 0, { 0xa0ffb0ff } },
+        /* A disc of glass, the cross molded on it */
+        { ART_SHADED + ART_BALL, 0, 0, 14, 14, { 0x189838ff } },
+        { ART_PANEL, -5, -10, 5, 10, { 0x084818ff, 0x084818ff } },
+        { ART_PANEL, -10, -5, 10, 5, { 0x084818ff, 0x084818ff } },
+        { ART_RAMP, -3, -9, 3, 9, { 0xffffffff, 0x90ffa8ff } },
+        { ART_RAMP, -9, -3, 9, 3, { 0xe0ffe8ff, 0xa8ffb8ff } },
+        { ART_OVAL, -5, -9, 5, 2, { 0xffffff70 } },
     };
     f32 x;
     f32 y;

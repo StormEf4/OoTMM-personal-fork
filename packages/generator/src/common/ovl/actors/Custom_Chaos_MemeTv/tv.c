@@ -565,8 +565,7 @@ static void Tv_DrawCamcorder(Gfx** dl)
     /* A blinking REC */
     if ((gChaosState.ticks / 10) & 1)
     {
-        Art_Glow(dl, 103, 30, 9, 0xff202080);
-        Art_Circle(dl, 103, 30, 4.5f, 0xff2020ff);
+        Art_Lamp(dl, 103, 30, 5.f, 0xff2020ff, 1);
     }
     Art_Text(dl, 112, 23, "REC", 0xffffffff, 13.f, ART_SHADOW);
     /* The time it has been recording */
@@ -578,12 +577,12 @@ static void Tv_DrawCamcorder(Gfx** dl)
     bars = 3;
     if (slot && slot->total)
         bars = 1 + 3 * (slot->total - (slot->age < slot->total ? slot->age : slot->total)) / (slot->total + 1);
-    Tv_Frame(dl, SCREEN_W - 58, SCREEN_H - 36, SCREEN_W - 30, SCREEN_H - 22, 1, 0xffffffe0);
-    Art_Fill(dl, SCREEN_W - 30, SCREEN_H - 32, SCREEN_W - 27, SCREEN_H - 26, 0xffffffe0);
+    Art_Panel(dl, SCREEN_W - 32, SCREEN_H - 33, SCREEN_W - 26, SCREEN_H - 25, 0xffffffff, 0xb0b0b8ff, 0);
+    Art_Panel(dl, SCREEN_W - 58, SCREEN_H - 36, SCREEN_W - 30, SCREEN_H - 22, 0x303038ff, 0x101014ff, 0xffffffff);
     if (bars > 1 || ((gChaosState.ticks / 8) & 1))
     {
         for (int i = 0; i < bars; ++i)
-            Art_Fill(dl, SCREEN_W - 55 + i * 8, SCREEN_H - 33, SCREEN_W - 49 + i * 8, SCREEN_H - 25, bars > 1 ? 0xffffffff : 0xff4040ff);
+            Art_Gradient(dl, SCREEN_W - 55.5f + i * 8, SCREEN_H - 33.5f, SCREEN_W - 49 + i * 8, SCREEN_H - 24.5f, bars > 1 ? 0xe0ffd0ff : 0xff8070ff, bars > 1 ? 0x58c040ff : 0xc01810ff);
     }
     /* The date the game came out */
 #if defined(GAME_OOT)
@@ -647,12 +646,35 @@ static int Tv_Port(PlayState* play)
 
 static void Tv_DrawBars(Gfx** dl)
 {
+    f32 x0 = sTv.port[0];
+    f32 y0 = sTv.port[1];
+    f32 x1 = sTv.port[2];
+    f32 y1 = sTv.port[3];
+    f32 rim;
+
     gDPPipeSync((*dl)++);
     gDPSetScissor((*dl)++, G_SC_NON_INTERLACE, 0, 0, SCREEN_W, SCREEN_H);
-    Pack_Rect(dl, 0, 0, SCREEN_W, sTv.port[1], 0x000000ff);
-    Pack_Rect(dl, 0, sTv.port[3], SCREEN_W, SCREEN_H, 0x000000ff);
-    Pack_Rect(dl, 0, sTv.port[1], sTv.port[0], sTv.port[3], 0x000000ff);
-    Pack_Rect(dl, sTv.port[2], sTv.port[1], SCREEN_W, sTv.port[3], 0x000000ff);
+    /* The set's dark case, closing in */
+    Art_Gradient(dl, 0, 0, SCREEN_W, y0, 0x2c2a30ff, 0x201e24ff);
+    Art_Gradient(dl, 0, y1, SCREEN_W, SCREEN_H, 0x18161cff, 0x08070aff);
+    Art_Gradient(dl, 0, y0, x0, y1, 0x201e24ff, 0x18161cff);
+    Art_Gradient(dl, x1, y0, SCREEN_W, y1, 0x201e24ff, 0x18161cff);
+    /* The picture sits deep in it: a slope all around, dark above, lit below */
+    rim = x0 < 8.f ? x0 * 0.5f : 4.f;
+    for (int i = 0; i < 3; ++i)
+    {
+        f32 a = rim * (3 - i) / 3.f;
+        f32 b = rim * (2 - i) / 3.f;
+
+        Art_Fill(dl, x0 - a, y0 - a, x1 + a, y0 - b, Art_Mix(0x18161cff, 0x000000ff, (i + 1) / 3.f));
+        Art_Fill(dl, x0 - a, y0 - a, x0 - b, y1 + a, Art_Mix(0x18161cff, 0x040406ff, (i + 1) / 3.f));
+        Art_Fill(dl, x1 + b, y0 - a, x1 + a, y1 + a, Art_Mix(0x5c5866ff, 0x2c2a34ff, (i + 1) / 3.f));
+        Art_Fill(dl, x0 - a, y1 + b, x1 + a, y1 + a, Art_Mix(0x787484ff, 0x3a3844ff, (i + 1) / 3.f));
+    }
+    if (x0 < 14.f || y0 < 12.f)
+        return;
+    for (int i = 0; i < 4; ++i)
+        Art_Screw(dl, (i & 1) ? x1 + x0 * 0.5f : x0 * 0.5f, (i & 2) ? y1 + y0 * 0.5f : y0 * 0.5f, 3.f);
 }
 
 static void Tv_DrawGameBoy(Gfx** dl)
@@ -678,23 +700,31 @@ static void Tv_DrawGameBoy(Gfx** dl)
         { ART_FILL, GB_X1, GB_Y0, GB_X1 + 2, GB_Y1, { 0x202028ff } },
         { ART_FILL, GB_X0 - 16, GB_Y0 - 9, GB_X1 + 16, GB_Y0 - 8, { 0x9c2060ff } },
         { ART_FILL, GB_X0 - 16, GB_Y0 - 6, GB_X1 + 16, GB_Y0 - 5, { 0x303090ff } },
-        { ART_SOFT + ART_GLOW, GB_X0 - 11, GB_Y0 + 50, 7, 7, { 0xff202090 } },
-        { ART_OVAL, GB_X0 - 11, GB_Y0 + 50, 3, 3, { 0xff3030ff } },
-        { ART_OVAL, 32, 110, 25, 25, { 0xb0aca4ff } },
-        { ART_PANEL, 13, 103, 51, 117, { 0x404044ff, 0x202024ff } },
-        { ART_PANEL, 25, 91, 39, 129, { 0x404044ff, 0x202024ff } },
-        { ART_FILL, 15, 105, 49, 115, { 0x303034ff } },
-        { ART_OVAL, 32, 110, 4, 4, { 0x141418ff } },
-        { ART_PANEL, 124, 205, 148, 211, { 0x88888cff, 0x606064ff } },
-        { ART_PANEL, 172, 205, 196, 211, { 0x88888cff, 0x606064ff } },
+        { ART_SOFT + ART_GLOW, GB_X0 - 11, GB_Y0 + 50, 10, 10, { 0xff2020a0 } },
+        { ART_SHADED + ART_BALL, GB_X0 - 11, GB_Y0 + 50, 4, 4, { 0xff4040ff } },
+        { ART_OVAL, 32, 111, 26, 26, { 0xf0ece4ff } },
+        { ART_OVAL, 32, 110, 26, 26, { 0x9c9890ff } },
+        { ART_OVAL, 32, 111, 24, 24, { 0xb4b0a8ff } },
+        { ART_PANEL, 12, 103, 52, 118, { 0x54545cff, 0x1c1c20ff, 0x0c0c10ff } },
+        { ART_PANEL, 25, 90, 39, 131, { 0x54545cff, 0x1c1c20ff, 0x0c0c10ff } },
+        { ART_RAMP, 14, 105, 50, 116, { 0x48484eff, 0x26262aff } },
+        { ART_OVAL, 32, 110, 5, 5, { 0x141418ff } },
+        { ART_OVAL, 32, 111, 4, 4, { 0x404048ff } },
+        { ART_TRIANGLE, 32, 94, 3, 5, { 0x18181cff } },     /* The four ways, molded in */
+        { ART_TRIANGLE, 32, 127, 3, -5, { 0x18181cff } },
+        { ART_FILL, 17, 109, 21, 112, { 0x18181cff } },
+        { ART_FILL, 43, 109, 47, 112, { 0x18181cff } },
+        { ART_PANEL, 122, 203, 150, 213, { 0xa09c94ff, 0xc4c0b8ff } },
+        { ART_PANEL, 170, 203, 198, 213, { 0xa09c94ff, 0xc4c0b8ff } },
+        { ART_PANEL, 124, 205, 148, 211, { 0xa8a8b0ff, 0x505058ff, 0x404048ff } },
+        { ART_PANEL, 172, 205, 196, 211, { 0xa8a8b0ff, 0x505058ff, 0x404048ff } },
     };
     /* A round button, shaded, shining */
     static const ArtPiece kButton[] = {
-        { ART_OVAL, 0, 0, 14, 14, { 0xb0aca4ff } },
-        { ART_OVAL, 1, 2, 11, 11, { 0x00000050 } },
-        { ART_OVAL, 0, 0, 11, 11, { 0x801848ff } },
-        { ART_OVAL, -1, -1, 9, 9, { 0xb0306cff } },
-        { ART_SOFT + ART_GLOW, -4, -4, 6, 6, { 0xffffff80 } },
+        { ART_OVAL, 0, 1, 15, 15, { 0xf0ece4ff } },
+        { ART_OVAL, 0, 0, 15, 15, { 0x9c9890ff } },
+        { ART_OVAL, 1, 2, 12, 12, { 0x00000070 } },
+        { ART_SHADED + ART_KNOB, 0, 0, 13, 13, { 0xd03880ff } },
     };
     static const struct { s16 x; s16 y; const char* text; u32 rgba; u8 size; } kWords[] = {
         { GB_X0 - 11, GB_Y0 + 57, "BATTERY", 0xa8a8c0ff, 6 },
@@ -711,6 +741,9 @@ static void Tv_DrawGameBoy(Gfx** dl)
     Art_Pieces(dl, kConsole, ARRAY_COUNT(kConsole), 0, 0, 1.f);
     Art_Pieces(dl, kButton, ARRAY_COUNT(kButton), 300, 98, 1.f);
     Art_Pieces(dl, kButton, ARRAY_COUNT(kButton), 274, 114, 1.f);
+    /* Light on its glass, slanting */
+    Art_Taper(dl, GB_X0 + 34, GB_Y0, 12, 12, GB_Y1 - GB_Y0, -34, 0xffffff24, 0xffffff04);
+    Art_Taper(dl, GB_X0 + 56, GB_Y0, 4, 4, GB_Y1 - GB_Y0, -34, 0xffffff24, 0xffffff04);
     /* The speaker's slots */
     for (int i = 0; i < 6; ++i)
         Art_Panel(dl, 258 + i * 8, 194 + i * 3, 262 + i * 8, 226 + i * 3, 0x8c8880ff, 0xa8a49cff, 0);
@@ -755,11 +788,9 @@ static void Tv_Button(PlayState* play, Gfx** dl, int cx, int cy, int r, u32 rgba
     u8 item;
     f32 scale;
 
-    /* A button as the game's: a shadow, its color shaded, a light rim at the top */
+    /* A button as the game's: a shadow, its color in a ring, shaded */
     Art_Circle(dl, cx + 1, cy + 2, r, 0x00000070);
-    Art_Circle(dl, cx, cy, r, Art_Shade(rgba, -0.25f));
-    Art_Circle(dl, cx, cy - 1, r - 2, rgba);
-    Art_Ring(dl, cx, cy - 1, r - 2, 2, (Art_Shade(rgba, 0.5f) & 0xffffff00) | 0x90);
+    Art_Badge(dl, ART_KNOB, cx, cy, r, rgba);
     item = (button >= 0) ? Tv_ButtonItem(button) : ITEM_NONE;
     if (item == ITEM_NONE || !play->interfaceCtx.iconItemSegment)
     {
@@ -858,16 +889,20 @@ static void Tv_DrawSpeeding(Gfx** dl)
     if (over)
         Art_Vignette(dl, 0.15f, (gChaosState.ticks & 8) ? 0xff202050 : 0x2040ff50);
     /* The sign on its post */
-    Art_Panel(dl, 32, 128, 37, 152, 0x9090a0ff, 0x585868ff, 0);
-    Art_Panel(dl, 10, 72, 58, 132, 0xffffffff, 0xe0e0e0ff, 0x404040ff);
-    Tv_Frame(dl, 13, 75, 55, 129, 1, 0x101010ff);
+    Art_Panel(dl, 31, 128, 37, 152, 0xb0b4c4ff, 0x505460ff, 0x30303cff);
+    Art_Panel(dl, 10, 72, 58, 132, 0xffffffff, 0xdce0e8ff, 0x484c58ff);
+    Art_Panel(dl, 13, 75, 55, 129, 0xffffffff, 0xe6eaf0ff, 0x101010ff);
+    Art_Screw(dl, 34, 77.5f, 1.4f);
+    Art_Screw(dl, 34, 127, 1.4f);
     Art_Text(dl, 34 - Art_TextWidth("SPEED", 10.f) / 2, 78, "SPEED", 0x101010ff, 10.f, 0);
     Art_Text(dl, 34 - Art_TextWidth("LIMIT", 10.f) / 2, 89, "LIMIT", 0x101010ff, 10.f, 0);
     Art_Text(dl, 34 - Art_TextWidth("35", 26.f) / 2, 100, "35", 0x101010ff, 26.f, 0);
     /* His speed, on a radar readout */
     Meme_Number(buf, sTv.speed);
     Meme_Cat(buf, " km/h");
-    Art_Panel(dl, 8, 138, 84, 156, 0x282830f0, 0x08080cf0, over ? 0xff3030ff : 0x707080ff);
+    Art_Board(dl, ART_STEEL, 6, 136, 86, 158, 0x585c68ff, 0x24262cff, over ? 0xff3030ff : 0xa0a4b0ff);
+    Art_Panel(dl, 10, 139, 82, 155, over ? 0x200404ff : 0x041404ff, over ? 0x300808ff : 0x082008ff, 0);
+    Art_Glow(dl, 46, 147, 26, over ? 0xff303050 : 0x40ff4040);
     Art_Text(dl, 46 - Art_TextWidth(buf, 12.f) / 2, 141, buf, over ? 0xff5050ff : 0x70ff70ff, 12.f, ART_SHADOW);
     if (over && (gChaosState.ticks & 4))
     {
@@ -877,8 +912,7 @@ static void Tv_DrawSpeeding(Gfx** dl)
     if (sTv.ticketShow)
     {
         /* A paper ticket, a red header, a perforated edge */
-        Art_Panel(dl, 92, 94, 232, 148, 0x00000050, 0x00000050, 0);
-        Art_Panel(dl, 90, 90, 230, 144, 0xfffbecff, 0xf0e6c8ff, 0x907050ff);
+        Art_Board(dl, ART_PAPER, 90, 90, 230, 144, 0xfffbecff, 0xf0e2c0ff, 0x907050ff);
         Art_Gradient(dl, 93, 93, 227, 108, 0xd82828ff, 0xa01010ff);
         Art_Text(dl, 160 - Art_TextWidth("SPEEDING TICKET", 12.f) / 2, 95, "SPEEDING TICKET", 0xffffffff, 12.f, ART_SHADOW);
         Art_Badge(dl, ART_RUPEE, 122, 118, 6, 0x40d060ff);
@@ -910,63 +944,64 @@ static void Tv_Commercial(PlayState* play, Input* input)
 static void Tv_DrawProduct(Gfx** dl, const TvAd* ad, int cx, int cy)
 {
     static const ArtPiece kBottle[] = {
-        { ART_PANEL, -10, -43, 10, -34, { 0xe06040ff, 0x902010ff } },
-        { ART_PANEL, -8, -36, 8, -16, { 0xffffffff, 0xe0e4e8ff, 0x90a0b0ff } },
-        { ART_PANEL, -18, -20, 18, 34, { 0xffffffff, 0xd4d8e0ff, 0x90a0b0ff } },
+        /* Glass, milk in it to its shoulders, a red cap */
+        { ART_TAPER, 0, -34, 7, 18, { 0xf8fcffff, 0xe8f0f8ff, ART_FOOT(18, 0) } },
+        { ART_PANEL, -19, -18, 19, 36, { 0xffffffff, 0xb8c4d4ff, 0x8898b0ff } },
+        { ART_RAMP, 11, -14, 18, 32, { 0x90a0b860, 0x7080a090 } },
+        { ART_PANEL, -9, -44, 9, -33, { 0xff7850ff, 0xa02010ff, 0x601008ff } },
+        { ART_FILL, -6, -42, -4, -35, { 0xffd0c0b0 } },
     };
     static const ArtPiece kNut[] = {
-        { ART_OVAL, 0, 0, 30, 30, { 0x5a3410ff } },
-        { ART_OVAL, -2, -2, 27, 27, { 0x8a5a2aff } },
-        { ART_OVAL, 0, 4, 24, 2, { 0x5a3410c0 } },
-        { ART_SOFT + ART_GLOW, -10, -12, 16, 16, { 0xe0b080c0 } },
+        { ART_SHADED + ART_BALL, 0, 2, 30, 32, { 0xa86830ff } },
+        { ART_SOFT + ART_CELLS, -20, -14, 20, 24, { 0x40200830 } },
+        { ART_OVAL, 0, -14, 25, 13, { 0x4c2c10ff } },   /* Its cup and stalk */
+        { ART_OVAL, 0, -16, 24, 12, { 0x886030ff } },
+        { ART_SOFT + ART_GLOW, -8, -22, 14, 8, { 0xe0c090a0 } },
+        { ART_TAPER, 0, -38, 3, 12, { 0x906838ff, 0x583810ff, ART_FOOT(4, 0) } },
     };
     static const ArtPiece kRock[] = {
-        { ART_OVAL, 0, 4, 40, 28, { 0x4a3a2cff } },
-        { ART_OVAL, -2, 0, 38, 26, { 0x7a6a5aff } },
-        { ART_OVAL, 14, 8, 12, 8, { 0x645444ff } },
-        { ART_OVAL, -14, 12, 10, 6, { 0x645444ff } },
-        { ART_OVAL, 4, -10, 8, 5, { 0x8a7a6aff } },
-        { ART_SOFT + ART_GLOW, -12, -10, 18, 18, { 0xd0c0b0a0 } },
+        { ART_SHADED + ART_BALL, 16, 12, 24, 22, { 0x907c68ff } },
+        { ART_SHADED + ART_BALL, -18, 14, 22, 19, { 0x84705cff } },
+        { ART_SHADED + ART_BALL, 0, 2, 32, 30, { 0xb09c84ff } },
+        { ART_SOFT + ART_CELLS, -20, -16, 20, 22, { 0x30201060 } },
+        { ART_SOFT + ART_GLOW, -10, -14, 16, 12, { 0xfff0d880 } },
     };
     static const ArtPiece kMask[] = {
         /* A fox: ears, face, muzzle, eyes with a glint, cheek marks, nose */
-        { ART_OVAL | ART_MIRROR, 22, -24, 10, 17, { 0xc89018ff } },
-        { ART_OVAL | ART_MIRROR, 22, -22, 5, 11, { 0x804010ff } },
-        { ART_OVAL, 0, 4, 32, 26, { 0xc89018ff } },
-        { ART_OVAL, 0, 2, 30, 24, { 0xf0c040ff } },
-        { ART_OVAL, 0, 14, 15, 11, { 0xfff4e0ff } },
-        { ART_OVAL | ART_MIRROR, 12, -1, 7, 4, { 0x202020ff } },
-        { ART_OVAL | ART_MIRROR, 14, -2, 2, 2, { 0xffffffff } },
-        { ART_FILL | ART_MIRROR, 20, 6, 26, 8, { 0xc02020ff } },
-        { ART_OVAL, 0, 9, 4, 4, { 0x202020ff } },
-        { ART_SOFT + ART_GLOW, -10, -10, 14, 14, { 0xffffff60 } },
+        { ART_TAPER | ART_MIRROR, 24, -42, 2, 34, { 0xf0b030ff, 0xc88818ff, ART_FOOT(13, -6) } },
+        { ART_TAPER | ART_MIRROR, 24, -34, 1, 24, { 0x904820ff, 0x602810ff, ART_FOOT(7, -5) } },
+        { ART_SHADED + ART_BALL, 0, 4, 34, 28, { 0xffd048ff } },
+        { ART_SHADED + ART_BALL, 0, 15, 17, 13, { 0xfff8e8ff } },
+        { ART_OVAL | ART_MIRROR, 13, -1, 8, 5, { 0x804010ff } },
+        { ART_OVAL | ART_MIRROR, 13, -1, 7, 4, { 0x181818ff } },
+        { ART_OVAL | ART_MIRROR, 15, -2, 2, 2, { 0xffffffff } },
+        { ART_TAPER | ART_MIRROR, 23, 6, 4, 3, { 0xd83020ff, 0xb01810ff, ART_FOOT(3, 0) } },
+        { ART_TAPER | ART_MIRROR, 22, 11, 3, 3, { 0xd83020ff, 0xb01810ff, ART_FOOT(2, 0) } },
+        { ART_SHADED + ART_BALL, 0, 9, 5, 4, { 0x303038ff } },
     };
     static const ArtPiece kBomb[] = {
-        { ART_OVAL, 0, 6, 28, 28, { 0x101830ff } },
-        { ART_OVAL, -2, 4, 25, 25, { 0x283860ff } },
-        { ART_SOFT + ART_GLOW, -10, -6, 14, 14, { 0xa0b0ffa0 } },
-        { ART_OVAL, -11, -7, 4, 4, { 0xffffffc0 } },
-        { ART_PANEL, -7, -27, 7, -18, { 0x8890a8ff, 0x404860ff } },
-        { ART_FILL, -1, -36, 2, -26, { 0xc0a080ff } },
-        { ART_SOFT + ART_GLOW, 0, -38, 10, 10, { 0xffa020a0 } },
+        { ART_SHADED + ART_BOMB, 0, -2, 40, 40, { 0x4458b0ff } },
     };
     static const ArtPiece kShield[] = {
-        { ART_OVAL, 0, 15, 27, 23, { 0xa0a0b0ff } },
-        { ART_PANEL, -26, -34, 26, 14, { 0x4868d8ff, 0x2840a0ff, 0xa0a0b0ff } },
-        { ART_OVAL, 0, 14, 25, 21, { 0x2840a0ff } },
-        { ART_FILL, -4, -26, 4, 26, { 0xe0e0e8ff } },
-        { ART_FILL, -17, -12, 17, -4, { 0xe0e0e8ff } },
-        { ART_OVAL, 0, -8, 7, 7, { 0xffffffff } },
-        { ART_OVAL, 0, -8, 5, 5, { 0xd02020ff } },
-        { ART_SOFT + ART_GLOW, -12, -22, 14, 14, { 0xffffff50 } },
+        /* Steel around blue, the point below, a crest */
+        { ART_PANEL, -29, -36, 29, 6, { 0xd8dce8ff, 0x9098a8ff, 0x505868ff } },
+        { ART_TAPER, 0, 4, 29, 32, { 0x9098a8ff, 0x606878ff, ART_FOOT(3, 0) } },
+        { ART_RAMP, -25, -32, 25, 5, { 0x5878f0ff, 0x3450b8ff } },
+        { ART_TAPER, 0, 5, 25, 27, { 0x3450b8ff, 0x203078ff, ART_FOOT(2, 0) } },
+        { ART_SHADED + ART_COIN, 0, -10, 12, 12, { 0xffd860ff } },
+        { ART_SHADED + ART_STAR, 0, -10, 8, 8, { 0xff5040ff } },
+        { ART_TAPER | ART_MIRROR, 14, -2, 9, 5, { 0xe8ecf4ff, 0xa0a8b8ff, ART_FOOT(1, -8) } },
+        { ART_TAPER, 0, 8, 4, 16, { 0xe8ecf4ff, 0xa0a8b8ff, ART_FOOT(1, 0) } },
+        { (ART_SHADED + ART_BALL) | ART_MIRROR, 25, -32, 2, 2, { 0xffffffff } },
+        { ART_TAPER, -14, -31, 5, 34, { 0xffffff60, 0xffffff00, ART_FOOT(5, -8) } },
     };
     static const ArtPiece kBean[] = {
-        { ART_FILL, 1, -20, 3, -12, { 0x408020ff } },
-        { ART_OVAL, 8, -21, 7, 3, { 0x60c040ff } },
-        { ART_OVAL, 0, 2, 30, 18, { 0x306818ff } },
-        { ART_OVAL, -1, 0, 29, 16, { 0x50a030ff } },
-        { ART_OVAL, -8, -6, 10, 5, { 0x90e070ff } },
-        { ART_SOFT + ART_GLOW, -10, -6, 12, 12, { 0xffffff50 } },
+        { ART_TAPER, 4, -28, 1, 14, { 0x70b040ff, 0x408020ff, ART_FOOT(2, -3) } },
+        { ART_SOFT + ART_LEAF, 13, -27, 11, 6, { 0x78d050ff } },
+        { ART_SHADED + ART_BALL, -9, 4, 22, 19, { 0x68c848ff } },
+        { ART_SHADED + ART_BALL, 10, 0, 21, 18, { 0x70d850ff } },
+        { ART_SOFT + ART_GLOW, 0, 10, 14, 9, { 0x20601060 } },
+        { ART_OVAL, -14, -4, 3, 2, { 0xffffffb0 } },
     };
 #define PRODUCT(x)  { x, ARRAY_COUNT(x) }
     static const struct { const ArtPiece* pieces; int count; } kProducts[] = {
@@ -986,12 +1021,15 @@ static void Tv_DrawProduct(Gfx** dl, const TvAd* ad, int cx, int cy)
     if (ad->shape == SHAPE_BOTTLE)
     {
         /* The label, in the ad's colors, and the glass's shine */
-        Art_Gradient(dl, cx - 17, cy - 2, cx + 17, cy + 18, Art_Shade(ad->fg, 0.1f), Art_Shade(ad->fg, -0.2f));
-        Art_Badge(dl, ART_STAR, cx, cy + 8, 7, ad->bg);
-        Art_Fill(dl, cx - 13, cy - 16, cx - 9, cy + 30, 0xffffff90);
+        Art_Panel(dl, cx - 19, cy - 4, cx + 19, cy + 20, Art_Shade(ad->fg, 0.2f), Art_Shade(ad->fg, -0.3f), Art_Shade(ad->fg, -0.6f));
+        Art_Badge(dl, ART_STAR, cx, cy + 8, 9, Art_Shade(ad->bg, 0.3f));
+        Art_Gradient(dl, cx - 14, cy - 15, cx - 10, cy + 32, 0xffffffe0, 0xffffff50);
     }
     if (ad->shape == SHAPE_BOMB)
-        Art_Icon(dl, ART_SPARK, cx, cy - 38, (gChaosState.ticks & 2) ? 10 : 7, 0xffe080ff);
+    {
+        Art_Glow(dl, cx + 18, cy - 38, 18, 0xffa020c0);
+        Art_Icon(dl, ART_SPARK, cx + 18, cy - 38, (gChaosState.ticks & 2) ? 15 : 10, 0xffe880ff);
+    }
 }
 
 static void Tv_Fit(Gfx** dl, f32 x, f32 y, const char* str, u32 rgba, f32 size, f32 room, int style)
@@ -1038,14 +1076,20 @@ static void Tv_DrawCommercial(Gfx** dl)
     ad = &kAds[sTv.ad];
     t = sTv.adStep - AD_INTRO;
     bob = (int)(Math_SinS((s16)(t * 0x900)) * 6.f);
-    Art_Gradient(dl, 0, 0, SCREEN_W, SCREEN_H, Art_Shade(ad->bg, 0.25f), Art_Shade(ad->bg, -0.35f));
-    /* A spotlight on the product, and rays turning behind it */
-    for (int k = 0; k < 6; ++k)
+    Art_Gradient(dl, 0, 0, SCREEN_W, SCREEN_H, Art_Shade(ad->bg, 0.3f), Art_Shade(ad->bg, -0.5f));
+    /* The nineties: print dots gliding by, a stripe behind the words, rays turning behind the product */
+    Art_Flow(dl, ART_DOTS, 0, 52, SCREEN_W, SCREEN_H, t * 0.4f, t * 0.2f, 1.f, (Art_Shade(ad->bg, 0.5f) & 0xffffff00) | 0x48);
+    for (int k = 0; k < 12; ++k)
     {
-        a = (s16)(k * 0x2aaa + t * 0x100);
-        Art_Icon(dl, ART_SPARK, 90 + Math_SinS(a) * 22, 124 + Math_CosS(a) * 22, 60, (Art_Shade(ad->bg, 0.5f) & 0xffffff00) | 0x30);
+        a = (s16)(k * 0x1555 + t * 0xc0);
+        for (int i = 0; i < 2; ++i)
+            Art_Line(dl, 90 + Math_SinS(a) * (34 + i * 22), 124 + Math_CosS(a) * (34 + i * 22), 90 + Math_SinS(a) * (56 + i * 22), 124 + Math_CosS(a) * (56 + i * 22), 9.f + i * 5.f,
+                (Art_Shade(ad->bg, 0.6f) & 0xffffff00) | (i ? 0x18 : 0x30));
     }
-    Art_Glow(dl, 90, 124, 70, (Art_Shade(ad->bg, 0.6f) & 0xffffff00) | 0x90);
+    Art_Glow(dl, 90, 124, 74, (Art_Shade(ad->bg, 0.7f) & 0xffffff00) | 0xb0);
+    Art_Oval(dl, 90, 166, 48, 9, 0x00000040);
+    Art_Oval(dl, 90, 163, 46, 8, Art_Shade(ad->bg, 0.45f));
+    Art_Oval(dl, 90, 161.5f, 42, 6, Art_Shade(ad->bg, 0.7f));
     Art_Gradient(dl, 0, 0, SCREEN_W, 52, 0x00000090, 0x00000020);
     Tv_Fit(dl, -1, 12, ad->name, ad->fg, 24.f, 300.f, ART_TITLE);
     Tv_DrawProduct(dl, ad, 90, 124 + bob);
@@ -1056,15 +1100,18 @@ static void Tv_DrawCommercial(Gfx** dl)
     if (t > 55)
     {
         /* The price, in a starburst */
-        for (int k = 0; k < 12; ++k)
+        for (int i = 0; i < 3; ++i)
         {
-            a = (s16)(k * 0x1555);
-            Art_Icon(dl, ART_SPARK, 236 + Math_SinS(a) * 54, 160 + Math_CosS(a) * 20, 10, 0xe02020ff);
+            for (int k = 0; k < 18; ++k)
+            {
+                a = (s16)(k * 0xe39);
+                Art_Line(dl, 236 + Math_SinS(a) * 44, 160 + Math_CosS(a) * 14, 236 + Math_SinS(a) * (62 - i * 3), (i ? 160 : 163) + Math_CosS(a) * (29 - i * 3), 6.f - i, i == 0 ? 0x00000050 : i == 1 ? 0xb01010ff : 0xf83020ff);
+            }
         }
-        Art_Oval(dl, 238, 163, 56, 22, 0x00000060);
-        Art_Oval(dl, 236, 160, 56, 22, 0xe02020ff);
-        Art_Oval(dl, 236, 160, 52, 18, 0xffe040ff);
-        Art_Glow(dl, 222, 152, 20, 0xffffff80);
+        Art_Oval(dl, 236, 160, 52, 19, 0xf83020ff);
+        Art_Oval(dl, 236, 160, 49, 16.5f, 0xd89010ff);
+        Art_Oval(dl, 236, 159, 48, 15.5f, 0xffe848ff);
+        Art_Glow(dl, 222, 152, 22, 0xffffffa0);
         Tv_Fit(dl, 236 - Art_TextWidth(ad->price, 15.f) * 0.5f, 152, ad->price, 0xc01010ff, 15.f, 96.f, ART_SHINE);
     }
     if (t > 75 && (gChaosState.ticks & 4))
@@ -1315,8 +1362,11 @@ static void Tv_DrawNews(Gfx** dl)
 
     text = Tv_NewsText(sTv.news);
     /* The ticker's band, lit from above */
-    Art_Gradient(dl, 0, NEWS_Y - 3, SCREEN_W, NEWS_Y + 15, 0x2050a8f0, 0x0c2058f0);
-    Art_Fill(dl, 0, NEWS_Y - 4, SCREEN_W, NEWS_Y - 3, 0xffffff80);
+    Art_Gradient(dl, 0, NEWS_Y - 9, SCREEN_W, NEWS_Y - 4, 0x00000000, 0x00000070);
+    Art_Gradient(dl, 0, NEWS_Y - 3, SCREEN_W, NEWS_Y + 6, 0x4888e8f8, 0x2458b0f8);
+    Art_Gradient(dl, 0, NEWS_Y + 6, SCREEN_W, NEWS_Y + 15, 0x18408cf8, 0x0c2868f8);
+    Art_Fill(dl, 0, NEWS_Y - 4, SCREEN_W, NEWS_Y - 3, 0xd0e8ffff);
+    Art_Fill(dl, 0, NEWS_Y + 15, SCREEN_W, NEWS_Y + 16, 0x04103cff);
     /* The letters that show, right of the label: skip the ones gone past it */
     one[1] = 0;
     x = sTv.newsX;
@@ -1337,12 +1387,19 @@ static void Tv_DrawNews(Gfx** dl)
     gDPPipeSync((*dl)++);
     gDPSetScissor((*dl)++, G_SC_NON_INTERLACE, 0, 0, SCREEN_W, SCREEN_H);
     /* The label, and the channel's bug */
-    Art_Gradient(dl, 0, NEWS_Y - 4, NEWS_LEFT, NEWS_Y + 15, 0xf03030ff, 0xa01010ff);
+    Art_Gradient(dl, NEWS_LEFT, NEWS_Y - 3, NEWS_LEFT + 5, NEWS_Y + 15, 0x00000060, 0x00000060);
+    Art_Gradient(dl, 0, NEWS_Y - 5, NEWS_LEFT, NEWS_Y + 6, 0xff6858ff, 0xe02820ff);
+    Art_Gradient(dl, 0, NEWS_Y + 6, NEWS_LEFT, NEWS_Y + 16, 0xc81410ff, 0x980808ff);
+    Art_Fill(dl, NEWS_LEFT - 1, NEWS_Y - 5, NEWS_LEFT, NEWS_Y + 16, 0xffffffff);
     Art_Text(dl, 5, NEWS_Y, "BREAKING", 0xffffffff, 12.f, ART_SHADOW);
-    Art_Panel(dl, SCREEN_W - 48, NEWS_Y - 22, SCREEN_W - 8, NEWS_Y - 7, 0xf03030ff, 0xa01010ff, 0xffffffa0);
-    Art_Text(dl, SCREEN_W - 28 - Art_TextWidth("HNN", 11.f) / 2, NEWS_Y - 20, "HNN", 0xffffffff, 11.f, ART_SHADOW);
-    if ((gChaosState.ticks / 16) & 1)
-        Art_Circle(dl, SCREEN_W - 54, NEWS_Y - 14, 3, 0xff3030ff);
+    /* The channel: a globe with its lines, its name, LIVE */
+    Art_Panel(dl, SCREEN_W - 66, NEWS_Y - 25, SCREEN_W - 8, NEWS_Y - 7, 0xff5848ff, 0x980808ff, 0xffffffff);
+    Art_Badge(dl, ART_BALL, SCREEN_W - 57, NEWS_Y - 16, 6.5f, 0x60b0ffff);
+    Art_Ring(dl, SCREEN_W - 57, NEWS_Y - 16, 6.f, 0.8f, 0xffffff90);
+    Art_Fill(dl, SCREEN_W - 63, NEWS_Y - 16.4f, SCREEN_W - 51, NEWS_Y - 15.6f, 0xffffff90);
+    Art_Fill(dl, SCREEN_W - 57.4f, NEWS_Y - 22, SCREEN_W - 56.6f, NEWS_Y - 10, 0xffffff90);
+    Art_Mark(dl, SCREEN_W - 30, NEWS_Y - 16, "HNN", 0xffffffff, 13.f, ART_SHADOW);
+    Art_Lamp(dl, SCREEN_W - 73, NEWS_Y - 16, 3.4f, 0xff3030ff, (gChaosState.ticks / 16) & 1);
 }
 
 /*

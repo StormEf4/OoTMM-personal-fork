@@ -900,6 +900,8 @@ Collider_FreeTris = 0x800e16fc;
 CollisionCheck_SetAT_SAC = 0x800e2634;
 CollisionCheck_SetAC_SAC = 0x800e281c;
 CollisionCheck_SetOC_SAC = 0x800e2a04;
+CollisionCheck_AT = 0x800e6654; /* Fork: Chaos Mode (Chaos_Hits) */
+CollisionCheck_Damage = 0x800e7988; /* Fork: Chaos Mode (Chaos_Hits) */
 
 Math_Vec3f_DistXZ = 0x800ff92c;
 

@@ -7,34 +7,46 @@ the packs call it by name (see `chaos-mode.md`, How it is built). Declarations: 
 
 ## On the screen: `Custom_Chaos/art.c`
 
-- **Letters**: the game's own message font, read from the ROM a letter at a time and kept in 64 slots (the test
-  menu alone takes about 50). `Art_Text(dl, x, y,
+- **Letters**: the game's own message font, read from the ROM a letter at a time, made twice as fine (`Art_Sharpen`: 32x32,
+  its edges found again between the dots) and kept in 64 slots (the test menu alone takes about 50). `Art_Text(dl, x, y,
   str, rgba, size, style)` takes any size and `ART_SHADOW`, `ART_OUTLINE`, `ART_SHINE` (a light to deep ramp down the
   letters) or `ART_TITLE` (outline and shine: big titles); `ART_DARK_INK` for dark letters on light. `ART_A`, `ART_CUP`...
-  in a string are the game's button icons. `Art_Center`, `Art_Bubble` (a speech bubble) and `Art_Banner` (a ribbon across
+  in a string are the controller's buttons: from size 11 on a real one (`Art_Button`: its ring, its light, its letter), under
+  that the game's icon. `Art_Mark` puts a word's middle at a point. `Art_Center`, `Art_Bubble` (a speech bubble) and `Art_Banner` (a ribbon across
   the screen) are ready-made. `Pack_TextCentered` and the like draw with it too.
 - **Boxes**: `Art_Panel` (rounded, a ramp, a border): a soft shadow, a rim lit from above, a light along its top and a sheen
   on its upper half. From 84 by 40 it is set in its rim, a dark groove between; dark ones 60 high also get ornate corners.
   Every box of every effect is one of these, so a change here changes them all. A box at the left of the screen (36 high or
   more) folds the names of the effect list beside it down to their icons for as long as it is there (`Art_UnderBox`).
+- **Boxes made of something**: `Art_Board(dl, ART_WOOD, ...)`: planks, `ART_PAPER`, `ART_STEEL` (brushed) or `ART_WEAVE` (cloth) on a
+  panel. A sign is wood, a note paper, a machine's front steel: a plain dark panel only where nothing fits. `Art_Screw` at its corners,
+  `Art_Lamp` (lit or dark, its light around it) where something is on or off.
 - **Shapes**: `Art_Bar`, `Art_Gradient`, `Art_Circle`,
-  `Art_Oval`, `Art_Ring`, `Art_Line` (solid colors: its dots overlap), `Art_Triangle`. All have smooth edges: discs and rings
+  `Art_Oval`, `Art_Ring`, `Art_Line` (solid colors: its dots overlap), `Art_Triangle`, `Art_Taper` (straight sides, wider at one
+  end, leaning if asked: a roof, a bottle's shoulder, a light over a card, a bubble's tail). All have smooth edges: discs and rings
   are the top left quarter of the shape, mirrored: 32x32, and from 28 pixels of radius 64x64.
-- **Soft things**: `Art_Glow`, `Art_Icon` (sparkle, smoke, note, bubble, flame), `Art_Vignette` (the edges darkened or
+- **Soft things**: `Art_Glow`, `Art_GlowWide` (a shadow under something, a light along an edge), `Art_Icon` (sparkle, smoke, note, bubble, flame), `Art_Vignette` (the edges darkened or
   colored), `Art_Spot` (all dark but an oval with a
   clean edge: a peephole, a lens), `Art_Dark` (the same as light has it, darker and darker outward: lamps, flashlights).
-- **Badges**: `Art_Badge`, four little shaded pictures times a color: heart, rupee, star, skull.
+- **Badges**: `Art_Badge`, fourteen shaded pictures times a color, with their own shine over it: heart, rupee, star, skull, ball, coin,
+  knob, bomb, bolt, lock, crown, bell, meat, clock (`ART_HEART`...). 48x48 in two layers: light and shade times the color, then the shine
+  in white, which so stays white on any color. `Art_BadgeWide` turns one (a coin flipping). In the world, as `PART_HEART`, `PART_RUPEE` and signs,
+  they are drawn with the color as the primitive one: with the vertices' color alone they come out white.
 - **Glyphs**: `Art_Glyph(dl, GLYPH_*, cx, cy, r, color)`, sixteen little signs of one color, four to a picture: what kind of
   effect it is (the coin before a name in the list and the test menu), a check, a box's corner.
 - **What flows**: `Art_Flow` draws one of the textures that repeat (`ART_LIQUID`, `ART_STREAM`, `ART_CELLS`) over a rectangle,
   from any spot in it: move it each frame, as the timer bar does.
-- **Drawings as data**: a table of `ArtPiece` (ovals, panels, triangles..., `ART_MIRROR` for both sides) drawn with
+- **Drawings as data**: a table of `ArtPiece` (ovals, panels, triangles, tapers, badges as `ART_SHADED + ART_HEART`, soft things as
+  `ART_SOFT + ART_GLOW`, wood and the like as `ART_SOFT + ART_WOOD`, `ART_MIRROR` for both sides) drawn with
   `Art_Pieces(dl, table, ARRAY_COUNT(table), cx, cy, k)`. A dozen bytes a shape, where code took fifty: use it for anything
-  of more than three or four shapes.
-- **Textures**: nothing is made in memory ahead of time. The pictures (soft shapes, badges, the discs) are one 12 KB file,
+  of more than three or four shapes. Whole numbers only: draw it larger than it is and give `k` under 1 for finer places.
+- **What makes a drawing look made, not put together** (2026-12-29, all of them gone over again): light from above left on everything, a
+  darker shade of the same color at its lower edge (`Art_Shade`), never black; a soft shadow under it where it stands (`Art_GlowWide`); one shine;
+  a rim between it and what is behind; no two colors at full strength beside each other; words centered by `Art_Mark`, not by eye.
+- **Textures**: nothing is made in memory ahead of time. The pictures (soft shapes, badges, the discs) are one 55 KB file,
   `packages/generator/data/static/chaos_art.bin`, drawn by `python3 scripts/chaos-art.py` and put in the ROM with the custom
-  files (`CHAOS_ART_VROM`). `Art_Pic` reads one the first time it is drawn, into one of 12 small slots (512 bytes) or
-  2 big ones (2 KB), in the place of the one not drawn for the longest time. A ring depends on its thickness, so its quarter
+  files (`CHAOS_ART_VROM`). `Art_Pic` reads one the first time it is drawn, into one of 20 small slots (512 bytes) or
+  5 big ones (2.6 KB: the badges, the big disc, a ring), in the place of the one not drawn for the longest time. A ring depends on its thickness, so its quarter
   is computed instead, into the same slots. When every slot was drawn in the last two frames the new picture is left out for
   that frame: `Art_Texture` can return NULL. In Majora's Mask these slots and the letters' are in the game's own memory, like the
   models (`Art_Textures`), so a new place reads them again. To add a picture: a drawing in `chaos-art.py`, and its `ART_*` in `chaos_lib.h`.
@@ -87,30 +99,32 @@ ends early.
 or three shapes. 411 of them, sculpted by `scripts/chaos-models.py` with the tools of `scripts/chaos_mesh.py`: turned
 (`lathe`), drawn along a line (`loft`, `tube`), cut from an outline (`plate`), lumps (`blob`), then joined, mirrored and bent.
 
-- Each is one smooth mesh with little textures (feathers, wood, cardboard, brushed metal...: 32x32, one shade each, between
-  two colors of the material) and polished metal: `shine`, a picture of what is around it, which slides over it as the camera
-  moves (`gSPLookAt`). Not on big flat faces: there all of it reflects one spot, often the darkest, and the face looks black.
-- `python3 scripts/chaos-models.py` writes `packages/generator/data/static/chaos_models.bin` (712
+- Each is one smooth mesh with textures (feathers, wood, cardboard, brushed metal...: one shade each, between
+  two colors of the material; 64x64 with `@big` before its function, 32x32 without) and polished things: `shine`, a picture of what is around it,
+  which slides over it as the camera moves (`gSPLookAt`). There are two (`Mat(env=...)`): `shine`, a window and the sky, for paint, plastic and
+  glass, and `metal`, a bright horizon over dark ground. A plain color without either gets a faint one by itself (`sheen`). Not on big flat faces: there all of it reflects one spot, often the darkest, and the face looks black.
+- `python3 scripts/chaos-models.py` writes `packages/generator/data/static/chaos_models.bin` (913
   KB, in the ROM as it is: a row for each model, the textures, then each model packed; 5.3 MB in the game's memory if
   all were there) and the list `Custom_Chaos/chaos_models.h`. `python3 scripts/chaos-models.py out.png bomb hen`
   draws those models from four sides without building anything. What a model is stored as: `scripts/chaos_pack.py` and
   `Custom_Chaos_Reader/model.c`, one the other's mirror; why: `code-space.md`.
 - **Rounder and shaded by the script** (`rounded` and `shaded` in `chaos_mesh.py`), so a model's function doesn't need to:
   - The edges that cut the most off a curved surface are split, their new corner on the curve that the shading already shows.
-    Up to 1.7 times the triangles, or 700; the names in `MANY` are drawn by the dozen and get a fifth more at most.
+    Up to 1.9 times the triangles, or 900; the names in `MANY` are drawn by the dozen and get a fifth more at most.
   - Where parts meet, under a chin, in a fold, inside a pot: less light, measured by looking out from each corner in 128
     directions. It is kept as a shorter normal: the N64 multiplies the light by the normal as it is, so it is darker there at
     no cost at all. (A vertex' alpha would be the usual place, but the fog uses it.) `shine` and `glow` are left alone.
 - **Surfaces**: `fur`, `feather` (scales too), `hair`, `stone`, `lava` (its cracks lit), `leaves`, `veins`, `wood`, `clay`,
   `leather`, `cloth`, `worn` metal, `card`, `ripples` (water), `panes` (an insect's wing), `ridges`, `stripe`, `bands`,
   `ramp` (light above, dark below). A material with a `shine` doesn't show its `tex`: a cat is fur, not polished.
+  There is room for 127 small ones in all, a big one counts as four, and 116 are taken: a new surface is small, or replaces one.
 - A model can't have the name of a surface (`stamp`, `card`...): both are functions of the same file, and the later one wins.
 - Helpers for things that come back: `chipped` (a broken rock: a ball that flat pieces were cut off), `eyeball` and `pupil`
   (a round on a ball, not a ball stuck through another: that edge is jagged), `wing` (an insect's), `fire_shell`, `tooth`.
 - To add one: a function that returns its `Mesh`, its docstring its comment in the header, at the end of `MODELS`. World
   units, facing +z, up +y; on Link's head, `to_head`. `Mat(None, ...)` leaves the color to the call; the parts that do are
   drawn first (`finish`), or they would take the color of the part before them. Keep it
-  under about 700 triangles; 32 KB is the most the generator takes.
+  under about 700 triangles; 36 KB in the game's memory is the most the script takes, and Majora's Mask needs that much in one piece.
 - In the game a model is read from the ROM the first time it is drawn and given back 2 seconds after the last (sooner when
   a pack needs the room), at most 20 at once. How much is read in a frame is limited (`MODEL_ASKED` in `chaos_3d.inc`): the script says how many "questions" a model takes, a thousand about a millisecond. Without memory for it, a plain ball of its size and color is drawn.
 - Where: in OoT in the fork's heap. In MM that one is too small for a pack and a big model (up to 30 KB) at once, so there

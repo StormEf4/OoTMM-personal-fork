@@ -430,7 +430,9 @@ static void Trials_DeskHud(Gfx** dl)
     for (int i = 0; i < 2; ++i)
     {
         x = i ? 229.f : 91.f;
-        Art_Panel(dl, x - 58.f, y, x + 58.f, y + 32.f, 0xfffaeaff, 0xe8dcb8ff, i == sTrials.side && !sTrials.both ? 0xe02020ff : 0x403020ff);
+        if (i == sTrials.side && !sTrials.both)
+            Art_Glow(dl, x, y + 16.f, 74.f, 0xff303060);
+        Art_Board(dl, ART_PAPER, x - 58.f, y, x + 58.f, y + 32.f, 0xfffaeaff, 0xe8dcb8ff, i == sTrials.side && !sTrials.both ? 0xe02020ff : 0x403020ff);
         for (int k = 0; k < 2; ++k)
             Art_Text(dl, x - Art_TextWidth(kBadNames[sTrials.choice[i]][k], 12.f) / 2.f, y + 4.f + 12.f * k, kBadNames[sTrials.choice[i]][k], 0x301810ff, 12.f, 0);
     }
@@ -888,8 +890,10 @@ static void Trials_Say(Gfx** dl, const char* who, const char* one, const char* t
     int left;
     int k;
 
-    Art_Panel(dl, 34.f, LOW(166.f), 286.f, LOW(224.f), 0x281810e8, 0x140c08f0, 0xd8a840ff);
-    Art_Text(dl, 44.f, LOW(170.f), who, 0xffd060ff, 11.f, ART_SHADOW);
+    /* The bench: dark wood, a brass plate with the name */
+    Art_Board(dl, ART_WOOD, 34.f, LOW(166.f), 286.f, LOW(224.f), 0x683c20f0, 0x24100cf4, 0xe8b850ff);
+    Art_Panel(dl, 41.f, LOW(169.f), 49.f + Art_TextWidth(who, 11.f), LOW(182.f), 0xffe490ff, 0xa87020ff, 0x503008ff);
+    Art_Text(dl, 45.f, LOW(170.f), who, 0x402008ff, 11.f, ART_DARK_INK);
     left = sTrials.courtTime * 2;
     for (int i = 0; i < 2; ++i)
     {

@@ -206,7 +206,9 @@ static void Dares_DrawPotato(PlayState* play, Gfx** dl)
     size = size < 13.f ? 13.f : size > 36.f ? 36.f : size;
     buf[0] = '0' + (sDares.potatoFuse + FPS - 1) / FPS % 10;
     buf[1] = 0;
-    Art_Text(dl, x - Art_TextWidth(buf, size) * 0.5f, y - size * 0.5f, buf, sDares.potatoFuse <= 3 * FPS ? 0xffe040ff : 0xffffffff, size, ART_TITLE);
+    if (sDares.potatoFuse <= 3 * FPS)
+        Art_Glow(dl, x, y, size * (0.8f + 0.5f * (sDares.potatoFuse % (FPS / 2)) / (FPS / 2)), 0xff400090);
+    Art_Mark(dl, x, y, buf, sDares.potatoFuse <= 3 * FPS ? 0xffe040ff : 0xffffffff, size, ART_TITLE);
 }
 
 /*
@@ -568,9 +570,11 @@ static void Dares_DrawHold(PlayState* play, Gfx** dl)
     bob = held ? 1.f : -1.5f - 1.5f * Math_SinS((s16)(gChaosState.ticks * 0x1000));
     if (!held)
         Art_Glow(dl, 160, 82, 66, 0xff302090);
-    Art_Panel(dl, 114, 67, 206, 97, held ? 0x3c9048ff : 0xb03838ff, held ? 0x184c24ff : 0x581414ff, 0xffffffff);
-    Art_Text(dl, 122, 73, "HOLD", 0xffffffff, 18.f, ART_OUTLINE);
-    Art_Text(dl, 174, 70.5f + bob, kHoldNames[sDares.holdButton], 0xffffffff, 26.f, 0);
+    Art_Board(dl, ART_STEEL, 112, 64, 208, 100, held ? 0x3c9048ff : 0xc04038ff, held ? 0x184c24ff : 0x581414ff, 0xffffffff);
+    Art_Mark(dl, 144, 82, "HOLD", 0xffffffff, 19.f, ART_TITLE);
+    /* The button in its dip, held down or bobbing over it */
+    Art_Circle(dl, 187, 83, 15, 0x00000070);
+    Art_Button(dl, kHoldNames[sDares.holdButton], 187, 82 + bob, held ? 11.5f : 12.5f, 0);
 }
 
 /*
@@ -1115,10 +1119,16 @@ static void Dares_DrawForbidden(Gfx** dl)
 
     k = 1.f + 0.06f * Math_SinS((s16)(gChaosState.ticks * 0x2000));
     Art_Glow(dl, 160, 104, 76, 0xff100090);
-    Art_Circle(dl, 160, 104, 31.f * k, 0x700808ff);
-    Art_Circle(dl, 160, 104, 29.f * k, 0xf02020ff);
-    Art_Circle(dl, 160, 104, 21.f * k, 0xffffffff);
-    Art_Line(dl, 160 - 17.f * k, 104 - 17.f * k, 160 + 17.f * k, 104 + 17.f * k, 7.f * k, 0xf02020ff);
+    /* Enamel on steel: a pale rim, the red ring lit from above, the bar across white */
+    Art_Circle(dl, 161, 107, 33.f * k, 0x00000070);
+    Art_Circle(dl, 160, 104, 32.f * k, 0xe8e8f0ff);
+    Art_Circle(dl, 160, 104, 30.5f * k, 0x880808ff);
+    Art_Circle(dl, 160, 103, 29.5f * k, 0xf02820ff);
+    Art_Circle(dl, 160, 104, 21.5f * k, 0xa01010ff);
+    Art_Circle(dl, 160, 105, 20.5f * k, 0xf4f4f8ff);
+    Art_Line(dl, 160 - 17.f * k, 105 - 17.f * k, 160 + 17.f * k, 105 + 17.f * k, 9.f * k, 0xa01010ff);
+    Art_Line(dl, 160 - 17.f * k, 104 - 17.f * k, 160 + 17.f * k, 104 + 17.f * k, 7.f * k, 0xf02820ff);
+    Art_Icon(dl, ART_GLOW, 151, 88, 22.f * k, 0xffffff70);
     Art_Center(dl, 136, "FORBIDDEN!", 0xff4038ff, 26.f, ART_TITLE);
 }
 

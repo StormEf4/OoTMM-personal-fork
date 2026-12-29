@@ -1249,14 +1249,17 @@ static void Games_DrawSplats(Gfx** dl)
         x = sGames.splat[i].x;
         y = sGames.splat[i].y + age * 0.22f;
         r = sGames.splat[i].r;
-        /* Its edge in lobes, drops thrown off it, runs that end in a drop, lighter pulp, pips, a shine */
-        for (int n = 0; n < 9; ++n)
+        /* Its edge in lobes, darker around them, drops thrown off it, runs that end in a drop, lighter pulp, pips, a shine */
+        for (int n = 0; n < 18; ++n)
         {
+            u32 c = n < 9 ? Art_Shade(rgba, -0.3f) : rgba;
+            f32 o = n < 9 ? 1.6f : 0.f;
+
             a = (s16)(n * 0x1c72 + i * 0x1000);
-            far = 0.62f + (n * 7 + i * 3) % 5 * 0.09f;
-            Art_Oval(dl, x + r * far * Math_SinS(a), y + r * far * Math_CosS(a), r * 0.42f, r * 0.36f, rgba);
+            far = 0.62f + (n % 9 * 7 + i * 3) % 5 * 0.09f;
+            Art_Oval(dl, x + r * far * Math_SinS(a), y + r * far * Math_CosS(a) + o * 0.5f, r * 0.42f + o, r * 0.36f + o, c);
             if (n % 3 == i % 3)
-                Art_Circle(dl, x + r * 1.55f * Math_SinS(a), y + r * 1.45f * Math_CosS(a), r * 0.13f, rgba);
+                Art_Circle(dl, x + r * 1.55f * Math_SinS(a), y + r * 1.45f * Math_CosS(a) + o * 0.5f, r * 0.13f + o * 0.6f, c);
         }
         for (int n = -1; n <= 1; ++n)
         {
@@ -1266,6 +1269,8 @@ static void Games_DrawSplats(Gfx** dl)
         }
         Art_Oval(dl, x, y, r * 0.86f, r * 0.78f, rgba);
         Art_Oval(dl, x - r * 0.06f, y - r * 0.08f, r * 0.62f, r * 0.52f, Art_Shade(rgba, 0.22f));
+        Art_Flow(dl, ART_CELLS, x - r * 0.45f, y - r * 0.38f, x + r * 0.33f, y + r * 0.24f, i * 7.f, 0.f, 0.7f, 0xffffff00 | (u32)(k * 90.f));
+        Art_Glow(dl, x + r * 0.1f, y + r * 0.4f, r * 0.5f, (Art_Shade(rgba, -0.5f) & 0xffffff00) | (u32)(k * 110.f));
         for (int n = 0; n < 5; ++n)
         {
             a = (s16)(n * 0x3333 + i * 0x700);

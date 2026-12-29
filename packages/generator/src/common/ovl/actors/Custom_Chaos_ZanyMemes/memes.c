@@ -1006,8 +1006,8 @@ static void Memes_PepperHud(Gfx** dl)
     k = (f32)sMemes.pepperTime / sMemes.pepperMost;
     Art_Glow(dl, 160.f, y, 34.f, 0x00000090);
     Art_Ring(dl, 160.f, y, 13.f + k * 26.f, 3.f, k > 0.35f ? 0xffe060ff : 0xff5030ff);
-    Art_Ring(dl, 160.f, y, 13.f, 1.6f, 0xffffffc0);
-    Art_Text(dl, 160.f - Art_TextWidth(kPepperIcons[sMemes.pepperKey], 18.f) * 0.5f, y - 9.f, kPepperIcons[sMemes.pepperKey], 0xffffffff, 18.f, 0);
+    Art_Glow(dl, 160.f, y, 24.f, 0xff602060);
+    Art_Button(dl, kPepperIcons[sMemes.pepperKey], 160.f, y, 12.f, 0);
 }
 
 /*

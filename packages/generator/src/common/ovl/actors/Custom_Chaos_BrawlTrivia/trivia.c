@@ -208,7 +208,12 @@ static void Trivia_DrawHud(PlayState* play, Gfx** dl)
     Art_Glow(dl, 40, 40, 70, 0xffffc060);
     Art_Glow(dl, 280, 40, 70, 0xffffc060);
     Art_Panel(dl, 18, 40, 302, 214, 0xffd860ff, 0xb07018ff, 0x503008ff);
-    Art_Panel(dl, 26, 48, 294, 206, 0x3830a0ff, 0x181050ff, 0x080420ff);
+    Art_Panel(dl, 26, 48, 294, 206, 0x4838c0ff, 0x140c48ff, 0x080420ff);
+    /* Print and stars drifting behind the words, a light on the title */
+    Art_Flow(dl, ART_DOTS, 28, 50, 292, 204, gChaosState.ticks * 0.1f, gChaosState.ticks * -0.07f, 0.7f, 0x9080ff28);
+    for (int i = 0; i < 6; ++i)
+        Art_Badge(dl, ART_STAR, 40 + (i * 97) % 240, 60 + (i * 53 + gChaosState.ticks / 3) % 130, 9 + i % 3 * 3, 0x6858e060);
+    Art_Glow(dl, 160, 63, 90, 0xffc06050);
     for (int i = 0; i < 44; ++i)
     {
         if (i < 28)
@@ -221,7 +226,7 @@ static void Trivia_DrawHud(PlayState* play, Gfx** dl)
             x = (i < 36) ? 22 : 298;
             y = 56 + ((i - 28) % 8) * 20;
         }
-        Art_Circle(dl, x, y, 2.6f, ((i + (gChaosState.ticks >> 2)) % 3 == 0) ? 0xffffe0ff : 0xc87820ff);
+        Art_Lamp(dl, x, y, 2.8f, 0xffd860ff, (i + (gChaosState.ticks >> 2)) % 3 == 0);
     }
     Art_Center(dl, 48, "TRIVIA TIME!", 0xffe040ff, 28.f, ART_TITLE);
     Art_Center(dl, 80, q->line1, 0xffffffff, 13.f, ART_SHADOW);
@@ -232,7 +237,7 @@ static void Trivia_DrawHud(PlayState* play, Gfx** dl)
         right = sTrivia.state != TRIVIA_ASK && sTrivia.order[b] == 0;
         x = (sTrivia.state != TRIVIA_ASK && !right) ? -0.55f : 0.f;
         Art_Panel(dl, 54, y, 266, y + 20, right ? 0x60e070ff : Art_Shade(kAnswer[b], x), right ? 0x209030ff : Art_Shade(kAnswer[b], x - 0.4f), right ? 0xffffffff : 0xffffff60);
-        Art_Text(dl, 60, y + 1, kTriviaLabels[b], 0xffffffff, 17.f, 0);
+        Art_Button(dl, kTriviaLabels[b], 68, y + 9.5f, 8.f, 0);
         Art_Text(dl, 84, y + 2, q->answers[sTrivia.order[b]], x < 0.f ? 0xa0a0a0ff : 0xffffffff, 14.f, ART_OUTLINE);
         y += 23;
     }
@@ -244,8 +249,9 @@ static void Trivia_DrawHud(PlayState* play, Gfx** dl)
             break;
         sec = (slot->left + FPS - 1) / FPS;
         Pack_Number(buf, sec);
-        Art_Circle(dl, 160, 192, 13, sec <= 5 ? 0xd02020ff : 0x101030ff);
-        Art_Ring(dl, 160, 192, 13, 2, 0xffd860ff);
+        if (sec <= 5)
+            Art_Glow(dl, 160, 191, 30, 0xff3020a0);
+        Art_Badge(dl, ART_KNOB, 160, 191, 15, sec <= 5 ? 0xe83028ff : 0x4848a8ff);
         Art_Center(dl, 183, buf, 0xffffffff, 18.f + (sec <= 5 ? (slot->left % FPS) * 0.3f : 0.f), ART_OUTLINE);
         break;
     case TRIVIA_RIGHT:

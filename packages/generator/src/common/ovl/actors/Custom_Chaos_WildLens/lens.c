@@ -687,7 +687,11 @@ static void Lens_DrawTank(PlayState* play)
 static void Wild_TankUnder(Gfx** dl)
 {
     Art_Gradient(dl, 0.f, 0.f, 320.f, 240.f, 0x50d8f040, 0x08386880);
+    /* Light wandering through it, the surface rocking */
+    Art_Flow(dl, ART_CELLS, 0.f, 6.f, 320.f, 240.f, gChaosState.ticks * 0.06f, gChaosState.ticks * 0.03f, 0.16f, 0xc0fff028);
     Art_Gradient(dl, 0.f, 0.f, 320.f, 9.f, 0xffffff90, 0xffffff10);
+    for (int i = 0; i < 9; ++i)
+        Art_Oval(dl, i * 40.f, 8.f + Math_SinS((s16)(gChaosState.ticks * 0x300 + i * 0x2000)) * 2.f, 24.f, 2.2f, 0xe0ffffa0);
     for (int i = 0; i < 2; ++i)
     {
         Art_Fill(dl, i ? 314.f : 0.f, 0.f, i ? 320.f : 6.f, 240.f, 0xc0f0ff48);
