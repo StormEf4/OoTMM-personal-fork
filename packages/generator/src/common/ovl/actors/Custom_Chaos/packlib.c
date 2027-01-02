@@ -158,13 +158,17 @@ void Pack_Explode(PlayState* play, const Vec3f* pos)
 Actor* Pack_Arrow(PlayState* play, const Vec3f* pos, s16 pitch, s16 yaw, s16 params)
 {
     Player* link;
+    Actor* a;
 
     link = GET_PLAYER(play);
     if (!link)
         return NULL;
     if (ARROW_WINDOW(link) < 2)
         ARROW_WINDOW(link) = 2;
-    return Actor_Spawn(&play->actorCtx, play, ACTOR_EN_ARROW, pos->x, pos->y, pos->z, pitch, yaw, 0, params);
+    a = Actor_Spawn(&play->actorCtx, play, ACTOR_EN_ARROW, pos->x, pos->y, pos->z, pitch, yaw, 0, params);
+    if (a)
+        SHOT_FLAGS(a) = SHOT_MADE;
+    return a;
 }
 
 Actor* Pack_Enemies(PlayState* play)
@@ -1466,7 +1470,7 @@ int Pack_Blocked(PlayState* play, const Vec3f* from, const Vec3f* to)
     b = *to;
     a.y += 20.f;
     b.y += 20.f;
-    return BgCheck_EntityLineTest1(&play->colCtx, &a, &b, &hit, &poly, 1, 0, 0, 1, &bgId);
+    return BgCheck_EntityLineTest1(&play->colCtx, &a, &b, &hit, &poly, 1, 0, 1, 1, &bgId);
 }
 
 void Pack_StepToward(PlayState* play, Actor* a, const Vec3f* to, f32 speed)
@@ -1535,6 +1539,54 @@ f32 Pack_Dist(const Vec3f* a, const Vec3f* b)
     y = a->y - b->y;
     z = a->z - b->z;
     return sqrtf(x * x + y * y + z * z);
+}
+
+/* An enemy behind a wall or down a pit can't be reached, and where all of them have to be defeated the door stays shut */
+Vec3f Pack_Place(PlayState* play, const Vec3f* from, s16 yaw, f32 d)
+{
+    Vec3f p;
+    f32 y;
+    f32 low;
+
+    /* (In the air or the water, the ground can be anywhere below) */
+    low = (GET_PLAYER(play)->actor.bgCheckFlags & BGCHECKFLAG_GROUND) ? 120.f : 2000.f;
+    for (; d > 15.f; d *= 0.6f)
+    {
+        p = Pack_Ahead(from, yaw, d, 0.f);
+        y = Pack_FloorAt(play, &p, 50.f);
+        if (y < from->y - low || y > from->y + 70.f || Pack_Blocked(play, from, &p))
+            continue;
+        if (y > from->y - 120.f)
+            p.y = y;
+        return p;
+    }
+    return *from;
+}
+
+void Pack_Rise(PlayState* play, Vec3f* pos, f32 up)
+{
+    CollisionPoly* poly;
+    Vec3f a;
+    Vec3f b;
+    Vec3f hit;
+    s32 bgId;
+
+    a = b = *pos;
+    a.y += 10.f;
+    b.y += up + 50.f;
+    if (BgCheck_EntityLineTest1(&play->colCtx, &a, &b, &hit, &poly, 0, 0, 1, 1, &bgId))
+        up = hit.y - 50.f - pos->y;
+    if (up > 0.f)
+        pos->y += up;
+}
+
+void Pack_Land(PlayState* play, Actor* a)
+{
+    f32 y;
+
+    y = Pack_FloorAt(play, &a->world.pos, 30.f);
+    if (y > a->world.pos.y - 1500.f)
+        a->world.pos.y = y;
 }
 
 int Pack_Spot(PlayState* play, const Vec3f* around, f32 r0, f32 r1, Vec3f* out)

@@ -4,7 +4,7 @@ import type { PlayerItem, LogicResult, LogicResultWorld, HintGossipFoolish, Hint
 
 import { sortBy } from 'lodash-es';
 import { ENTRANCES, REGIONS, entranceRustyKeys, hintLocations, SCENES } from '@ootmm/data';
-import { SETTINGS, DEFAULT_SETTINGS, customSpoilerHidden, TRICKS, MM_GENERIC_GROTTOS, exportSettings, regionData, SONG_EVENT_LOCATIONS_OOT, SONG_EVENT_LOCATIONS_MM, SONG_EVENT_SONGS, enemyDefinition, ENEMIES, ENEMY_SCRIPTED_ROOMS, ENEMY_GOLD_SKULLTULA_SOURCES, OOT_DESERT_LEEVER_SLOTS, OOT_FIELD_STALCHILD_SLOTS, OOT_FOREST_BOW_SLOTS, OOT_BURIAL_ENEMY_SLOTS, OOT_ENCOUNTER_MEMORY_ROOMS } from '@ootmm/core';
+import { SETTINGS, DEFAULT_SETTINGS, customSpoilerHidden, chaosUnchanged, CHAOS_EFFECTS, chaosToggleKey, TRICKS, MM_GENERIC_GROTTOS, exportSettings, regionData, SONG_EVENT_LOCATIONS_OOT, SONG_EVENT_LOCATIONS_MM, SONG_EVENT_SONGS, enemyDefinition, ENEMIES, ENEMY_SCRIPTED_ROOMS, ENEMY_GOLD_SKULLTULA_SOURCES, OOT_DESERT_LEEVER_SLOTS, OOT_FIELD_STALCHILD_SLOTS, OOT_FOREST_BOW_SLOTS, OOT_BURIAL_ENEMY_SLOTS, OOT_ENCOUNTER_MEMORY_ROOMS } from '@ootmm/core';
 import { DUNGEONS, DUNGEONS_BY_KEY, PATH_EVENT_DATA, BOSS_METADATA_BY_DUNGEON, ANALYSIS_EVENTS, WORLD_FLAGS, locationData, makeLocation } from '@ootmm/logic';
 
 import { itemName } from './names';
@@ -81,13 +81,13 @@ class SpoilerWriter {
   }
 
   private writeSettings() {
-    const hidden = customSpoilerHidden(); /* Fork */
+    const hidden = new Set([...customSpoilerHidden(), ...chaosUnchanged(this.opts.settings)]); /* Fork */
     this.writer.indent('Settings');
     for (const s in this.opts.settings) {
       if (s === 'startingItems' || s === 'tricks' || s === 'junkLocations' || s === 'specialConds' || s === 'plando' || s === 'hints') {
         continue;
       }
-      if (hidden.includes(s)) {
+      if (hidden.has(s)) {
         continue;
       }
       if (this.opts.settings.goal !== 'triforce' && (s === 'triforceGoal' || s === 'triforcePieces')) {
@@ -102,6 +102,11 @@ class SpoilerWriter {
         continue;
       }
       this.writer.write(`${s}: ${v}`);
+      /* Fork: Chaos Mode's effects, where only the ones that were changed have a line */
+      if (s === 'chaosMode') {
+        const on = CHAOS_EFFECTS.filter(e => (this.opts.settings as any)[chaosToggleKey(e.key)]).length;
+        this.writer.write(`chaosEffects: ${on} of ${CHAOS_EFFECTS.length} on`);
+      }
     }
     this.writer.unindent('');
   }

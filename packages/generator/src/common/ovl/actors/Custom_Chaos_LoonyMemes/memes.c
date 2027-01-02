@@ -917,8 +917,7 @@ static void Memes_Do(PlayState* play, Player* link, Input* input)
     case DO_BOMB:
         if (t == 0)
         {
-            sMemes.doAt = Pack_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, 26.f, 0.f);
-            sMemes.doAt.y = Pack_FloorAt(play, &sMemes.doAt, 30.f);
+            sMemes.doAt = Pack_Place(play, &link->actor.world.pos, link->actor.shape.rot.y, 26.f);
             PlaySound(SFX_IGNITE);
         }
         PlaySound(SFX_FUSE);

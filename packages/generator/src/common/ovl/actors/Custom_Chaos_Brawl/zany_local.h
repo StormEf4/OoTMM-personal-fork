@@ -119,7 +119,7 @@ WILD_SHARED int Zany_Struck(PlayState* play, Player* link, const Vec3f* at, f32 
         return 1;
     EACH_ACTOR(a, play, ACTORCAT_ITEMACTION)
     {
-        if (a->id == ACTOR_EN_ARROW && !a->parent && !Brawl_IsMine(a) && a->speed > 1.f && Pack_Dist(at, &a->world.pos) < 34.f)
+        if (a->id == ACTOR_EN_ARROW && !a->parent && !(SHOT_FLAGS(a) & SHOT_MADE) && a->speed > 1.f && Pack_Dist(at, &a->world.pos) < 34.f)
             return 1;
     }
     return 0;

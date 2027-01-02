@@ -23,7 +23,6 @@
 #define PLUNGE_PULLS    3
 #define LEAVES          18
 #define BLOW_REACH      260.f
-#define SEEN            12              /* Backfire: shots already turned around */
 #define HAUNTS          3
 #define HOOK_REACH      230.f
 
@@ -102,9 +101,6 @@ static struct
         s16     spin;
     }
     leaves[LEAVES];
-    /* Backfire */
-    Actor*      seen[SEEN];
-    u8          seenAt;
     /* Haunted Backpack */
     struct
     {
@@ -596,7 +592,7 @@ static void Gear_Pan(PlayState* play, Player* link)
             {
                 if (!a->update || Pack_Dist(&a->world.pos, &mid) > 80.f)
                     continue;
-                if (a->id == ACTOR_EN_ARROW ? (a->parent || a->speed < 1.f || (!Brawl_IsMine(a) && Math_CosS(a->world.rot.y - link->actor.shape.rot.y) > 0.f)) : !(a->id == ACTOR_EN_NUTSBALL || (a->id == ACTOR_EN_OKUTA && a->params == 0x10)))
+                if (a->id == ACTOR_EN_ARROW ? (a->parent || a->speed < 1.f || (!(SHOT_FLAGS(a) & SHOT_MADE) && Math_CosS(a->world.rot.y - link->actor.shape.rot.y) > 0.f)) : !(a->id == ACTOR_EN_NUTSBALL || (a->id == ACTOR_EN_OKUTA && a->params == 0x10)))
                     continue;
                 /* Right back where it came from */
                 for (n = 0; n < ROCKS - 1 && sGear.rocks[n].life; ++n)
@@ -907,35 +903,16 @@ static void Gear_DrawBlower(PlayState* play, Player* link)
 /*
  * Backfire
  */
-static int Gear_Seen(Actor* a)
-{
-    for (int i = 0; i < SEEN; ++i)
-        if (sGear.seen[i] == a)
-            return 1;
-    sGear.seen[sGear.seenAt] = a;
-    sGear.seenAt = (sGear.seenAt + 1) % SEEN;
-    return 0;
-}
-
 static void Gear_Backfire(PlayState* play, Player* link)
 {
     s16 yaw;
-    int there;
 
-    /* Those gone may leave their place in memory to the next one */
-    for (int i = 0; i < SEEN; ++i)
-    {
-        if (!sGear.seen[i])
-            continue;
-        there = Pack_ActorOk(play, sGear.seen[i], ACTORCAT_ITEMACTION) || Pack_ActorOk(play, sGear.seen[i], ACTORCAT_EXPLOSIVE);
-        if (!there)
-            sGear.seen[i] = NULL;
-    }
     yaw = link->actor.shape.rot.y;
     EACH_ACTOR(a, play, ACTORCAT_ITEMACTION)
     {
-        if (a->id != ACTOR_EN_ARROW || a->parent || !a->update || a->speed <= 1.f || Brawl_IsMine(a) || Gear_Seen(a))
+        if (a->id != ACTOR_EN_ARROW || a->parent || !a->update || a->speed <= 1.f || (SHOT_FLAGS(a) & (SHOT_MADE | SHOT_BACKFIRE)))
             continue;
+        SHOT_FLAGS(a) |= SHOT_BACKFIRE;
         if (Pack_Dist(&a->world.pos, &link->bodyPartsPos[BP_WAIST]) > 200.f)
             continue;
         a->world.pos = Pack_Ahead(&link->bodyPartsPos[BP_WAIST], yaw, -24.f, 10.f);
@@ -951,8 +928,9 @@ static void Gear_Backfire(PlayState* play, Player* link)
     }
     EACH_ACTOR(a, play, ACTORCAT_EXPLOSIVE)
     {
-        if (!a->update || a->parent || a == link->heldActor || Pack_Dist(&a->world.pos, &link->actor.world.pos) > 90.f || Brawl_IsMine(a) || Gear_Seen(a))
+        if (!a->update || a->parent || a == link->heldActor || Pack_Dist(&a->world.pos, &link->actor.world.pos) > 90.f || (SHOT_FLAGS(a) & (SHOT_MADE | SHOT_BACKFIRE)))
             continue;
+        SHOT_FLAGS(a) |= SHOT_BACKFIRE;
         /* Out of the back of the hand */
         a->world.pos = Pack_Ahead(&link->actor.world.pos, yaw, -30.f, 20.f);
         a->prevPos = a->world.pos;
@@ -1003,7 +981,7 @@ static void Gear_Haunt(PlayState* play, Player* link)
         {
         case HAUNT_BOW:
             sGear.haunts[i].wait = FPS + FPS / 2 + Pack_Rand(FPS);
-            foe = Brawl_Arrow(play, &sGear.haunts[i].pos, -sGear.haunts[i].pitch, sGear.haunts[i].yaw, ARROW_PLAIN);
+            foe = Pack_Arrow(play, &sGear.haunts[i].pos, -sGear.haunts[i].pitch, sGear.haunts[i].yaw, ARROW_PLAIN);
             if (foe && gSave.info.inventory.ammo[ITS_NATIVE_BOW] > 0)
                 gSave.info.inventory.ammo[ITS_NATIVE_BOW]--;
             sGear.shot = foe;
@@ -1228,9 +1206,6 @@ static void Gear_Start(PlayState* play, int effect)
         memset(sGear.leaves, 0, sizeof(sGear.leaves));
         sGear.blow = 0;
         break;
-    case CHAOS_BACKFIRE:
-        memset(sGear.seen, 0, sizeof(sGear.seen));
-        break;
     case CHAOS_HAUNTED_BACKPACK:
         for (int i = 0; i < HAUNTS; ++i)
         {
@@ -1272,7 +1247,6 @@ static void Gear_NewScene(void)
     memset(sGear.pegs, 0, sizeof(sGear.pegs));
     memset(sGear.rocks, 0, sizeof(sGear.rocks));
     memset(sGear.leaves, 0, sizeof(sGear.leaves));
-    memset(sGear.seen, 0, sizeof(sGear.seen));
     sGear.hitCount = sGear.stuck = sGear.pull = sGear.blow = sGear.fuse = sGear.hooked = sGear.shotLife = sGear.hadSet = sGear.handSet = 0;
     sGear.stuckTo = sGear.shot = NULL;
 }

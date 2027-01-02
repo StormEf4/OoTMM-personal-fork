@@ -550,7 +550,7 @@ static void Crowd_PileOff(PlayState* play, Player* link, int hurt)
             else
             {
                 m->actor->freezeTimer = 0;
-                m->actor->world.pos.y = Pack_FloorAt(play, &m->actor->world.pos, 30.f);
+                Pack_Land(play, m->actor);
                 Brawl_Knock(m->actor, yaw, 110.f);
                 Wild_Stun(m->actor, 30);
             }

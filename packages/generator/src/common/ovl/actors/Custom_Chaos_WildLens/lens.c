@@ -168,7 +168,7 @@ static void Lens_BlankBack(PlayState* play)
  */
 static int Lens_Flies(Actor* a, int bomb)
 {
-    if (!a->update || a->parent || Brawl_IsMine(a))
+    if (!a->update || a->parent || (SHOT_FLAGS(a) & SHOT_MADE))
         return 0;
     if (bomb)
         return a->id == ACTOR_EN_BOM && a->speed > 1.f && !(a->bgCheckFlags & BGCHECKFLAG_GROUND);

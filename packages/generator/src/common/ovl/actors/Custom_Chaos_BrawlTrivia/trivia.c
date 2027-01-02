@@ -9,16 +9,10 @@
  * Notes: docs/custom/chaos-mode.md.
  */
 #include "../Custom_Chaos_Brawl/brawl_local.h"
-#include <combo/entrance.h>
-#include <combo/save.h>
 
 #define TRIVIA_REWARD   50
 #define TRIVIA_SHOW     (FPS * 3 / 2)   /* The result, before the effect ends (or the reset) */
 #define TRIVIA_COUNT    ((int)ARRAY_COUNT(kTrivia))
-
-#if defined(GAME_OOT)
-void Play_GoToFileSelect(GameState* gs);
-#endif
 
 typedef struct
 {
@@ -102,19 +96,6 @@ static void Trivia_Ask(void)
     PlaySound(SFX_FOUND);
 }
 
-/* Back to the file select screen (Get Out's way) */
-static void Trivia_Reset(PlayState* play)
-{
-#if defined(GAME_OOT)
-    gSaveContext.gameMode = GAMEMODE_FILE_SELECT;
-    Play_GoToFileSelect(&play->state);
-    play->state.running = false;
-#else
-    gSaveContext.fileNum = 0xff;
-    comboGameSwitch(NULL, ENTR_INVALID);
-#endif
-}
-
 static void Trivia_Answer(int right)
 {
     sTrivia.state = right ? TRIVIA_RIGHT : TRIVIA_WRONG;
@@ -179,7 +160,7 @@ static void Trivia_Update(PlayState* play, Player* link)
             break;
         sTrivia.state = TRIVIA_IDLE;
         Pack_End(CHAOS_TRIVIA_TIME);
-        Trivia_Reset(play);
+        Chaos_Reset(play);
         break;
     }
 }

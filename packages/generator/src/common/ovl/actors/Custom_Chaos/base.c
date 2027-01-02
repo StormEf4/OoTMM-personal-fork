@@ -66,6 +66,8 @@ static struct
     /* No fall damage until he lands (2: not off the ground yet) */
     u8          safeFall;
     u8          safeWait;
+    u8          overSet;
+    Vec3f       overGround;
 
     /* The white flash */
     u8          flashLeft;
@@ -135,7 +137,23 @@ void ChaosBase_HideLink(void)
 static void Base_SafeFall(Player* link, int ground)
 {
     if (!sBase.safeFall)
+    {
+        sBase.overSet = 0;
         return;
+    }
+    /* Thrown over the top of a wall, out of the world: he stays above its ground */
+    if (link->actor.floorHeight > BGCHECK_Y_MIN + 1.f)
+    {
+        sBase.overGround = link->actor.world.pos;
+        sBase.overSet = 1;
+    }
+    else if (sBase.overSet && !ground)
+    {
+        link->actor.world.pos.x = sBase.overGround.x;
+        link->actor.world.pos.z = sBase.overGround.z;
+        LINK_SPEED(link) = 0.f;
+        sBase.flyLeft = 0;
+    }
     if (!ground)
     {
         sBase.safeFall = 1;
@@ -721,6 +739,7 @@ void ChaosBase_NewScene(void)
 {
     sBase.rewindCount = 0;
     sBase.safeFall = 0;
+    sBase.overSet = 0;
     sBase.flyLeft = 0;
     sBase.seenCount = 0;
     sBase.livedCount = 0;

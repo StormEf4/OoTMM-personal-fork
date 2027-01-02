@@ -115,7 +115,7 @@ static int Gear_On(int effect)
 
 static int Gear_LinkArrow(Actor* a)
 {
-    if (a->id != ACTOR_EN_ARROW || a->parent || !a->update || a->speed <= 0.f || Brawl_IsMine(a))
+    if (a->id != ACTOR_EN_ARROW || a->parent || !a->update || a->speed <= 0.f || (SHOT_FLAGS(a) & SHOT_MADE))
         return 0;
     return (a->params >= 0 && a->params <= 5) || a->params == ARROW_SEEDS;
 }
@@ -687,7 +687,7 @@ static void Gear_Garden(PlayState* play, Player* link)
             w->stage = a ? 2 : 3;
             w->age = 0;
             if (a)
-                Brawl_Mine(a);
+                SHOT_FLAGS(a) = SHOT_MADE;
             continue;
         }
         if (w->stage == 2)

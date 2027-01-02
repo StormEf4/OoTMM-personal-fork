@@ -229,11 +229,12 @@ static void Trials_After(PlayState* play, Player* link)
         Trials_Piano(play, link);
     if (sTrials.bombs && sTrials.frames % 8 == 0)
     {
-        at = Pack_Ahead(&link->actor.world.pos, (s16)Pack_Rand(0x10000), sTrials.bombs == BOMB_RAIN ? 20.f : Pack_RandF(20.f, 130.f), 190.f);
+        at = Pack_Ahead(&link->actor.world.pos, (s16)Pack_Rand(0x10000), sTrials.bombs == BOMB_RAIN ? 20.f : Pack_RandF(20.f, 130.f), 0.f);
+        Pack_Rise(play, &at, 190.f);
         a = Actor_Spawn(&play->actorCtx, play, ACTOR_EN_BOM, at.x, at.y, at.z, 0, 0, 0, 0);
         if (a)
         {
-            Brawl_Mine(a);
+            SHOT_FLAGS(a) = SHOT_MADE;
             BOMB_TIMER(a) = 26 + Pack_Rand(16);
         }
         sTrials.bombs--;

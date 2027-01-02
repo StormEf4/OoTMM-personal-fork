@@ -202,6 +202,7 @@ static Actor* World_Spawn(PlayState* play, s16 id, f32 x, f32 y, f32 z, s16 yaw,
 /* `count` actors in a circle around Link, facing him */
 static int World_SpawnAround(PlayState* play, Player* link, s16 id, u16 params, int count, f32 radius, f32 height)
 {
+    Vec3f pos;
     int spawned;
     s16 angle;
 
@@ -209,14 +210,9 @@ static int World_SpawnAround(PlayState* play, Player* link, s16 id, u16 params, 
     angle = link->actor.shape.rot.y;
     for (int i = 0; i < count; ++i)
     {
-        if (World_Spawn(play, id,
-            link->actor.world.pos.x + radius * Math_SinS(angle),
-            link->actor.world.pos.y + height,
-            link->actor.world.pos.z + radius * Math_CosS(angle),
-            angle + 0x8000, params))
-        {
+        pos = Pack_Place(play, &link->actor.world.pos, angle, radius);
+        if (World_Spawn(play, id, pos.x, pos.y + height, pos.z, angle + 0x8000, params))
             spawned++;
-        }
         angle += 0x10000 / count;
     }
     return spawned;
@@ -225,14 +221,12 @@ static int World_SpawnAround(PlayState* play, Player* link, s16 id, u16 params, 
 /* One actor at `dist` from Link, in the direction he faces turned by `turn` */
 static Actor* World_SpawnNear(PlayState* play, Player* link, s16 id, u16 params, f32 dist, s16 turn, f32 height)
 {
+    Vec3f pos;
     s16 angle;
 
     angle = link->actor.shape.rot.y + turn;
-    return World_Spawn(play, id,
-        link->actor.world.pos.x + dist * Math_SinS(angle),
-        link->actor.world.pos.y + height,
-        link->actor.world.pos.z + dist * Math_CosS(angle),
-        angle + 0x8000, params);
+    pos = Pack_Place(play, &link->actor.world.pos, angle, dist);
+    return World_Spawn(play, id, pos.x, pos.y + height, pos.z, angle + 0x8000, params);
 }
 
 static void World_Drops(PlayState* play, Player* link, int count, int type, f32 minDist, f32 maxDist, f32 height)

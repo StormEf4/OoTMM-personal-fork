@@ -522,7 +522,7 @@ static void Foe_Help(PlayState* play, Player* link)
     {
         if (sFoe.chutes[i])
             continue;
-        pos.y += 330.f;
+        Pack_Rise(play, &pos, 330.f);
         a = Wild_Copy(play, model, &pos, Wild_Yaw(&pos, &link->actor.world.pos));
         if (!a)
             return;

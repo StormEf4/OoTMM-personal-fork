@@ -64,7 +64,7 @@ export const CUSTOM_CATEGORIES: ReadonlyArray<CustomCategory> = [
   {
     key: 'custom.chaos',
     name: 'Chaos',
-    description: 'Every effect Chaos Mode can pick (General > Chaos Mode). Switch each one on or off, and set how long the ones that last a while stay on. The effects in "Traps" and "Bombs, Enemies and Rupees" happen once, so they have no length.',
+    description: 'Every effect Chaos Mode can pick (General > Chaos Mode). Switch each one on or off, and set how long the ones that last a while stay on. The ones marked "once" have no length.',
     cond: (s: any) => !!s.chaosMode,
   },
 ];
@@ -615,7 +615,7 @@ export const CHAOS_EFFECTS = [
   { key: 'bloodlust', name: 'Bloodlust', section: 'custom.chaos.dares', length: 45, description: 'Link loses a quarter heart every 5 seconds until he defeats an enemy, which resets the clock.' },
   { key: 'glassCannon', name: 'Glass Cannon', section: 'custom.chaos.dares', length: 30, hint: '{B} x3, {heart} x5', description: 'Link does triple damage and takes five times the damage (never down to 0 at once).' },
   { key: 'sniperDot', name: 'Sniper Dot', section: 'custom.chaos.dares', length: 45, hint: 'keep moving', description: 'A red laser dot follows Link; if it stays on him for 3 seconds, he gets shot for a heart.' },
-  { key: 'getOut', name: 'Get Out', section: 'custom.chaos.dares', length: 30, description: 'Link has until the effect ends to leave the room or area, or the game resets to the file select screen (unsaved progress is lost). Never picked in a boss room.' },
+  { key: 'getOut', name: 'Get Out', section: 'custom.chaos.dares', length: 30, description: 'Link has until the effect ends to leave the room or area, or the game resets to the file select screen (unsaved progress is lost, unless Save Before a Reset is on). Never picked in a boss room.' },
   { key: 'noHealing', name: 'No Healing', section: 'custom.chaos.dares', length: 45, hint: '{heart} x0', description: 'Hearts, potions and the like heal nothing while it lasts (a fairy still saves Link from dying).' },
   { key: 'holdIt', name: 'Hold It', section: 'custom.chaos.dares', length: 30, description: 'A button is shown (L, R or Z); Link loses a quarter heart for every second it isn\'t held down. A new button every 10 seconds.' },
   { key: 'cursedTrail', name: 'Cursed Trail', section: 'custom.chaos.dares', length: 30, description: 'The ground Link walks on turns purple for a few seconds, and stepping on purple ground hurts.' },
@@ -707,7 +707,7 @@ export const CHAOS_EFFECTS = [
   { key: 'animeRun', name: 'Anime Run', section: 'custom.chaos.antics', length: 30, description: 'Link runs leaning forward with his arms straight back, a little faster than usual.' },
   { key: 'sweatyLink', name: 'Sweaty Link', section: 'custom.chaos.antics', length: 30, description: 'Sweat drops fly off Link nonstop, more and more when enemies are near.' },
   { key: 'clownShoes', name: 'Clown Shoes', section: 'custom.chaos.antics', length: 30, description: 'Link\'s boots are huge, every step puffs dust, and now and then he trips over them.' },
-  { key: 'triviaTime', name: 'Trivia Time', section: 'custom.chaos.games', length: 15, description: 'The game stops for a question about Ocarina of Time or Majora\'s Mask, with an answer on each of C-left, C-down and C-right. Right: 50 rupees. Wrong, or out of time (the effect\'s length): the game resets to the file select screen (unsaved progress is lost).' },
+  { key: 'triviaTime', name: 'Trivia Time', section: 'custom.chaos.games', length: 15, description: 'The game stops for a question about Ocarina of Time or Majora\'s Mask, with an answer on each of C-left, C-down and C-right. Right: 50 rupees. Wrong, or out of time (the effect\'s length): the game resets to the file select screen (unsaved progress is lost, unless Save Before a Reset is on).' },
   { key: 'accordionLink', name: 'Accordion Link', section: 'custom.chaos.look', length: 30, description: 'Link is wound up like an accordion: he waddles around squashed, his folds opening and closing with every step.' },
   { key: 'wrongWayJoints', name: 'Wrong-Way Joints', section: 'custom.chaos.look', length: 30, description: 'Link\'s knees and elbows bend the wrong way, whatever he does.' },
   { key: 'puddleLink', name: 'Puddle Link', section: 'custom.chaos.link', length: 40, hint: 'keep moving', description: 'Standing still melts Link into a green puddle with his hat floating in it. Nothing can hit the puddle, and moving slowly pulls him back together.' },
@@ -788,7 +788,7 @@ export const CHAOS_EFFECTS = [
   { key: 'trolleyProblem', name: 'Trolley Problem', section: 'custom.chaos.cutscenes', description: 'A short cutaway: a runaway rolling Goron is about to hit five cuccos. Press A and it turns toward Link instead, which takes all his magic and leaves him a quarter heart. If the cuccos get hit, a cucco attack goes on until he leaves the area or dies.' },
   { key: 'ben', name: 'BEN', section: 'custom.chaos.memes', length: 60, hint: 'don\'t look away', description: 'The grinning Elegy of Emptiness statue is always right behind Link. It only moves when the camera isn\'t looking, and it gets closer.' },
   { key: 'blankWorld', name: 'Blank World', section: 'custom.chaos.screen', length: 30, description: 'The ground, walls and sky vanish. Only Link, enemies and objects are left, floating in black.' },
-  { key: 'arrowCam', name: 'Arrow Cam', section: 'custom.chaos.camera', length: 60, hint: 'shoot or throw', description: 'The camera rides on every arrow, seed and thrown bomb until it lands.' },
+  { key: 'arrowCam', name: 'Arrow Cam', section: 'custom.chaos.camera', length: 60, hint: 'shoot or throw', description: 'The camera rides on every arrow or seed Link shoots and every bomb he throws until it lands.' },
   { key: 'clumsyCameraman', name: 'Clumsy Cameraman', section: 'custom.chaos.camera', length: 45, description: 'Now and then the cameraman trips. The camera drops to the ground, lies there sideways and gets picked up again.' },
   { key: 'windshield', name: 'Windshield', section: 'custom.chaos.screen', length: 45, description: 'Mud splats over the picture and a giant squeaky wiper smears it back and forth.' },
   { key: 'flyOnTheScreen', name: 'Fly on the Screen', section: 'custom.chaos.screen', length: 45, hint: 'swing {B}', description: 'A big fly crawls around on the picture. A sword swing scares it off for a moment, then it brings a friend.' },
@@ -1026,6 +1026,12 @@ const capitalize = <K extends string>(key: K) => (key.charAt(0).toUpperCase() + 
 /* The settings of an effect: its switch, and its length when it lasts a while */
 export const chaosToggleKey = <K extends string>(key: K) => `chaos${capitalize(key)}` as const;
 export const chaosLengthKey = <K extends string>(key: K) => `chaos${capitalize(key)}Length` as const;
+
+/* The settings of effects that are as they come, over 1,600 of them: the spoiler log only names the others */
+export const chaosUnchanged = (settings: any): Set<string> => new Set(CHAOS_EFFECTS.flatMap((e: ChaosEffect) => [
+  ...(settings[chaosToggleKey(e.key)] ? [chaosToggleKey(e.key)] : []),
+  ...(settings[chaosLengthKey(e.key)] === e.length ? [chaosLengthKey(e.key)] : []),
+]));
 
 /* Literal keys, names and categories, as for the settings written out (a plain `string` would swallow every other setting's in the app's types) */
 type ChaosToggleSetting<E> = E extends { readonly key: infer K extends string; readonly name: infer N extends string; readonly section: infer S extends string } ? {
@@ -1369,6 +1375,15 @@ export const CUSTOM_SETTINGS = [
       { value: 'wait', name: 'Running One Stays', description: 'Nothing that clashes with a running effect is picked until that effect is over.' },
     ],
     default: 'replace',
+    cond: (s: any) => s.chaosMode,
+  },
+  {
+    key: 'chaosResetSaves',
+    name: 'Save Before a Reset',
+    category: 'custom.general.chaos',
+    type: 'boolean',
+    description: 'Two effects, Get Out and a wrong answer in Trivia Time, can send you back to the file select screen. On: the game is saved first, as from the pause menu, so you only lose your place. Off: everything since your last save is lost.',
+    default: false,
     cond: (s: any) => s.chaosMode,
   },
   {

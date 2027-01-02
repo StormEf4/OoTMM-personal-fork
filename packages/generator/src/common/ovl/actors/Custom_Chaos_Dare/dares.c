@@ -7,8 +7,6 @@
  * Notes: docs/custom/chaos-mode.md.
  */
 #include "dare_local.h"
-#include <combo/entrance.h>
-#include <combo/save.h>
 
 #define POTATO_FUSE     (8 * FPS)
 #define POTATO_AGAIN    (3 * FPS)
@@ -29,10 +27,6 @@
 #define STALKER_SPEED   2.2f
 #define FORBIDDEN_COST  0x18            /* A heart and a half */
 #define STALKER_COST    0x20            /* Two hearts */
-
-#if defined(GAME_OOT)
-void Play_GoToFileSelect(GameState* gs);
-#endif
 
 typedef struct
 {
@@ -428,18 +422,6 @@ static int Dares_BossRoom(PlayState* play)
     return 0;
 }
 
-static void Dares_Reset(PlayState* play)
-{
-#if defined(GAME_OOT)
-    gSaveContext.gameMode = GAMEMODE_FILE_SELECT;
-    Play_GoToFileSelect(&play->state);
-    play->state.running = false;
-#else
-    gSaveContext.fileNum = 0xff;
-    comboGameSwitch(NULL, ENTR_INVALID);
-#endif
-}
-
 static void Dares_GetOut(PlayState* play, Player* link)
 {
     ChaosSlot* slot;
@@ -462,7 +444,7 @@ static void Dares_GetOut(PlayState* play, Player* link)
     if (slot->left > 2 || play->transitionTrigger != TRANS_TRIGGER_OFF || (link->stateFlags1 & P1_DEAD))
         return;
     sDares.outDone = 1;
-    Dares_Reset(play);
+    Chaos_Reset(play);
 }
 
 #define OUT_X   142.f   /* The middle of its words */

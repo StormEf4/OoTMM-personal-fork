@@ -446,6 +446,7 @@ static void Crowd_WantedDamage(int stars)
 /* `count` actors in a circle around Link, facing him */
 static int Crowd_SpawnAround(PlayState* play, Player* link, s16 id, u16 params, int count, f32 radius, f32 height)
 {
+    Vec3f pos;
     int spawned;
     s16 angle;
 
@@ -453,14 +454,9 @@ static int Crowd_SpawnAround(PlayState* play, Player* link, s16 id, u16 params, 
     angle = (s16)Rand_Next();
     for (int i = 0; i < count; ++i)
     {
-        if (Actor_Spawn(&play->actorCtx, play, id,
-            link->actor.world.pos.x + radius * Math_SinS(angle),
-            link->actor.world.pos.y + height,
-            link->actor.world.pos.z + radius * Math_CosS(angle),
-            0, angle + 0x8000, 0, params))
-        {
+        pos = Pack_Place(play, &link->actor.world.pos, angle, radius);
+        if (Actor_Spawn(&play->actorCtx, play, id, pos.x, pos.y + height, pos.z, 0, angle + 0x8000, 0, params))
             spawned++;
-        }
         angle += 0x10000 / count;
     }
     return spawned;

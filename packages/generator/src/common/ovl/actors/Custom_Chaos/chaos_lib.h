@@ -147,9 +147,22 @@ static inline __attribute__((always_inline)) int Pack_Running(int effect)
 ChaosSlot*  Pack_Slot(int effect);
 int         Pack_Rand(int n);
 f32         Pack_RandF(f32 min, f32 max);
+void        Chaos_Reset(PlayState* play);           /* To the file select screen: Get Out, Trivia Time */
 void        Pack_End(int effect);
 void        Pack_Explode(PlayState* play, const Vec3f* pos);
-Actor*      Pack_Arrow(PlayState* play, const Vec3f* pos, s16 pitch, s16 yaw, s16 params);
+Actor*      Pack_Arrow(PlayState* play, const Vec3f* pos, s16 pitch, s16 yaw, s16 params);   /* SHOT_MADE */
+
+/* What is known of an arrow, a seed or a bomb, written on it where nothing looks (Link's come with 0). Never remember one by
+ * its address to know it again: the next one Link shoots is likely to get the same. One that is made out of another (Spread
+ * Shot, Mystery Arrows) takes over its flags and its maker's, and is as good as Link's own if that was */
+#define SHOT_FLAGS(a)   ((a)->home.rot.z)
+#define SHOT_MADE       1       /* An effect's, not Link's: none of those about what he shoots */
+#define SHOT_RAPID      2       /* These have seen to it: Rapid Fire */
+#define SHOT_SPREAD     4       /* ...Spread Shot */
+#define SHOT_MYSTERY    8       /* ...Mystery Arrows */
+#define SHOT_TRIPLE     16      /* ...Triple Bombs */
+#define SHOT_SWAPPED    32      /* ...Bombchu Swap */
+#define SHOT_BACKFIRE   64      /* ...Backfire */
 Actor*      Pack_Enemies(PlayState* play);
 int         Pack_LiveEnemy(Actor* actor);
 int         Pack_EnemyCount(PlayState* play);
@@ -177,9 +190,12 @@ int         Pack_ActorOk(PlayState* play, Actor* a, int cat);   /* Still there (
 int         Pack_EnemyOk(PlayState* play, Actor* a);
 void        Pack_StepToward(PlayState* play, Actor* a, const Vec3f* to, f32 speed);  /* Along the floor, never through a wall */
 f32         Pack_FloorAt(PlayState* play, const Vec3f* pos, f32 up);     /* The floor below the place that far over it */
-int         Pack_Blocked(PlayState* play, const Vec3f* from, const Vec3f* to);   /* A wall between */
+int         Pack_Blocked(PlayState* play, const Vec3f* from, const Vec3f* to);   /* A wall or a ceiling between */
 int         Pack_Spot(PlayState* play, const Vec3f* around, f32 r0, f32 r1, Vec3f* out);     /* A place on the ground r0 to r1 away from `around`, in sight of it. 0: none found */
 void        Pack_PromptAt(f32* x, f32* y, f32 half);                    /* Where a panel that says what to press goes, asked for in every frame: its middle, half its width */
+Vec3f       Pack_Place(PlayState* play, const Vec3f* from, s16 yaw, f32 d);     /* The same on the ground, nearer if a wall or a drop is in between: for what appears around Link */
+void        Pack_Rise(PlayState* play, Vec3f* pos, f32 up);                 /* `pos` goes up, but stays under the ceiling: for what falls from above */
+void        Pack_Land(PlayState* play, Actor* a);                          /* On the floor below, if there is one: an enemy let go of */
 Vec3f       Pack_Ahead(const Vec3f* from, s16 yaw, f32 d, f32 up);       /* The place `d` units from `from` toward yaw */
 f32         Pack_Dist(const Vec3f* a, const Vec3f* b);
 f32         Pack_DistXZ(const Vec3f* a, const Vec3f* b);

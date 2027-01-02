@@ -744,10 +744,8 @@ static int Foes_DropIn(PlayState* play, Player* link)
         if ((a->bgCheckFlags & BGCHECKFLAG_GROUND) && a->gravity >= 0.f)
             continue;
         Foes_Smoke(&a->world.pos);
-        pos = link->actor.world.pos;
-        pos.x += Math_SinS(angle) * Pack_RandF(90.f, 150.f);
-        pos.z += Math_CosS(angle) * Pack_RandF(90.f, 150.f);
-        pos.y += 300.f;
+        pos = Pack_Place(play, &link->actor.world.pos, angle, Pack_RandF(90.f, 150.f));
+        Pack_Rise(play, &pos, 300.f);
         Foes_MoveTo(a, &pos);
         a->velocity.y = 0.f;
         angle += 0x10000 / 6;

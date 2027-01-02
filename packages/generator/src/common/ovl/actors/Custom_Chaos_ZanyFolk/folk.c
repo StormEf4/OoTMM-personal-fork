@@ -542,8 +542,7 @@ static void Folk_Post(PlayState* play, Player* link)
         sFolk.postTime = 22;
         for (k = 0; k < PARCELS - 1 && sFolk.parcels[k].on; ++k)
             ;
-        to = Pack_Ahead(&sFolk.post.pos, sFolk.post.yaw, 20.f, 0.f);
-        to.y = Pack_FloorAt(play, &to, 40.f);
+        to = Pack_Place(play, &sFolk.post.pos, sFolk.post.yaw, 20.f);
         sFolk.parcels[k].pos = to;
         sFolk.parcels[k].yaw = sFolk.post.yaw;
         sFolk.parcels[k].on = 1;

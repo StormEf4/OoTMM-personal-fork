@@ -4,6 +4,30 @@ Every change made in this fork, newest first. Each entry says where the change s
 
 <!-- new entries go below this line -->
 
+## 2027-01-02: Chaos Mode: bugs and rough spots fixed before the big playtest
+
+- Where in the app:
+  - Custom > General > Chaos Mode: a new switch, **Save Before a Reset** (off by default).
+  - Custom > Chaos: **Find an effect** at the top, **All On** and **All Off** for each group and for what a search finds, and lengths that can be typed.
+  - Every number setting of the app can be typed in again.
+  - The spoiler log's list of settings.
+- What it does: Elijah asked "what other bugs and just janky things can be fixed before rigorous playtesting from me". So all 844 effects were run in every situation a test could make up (below). What came out of it:
+  - **Save Before a Reset**: Get Out and a wrong answer in Trivia Time reset the game, and what wasn't saved is lost. With the switch on, the game is saved first.
+  - **The Chaos page** was slow: each switch redrew all 844 rows. It reacts about 9 times faster now.
+  - **Typing a length** didn't work: 45 became 145, or jumped back while typing. That was so for every number in the app.
+  - **The spoiler log** began with over 1,600 lines of Chaos Mode settings. It says how many effects are on and lists those that were changed.
+- Fixed in the game:
+  - **A freeze** in both games: with Mustache Day, Party Hats or Googly Eyes on, a Stalchild or Wolfos that came up nearby could freeze the game, in Hyrule Field at night within a minute. The effects looked for its head in the one frame before the game sets it up.
+  - **A freeze in the sun**, in Ocarina of Time: Arrow Cam behind an arrow that flies straight down (Arrow Rain) gave a view that can't be drawn, and the game's lens flare read outside of the memory. Each view an effect makes is checked before it is drawn now.
+  - **Three at a time, every time**: Spread Shot fired three arrows once and one each time after that; Triple Bombs and Bombchu Swap skipped bombs the same way. They knew what they had already seen to by its place in the memory, and the next shot often gets the same place.
+  - **Link's shots and other arrows**: with Arrow Rain on, Arrow Cam showed nothing but the sky, Heavy Recoil pushed Link around and Rapid Fire tripled the rain. The effects about what Link shoots only look at what he shoots now.
+  - **Enemies out of the world**: in narrow rooms, enemies that appear around Link could appear behind the wall (18 of 48 in a test) and fall forever, and with them gone for good the door of a "defeat them all" room stayed shut. They appear where there is ground and no wall in between now (none of 48). The same for what drops from above under a low ceiling (Drop In, parachutes, bombs that rain down, Sinkholes). Cucco Cavalry and Dogpile could drop an enemy down a hole when they ended. And an enemy that is pushed through a wall some other way is back within a second.
+  - **Link over the wall**: Do Not Press and others that throw him high could send him over the top of a wall and out of the map. He stays above the ground he was thrown from.
+  - **Out of hearts in the air**: Kite Link and Log Rolling held Link up with no hearts left until they were over. Whatever holds him lets go after a second now.
+  - **Launch and Skyfall** were picked while Link swam, waited, and all went off when he got out. They only come up on the ground, and no effect waits for its moment longer than 30 seconds.
+- How: `Custom_Chaos/packlib.c` (`Pack_Place`, `Pack_Rise`, `Pack_Land`; `Pack_Blocked` looks for ceilings too), `Custom_Chaos/chaos.c` (`Chaos_Fallen`, `Chaos_LetDie`, `Chaos_Reset`, `Chaos_KeepView`, `WAIT_FRAMES`), `src/common/chaos.c` (`Chaos_SunDepth`), `Custom_Chaos/chaos_lib.h` (`SHOT_FLAGS`), `Custom_Chaos/base.c` (`Base_SafeFall`), the packs whose effects put something somewhere (`Custom_Chaos_*`); the setting `chaosResetSaves` and `chaosUnchanged` in `packages/core/src/settings/custom.ts`; `packages/generator/lib/combo/spoiler.ts`; in the app `components/ui/NumberInput.tsx` and `NumberInputField.tsx` (new), `settings/Setting.tsx`, `custom/ChaosEffects.tsx`, `generator/GeneratorCustom.tsx`; `packages/logic/tests/custom/chaos.test.ts`; `docs/custom/chaos-mode.md`.
+- Checked: on an emulator, with nothing drawn so that it runs four times as fast: all 844 effects by themselves in both games and again while the game is paused and Link dies (in Ocarina of Time also while he talks, and half of them while he changes area); the 257 that touch Link while he climbs, swims, is an adult or wears a mask; 79 while a new day comes or the moon falls; nearly all with enemies around in a narrow hall; going back and forth between the games; Save Before a Reset in both games; all effects one after the other at night where Stalchildren keep coming up; eight shots or bombs in a row with the effects that multiply them; eight random runs of 10 to 15 minutes after the last freeze was fixed (a new effect every 5 seconds, random buttons), none of which froze; `pnpm typecheck`, `pnpm test`. In the app: the Chaos page, its search and buttons, typing in number settings. Not checked: a real console, how it feels to play.
+
 ## 2027-01-02: Chaos Mode: effects that want the same thing never run together
 
 - Where in the app: Custom > General > Chaos Mode, the new setting **When Effects Clash**. The rules themselves are always on.

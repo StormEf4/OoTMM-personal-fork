@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 import type { Settings } from '@ootmm/core';
-import { CHAOS_EFFECTS, CUSTOM_CATEGORIES, CUSTOM_SECTIONS, CUSTOM_SETTINGS, DEFAULT_SETTINGS, chaosLengthKey, chaosToggleKey } from '@ootmm/core';
+import { CHAOS_EFFECTS, CUSTOM_CATEGORIES, CUSTOM_SECTIONS, CUSTOM_SETTINGS, DEFAULT_SETTINGS, chaosLengthKey, chaosToggleKey, chaosUnchanged } from '@ootmm/core';
 import { chaosContext, packChaosPacks } from '../../../generator/lib/build/pack-chaos';
 import { chaosNames, chaosPacks } from '../../../generator/lib/combo/randomizer/custom-chaos';
 
@@ -598,4 +598,13 @@ test("Every effect says what it takes for itself, so that two that change the sa
   expect(setting('chaosClash').values.map((v: any) => v.value)).toEqual(['replace', 'wait']);
   expect((DEFAULT_SETTINGS as any).chaosClash).toBe('replace');
   expect(setting('chaosClash').cond({ ...DEFAULT_SETTINGS, chaosMode: false })).toBe(false);
+});
+
+test('The spoiler log only names the effects that were changed', () => {
+  const settings: any = { ...DEFAULT_SETTINGS, chaosMode: true, chaosGaleForce: false, chaosGiantLinkLength: 99 };
+  const unchanged = chaosUnchanged(settings);
+  const shown = CHAOS_EFFECTS
+    .flatMap(e => 'length' in e ? [chaosToggleKey(e.key), chaosLengthKey(e.key)] : [chaosToggleKey(e.key)])
+    .filter(key => !unchanged.has(key));
+  expect(shown.sort()).toEqual(['chaosGaleForce', 'chaosGiantLinkLength']);
 });

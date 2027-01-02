@@ -169,21 +169,6 @@ static void Mobs_Puff(const Vec3f* at)
     }
 }
 
-/* A spot on the ground near `at` (or `at` itself if there is no ground there) */
-static void Mobs_Ground(PlayState* play, Vec3f* pos, f32 refY)
-{
-    Vec3f p;
-    f32 y;
-
-    p = *pos;
-    p.y = refY + 60.f;
-    y = Pack_Floor(play, &p);
-    if (y > refY - 150.f && y < refY + 60.f)
-        pos->y = y;
-    else
-        pos->y = refY;
-}
-
 /* Moves an actor along the ground, if there is ground there */
 static void Mobs_Step(PlayState* play, Actor* a, s16 yaw, f32 step)
 {
@@ -221,10 +206,7 @@ static void Mobs_Hydra(PlayState* play, Player* link)
         side = Math_Vec3f_Yaw(&link->actor.world.pos, &gPackEv.killPos[i]) + 0x4000;
         for (int k = -1; k <= 1; k += 2)
         {
-            pos = gPackEv.killPos[i];
-            pos.x += k * 35.f * Math_SinS(side);
-            pos.z += k * 35.f * Math_CosS(side);
-            Mobs_Ground(play, &pos, gPackEv.killPos[i].y);
+            pos = Pack_Place(play, &gPackEv.killPos[i], k > 0 ? side : side + 0x8000, 35.f);
             copy = Dare_Clone(play, dead->id, dead->params, &pos, 0.6f);
             if (copy)
             {
@@ -687,10 +669,7 @@ static int Mobs_Army(PlayState* play, Player* link)
     n = 0;
     for (int i = 0; i < ARMY_SIZE; ++i)
     {
-        pos = link->actor.world.pos;
-        pos.x += 140.f * Math_SinS((s16)(i * 0x10000 / ARMY_SIZE));
-        pos.z += 140.f * Math_CosS((s16)(i * 0x10000 / ARMY_SIZE));
-        Mobs_Ground(play, &pos, link->actor.world.pos.y);
+        pos = Pack_Place(play, &link->actor.world.pos, (s16)(i * 0x10000 / ARMY_SIZE), 140.f);
         copy = Dare_Clone(play, id, params, &pos, 0.35f);
         if (!copy)
             continue;

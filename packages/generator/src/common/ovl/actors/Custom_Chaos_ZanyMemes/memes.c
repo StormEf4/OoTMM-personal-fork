@@ -584,7 +584,8 @@ static int Memes_BadGoesOn(PlayState* play, Player* link)
     case BAD_BOMBS:
         if (t % 7 == 0 && Pack_Spot(play, &link->actor.world.pos, 20.f, 120.f, &at))
         {
-            a = Actor_Spawn(&play->actorCtx, play, ACTOR_EN_BOM, at.x, at.y + 170.f, at.z, 0, 0, 0, 0);
+            Pack_Rise(play, &at, 170.f);
+            a = Actor_Spawn(&play->actorCtx, play, ACTOR_EN_BOM, at.x, at.y, at.z, 0, 0, 0, 0);
             if (a)
                 BOMB_TIMER(a) = 34;
         }

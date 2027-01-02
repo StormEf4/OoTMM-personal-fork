@@ -52,12 +52,13 @@ On Custom > General, the **Chaos Mode** card:
 | Meta Effects | `chaosMeta` | on | Effects about Chaos Mode itself happen, on a timer of their own (below). Off: none of them do |
 | Meta Interval (seconds) | `chaosMetaInterval` | 300 s (30 to 3600) | How long that timer takes |
 | When Effects Clash | `chaosClash` | New One Takes Over | Two effects that want the same thing of the game never run together. New One Takes Over: the new one ends the old one. Running One Stays: nothing that clashes with a running effect is picked until it is over ([Effects that can't run together](#effects-that-cant-run-together)) |
+| Save Before a Reset | `chaosResetSaves` | off | Get Out, and a wrong answer in Trivia Time, save the game as the pause menu does before they go to the file select screen, so only his place is lost. Off: everything since the last save is (`Chaos_Reset` in `chaos.c`) |
 | Chaos Hints | `chaosHints` | on | A short hint next to the name of an effect that needs one (below) |
 | Chaos Sounds | `chaosSounds` | on | An effect that would start in silence starts with a sound of the game that fits it (below) |
 | Chaos Test Mode | `chaosTestMode` | off | For trying effects one at a time: the timer never picks one, and holding L in game opens a picker of every effect (below) |
 
 **Meta Effects** (Elijah's ask, 2026-12-26: "have the effects that effect chaos mode or the bar itself as meta effects
-separate from main effects on their own longer timer between activation", as the GTA V Chaos Mod has them): the 16 effects
+separate from main effects on their own longer timer between activation", as the GTA V Chaos Mod has them): the effects
 of the group "Chaos Itself (Meta)" on the Chaos page (`F_META` in `kChaosEffects`; the test checks that both are the same
 effects). The bar never picks one. They have a timer of their own, 5 minutes by default, and a slot of their own beside
 the 10 of the others, so there is one at a time and it never takes a place of theirs. It shows: a thin gold line under
@@ -102,8 +103,12 @@ HUD). Turn it off for a real run.
 On Custom > **Chaos** (Elijah's ask, 2026-12-19: a page only there while Chaos Mode is on, with every effect, a switch
 for each and its length): one card per kind of effect, one row per effect with its switch (on by default) and, for an
 effect that lasts a while, its length in seconds (its own default, 1 to 600; grayed out while the effect is off).
-Effects that happen once say "once". At the top: how many effects are on, All On, All Off and Default Lengths. With
-every effect off the page says Chaos Mode does nothing (the bar fills and nothing happens).
+Effects that happen once say "once". At the top: how many effects are on, All On, All Off, Default Lengths and **Find an
+effect**, a search by name or by what it does, whose results can be switched on or off all at once. Each group has its own
+count and All On / All Off. With every effect off the page says Chaos Mode does nothing (the bar fills and nothing happens).
+A length can be typed freely; it is brought within 1 to 600 when the field is left (`NumberInput.tsx`, which every number
+setting uses now). There are over 840 rows: each only looks at its own two settings, so that a click draws one row again and
+not all of them.
 
 Where it comes from: `CHAOS_EFFECTS` in `packages/core/src/settings/custom.ts`, one row per effect (key, name, group,
 description, `length` for one that lasts). `chaosEffectSettings` there turns each row into the settings
@@ -114,7 +119,8 @@ its cards are the `custom.chaos.*` groups in `CUSTOM_SECTIONS`. The app draws th
 `packages/gui/src/app/components/custom/ChaosEffects.tsx` (wired in `GeneratorCustom.tsx`), so a new row in
 `CHAOS_EFFECTS` shows up on the page by itself.
 
-The settings are in the spoiler log's settings like other customs, only while Chaos Mode is on. The generator
+The settings are in the spoiler log's settings like other customs, only while Chaos Mode is on; of the effects it says how
+many are on, and then names only those with a switch or a length that was changed (`chaosUnchanged`). The generator
 (`lib/combo/randomizer/custom-chaos.ts`) writes them to a file of their own in the ROM, `custom/chaos` at vrom
 `0xf1600000` (`ChaosConfig` in `include/combo/chaos.h`: a u32 effect mask per 32 effects, u16 interval,
 u16 meta interval (0: none), a u16 length
@@ -123,6 +129,7 @@ per effect, 1,800 bytes with 844 effects), which the module reads the first time
 ## How it plays
 
 - The bar only runs while Link is free: not paused, no cutscene, no text box, no scene change, no game over, not dying.
+  Out of hearts but still held by something (in the air, on a chair), he gets a second: then every effect ends, so that he can fall (`Chaos_LetDie`).
   Timed effects count down on the same clock, so a long text box doesn't eat them.
 - Up to 10 effects at once, and a meta effect; the list shows the newest 7 (yellow for their first second). An effect that happens once
   stays listed for 3 seconds (blue).
@@ -131,6 +138,15 @@ per effect, 1,800 bytes with 844 effects), which the module reads the first time
   is already running is not picked again.
 - Effects that need Link to be free (bombs, enemies, rupees, things that appear, Ouch!) wait for the moment the Sabotage
   Shop also waits for (`Item_SafeToReceive`, not climbing or talking). Traps use the game's trap queue, which waits too.
+  One that hasn't had its moment after 30 seconds (`WAIT_FRAMES`) gives its place back; before, several of them could
+  pile up (Launch and Skyfall, while Link swam) and all go off at once.
+- Nothing falls out of the world. What appears around Link is put where there is ground and no wall in between
+  (`Pack_Place`, `Pack_Spot`), what comes from above starts under the ceiling (`Pack_Rise`), Link thrown over a wall stays above the
+  ground he was thrown from (`Base_SafeFall`), and an enemy that is far below its place and Link all the same (2,500
+  units, or 400 with a wall in between) is put back (`Chaos_Fallen`): otherwise the door of a "defeat them all" room would never open.
+- A view that an effect makes can always be drawn: straight up or down, or from a place to itself, is turned into one that can
+  before the game draws (`Chaos_KeepView`), and the lens flare of Ocarina of Time doesn't look for the sun off the screen
+  (`Chaos_SunDepth`). Both froze the game, with Arrow Cam behind an arrow of Arrow Rain.
 - An effect that can't do anything is not picked: Anti-Magic without magic, Rupee Tax under 4 rupees, Full Heal at full
   health, an enemy effect with no enemies around, a cucco storm where there is no cucco, Carousel with fewer than 2
   items on the C buttons, and so on (each effect's `CanPick` rule in its file).
@@ -443,7 +459,7 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Over the Shoulder | 45 s | The camera sits close behind Link's shoulder, like a modern third-person game. |
 | Jump Cuts | 30 s | The camera cuts to a new dramatic angle every 2 seconds. |
 | Helmet Cam | 30 s | The camera is strapped to Link's head, just behind his eyes, and bobs with every step. |
-| Arrow Cam | 60 s | The camera rides on every arrow, seed and thrown bomb until it lands. |
+| Arrow Cam | 60 s | The camera rides on every arrow or seed Link shoots and every bomb he throws until it lands. |
 | Clumsy Cameraman | 45 s | Now and then the cameraman trips. The camera drops to the ground, lies there sideways and gets picked up again. |
 | Getting Closer | 50 s | Every hit, given or taken, moves the camera a step closer, until Link's hat fills the screen. |
 | Yo-Yo Cam | 35 s | The camera shoots up into the sky and drops back down to Link, over and over, like a yo-yo. |
@@ -876,7 +892,7 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Quick Draw | 10 s | "DRAW!" flashes after a random wait: press B first or take a hit. Pressing too early hurts too. |
 | Bomb Defuse | 15 s | A bomb ticks on screen with an 8-button code on it; enter the code before it goes off. A wrong button starts the code over. |
 | Staring Contest | 8 s | A face appears and stares: press nothing for 5 seconds or go back to where Link came into the area. |
-| Trivia Time | 15 s | The game stops for a question about Ocarina of Time or Majora's Mask, with an answer on each of C-left, C-down and C-right. Right: 50 rupees. Wrong, or out of time (the effect's length): the game resets to the file select screen (unsaved progress is lost). |
+| Trivia Time | 15 s | The game stops for a question about Ocarina of Time or Majora's Mask, with an answer on each of C-left, C-down and C-right. Right: 50 rupees. Wrong, or out of time (the effect's length): the game resets to the file select screen (unsaved progress is lost, unless Save Before a Reset is on). |
 | Golf Link | 60 s | Link is the golf ball. Aim with the stick, hold A for power, and he flies, bounces and rolls to a stop. A flag marks a hole that pays rupees. |
 | Dance Battle | 30 s | An enemy challenges Link and shows four moves on the stick. Copy them right and it is knocked out; get one wrong and Link is. |
 | Pop Quiz | 25 s | The hearts, rupees and ammo are hidden, then a quiz asks how many Link has. A wrong answer takes all but one of whatever it asked about. |
@@ -1105,7 +1121,7 @@ Lengths are the defaults; each can be changed on the Chaos page.
 | Bloodlust | 45 s | Link loses a quarter heart every 5 seconds until he defeats an enemy, which resets the clock. |
 | Glass Cannon | 30 s | Link does triple damage and takes five times the damage (never down to 0 at once). |
 | Sniper Dot | 45 s | A red laser dot follows Link; if it stays on him for 3 seconds, he gets shot for a heart. |
-| Get Out | 30 s | Link has until the effect ends to leave the room or area, or the game resets to the file select screen (unsaved progress is lost). Never picked in a boss room. |
+| Get Out | 30 s | Link has until the effect ends to leave the room or area, or the game resets to the file select screen (unsaved progress is lost, unless Save Before a Reset is on). Never picked in a boss room. |
 | No Healing | 45 s | Hearts, potions and the like heal nothing while it lasts (a fairy still saves Link from dying). |
 | Hold It | 30 s | A button is shown (L, R or Z); Link loses a quarter heart for every second it isn't held down. A new button every 10 seconds. |
 | Cursed Trail | 30 s | The ground Link walks on turns purple for a few seconds, and stepping on purple ground hurts. |
@@ -1690,6 +1706,31 @@ the MM decomp. Fixed in the fork (with `Quake_GetTimeLeft` 0x8012a940 added). Up
     over from before; and with a real game over, No at Continue, and the title screen.
   - `pnpm typecheck`, `pnpm test` (275 tests). Not checked: a real console, how it feels to play.
 
+- The hunt for bugs before Elijah's playtest (2027-01-02), on an emulator with nothing drawn (about 250 frames a second, which made
+  this many tries possible):
+  - Every effect by itself in both games: what it changed in the save file, in the game's memory and in Link was compared
+    with the same walk without it, and after it he had to walk as he did. Nothing lasting was left.
+  - Every effect while the game is paused and Link dies, in both games; in Ocarina of Time also while he talks, and the first
+    half of them while he changes area (dying loads the area again too). Kite Link and Log Rolling held up a Link without hearts (`Chaos_LetDie` now).
+  - The 257 effects that touch Link while he climbs, swims, is an adult, a Deku, a Goron and a Zora, and while he puts a mask on
+    and takes it off. Launch and Skyfall waited until he was out of the water.
+  - 79 effects of the sky, the clock and those that stop everything while a new day comes and while the moon falls.
+  - All but 5 effects with three Stalchildren around Link in the narrow halls of the Shadow Temple: does one end up outside? Before,
+    18 of 48 that appeared around him in four narrow places did, now none. About 1 in 40 tries still
+    push one through a wall; it is back within a second, in both games.
+  - Six times from one game to the other and back with effects on.
+  - Save Before a Reset: 77 rupees kept with it, lost without it, in both games.
+  - Long random runs (a new effect every 5 seconds, random buttons, a new area about every 75 seconds of the game): these found
+    the freezes that no effect showed alone, the first after 6 minutes. After the fixes: four of 15 minutes, then four of 10
+    minutes with the final build, two per game each time: no freeze.
+  - Link shoots or takes out a bomb eight times in a row with Spread Shot, Rapid Fire, Triple Bombs and Backfire: three each
+    time (Spread Shot before: 3, 1, 1, 1...), and each shot of Backfire turns around once.
+  - Every effect, one after the other, while Link runs around where Stalchildren keep coming up (Hyrule Field at night,
+    Ikana Graveyard): no freeze. Mustache Day alone froze the old build there in less than a minute.
+  - The harness can freeze the game by itself: a warp while the moon falls or the title screen runs asks for a version of the place
+    that doesn't exist. Those freezes are not the game's.
+  - `pnpm typecheck`, `pnpm test` (276 tests). Not checked: a real console, GLideN64, how it feels to play, the sounds by ear.
+
 ## Known limits and ideas
 
 - A reset or a game switch ends every effect (the module state is not saved).
@@ -1753,7 +1794,7 @@ the MM decomp. Fixed in the fork (with `Quake_GetTimeLeft` 0x8012a940 added). Up
   - I Need Glasses and Motion Blur lay the last frame over the new one (`ChaosBase_DrawUnder` in `base.c`). Majora's
     Mask's own blur isn't used: like its color filter, emulators only follow it in a ROM named after the game.
   - Get Out: if Link is still in the room when the time runs out, he is sent to the file select screen (what wasn't
-    saved is lost). It is never picked in a room with a boss in it.
+    saved is lost, unless Save Before a Reset is on). It is never picked in a room with a boss in it.
   - Wrong Lines: canned lines replace what people say (not enemies, signs or the fairy).
   - Stuck Mask, in both games, blocks the C buttons that hold masks (and Ocarina of Time's form masks) and the D-pad.
   - Crab Walk and Sidehops hold Z for Link (the game's own sidestep and sidehop).
@@ -1859,7 +1900,8 @@ the MM decomp. Fixed in the fork (with `Quake_GetTimeLeft` 0x8012a940 added). Up
 - Polish choices (2026-12-20, "make them as stated not simple"):
   - Trivia Time: 25 questions about both games; the answers are on C-left, C-down and C-right in a random order;
     everything waits while it is shown. Right: +50 rupees. Wrong, or the effect's time running out: after 1.5 s the
-    game resets to the file select screen, as Get Out does (what wasn't saved is lost).
+    game resets to the file select screen, as Get Out does (what wasn't saved is lost, unless
+    Save Before a Reset is on).
   - Jumpscare stays a drawing (no ReDead model can be loaded everywhere), made much scarier: a white flash, a gaunt
     face that lunges and shakes, flickering red eyes, bloody tears, a gaping mouth with crooked teeth and torn bands
     across the screen.
@@ -1897,6 +1939,17 @@ The row in step 3 does that; the test fails without it.
    A sound that goes on by itself (a fuse, wind, a quake, a warp's hum) is asked for each frame, as `SFX_LOOP(number)`
    (`chaos_lib.h`), for as long as it should last: the game's own way. Asked for once by its full number it would never
    stop. The test knows these numbers (`LOOPING_SOUNDS`).
+   An enemy, a person or a thing that appears near Link goes where `Pack_Place` (at an angle and a distance, nearer if a wall
+   or a drop is in between) or `Pack_Spot` (anywhere around him) says, never just at Link's position plus something: in
+   a narrow room that is outside. `Pack_Rise` for what falls from above, `Pack_Land` for an enemy let go of; the height
+   that `Pack_FloorAt` gives is -32000 where there is no ground, so look at it before using it.
+   An actor can be in the lists before the game has set it up (`a->init` isn't NULL then): while its object loads, and for
+   one frame whenever a spawner of a later category made it, as Stalchildren in Hyrule Field at night. Position, draw
+   and health are there, its own data (a skeleton) isn't: what draws on an actor's own parts asks `!a->init` first
+   (`Props_Near`).
+   An effect about what Link shoots or throws skips what is marked `SHOT_MADE` in `SHOT_FLAGS(a)` (`Pack_Arrow` marks its arrows),
+   and writes there that it has seen to one: remembered by its address, Link's next arrow would count as done, as it
+   often gets the same. Spread Shot fired three only once that way.
    Say what it takes for itself, in `Custom_Chaos/claims.c`: each group whose thing it changes or can't do without
    ([Effects that can't run together](#effects-that-cant-run-together)), or a new group if it takes something no other did
    and one of the others should have been in it too. If it takes nothing, put it in `TAKES_NOTHING` in the test, which fails

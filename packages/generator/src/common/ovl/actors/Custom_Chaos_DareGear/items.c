@@ -12,14 +12,12 @@
 # include <combo/oot/form.h>
 #endif
 
-#define MAX_ARROWS      16
 #define SPREAD_ANGLE    0x1000
 #define TOSS_OUT        14
 #define TOSS_SPEED      13.f
 #define TOSS_BACK       15.f
 #define TOSS_MAX        (3 * FPS)
 #define TOSS_HITS       6
-#define MAX_BOMBS       16
 #define HOOK_MORE       150             /* Longest Hookshot: frames it flies on, at most */
 #define HITMARK_METAL   3               /* EFFECT_HITMARK_METAL */
 
@@ -29,8 +27,6 @@ void EnemyNativeFixedHitMark(PlayState* play, s32 type, Vec3f* pos);
 static struct
 {
     /* Spread Shot: arrows seen flying, and the ones it shot */
-    Actor*  arrows[MAX_ARROWS];
-    u8      arrowNext;
     /* Negative Rupees */
     s16     lost;
     u8      lostShow;
@@ -49,8 +45,6 @@ static struct
     s16     spent;
     s16     owed;
     /* Bombchu Swap: bombs and Bombchus seen */
-    Actor*  bombs[MAX_BOMBS];
-    u8      bombNext;
     /* Longest Hookshot */
     u8      hookMore;
     /* Stuck Mask */
@@ -80,10 +74,9 @@ static void Items_Spread(PlayState* play)
     {
         if (a->id != ACTOR_EN_ARROW || a->parent || !a->update || a->speed <= 0.f)
             continue;
-        if (Items_Known(sItems.arrows, MAX_ARROWS, a))
+        if (SHOT_FLAGS(a) & (SHOT_MADE | SHOT_SPREAD))
             continue;
-        sItems.arrows[sItems.arrowNext] = a;
-        sItems.arrowNext = (sItems.arrowNext + 1) % MAX_ARROWS;
+        SHOT_FLAGS(a) |= SHOT_SPREAD;
         params = a->params;
         if (params > ARROW_PLAIN && params != ARROW_SEEDS)
             continue;
@@ -91,10 +84,7 @@ static void Items_Spread(PlayState* play)
         {
             more = Pack_Arrow(play, &a->world.pos, a->world.rot.x, a->world.rot.y + k * SPREAD_ANGLE, params);
             if (more)
-            {
-                sItems.arrows[sItems.arrowNext] = more;
-                sItems.arrowNext = (sItems.arrowNext + 1) % MAX_ARROWS;
-            }
+                SHOT_FLAGS(more) = SHOT_FLAGS(a);
         }
     }
 }
@@ -328,10 +318,9 @@ static void Items_Swap(PlayState* play, Player* link)
     {
         if (!a->update || (a->id != ACTOR_EN_BOM && a->id != ACTOR_EN_BOM_CHU))
             continue;
-        if (a->parent || a == link->heldActor || Items_Known(sItems.bombs, MAX_BOMBS, a))
+        if (a->parent || a == link->heldActor || (SHOT_FLAGS(a) & SHOT_SWAPPED))
             continue;
-        sItems.bombs[sItems.bombNext] = a;
-        sItems.bombNext = (sItems.bombNext + 1) % MAX_BOMBS;
+        SHOT_FLAGS(a) |= SHOT_SWAPPED;
         pos = a->world.pos;
         made = NULL;
         if (a->id == ACTOR_EN_BOM)
@@ -349,8 +338,7 @@ static void Items_Swap(PlayState* play, Player* link)
         }
         if (!made)
             continue;
-        sItems.bombs[sItems.bombNext] = made;
-        sItems.bombNext = (sItems.bombNext + 1) % MAX_BOMBS;
+        SHOT_FLAGS(made) = SHOT_FLAGS(a);
         Actor_Kill(a);
         PlaySound(SFX_SKIP);
     }
@@ -505,10 +493,6 @@ static void Items_NewScene(void)
 {
     sItems.tossOn = 0;
     sItems.hookMore = 0;
-    for (int i = 0; i < MAX_ARROWS; ++i)
-        sItems.arrows[i] = NULL;
-    for (int i = 0; i < MAX_BOMBS; ++i)
-        sItems.bombs[i] = NULL;
 }
 
 static void Items_DrawHud(PlayState* play, Gfx** dl)

@@ -40,6 +40,8 @@
 #include "chaos_local.h"
 #include "chaos_lib.h"
 #include "chaos_reader.h"
+#include <combo/entrance.h>
+#include <combo/save.h>
 
 #define FLASH_FRAMES    (3 * FPS)       /* How long an effect that happens once stays listed */
 #define NEW_FRAMES      FPS             /* An effect is listed in yellow for its first second */
@@ -1219,6 +1221,28 @@ void Chaos_End(PlayState* play, ChaosSlot* slot)
     Chaos_MetaEnd(play, effect);
 }
 
+#if defined(GAME_OOT)
+void Play_GoToFileSelect(GameState* gs);
+#endif
+
+void Chaos_Reset(PlayState* play)
+{
+    if (Config_Flag(CFG_CUSTOM_CHAOS_RESET_SAVES))
+    {
+        /* As the pause menu does, which shows and saves the items as they were before any effect */
+        CALL_PARTS(paused, play, NULL);
+        Save_DoSave(play, SF_OWL);
+    }
+#if defined(GAME_OOT)
+    gSaveContext.gameMode = GAMEMODE_FILE_SELECT;
+    Play_GoToFileSelect(&play->state);
+    play->state.running = false;
+#else
+    gSaveContext.fileNum = 0xff;
+    comboGameSwitch(NULL, ENTR_INVALID);
+#endif
+}
+
 static int Chaos_TestMode(void)
 {
     return Config_Flag(CFG_CUSTOM_CHAOS_TEST_MODE);
@@ -1275,6 +1299,9 @@ static int Chaos_IsAhead(int effect)
  * once for all it is asked about: what clashes with an effect that only just
  * came or is about to, which nothing ends yet, and with any that runs */
 #define FRESH_FRAMES    (10 * FPS)
+#define DEEP            2500.f          /* An enemy so far below its place and Link has fallen out of the world... */
+#define LOW             400.f           /* ...and one so far below, with a wall in between, too */
+#define WAIT_FRAMES     (30 * FPS)      /* One that hasn't had its moment by then (on the ground, out of the water...) gives its place back */
 
 static u32 sClashNew[CHAOS_WORDS];
 static u32 sClashAny[CHAOS_WORDS];
@@ -2248,6 +2275,46 @@ static void Chaos_Hits(PlayState* play)
     ctx->colACCount = 0;
 }
 
+/* An enemy pushed through a wall falls out of the world or below it, and the door of a "defeat them all" room stays shut: it is back where it was first, or near Link */
+static void Chaos_Fallen(PlayState* play, Player* link)
+{
+    Vec3f above;
+    f32 deep;
+
+    for (Actor* a = Pack_Enemies(play); a; a = a->next)
+    {
+        if (!Pack_LiveEnemy(a) || !a->draw || a->gravity >= 0.f || a->world.pos.y > link->actor.world.pos.y - LOW)
+            continue;
+        deep = a->home.pos.y - a->world.pos.y;
+        above = a->world.pos;
+        above.y = a->home.pos.y;
+        /* Over an edge, it is where it should be */
+        if (deep < LOW || (deep < DEEP && !Pack_Blocked(play, &a->home.pos, &above)))
+            continue;
+        if (Pack_FloorAt(play, &a->home.pos, 60.f) < a->home.pos.y - 300.f)
+            a->home.pos = Pack_Place(play, &link->actor.world.pos, (s16)Pack_Rand(0x10000), 120.f);
+        a->world.pos = a->prevPos = a->home.pos;
+        a->velocity.y = 0.f;
+    }
+}
+
+/* Out of hearts, and a second later still not down: something holds him (in the air, on a chair...). It is over */
+static void Chaos_LetDie(PlayState* play)
+{
+    static u8 sWait;
+
+    if (gSave.info.playerData.health > 0)
+        sWait = 0;
+    else if (++sWait == FPS)
+    {
+        for (int i = 0; i < META_SLOT; ++i)
+        {
+            if (gChaosState.slots[i].state == SLOT_TIMED)
+                Chaos_End(play, &gChaosState.slots[i]);
+        }
+    }
+}
+
 static void Chaos_ModUpdate(PlayState* play)
 {
     Player* link;
@@ -2323,6 +2390,8 @@ static void Chaos_ModUpdate(PlayState* play)
                     if (Pack_Running(CHAOS_LATE_NOTICE) && i != META_SLOT)
                         slot->left += LATE_FRAMES;
                 }
+                else if (slot->age >= WAIT_FRAMES)
+                    slot->state = SLOT_FREE;
                 continue;
             }
             if (slot->state != SLOT_TIMED)
@@ -2348,7 +2417,9 @@ static void Chaos_ModUpdate(PlayState* play)
                 Chaos_DamBreaks(play);
         }
         Chaos_Aftershocks(play);
-        gChaosState.ticks++;
+        if ((++gChaosState.ticks & 15) == 0)
+            Chaos_Fallen(play, link);
+        Chaos_LetDie(play);
     }
 
     if (gChaosParts[0])
@@ -2870,6 +2941,64 @@ static void Chaos_DrawHud(PlayState* play)
     Room_End(play);
 }
 
+/*
+ * The view that the effects made, before the game draws with it. There is no picture straight along `up` (Arrow Cam behind
+ * an arrow of Arrow Rain), nor from a place to itself: the numbers of its matrix grow without end, and what the game
+ * works out from them (where the sun is on the screen) can freeze it. Then the way the camera looked before is up
+ */
+static struct
+{
+    Vec3f   base;
+    Vec3f   set;
+    f32     x;      /* Where it looked when that was known, along the ground */
+    f32     z;
+    u8      on;
+}
+sView;
+
+static void Chaos_KeepView(View* view)
+{
+    Vec3f d;
+    f32 flat;
+
+    d.x = view->at.x - view->eye.x;
+    d.y = view->at.y - view->eye.y;
+    d.z = view->at.z - view->eye.z;
+    flat = d.x * d.x + d.z * d.z;
+    sView.on = 0;
+    if (flat > 1e-4f * d.y * d.y && flat > 1e-4f)
+    {
+        flat = sqrtf(flat);
+        sView.x = d.x / flat;
+        sView.z = d.z / flat;
+        return;
+    }
+    if (sView.x == 0.f && sView.z == 0.f)
+        sView.z = 1.f;
+    if (flat + d.y * d.y < 1e-2f)
+    {
+        view->at.x = view->eye.x + sView.x * 10.f;
+        view->at.z = view->eye.z + sView.z * 10.f;
+        return;
+    }
+    if (view->up.x * view->up.x + view->up.z * view->up.z > 1e-4f)
+        return;
+    sView.base = view->up;
+    flat = (d.y > 0.f) == (view->up.y > 0.f) ? -1.f : 1.f;
+    view->up.x = sView.x * flat;
+    view->up.y = 0.f;
+    view->up.z = sView.z * flat;
+    sView.set = view->up;
+    sView.on = 1;
+}
+
+static void Chaos_ViewBack(View* view)
+{
+    if (sView.on && view->up.x == sView.set.x && view->up.y == sView.set.y && view->up.z == sView.set.z)
+        view->up = sView.base;
+    sView.on = 0;
+}
+
 static void Chaos_ModDraw(PlayState* play, int hud)
 {
     ChaosSlot* slot;
@@ -2886,6 +3015,7 @@ static void Chaos_ModDraw(PlayState* play, int hud)
     /* The camera's view first, then what changes only for the picture */
     CALL_PARTS(view, play, NULL);
     CALL_PARTS(preDraw, play, NULL);
+    Chaos_KeepView(&play->view);
 
     /* Listed effects that happened once go away after a while (counted here,
      * as they also go away during text boxes) */
@@ -2924,6 +3054,7 @@ static void Chaos_ModPostDraw(PlayState* play)
     Room_Begin(play);
     for (n = 0; gChaosParts[n]; ++n)
         ;
+    Chaos_ViewBack(&play->view);
     while (n--)
     {
         if (gChaosParts[n]->postDraw)

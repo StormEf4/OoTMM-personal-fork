@@ -439,7 +439,10 @@ static void Chaos_Storm(PlayState* play, Player* link, int doomsday)
         /* Bombs fall from the sky (a short fuse, so they go off as they land) */
         if (Chaos_SpotNear(play, link, 40.f, 250.f, &pos))
         {
-            Actor* bomb = Actor_Spawn(&play->actorCtx, play, ACTOR_EN_BOM, pos.x, pos.y + 200.f, pos.z, 0, 0, 0, 0);
+            Actor* bomb;
+
+            Pack_Rise(play, &pos, 200.f);
+            bomb = Actor_Spawn(&play->actorCtx, play, ACTOR_EN_BOM, pos.x, pos.y, pos.z, 0, 0, 0, 0);
             if (bomb)
                 BOMB_TIMER(bomb) = 28;
         }

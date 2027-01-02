@@ -1208,7 +1208,7 @@ static void World_Graves(PlayState* play, Player* link)
             if (!Pack_LiveEnemy(a) || Wild_Middle(a) > 32.f || !World_InGrave(g, &a->world.pos))
                 continue;
             Wild_Hit(play, a);
-            a->world.pos = Pack_Ahead(&a->world.pos, g->yaw, 60.f, 0.f);
+            a->world.pos = Pack_Place(play, &a->world.pos, g->yaw, 60.f);
             Pack_Burst(&a->world.pos, PART_SMOKE, 6, 4.f, 0x806040c0);
         }
         if (!sWorld.in && gPackEv.ground && Pack_Free(link) && !World_LinkBusy() && !sWorld.dug && World_InGrave(g, &link->actor.world.pos))

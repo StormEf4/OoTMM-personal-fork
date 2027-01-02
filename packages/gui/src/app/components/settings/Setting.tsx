@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { Settings } from '@ootmm/generator';
 import { SETTINGS } from '@ootmm/generator';
 
-import { InputField, SelectField, CheckboxField, Select, Tooltip, Label } from '@/app/components/ui';
+import { NumberInputField, SelectField, CheckboxField, Select, Tooltip, Label } from '@/app/components/ui';
 import { xor } from 'lodash-es';
 import { useStore } from '@/app/store';
 import { explainUnavailable } from './SettingDependencies';
@@ -322,16 +322,15 @@ export function Setting({ setting, label }: SettingProps) {
           </div>
         </div>
     ) : (
-        <InputField
-            type="number"
+        <NumberInputField
             label={settingLabel}
             tooltip={
                 (data as any).description &&
                 <SettingTooltip setting={data.key} />
             }
-            value={settings[data.key].toString()}
+            value={Number(settings[data.key])}
             onChange={(v) =>
-                patchSettings({ [data.key]: Number(v) })
+                patchSettings({ [data.key]: v })
             }
             min={minValue}
             max={maxValue}

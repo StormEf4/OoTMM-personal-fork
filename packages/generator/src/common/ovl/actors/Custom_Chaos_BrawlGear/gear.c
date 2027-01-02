@@ -12,7 +12,6 @@
 #define MAX_STICKY      6
 #define MAX_CHUS        4
 #define MAX_RETURNS     3
-#define MAX_SEEN        16
 #define SHOT_HITS       6
 #define BOLT_SPEED      30.f
 #define BOLT_LENGTH     120.f
@@ -116,32 +115,12 @@ static struct
     u8          prompt;
     u16         replay;
     /* Triple Bombs */
-    Actor*      seen[MAX_SEEN];
-    u8          seenNext;
 }
 sGear;
 
 static Input* Gear_Input(PlayState* play)
 {
     return &play->state.input[0];
-}
-
-static int Gear_Seen(Actor* a)
-{
-    for (int i = 0; i < MAX_SEEN; ++i)
-    {
-        if (sGear.seen[i] == a)
-            return 1;
-    }
-    return 0;
-}
-
-static void Gear_See(Actor* a)
-{
-    if (!a)
-        return;
-    sGear.seen[sGear.seenNext] = a;
-    sGear.seenNext = (sGear.seenNext + 1) % MAX_SEEN;
 }
 
 /* How far a point is from a segment */
@@ -205,7 +184,7 @@ static void Gear_Shoot(Actor* arrow, u8 kind, f32 speed, u8 life)
 
 static int Gear_LinkArrow(Actor* a)
 {
-    if (a->id != ACTOR_EN_ARROW || a->parent || !a->update || a->speed <= 0.f || Brawl_IsMine(a))
+    if (a->id != ACTOR_EN_ARROW || a->parent || !a->update || a->speed <= 0.f || (SHOT_FLAGS(a) & (SHOT_MADE | SHOT_MYSTERY)))
         return 0;
     return (a->params >= 0 && a->params <= 5) || a->params == ARROW_SEEDS;
 }
@@ -213,6 +192,7 @@ static int Gear_LinkArrow(Actor* a)
 static void Gear_Arrows(PlayState* play, Player* link)
 {
     Actor* next;
+    Actor* made;
     int kind;
 
     for (Actor* a = play->actorCtx.actors[ACTORCAT_ITEMACTION].first; a; a = next)
@@ -230,7 +210,11 @@ static void Gear_Arrows(PlayState* play, Player* link)
         /* Mystery Arrows */
         kind = Pack_Rand(5);
         if (kind < 3)
-            Brawl_Arrow(play, &a->world.pos, a->world.rot.x, a->world.rot.y, kind == 0 ? ARROW_FIRE : (kind == 1 ? ARROW_ICE : ARROW_LIGHT));
+        {
+            made = Pack_Arrow(play, &a->world.pos, a->world.rot.x, a->world.rot.y, kind == 0 ? ARROW_FIRE : (kind == 1 ? ARROW_ICE : ARROW_LIGHT));
+            if (made)
+                SHOT_FLAGS(made) = SHOT_FLAGS(a) | SHOT_MYSTERY;
+        }
         else
             Gear_Shoot(a, kind == 3 ? SHOT_BOMB : SHOT_CUCCO, kind == 3 ? 22.f : 18.f, 40);
         Pack_FloatText(&a->world.pos, "?", 0xffffffff, 1);
@@ -1019,12 +1003,12 @@ static void Gear_Triple(PlayState* play, Player* link)
 
     for (Actor* a = play->actorCtx.actors[ACTORCAT_EXPLOSIVE].first; a; a = a->next)
     {
-        if (!a->update || Gear_Seen(a) || Brawl_IsMine(a))
+        if (!a->update || (SHOT_FLAGS(a) & (SHOT_MADE | SHOT_TRIPLE)))
             continue;
         bomb = (a->id == ACTOR_EN_BOM && a->params == 0);
         if (!bomb && a->id != ACTOR_EN_BOM_CHU)
             continue;
-        Gear_See(a);
+        SHOT_FLAGS(a) |= SHOT_TRIPLE;
         /* Only what Link just took out: a bomb in his hands, a Bombchu at his feet */
         if (bomb ? (a != link->heldActor) : (Math_Vec3f_DistXZ(&a->world.pos, &link->actor.world.pos) > 60.f))
             continue;
@@ -1046,8 +1030,8 @@ static void Gear_Triple(PlayState* play, Player* link)
                 pos = a->world.pos;
                 made = Actor_Spawn(&play->actorCtx, play, ACTOR_EN_BOM_CHU, pos.x, pos.y, pos.z, 0, a->shape.rot.y + 0x1800 * k, 0, 0);
             }
-            Brawl_Mine(made);
-            Gear_See(made);
+            if (made)
+                SHOT_FLAGS(made) = SHOT_FLAGS(a);
         }
         PlaySound(SFX_SKIP);
     }
@@ -1107,7 +1091,7 @@ static void Gear_Start(PlayState* play, int effect)
     case CHAOS_TRIPLE_BOMBS:
         /* The bombs already out are not new */
         for (Actor* a = play->actorCtx.actors[ACTORCAT_EXPLOSIVE].first; a; a = a->next)
-            Gear_See(a);
+            SHOT_FLAGS(a) |= SHOT_TRIPLE;
         break;
     }
 }
@@ -1185,8 +1169,6 @@ static void Gear_NewScene(void)
         sGear.chus[i].chu = NULL;
     for (int i = 0; i < MAX_RETURNS; ++i)
         sGear.returns[i].actor = NULL;
-    for (int i = 0; i < MAX_SEEN; ++i)
-        sGear.seen[i] = NULL;
     sGear.lastHeld = NULL;
     sGear.thrown = NULL;
     sGear.prompt = 0;

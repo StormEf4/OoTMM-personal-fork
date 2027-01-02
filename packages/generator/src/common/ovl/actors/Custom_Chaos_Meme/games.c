@@ -1143,7 +1143,6 @@ static void Game_Encounter(PlayState* play, Player* link)
     Actor* model;
     Actor* bomb;
     Vec3f pos;
-    s16 yaw;
 
     if (sGame.encounterFlash)
     {
@@ -1151,11 +1150,7 @@ static void Game_Encounter(PlayState* play, Player* link)
         if (--sGame.encounterFlash)
             return;
         /* A wild one appears in front of him */
-        yaw = link->actor.shape.rot.y;
-        pos = link->actor.world.pos;
-        pos.x += Math_SinS(yaw) * 90.f;
-        pos.z += Math_CosS(yaw) * 90.f;
-        Game_OnFloor(play, &pos, 40.f);
+        pos = Pack_Place(play, &link->actor.world.pos, link->actor.shape.rot.y, 90.f);
         pos.y += 10.f;
         model = Meme_Clonable(play, &link->actor.world.pos);
         if (model && Meme_Clone(play, model, &pos, 1.f))
