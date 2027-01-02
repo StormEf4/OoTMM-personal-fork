@@ -289,6 +289,7 @@ static void Dare_Toll(PlayState* play, Player* link)
     {
         /* Not before he has paid */
         Brawl_BlockInput(Wild_Input(play));
+        Pack_Hold();
         LINK_SPEED(link) = 0.f;
         Wild_Safe(link);
     }
@@ -429,6 +430,7 @@ static void Dare_Dance(PlayState* play, Player* link)
     input = Wild_Input(play);
     stick = Dare_StickMove(input);
     Brawl_BlockInput(input);
+    Pack_Hold();
     Pack_FreezeAll(play, 2, 1);
     Wild_Safe(link);
     Brawl_Turn(link, sDare.danceCam);
@@ -905,6 +907,7 @@ static void Dare_Quiz(PlayState* play, Player* link)
     input = Wild_Input(play);
     press = input->press.button;
     Brawl_BlockInput(input);
+    Pack_Hold();
     Pack_FreezeAll(play, 2, 1);
     if (sDare.quiz == QUIZ_ASK)
     {

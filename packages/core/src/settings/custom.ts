@@ -1359,6 +1359,19 @@ export const CUSTOM_SETTINGS = [
     cond: (s: any) => s.chaosMode && s.chaosMeta,
   },
   {
+    key: 'chaosClash',
+    name: 'When Effects Clash',
+    category: 'custom.general.chaos',
+    type: 'enum',
+    description: 'Two effects that want the same thing of the game (two cameras, two ways to get around, two things your sword turns into, a mini-game and no buttons to play it with) never run at the same time. This is what happens when the bar picks one that clashes with one that is running. Effects that are only funny together still run together.',
+    values: [
+      { value: 'replace', name: 'New One Takes Over', description: 'The new effect ends the one it clashes with. Each effect has its first 10 seconds to itself: until then nothing that clashes with it is picked.' },
+      { value: 'wait', name: 'Running One Stays', description: 'Nothing that clashes with a running effect is picked until that effect is over.' },
+    ],
+    default: 'replace',
+    cond: (s: any) => s.chaosMode,
+  },
+  {
     key: 'chaosHints',
     name: 'Chaos Hints',
     category: 'custom.general.chaos',

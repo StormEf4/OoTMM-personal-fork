@@ -109,6 +109,7 @@ static void Trials_Stop(PlayState* play)
 {
     Pack_FreezeAll(play, 3, 1);
     Brawl_BlockInput(Wild_Input(play));
+    Pack_Hold();
 }
 
 /*

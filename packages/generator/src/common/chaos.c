@@ -143,6 +143,14 @@ void Chaos_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* 
 }
 
 #if defined(GAME_OOT)
+/* The file select screen needs 401 KB of the custom heap for its pictures, and has no way to go on without them: the
+ * module gives back all it can, and its effects end */
+void Chaos_Leave(PlayState* play)
+{
+    if (gChaos)
+        gChaos->leave(play);
+}
+
 /* Vanilla: draws the frame, called by Play_Main right after Play_Update */
 void Play_Draw(PlayState* play);
 

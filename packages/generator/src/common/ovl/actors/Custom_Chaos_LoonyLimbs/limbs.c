@@ -645,6 +645,7 @@ static void Limbs_Mole(PlayState* play, Player* link)
     if (link->actor.bgCheckFlags & BGCHECKFLAG_WALL)
         sLimbs.digYaw += 0x2800;
     Brawl_BlockInput(input);
+    Pack_Hold();
     LINK_SPEED(link) = 0.f;
     Wild_Safe(link);
     Brawl_Turn(link, sLimbs.digYaw);

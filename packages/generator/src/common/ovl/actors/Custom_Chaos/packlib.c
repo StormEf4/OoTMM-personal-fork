@@ -288,14 +288,40 @@ void Pack_Voice(Player* link, u16 sfx)
     Player_PlaySfx(link, sfx);
 }
 
+/*
+ * Link in the hands of an effect: carried off, tied up, or asked something
+ * while everything stands still. It says so in each frame that it has him
+ * (Pack_Hold), and for those of every other file he isn't free (Pack_Free), so
+ * what would grab him too waits for its turn. Those of the same file are kept
+ * apart in claims.c (G_CARRY_...), or see to it themselves
+ */
+#define HOLD_FRAMES     3               /* Its own word holds this long: every effect has run once by then */
+
+const ChaosPart* gPackPart;             /* Whose update, canPick or fire this is (NULL: none of those) */
+static const ChaosPart* sHolder;
+static u8 sHeld;
+
+void Pack_Hold(void)
+{
+    if (!gPackPart || (sHeld && sHolder != gPackPart))
+        return;
+    sHolder = gPackPart;
+    sHeld = HOLD_FRAMES;
+}
+
+int Pack_Taken(void)
+{
+    return sHeld && gPackPart && sHolder != gPackPart;
+}
+
 int Pack_Free(Player* link)
 {
-    return !(link->stateFlags1 & P1_NOT_FREE);
+    return !(link->stateFlags1 & P1_NOT_FREE) && !Pack_Taken();
 }
 
 int Pack_Standing(Player* link)
 {
-    return (link->actor.bgCheckFlags & BGCHECKFLAG_GROUND) && !(link->stateFlags1 & (P1_NOT_FREE | P1_WATER));
+    return (link->actor.bgCheckFlags & BGCHECKFLAG_GROUND) && !(link->stateFlags1 & (P1_NOT_FREE | P1_WATER)) && !Pack_Taken();
 }
 
 f32 Pack_Floor(PlayState* play, const Vec3f* pos)
@@ -1305,7 +1331,11 @@ void PackLib_Update(PlayState* play, Player* link)
     Pack_Events(play, link);
     Signs_Begin(play, link);
     if (gChaosState.ctrl)
+    {
         Pack_UpdateParticles();
+        if (sHeld)
+            sHeld--;
+    }
 }
 
 /* No pack loaded: nothing to watch, and the next pack starts afresh */

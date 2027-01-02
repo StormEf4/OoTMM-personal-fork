@@ -70,6 +70,13 @@ void Room_EndFrame(void)
     sRoom.ready = 0;
 }
 
+void Room_Free(void)
+{
+    free(sRoom.mem);
+    sRoom.mem = NULL;
+    sRoom.ready = sRoom.tried = 0;
+}
+
 /* The game's list and Chaos Mode's change places */
 static void Room_Swap(DisplayListBuffer* a, DisplayListBuffer* b)
 {

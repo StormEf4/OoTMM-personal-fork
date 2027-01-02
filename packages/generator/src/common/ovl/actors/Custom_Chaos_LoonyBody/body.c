@@ -921,7 +921,7 @@ static void Body_Soda(PlayState* play, Player* link)
             if (sBody.shakes > 1)
                 PlaySound(NA_SE_EV_WATER_BUBBLE);
         }
-        if (!gPackEv.rolled)
+        if (!gPackEv.rolled || Pack_Taken())
             return;
         sBody.shakes++;
         sBody.calm = 8 * FPS;

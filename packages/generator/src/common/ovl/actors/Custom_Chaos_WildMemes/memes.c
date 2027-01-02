@@ -143,6 +143,7 @@ static void Meme_Coffin(PlayState* play, Player* link)
     }
     sMeme.beat++;
     Brawl_BlockInput(Wild_Input(play));
+    Pack_Hold();
     LINK_SPEED(link) = 0.f;
     Wild_Safe(link);
     /* Round the area, turning before each wall and edge */
@@ -747,6 +748,7 @@ static void Meme_Trolley(PlayState* play, Player* link)
     input = Wild_Input(play);
     press = input->press.button & A_BUTTON;
     Brawl_BlockInput(input);
+    Pack_Hold();
     Pack_FreezeAll(play, 2, 1);
     Wild_Safe(link);
     switch (sMeme.trolley)

@@ -781,6 +781,7 @@ static void Folk_Sale(PlayState* play, Player* link)
     /* Nobody else gets a word in */
     Wild_Safe(link);
     Brawl_BlockInput(input);
+    Pack_Hold();
     LINK_SPEED(link) = 0.f;
 }
 

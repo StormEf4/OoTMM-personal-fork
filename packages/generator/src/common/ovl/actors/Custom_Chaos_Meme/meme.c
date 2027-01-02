@@ -150,6 +150,7 @@ void Meme_BlockInput(Input* input)
     Meme_SetStick(input, 0, 0);
     Meme_Release(input, A_BUTTON | B_BUTTON | Z_TRIG | R_TRIG | L_TRIG | START_BUTTON
         | U_CBUTTONS | D_CBUTTONS | L_CBUTTONS | R_CBUTTONS | U_JPAD | D_JPAD | L_JPAD | R_JPAD);
+    Pack_Hold();
 }
 
 int Meme_Pixels(f32 units, f32 w)

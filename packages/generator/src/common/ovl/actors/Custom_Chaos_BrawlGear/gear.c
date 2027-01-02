@@ -958,7 +958,7 @@ static void Gear_Dlc(PlayState* play, Player* link)
         Brawl_Stop(play, input);
         return;
     }
-    if (!gChaosState.ctrl)
+    if (!gChaosState.ctrl || Pack_Taken())
         return;
     for (int c = 0; c < 3; ++c)
     {

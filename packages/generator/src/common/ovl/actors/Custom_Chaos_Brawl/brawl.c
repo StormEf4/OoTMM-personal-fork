@@ -179,6 +179,7 @@ void Brawl_Stop(PlayState* play, Input* input)
 {
     Pack_FreezeAll(play, 2, 1);
     Brawl_BlockInput(input);
+    Pack_Hold();
 }
 
 int Brawl_Pixels(f32 units, f32 w)

@@ -146,6 +146,7 @@ static void Trivia_Update(PlayState* play, Player* link)
     press = input->press.button;
     Brawl_BlockInput(input);
     Pack_FreezeAll(play, 2, 1);
+    Pack_Hold();
     if (sTrivia.frames < 0xff)
         sTrivia.frames++;
 

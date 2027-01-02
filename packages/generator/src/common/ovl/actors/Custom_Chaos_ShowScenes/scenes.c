@@ -210,6 +210,12 @@ static void Scenes_Place(Player* link, const Vec3f* pos, s16 yaw)
     link->actor.speed = 0.f;
 }
 
+/* One of these has stopped everything, or another pack's has */
+static int Scenes_Stops(void)
+{
+    return sScenes.flashLeft || sScenes.prevLeft || sScenes.cliffLeft || sScenes.monoActor || Pack_Taken();
+}
+
 /*
  * Flashback: the picture goes wavy and sepia, then Link is back where he came
  * into the area
@@ -784,7 +790,7 @@ static void Scenes_Monologue(PlayState* play, Player* link)
         sScenes.monoGrace--;
         return;
     }
-    if (!gChaosState.ctrl || sScenes.monoUsedCount >= MONO_USED)
+    if (!gChaosState.ctrl || sScenes.monoUsedCount >= MONO_USED || Scenes_Stops())
         return;
     best = NULL;
     range = 300.f;
@@ -1169,6 +1175,9 @@ static void Scenes_End(PlayState* play, int effect)
 
 static int Scenes_Fire(PlayState* play, Player* link, int effect)
 {
+    /* Another has stopped everything: after that */
+    if (Scenes_Stops())
+        return 0;
     switch (effect)
     {
     case CHAOS_FLASHBACK:

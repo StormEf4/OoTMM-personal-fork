@@ -73,6 +73,7 @@ static u16 Trials_TakeButtons(PlayState* play)
     input = &play->state.input[0];
     press = input->press.button & GAME_BUTTONS;
     Plus_Release(input, GAME_BUTTONS | Z_TRIG | R_TRIG);
+    Pack_Hold();
     return press;
 }
 
@@ -148,6 +149,7 @@ static void Trials_Balance(PlayState* play, Player* link)
     stick = input->rel.stick_x;
     Plus_SetStick(input, 0, 0);
     Plus_Release(input, GAME_BUTTONS | Z_TRIG | R_TRIG);
+    Pack_Hold();
     if (Trials_Over(CHAOS_BALANCE_BEAM))
         return;
 
@@ -275,6 +277,7 @@ static void Trials_Stare(PlayState* play, Player* link)
     moved = (input->cur.button & (GAME_BUTTONS | Z_TRIG | R_TRIG | L_TRIG)) != 0 || Plus_StickAmount(input) > 15.f;
     Plus_SetStick(input, 0, 0);
     Plus_Release(input, GAME_BUTTONS | Z_TRIG | R_TRIG);
+    Pack_Hold();
     if (Trials_Over(CHAOS_STARING_CONTEST))
         return;
     sTrials.frames++;

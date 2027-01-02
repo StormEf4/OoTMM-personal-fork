@@ -851,7 +851,7 @@ static void Games_Battle(PlayState* play, Player* link)
     {
         if (sGames.battleWait)
             sGames.battleWait--;
-        if (!gChaosState.ctrl || sGames.battleWait)
+        if (!gChaosState.ctrl || sGames.battleWait || Pack_Taken())
             return;
         a = Show_NearestEnemy(play, &link->actor.world.pos, 60.f);
         if (!a)

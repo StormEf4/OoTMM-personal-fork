@@ -51,6 +51,7 @@ On Custom > General, the **Chaos Mode** card:
 | Chaos Interval (seconds) | `chaosInterval` | 30 s (5 to 600) | How long the bar takes to fill |
 | Meta Effects | `chaosMeta` | on | Effects about Chaos Mode itself happen, on a timer of their own (below). Off: none of them do |
 | Meta Interval (seconds) | `chaosMetaInterval` | 300 s (30 to 3600) | How long that timer takes |
+| When Effects Clash | `chaosClash` | New One Takes Over | Two effects that want the same thing of the game never run together. New One Takes Over: the new one ends the old one. Running One Stays: nothing that clashes with a running effect is picked until it is over ([Effects that can't run together](#effects-that-cant-run-together)) |
 | Chaos Hints | `chaosHints` | on | A short hint next to the name of an effect that needs one (below) |
 | Chaos Sounds | `chaosSounds` | on | An effect that would start in silence starts with a sound of the game that fits it (below) |
 | Chaos Test Mode | `chaosTestMode` | off | For trying effects one at a time: the timer never picks one, and holding L in game opens a picker of every effect (below) |
@@ -125,9 +126,9 @@ per effect, 1,800 bytes with 844 effects), which the module reads the first time
   Timed effects count down on the same clock, so a long text box doesn't eat them.
 - Up to 10 effects at once, and a meta effect; the list shows the newest 7 (yellow for their first second). An effect that happens once
   stays listed for 3 seconds (blue).
-- Effects that change the same thing (stick, gravity, size, lights, field of view, camera roll, buttons, the C items,
-  tints, shakes, enemy size, the clock, Link's pose, health over time, speed, the bar's speed, fake-outs) don't stack:
-  picking one ends the other. An effect that is already running is not picked again.
+- Effects that change the same thing (two cameras, two ways to get around, two things the sword turns into...) don't
+  stack: picking one ends the other ([Effects that can't run together](#effects-that-cant-run-together)). An effect that
+  is already running is not picked again.
 - Effects that need Link to be free (bombs, enemies, rupees, things that appear, Ouch!) wait for the moment the Sabotage
   Shop also waits for (`Item_SafeToReceive`, not climbing or talking). Traps use the game's trap queue, which waits too.
 - An effect that can't do anything is not picked: Anti-Magic without magic, Rupee Tax under 4 rupees, Full Heal at full
@@ -138,6 +139,40 @@ per effect, 1,800 bytes with 844 effects), which the module reads the first time
   Ocarina of Time's Bees a swarm of our own (`Custom_Chaos_DareGear/crossover.c`); Moon Tremors in Ocarina of Time has
   Ganon roar in place of the moon. Ocarina of Time's clock effects (Time Skip, Rewind Hour, Day/Night Flip) only happen
   where time goes by.
+
+### Effects that can't run together
+
+Elijah asked on 2027-01-01 whether effects that change the same thing are kept apart, and then to go through all of them
+and close the gaps, but to leave the combinations that are only funny together. Until then 296 effects were each in one of
+36 groups, and two of a group never ran together (1,873 pairs). An effect that took two things could only name one of them,
+and many had been added to none: Trivia Time over Simon Says, Sharp Sword with Rusty Sword, Super Speed with Snail Pace.
+
+`Custom_Chaos/claims.c` has the rules now, 551 effects in 80 groups, 7,215 pairs:
+
+- **A group is one thing of the game that an effect takes for itself**: what the stick means, how Link gets around, where
+  the camera is, what his head looks like, how hard the sword hits, what an arrow is, what the floor is, and so on. An
+  effect is in as many groups as things it takes (QWOP takes the stick, how he gets around, L and R).
+- **Alone or shared.** Two effects that have a group `ALONE` can't run together. Those that `SHARE` it get along with each
+  other, but not with one that has it alone: No Sword and Vacuum Cleaner both take the sword away, and Flamethrower,
+  Lunge and Frost Touch each need one, so either of the first ends any of the others, while those three can run at once.
+- **What is only funny together stays**: effects that add to each other (two winds, a lens over a tilted camera, giant
+  enemies that are also invisible) or that make each other worse without breaking each other (Perfect Pairs' pairs, which
+  the test checks against the groups).
+
+What happens when two clash (`Chaos_CanPick` and `Chaos_Start` in `chaos.c`):
+
+- The new one ends the old one, once that has had its first 10 seconds. Until then nothing that clashes with it is picked,
+  nor anything that clashes with an effect that is about to start.
+- With When Effects Clash set to Running One Stays, nothing that clashes with a running effect is picked until it is over.
+- An effect that is over at once, and a meta effect, never ends another: they aren't picked while they clash with one.
+  Nor does a main effect ever end a meta one.
+
+**Link himself** is another matter. Dozens of effects now and then lift him, carry him off or stop everything to ask
+something (a spider, a coffin, a fish hook, a quiz), and most of the time they don't. Those may run together, but
+only one has him at a time: it calls `Pack_Hold()` in each frame that it does, and for the effects of every other file `Pack_Free(link)`
+and `Pack_Standing(link)`, which such effects ask before they start, say no until it lets go. `Pack_Taken()` is only that
+part of the question. `Zany_Carry`, `Brawl_Stop`, `Show_Stop` and the like call it by themselves. It can't tell two
+effects of one file apart, so those are in a group of their file's own at the end of `claims.c` (`G_CARRY_...`).
 
 ### Effects (844)
 
@@ -1212,18 +1247,19 @@ choices below). From the sixth list, all 79 were built too (see Sixth-list choic
 - **The Chaos module** (`src/common/ovl/actors/Custom_Chaos/`): the timer and the picking, the few effects that
   must watch the game all the time, and what every pack shares, the drawing included: about 95 KB in Majora's Mask and 113 in Ocarina of Time. Built like
   an actor overlay but not an actor: `.meta` type 0x11 (`OVL_TYPE_CHAOS`), its `__meta` points at `kChaosApi` (update,
-  draw, postDraw, limb). The payload loads it into the fork's heap the first time Chaos Mode runs (never when it is off).
+  draw, postDraw, limb, and in OoT leave). The payload loads it into the fork's heap the first time Chaos Mode runs (never when it is off).
   The fork's heap is 1 MB in OoT and 256 KB in MM; MM's enemy randomizer also grows its arena there (up to 192 KB,
   keeping 32 KB free), so in MM Chaos Mode leaves it less room: the module, and the packs of the effects running.
   Until 2026-12-21 the first two lists' 210 effects were in the module too (92 KB in MM, always there); they are now
   packs, the Basic ones (below), loaded only while one of their effects runs.
-  - `chaos.c`: the timer, picking, starting and ending effects (`kChaosEffects`: kind and group), the effects about
+  - `chaos.c`: the timer, picking, starting and ending effects (`kChaosEffects`: each one's kind), the effects about
     chaos itself, the bar and list on screen, and the packs. The effects' names are not in memory: the
     generator writes them (from `CHAOS_EFFECTS` in `custom.ts`, the only place they are) to a file in the ROM,
     `CHAOS_NAMES_VROM`: a table of where each is (`ChaosNameAt`, with its sound), then each effect's icon, name and hint.
     `Chaos_Name` reads one only when it is shown (the list, the picker), as
     the game reads a text box, keeping the last 24 read (Majora's Mask puts "Tatl" for "Navi"). The icon goes by the
     effect's group on the Chaos page (`CHAOS_GLYPHS` in `custom-chaos.ts`: a new group needs one).
+  - `claims.c`: which effects can't run together (above), and `Chaos_Clashes`, which finds them.
   - `memory.c`: memory for a moment, in Majora's Mask from the game's own arena, and what reads the packed files
     (`Custom_Chaos_Reader`, below), which is only in memory while it does.
   - `base.c`: what the module does itself, because it watches the game all the time or every pack needs it: Rewind
@@ -1367,7 +1403,7 @@ choices below). From the sixth list, all 79 were built too (see Sixth-list choic
   - Memory: the fork's heap is 1 MB in OoT, where everything fits. In MM it is 256 KB, shared with the enemy
     randomizer's arena; 16 KB are always kept free. The module's biggest parts are the art kit (15 KB of code, and in
     OoT 18 KB of letters and pictures it keeps, see `chaos-art.md`), the signs (14 KB) and the 3D kit (11 KB with its shapes); the
-    rest is in `code-space.md`. What it grows by, every pack loses in MM: check `python3 scripts/chaos-size.py mm` after a change to it (91 KB on 2026-12-26, 95 KB on 2026-12-28, 99 KB on 2026-12-29). Each pack is only there while one of its effects runs (and 2 s after, unless
+    rest is in `code-space.md`. What it grows by, every pack loses in MM: check `python3 scripts/chaos-size.py mm` after a change to it (91 KB on 2026-12-26, 95 KB on 2026-12-28, 99 KB on 2026-12-29, 101 KB on 2027-01-02 with `claims.c`). Each pack is only there while one of its effects runs (and 2 s after, unless
     another pack needs the room: then a pack none of whose effects is on goes at once), and an effect whose pack doesn't
     fit is simply skipped (the bar picks another). So in MM, with effects of many packs at once or the enemy randomizer
     on, pack effects come up less often. The extra pages of the pause screen's map (`comboMenuDraw` in
@@ -1637,6 +1673,23 @@ the MM decomp. Fixed in the fork (with `Quake_GetTimeLeft` 0x8012a940 added). Up
     Majora's Mask, 76 to 90 seconds each, no freeze.
   - `pnpm typecheck`, `pnpm test` (274 tests). Not checked: a real console, GLideN64, how it feels to play, the sounds by ear.
 
+- Effects that want the same thing (2027-01-02, [above](#effects-that-cant-run-together)), on an emulator:
+  - In both games, one right after the other: Trivia Time, Simon Says and Captcha; Sharp Sword and Rusty Sword, both ways;
+    Super Speed and Snail Pace; Big Head and Bobblehead; Breakdance and T-Pose; QWOP and Hamster Ball (Ocarina of Time). The
+    second one ends the first. Three that have nothing to do with each other all stay.
+  - Falling Up waits until Coffin Dance lets go of Link, in both games. Before, it pulled him up out of the coffin.
+  - 14 random runs, a new effect every 5 seconds and random buttons (8 in Ocarina of Time, 6 in Majora's Mask; up to 11
+    effects at once, 10 on average in Ocarina of Time). In the last 9 of them every two effects that were on were looked up in the
+    groups: never two that clash. Each that was ended for another had had its 10 seconds. With Running One Stays (two
+    of the runs) none was ended.
+  - One of them froze in Ocarina of Time, and that was older: after a game over, on the file select screen. That screen takes 401 KB
+    of the fork's heap for its pictures of a file's equipment and items and doesn't look whether it got them, and the module, its
+    drawing memory and its packs leave less. `Chaos_Leave` (`src/common/chaos.c`, called by `Play_MainWrapper` in its last frame)
+    ends the effects and gives all but the module itself back. Tried with Get Out and four other effects: the second of
+    the two blocks was missing before and is there now, and the game goes on from a file as it should, with no effects left
+    over from before; and with a real game over, No at Continue, and the title screen.
+  - `pnpm typecheck`, `pnpm test` (275 tests). Not checked: a real console, how it feels to play.
+
 ## Known limits and ideas
 
 - A reset or a game switch ends every effect (the module state is not saved).
@@ -1826,7 +1879,7 @@ The row in step 3 does that; the test fails without it.
 2. Add it to `kChaosEffects` in the module's `chaos.c` (`F_TIMED` or `F_SAFE`, `F_OOT`/`F_MM` for one game only,
    `F_META` if it changes the bar or the other effects: then it happens on the meta timer, its group on the page is
    `custom.chaos.meta`, and its work is in its part's `.meta`, which is asked about the bar, each new effect and each
-   one that ends: `META_...` in `chaos_local.h`, as `Custom_Chaos_LoonyMeta/rules.c`; group; its name is only in `custom.ts`, step 3) and do its work in
+   one that ends: `META_...` in `chaos_local.h`, as `Custom_Chaos_LoonyMeta/rules.c`; its name is only in `custom.ts`, step 3) and do its work in
    an effect pack: in a file of a pack (or a new file in a pack folder, with a `const ChaosPart` at its end that its entry
    file names in `CHAOS_PACK`): `.start`/`.end`/`.update` for a timed effect, `.fire` for one that happens once, and a
    `.canPick` rule if it can't always do something. Add its `PACK_OF(CHAOS_<NAME>, CHAOS_PACK_<PACK>)` line at the end of
@@ -1844,6 +1897,11 @@ The row in step 3 does that; the test fails without it.
    A sound that goes on by itself (a fuse, wind, a quake, a warp's hum) is asked for each frame, as `SFX_LOOP(number)`
    (`chaos_lib.h`), for as long as it should last: the game's own way. Asked for once by its full number it would never
    stop. The test knows these numbers (`LOOPING_SOUNDS`).
+   Say what it takes for itself, in `Custom_Chaos/claims.c`: each group whose thing it changes or can't do without
+   ([Effects that can't run together](#effects-that-cant-run-together)), or a new group if it takes something no other did
+   and one of the others should have been in it too. If it takes nothing, put it in `TAKES_NOTHING` in the test, which fails
+   for an effect that is in neither. One that lifts or carries Link, or stops everything, starts only when `Pack_Free(link)`
+   and calls `Pack_Hold()` in each frame that it goes on.
 3. Add its row at the end of `CHAOS_EFFECTS` in `packages/core/src/settings/custom.ts`: its name (what the Chaos page
    and the game show: plain characters, 23 at most; "Navi" becomes "Tatl" in Majora's Mask), a group of the Chaos page (`custom.chaos.*`, or a new group in `CUSTOM_SECTIONS`),
    a description, a `hint` if its name doesn't say what to do (see Chaos Hints), and `length` (its default in seconds)

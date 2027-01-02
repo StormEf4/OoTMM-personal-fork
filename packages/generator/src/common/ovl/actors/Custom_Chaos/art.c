@@ -177,6 +177,15 @@ static int Art_Textures(void)
     return sTex != NULL;
 }
 
+#if defined(GAME_OOT)
+void Art_Free(void)
+{
+    free(sTex);
+    sTex = NULL;
+    Art_Forget();
+}
+#endif
+
 /* Once, before the first drawing */
 void Art_Init(void)
 {

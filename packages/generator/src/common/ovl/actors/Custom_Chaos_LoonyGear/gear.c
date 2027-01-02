@@ -747,6 +747,7 @@ static void Gear_Spear(PlayState* play, Player* link)
         sGear.tip = Pack_Ahead(&sGear.caught->world.pos, 0, 0.f, Wild_Middle(sGear.caught));
         d = Pack_DistXZ(&sGear.caught->world.pos, &link->actor.world.pos);
         Brawl_BlockInput(Wild_Input(play));
+        Pack_Hold();
         LINK_SPEED(link) = 0.f;
         ChaosBase_SafeFall();
         Brawl_Turn(link, Wild_Yaw(&link->actor.world.pos, &sGear.caught->world.pos));

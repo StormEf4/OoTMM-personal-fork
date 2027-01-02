@@ -629,6 +629,7 @@ static void Haunt_Devils(PlayState* play, Player* link)
     LINK_SPEED(link) = 0.f;
     Brawl_Turn(link, a + 0x4000);
     Brawl_BlockInput(Wild_Input(play));
+    Pack_Hold();
     ChaosBase_SafeFall();
     if (sHaunt.inDevil)
         return;

@@ -580,6 +580,7 @@ static void Ground_FallIn(PlayState* play, Player* link)
 
     sGround.fall++;
     Brawl_BlockInput(Wild_Input(play));
+    Pack_Hold();
     LINK_SPEED(link) = 0.f;
     Pack_Push((sGround.fallTo.x - link->actor.world.pos.x) * 0.3f, (sGround.fallTo.z - link->actor.world.pos.z) * 0.3f);
     if (sGround.fall < FALL_FRAMES)

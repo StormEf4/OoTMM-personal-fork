@@ -194,6 +194,9 @@ everything on has **765 KB** free: an effect like the ninth list's takes about 4
 is 3 KB bigger in Majora's Mask; its sparks (`sPack.particles` in `packlib.c`) went to the game's own memory there, as the
 letters and pictures are (55 KB with the new ones).
 
+Since 2027-01-02 the rules for effects that can't run together (`claims.c`, 2 KB in the module) and the effects that wait for
+each other took 7 KB of that: **758 KB** free.
+
 What made the difference:
 
 - **Packs share their codes.** A zip brings its Huffman codes along in every file, and has one for all bytes. Here there are 64

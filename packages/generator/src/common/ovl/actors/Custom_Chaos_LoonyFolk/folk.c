@@ -1258,6 +1258,7 @@ static void Folk_Ants(PlayState* play, Player* link)
         link->actor.velocity.y = 0.f;
         LINK_SPEED(link) = 0.f;
         Brawl_BlockInput(input);
+        Pack_Hold();
         ChaosBase_SafeFall();
         Wild_Safe(link);
         if (sFolk.under % 8 == 0)

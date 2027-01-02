@@ -674,8 +674,11 @@ void Play_MainWrapper(PlayState* play)
         gSaveContext.gameMode = GAMEMODE_FILE_SELECT;
         Play_GoToFileSelect(&play->state);
         play->state.running = false;
+        Chaos_Leave(play); /* Fork: Chaos Mode */
         return;
     }
+    if (!play->state.running && play->state.nextGameStateInit != Play_Init)
+        Chaos_Leave(play); /* Fork: Chaos Mode, to the title or file select screen */
 
     if (play->state.running &&
         play->gameOverCtx.state == GAMEOVER_INACTIVE &&

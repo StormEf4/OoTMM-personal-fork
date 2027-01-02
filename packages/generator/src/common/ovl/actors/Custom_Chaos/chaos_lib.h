@@ -163,7 +163,9 @@ void        Pack_AddRupees(s16 n);              /* Rupees added at once, not cou
 void        Pack_Voice(Player* link, u16 sfx);
 void        Pack_Tone(u16 sfx, int semitones);  /* A sound, that much higher or lower (-12 to 12): notes of a tune */
 int         Pack_Standing(Player* link);         /* On his own feet, on the ground, out of water */
-int         Pack_Free(Player* link);             /* Not climbing, riding, talking... */
+int         Pack_Free(Player* link);             /* Not climbing, riding, talking... nor in the hands of an effect of another file */
+void        Pack_Hold(void);                     /* ...this one's, in each frame that it carries him off, or stops everything to ask something */
+int         Pack_Taken(void);                    /* An effect of another file has him, or has stopped everything */
 f32         Pack_Floor(PlayState* play, const Vec3f* pos);
 void        Pack_FreezeAll(PlayState* play, u8 frames, int link);
 void        Pack_Camera(PlayState* play, const Vec3f* at, Vec3f* eye, int swing);     /* A camera at eye, kept out of the walls (swing: it may go around to a side with more room) */
@@ -448,6 +450,7 @@ void        PackLib_HudEnd(Gfx** dl);                          /* ...and after i
  * Run by the module, not by the packs
  */
 /* packlib.c */
+extern const ChaosPart* gPackPart;                  /* The part whose update, canPick or fire runs, for Pack_Hold */
 void        PackLib_Update(PlayState* play, Player* link);     /* Every frame while a pack is loaded, before the packs' update */
 void        PackLib_Idle(void);                                 /* Every frame while none is: the next frame seen starts afresh */
 void        PackLib_NewScene(void);

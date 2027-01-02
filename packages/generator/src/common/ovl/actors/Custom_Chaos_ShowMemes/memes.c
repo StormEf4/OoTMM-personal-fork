@@ -140,7 +140,7 @@ static void Memes_PressF(PlayState* play, Player* link)
     input = Memes_Input(play);
     if (!sMemes.fWait)
     {
-        if (gChaosState.ctrl && gPackEv.kills)
+        if (gChaosState.ctrl && gPackEv.kills && !Pack_Taken())
         {
             sMemes.fWait = 1;
             sMemes.fButton = Pack_Rand(ARRAY_COUNT(kPressButtons));

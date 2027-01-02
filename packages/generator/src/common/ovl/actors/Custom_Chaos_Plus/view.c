@@ -561,6 +561,7 @@ static void View_DealWithIt(PlayState* play, Player* link)
     input = &play->state.input[0];
     Plus_SetStick(input, 0, 0);
     Plus_Release(input, 0xffff);
+    Pack_Hold();
 
     for (int i = 0; i < MAX_MARKERS; ++i)
     {

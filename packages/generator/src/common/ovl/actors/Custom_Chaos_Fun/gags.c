@@ -407,6 +407,7 @@ static u16 Gags_TakeButtons(PlayState* play)
     input->cur.button &= ~(GAME_BUTTONS | Z_TRIG | R_TRIG);
     input->rel.stick_x = input->rel.stick_y = 0;
     input->cur.stick_x = input->cur.stick_y = 0;
+    Pack_Hold();
     return press;
 }
 

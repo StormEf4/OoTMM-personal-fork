@@ -46,6 +46,7 @@ WILD_SHARED void Zany_Carry(PlayState* play, Player* link, const Vec3f* to)
     LINK_SPEED(link) = 0.f;
     Brawl_BlockInput(Wild_Input(play));
     ChaosBase_SafeFall();
+    Pack_Hold();
 }
 
 /* A sound from a place: only when he is near enough to hear it */

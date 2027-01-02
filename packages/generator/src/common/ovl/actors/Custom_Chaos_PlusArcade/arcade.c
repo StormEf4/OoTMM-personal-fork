@@ -73,6 +73,7 @@ static void Arcade_BlockInput(Input* input)
 {
     Plus_SetStick(input, 0, 0);
     Plus_Release(input, A_BUTTON | B_BUTTON | Z_TRIG | R_TRIG | U_CBUTTONS | D_CBUTTONS | L_CBUTTONS | R_CBUTTONS);
+    Pack_Hold();
 }
 
 /*

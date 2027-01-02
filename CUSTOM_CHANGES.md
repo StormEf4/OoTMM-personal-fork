@@ -4,6 +4,21 @@ Every change made in this fork, newest first. Each entry says where the change s
 
 <!-- new entries go below this line -->
 
+## 2027-01-02: Chaos Mode: effects that want the same thing never run together
+
+- Where in the app: Custom > General > Chaos Mode, the new setting **When Effects Clash**. The rules themselves are always on.
+- What it does: Elijah asked whether there is logic that keeps effects that change the same thing from being active at the same time, and then to go through all 844 and close the gaps. There was some: 296 effects were each in one of 36 groups. An effect could only be in one, and many were in none.
+  - **551 effects in 80 groups now**, each in as many as things it takes: the stick, how Link gets around, each button, the camera, the picture's colors, his head, his arms, his size, his speed, gravity, how hard he hits and is hit, his sword, his arrows, his bombs, the floor, the clock and so on. 7,215 pairs can't run together, 1,873 before. Examples of what could and can't any more: Trivia Time with Simon Says or Captcha, Sharp Sword with Rusty Sword, Super Speed with Snail Pace, Big Head with Bobblehead, Breakdance with T-Pose, QWOP with Hamster Ball, No A Button with any effect that needs A.
+  - **Those that carry Link off wait for each other** (a spider, a coffin, a fish hook, a flying rainbow), and so do those that stop the game to ask or show something (a quiz, an ad break, a villain's speech). They can still run together, but only one has him at a time. Until now two of them could pull him both ways, or a question could come up while he hung in a spider's web.
+  - **When Effects Clash**: New One Takes Over (default, as before): the new effect ends the one it clashes with. Running One Stays: nothing that clashes with a running effect is picked until that one is over.
+  - Effects that are only funny together still run together: two winds, a lens over a tilted camera, giant enemies that are invisible, ice floors and a strong wind.
+- Also changed: a few pairs that were kept apart for no good reason can run together now (Heavy Sword with Thick Skin, No Healing with Heart Drain). An effect that is over at once, or a meta effect, is not picked while it clashes with a running one, since it isn't worth ending one for.
+- How: `Custom_Chaos/claims.c` (new: the groups), `chaos.c` (`Chaos_FindClashes`, `Chaos_CanPick`, `Chaos_Start`), `packlib.c` (`Pack_Hold`, `Pack_Taken`, `Pack_Free`), `chaos_lib.h`, `chaos_local.h`, the packs that carry Link or stop everything (`Custom_Chaos_*`), the setting `chaosClash` in `packages/core/src/settings/custom.ts`, `docs/custom/chaos-mode.md` ("Effects that can't run together").
+- For new effects: `packages/logic/tests/custom/chaos.test.ts` fails until a new effect is in the groups of what it takes, or in the test's list of those that take nothing.
+- Fixed on the way: Ocarina of Time could freeze on the file select screen after a game over (or after Get Out or a wrong answer in Trivia Time) with Chaos Mode on. That screen needs 401 KB for its pictures of a file's equipment and items, and Chaos Mode's memory left too little. It ends its effects and gives its memory back before that screen now (`Chaos_Leave` in `src/common/chaos.c`, `src/oot/play/play.c`), so effects of the last game don't go on in the next one either.
+- Size: a seed with everything on has 758 KB of the ROM free (765 before). The module is 2 KB bigger.
+- Checked: on an emulator, in both games: the pairs above, one picked after the other; Falling Up, which waits until Coffin Dance lets go of Link; 14 random runs (a new effect every 5 seconds, random buttons), one of which found the freeze above, and the last 9 of which were searched for two effects that clash: none, also with Running One Stays; the file select screen after Get Out and after a game over, before and after the fix; `pnpm typecheck`, `pnpm test`. Not checked: a real console, how it feels to play.
+
 ## 2026-12-29: Chaos Mode: every model and every on-screen part refined, and hits that effects can see
 
 - Where in the app: nothing new to set. It is in how the effects and the panel, bar and signs of Chaos Mode look in the game, in both games. The effects do what they did, except for those that never saw a hit (below), which work now.

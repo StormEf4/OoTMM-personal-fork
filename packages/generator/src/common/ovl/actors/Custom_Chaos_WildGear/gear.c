@@ -538,6 +538,7 @@ static void Gear_Ride(PlayState* play, Player* link)
     LINK_SPEED(link) = 0.f;
     Brawl_Turn(link, yaw);
     Brawl_BlockInput(Wild_Input(play));
+    Pack_Hold();
     ChaosBase_SafeFall();
     if (sGear.frames & 1)
     {

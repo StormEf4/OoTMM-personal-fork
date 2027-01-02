@@ -835,6 +835,7 @@ static void Move_Entrance(PlayState* play, Player* link)
     }
     sMove.load--;
     Brawl_BlockInput(Wild_Input(play));
+    Pack_Hold();
     Brawl_Hold(&link->actor);
     Brawl_Turn(link, sMove.gunYaw);
     Wild_Safe(link);

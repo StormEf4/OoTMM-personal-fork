@@ -130,6 +130,12 @@ static const char* const kCast[][2] = {
     { "BEEDLE", "as The Salesman" },
 };
 
+/* One of these has stopped everything */
+static int Joke_Stops(void)
+{
+    return sJoke.tbcLeft || sJoke.meetStep || sJoke.dirStep || sJoke.cutStep;
+}
+
 /*
  * To Be Continued
  */
@@ -151,6 +157,8 @@ static void Joke_Tbc(PlayState* play, Player* link, Input* input)
         sJoke.tbcWait--;
         return;
     }
+    if (Pack_Taken() || Joke_Stops())
+        return;
     sJoke.tbcLeft = TBC_FREEZE;
     PlaySound(NA_SE_SY_TRE_BOX_APPEAR);
 }
@@ -252,7 +260,7 @@ static int Joke_MeetFire(PlayState* play, Player* link)
     int enemies;
     f32 d;
 
-    if (!Pack_Standing(link) || sJoke.meetStep)
+    if (!Pack_Standing(link) || Joke_Stops())
         return 0;
     sJoke.memberCount = 0;
     enemies = 0;
@@ -1575,13 +1583,13 @@ static int Joke_Fire(PlayState* play, Player* link, int effect)
     case CHAOS_EMERGENCY_MEETING:
         return Joke_MeetFire(play, link);
     case CHAOS_DIRECTED_BY:
-        if (!Pack_Standing(link) || sJoke.dirStep)
+        if (!Pack_Standing(link) || Joke_Stops())
             return 0;
         sJoke.dirStep = 1;
         sJoke.dirYaw = Pack_Rand(ARRAY_COUNT(kCast));
         return 1;
     case CHAOS_UNSKIPPABLE:
-        if (!Pack_Standing(link) || sJoke.cutStep)
+        if (!Pack_Standing(link) || Joke_Stops())
             return 0;
         sJoke.cutStep = 1;
         sJoke.cutKind = Pack_Rand(ARRAY_COUNT(kCutLines));

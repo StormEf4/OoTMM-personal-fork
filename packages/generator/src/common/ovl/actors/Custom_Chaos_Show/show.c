@@ -190,6 +190,7 @@ void Show_BlockInput(Input* input)
     Show_SetStick(input, 0, 0);
     Show_Release(input, A_BUTTON | B_BUTTON | Z_TRIG | R_TRIG | L_TRIG | START_BUTTON | U_CBUTTONS | D_CBUTTONS
         | L_CBUTTONS | R_CBUTTONS | U_JPAD | D_JPAD | L_JPAD | R_JPAD);
+    Pack_Hold();
 }
 
 void Show_Turn(Player* link, s16 yaw)
