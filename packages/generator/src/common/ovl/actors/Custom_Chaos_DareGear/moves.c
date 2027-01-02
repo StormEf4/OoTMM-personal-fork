@@ -313,9 +313,11 @@ static void Moves_DrawHud(PlayState* play, Gfx** dl)
     {
         /* A bar that fills up to triple speed, burning at the end */
         k = (sMoves.momentum - 1.f) / (MOMENTUM_MAX - 1.f);
-        Art_Panel(dl, 100, 150, 220, 176, 0x202838e0, 0x0c1018e0, 0xffffff80);
-        Art_Text(dl, 106, 151, "MOMENTUM", 0xffffffff, 11.f, ART_SHADOW);
-        Art_Bar(dl, 106, 164, 214, 172, k, k > 0.75f ? 0xff4030ff : 0xffb030ff);
+        Art_Board(dl, ART_STEEL, 100, 150, 220, 177, 0x384868e8, 0x101828e8, 0xb0c8f0ff);
+        Art_Text(dl, 106, 152.5f, "MOMENTUM", 0xffffffff, 11.f, ART_SHADOW);
+        Art_Bar(dl, 106, 163, 214, 173, k, Art_Mix(0xffd040ff, 0xff3020ff, k > 1.f ? 1.f : k));
+        for (int i = 1; i < 6; ++i)
+            Art_Fill(dl, 106 + i * 18, 164, 107 + i * 18, 172, 0x00000060);
         if (k > 0.75f)
             Art_Icon(dl, ART_FLAME, 106 + 108 * k, 164 + (gChaosState.ticks & 2), 12, 0xff9020ff);
     }

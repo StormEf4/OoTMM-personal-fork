@@ -329,6 +329,8 @@ static void Sky_Cat(PlayState* play, Player* link)
         }
         to = c->paw;
         to.y = Pack_FloorAt(play, &link->actor.world.pos, 40.f);
+        if (to.y < link->actor.world.pos.y - 300.f)
+            to.y = link->actor.world.pos.y;
         Zany_Carry(play, link, &to);
         if (c->t >= 46)
         {

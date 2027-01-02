@@ -202,6 +202,7 @@ static Actor* World_Spawn(PlayState* play, s16 id, f32 x, f32 y, f32 z, s16 yaw,
 /* `count` actors in a circle around Link, facing him */
 static int World_SpawnAround(PlayState* play, Player* link, s16 id, u16 params, int count, f32 radius, f32 height)
 {
+    Vec3f pos;
     int spawned;
     s16 angle;
 
@@ -209,14 +210,9 @@ static int World_SpawnAround(PlayState* play, Player* link, s16 id, u16 params, 
     angle = link->actor.shape.rot.y;
     for (int i = 0; i < count; ++i)
     {
-        if (World_Spawn(play, id,
-            link->actor.world.pos.x + radius * Math_SinS(angle),
-            link->actor.world.pos.y + height,
-            link->actor.world.pos.z + radius * Math_CosS(angle),
-            angle + 0x8000, params))
-        {
+        pos = Pack_Place(play, &link->actor.world.pos, angle, radius);
+        if (World_Spawn(play, id, pos.x, pos.y + height, pos.z, angle + 0x8000, params))
             spawned++;
-        }
         angle += 0x10000 / count;
     }
     return spawned;
@@ -225,14 +221,12 @@ static int World_SpawnAround(PlayState* play, Player* link, s16 id, u16 params, 
 /* One actor at `dist` from Link, in the direction he faces turned by `turn` */
 static Actor* World_SpawnNear(PlayState* play, Player* link, s16 id, u16 params, f32 dist, s16 turn, f32 height)
 {
+    Vec3f pos;
     s16 angle;
 
     angle = link->actor.shape.rot.y + turn;
-    return World_Spawn(play, id,
-        link->actor.world.pos.x + dist * Math_SinS(angle),
-        link->actor.world.pos.y + height,
-        link->actor.world.pos.z + dist * Math_CosS(angle),
-        angle + 0x8000, params);
+    pos = Pack_Place(play, &link->actor.world.pos, angle, dist);
+    return World_Spawn(play, id, pos.x, pos.y + height, pos.z, angle + 0x8000, params);
 }
 
 static void World_Drops(PlayState* play, Player* link, int count, int type, f32 minDist, f32 maxDist, f32 height)
@@ -1131,16 +1125,17 @@ static void BasicWorld_DrawHud(PlayState* play, Gfx** dl)
         return;
     x = 283.f;
     y = 122.f;
-    Art_Circle(dl, x, y, 15.f, 0x101828d0);
-    Art_Circle(dl, x, y, 12.f, ChaosFx_Running(CHAOS_FROZEN_CLOCK) ? 0xd8f0ffff : 0xf8f0d8ff);
-    Art_Ring(dl, x, y, 13.f, 2.4f, rim);
-    for (int i = 0; i < 4; ++i)
-        Art_Circle(dl, x + 9.5f * Math_SinS(i << 14), y - 9.5f * Math_CosS(i << 14), 0.9f, 0x504030ff);
+    if (ChaosFx_Running(CHAOS_FROZEN_CLOCK) || ChaosFx_Running(CHAOS_FAST_CLOCK))
+        Art_Glow(dl, x, y, 26, (rim & 0xffffff00) | 0x70);
+    Art_Circle(dl, x, y + 1.5f, 17.f, 0x00000070);
+    Art_Badge(dl, ART_CLOCK, x, y, 16.f, ChaosFx_Running(CHAOS_FROZEN_CLOCK) ? 0xc0e8ffff : 0xffffffff);
+    Art_Ring(dl, x, y, 16.f, 1.6f, rim);
     /* Twelve hours a turn, then an hour a turn */
     hand = (s16)(CLOCK * 2);
-    Art_Line(dl, x, y, x + 5.5f * Math_SinS(hand), y - 5.5f * Math_CosS(hand), 2.2f, 0x302018ff);
+    Art_Line(dl, x, y, x + 6.f * Math_SinS(hand), y - 6.f * Math_CosS(hand), 2.2f, 0x302018ff);
     hand = (s16)(CLOCK * 24);
-    Art_Line(dl, x, y, x + 8.5f * Math_SinS(hand), y - 8.5f * Math_CosS(hand), 1.4f, 0xc02020ff);
+    Art_Line(dl, x, y, x + 9.5f * Math_SinS(hand), y - 9.5f * Math_CosS(hand), 1.4f, 0xc02020ff);
+    Art_Badge(dl, ART_BALL, x, y, 2.f, 0xffd060ff);
 #endif
 }
 

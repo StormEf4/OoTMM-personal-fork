@@ -544,9 +544,10 @@ static void Games_NightHud(Gfx** dl)
     Brawl_Copy(buf, "POWER ");
     Pack_Number(buf + 6, (int)(sGames.power * 100.f + 0.5f));
     Brawl_Cat(buf, "%");
-    Art_Panel(dl, 14.f, LOW(196.f), 112.f, LOW(226.f), 0x182018e0, 0x080c08e0, 0x50a050ff);
+    Art_Board(dl, ART_STEEL, 14.f, LOW(195.f), 112.f, LOW(227.f), 0x384838f0, 0x0c140cf0, 0x70c070ff);
     Art_Text(dl, 21.f, LOW(199.f), buf, sGames.power > 0.25f ? 0x80ff80ff : 0xff6050ff, 11.f, ART_SHADOW);
-    Art_Bar(dl, 21.f, LOW(214.f), 105.f, LOW(220.f), sGames.power, sGames.power > 0.25f ? 0x60e060ff : 0xff5040ff);
+    Art_Lamp(dl, 103.f, LOW(204.f), 3.2f, sGames.power > 0.25f ? 0x50ff50ff : 0xff4030ff, sGames.power > 0.25f || (sGames.frames & 8));
+    Art_Bar(dl, 21.f, LOW(213.f), 105.f, LOW(221.f), sGames.power, sGames.power > 0.25f ? 0x60e060ff : 0xff5040ff);
     if (sGames.stage == 3 && sGames.shut < 0.5f && (sGames.frames & 4))
         Art_Center(dl, LOW(168.f), "HOLD " ART_L " !", 0xff6050ff, 18.f, ART_TITLE);
 }
@@ -1284,7 +1285,9 @@ static void Games_SanityHud(Gfx** dl)
 
     y = LOW(212.f);
     dy = sGames.sane < 0.3f ? Pack_RandF(-1.2f, 1.2f) : 0.f;
-    Art_Panel(dl, 14.f, y - 9.f, 126.f, y + 9.f, 0x201828e0, 0x0c0810e0, 0x806898ff);
+    Art_Panel(dl, 14.f, y - 10.f, 126.f, y + 10.f, 0x483460f0, 0x100818f0, 0xa888d0ff);
+    Art_Flow(dl, ART_LIQUID, 16.f, y - 8.f, 124.f, y + 8.f, gChaosState.ticks * 0.05f, 0.f, 0.4f, 0xb080ff30);
+    Art_Glow(dl, 25.f, y, 13.f, sGames.warm ? 0xffc06080 : sGames.sane < 0.3f ? 0xff303090 : 0x80ff8060);
     Art_Glyph(dl, GLYPH_EYE, 25.f, y + dy, 7.f, sGames.warm ? 0xffc060ff : sGames.sane < 0.3f ? 0xff5050ff : 0xc0f0a0ff);
     Art_Bar(dl, 37.f, y - 4.f, 119.f, y + 4.f, sGames.sane, sGames.warm ? 0xffb040ff : sGames.sane < 0.3f ? 0xe04048ff : 0x70d070ff);
 }

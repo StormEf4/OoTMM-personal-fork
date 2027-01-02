@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 import type { Settings } from '@ootmm/core';
-import { CHAOS_EFFECTS, CUSTOM_CATEGORIES, CUSTOM_SECTIONS, CUSTOM_SETTINGS, DEFAULT_SETTINGS, chaosLengthKey, chaosToggleKey } from '@ootmm/core';
+import { CHAOS_EFFECTS, CUSTOM_CATEGORIES, CUSTOM_SECTIONS, CUSTOM_SETTINGS, DEFAULT_SETTINGS, chaosLengthKey, chaosToggleKey, chaosUnchanged } from '@ootmm/core';
 import { chaosContext, packChaosPacks } from '../../../generator/lib/build/pack-chaos';
 import { chaosNames, chaosPacks } from '../../../generator/lib/combo/randomizer/custom-chaos';
 
@@ -34,13 +34,66 @@ function headerEffects() {
   return { max, effects };
 }
 
-/* The effects' kinds in the module (kChaosEffects in Custom_Chaos/chaos.c: { flags, group }). Their
- * names are only in the app (CHAOS_EFFECTS), which writes them to the ROM for the module. meta: it is
- * about Chaos Mode itself, on the meta timer */
+/* The effects' kinds in the module (kChaosEffects in Custom_Chaos/chaos.c). Their names are only in
+ * the app (CHAOS_EFFECTS), which writes them to the ROM for the module. meta: it is about Chaos Mode
+ * itself, on the meta timer */
 function moduleEffects() {
   const module = read('src/common/ovl/actors/Custom_Chaos/chaos.c');
-  return new Map([...module.matchAll(/\[CHAOS_([A-Z0-9_]+)\]\s*=\s*\{\s*([^,{}\[]+),\s*G_[A-Z_]+\s*\}/g)].map(m => [m[1], { timed: m[2].includes('F_TIMED'), meta: m[2].includes('F_META') }]));
+  const table = module.match(/kChaosEffects\[CHAOS_MAX\] = \{([\s\S]*?)\n\};/)![1];
+  return new Map([...table.matchAll(/\[CHAOS_([A-Z0-9_]+)\]\s*=\s*([^,\[]+),/g)].map(m => [m[1], { timed: m[2].includes('F_TIMED'), meta: m[2].includes('F_META') }]));
 }
+
+/* What each effect takes for itself (kClaims in Custom_Chaos/claims.c): for each group, those that have it ALONE and
+ * those that SHARE it */
+function moduleClaims() {
+  const code = read('src/common/ovl/actors/Custom_Chaos/claims.c').replace(/\/\*[\s\S]*?\*\//g, '');
+  const listed = [...code.match(/enum\s*\{([^}]*)\}/)![1].matchAll(/\bG_[A-Z_]+\b/g)].map(m => m[0]).filter(g => g !== 'G_MAX');
+  const groups = new Map<string, { alone: string[]; share: string[] }>(listed.map(g => [g, { alone: [], share: [] }]));
+  let into: string[] = [];
+  const heads: string[] = [];
+  for (const m of code.match(/kClaims\[\] = \{([\s\S]*?)\n\};/)![1].matchAll(/(ALONE|SHARE)\((G_[A-Z_]+)\)|CHAOS_([A-Z0-9_]+)/g)) {
+    if (m[1]) {
+      heads.push(m[0]);
+      into = groups.get(m[2])![m[1] === 'ALONE' ? 'alone' : 'share'];
+    } else {
+      into.push(m[3]);
+    }
+  }
+  return { groups, heads };
+}
+
+/* Gone through, and they take nothing that another needs: they only add to what is there (something that falls, chases,
+ * pushes, pops up...), are over at once, or wait for Link to be free (Pack_Free). An effect is here or in claims.c: one
+ * that is new belongs here only once it is clear that no other effect changes the same thing */
+const TAKES_NOTHING = `
+  GALE_FORCE HEY_LISTEN LOW_HEALTH_ALARM ICE_TRAP SHOCK FIRE KNOCKBACK ANTI_MAGIC BOMB_RAIN AMBUSH RUPEE_RAIN RUPEE_TAX OUCH DOUBLE_TROUBLE
+  INPUT_LAG CONVEYOR WHIRLPOOL REWIND RANDOM_BONKS SPIN_CYCLE JELLY_LINK LETTERBOX FLASHBANG BLINK NAVI_TIPS MAGIC_DRAIN RUPEE_DRAIN
+  JACKPOT FREE_FAIRY AMMO_SPILL BOMBCHU_PANIC DEKU_FLASH CUCCO_STORM ARWING ENEMY_HEAL LIKE_LIKE REDEAD STALCHILD DAY_NIGHT_FLIP TIME_SKIP
+  RUDE_NAVI TRIPLE_TROUBLE INSTANT_CHAOS ENCORE EXTEND CLEAN_SLATE HIDDEN_CHAOS REROLL SUDDEN_DEATH EXPLOSIVE_COMBAT AIMBOT_ENEMIES
+  EXPLOSIVE_KILLS MIDAS_TOUCH STUCK_DIRECTION LAUNCH U_TURN UNTIED_SHOES TELEPORTER LAG SMOKE_TRAIL BLACK_HOLE SKYFALL WANTED
+  SPINNING_ENEMIES SLIDY_ENEMIES DOGGO DANCE_TROUPE FISH_RAIN AIRSTRIKE FIREWORKS BEES SHATTERED_SCREEN TV_STATIC DVD_SCREENSAVER
+  ROLL_CREDITS RE_INVOKE PANCAKE_LANDING SNEEZES CARTOON_LEDGE PARTY_HATS GOOGLY_EYES MUSTACHE_DAY PANCAKE_ENEMIES HUGE_NAVI TICKING_HEAD
+  RUPEE_SPLASH SHY_ITEMS PARTY_POPPERS EXPLOSIVE_LANDING ROCKET_JUMP EXPLODING_RUPEES ACHIEVEMENTS COMMENTATOR DAMAGE_NUMBERS POPUP_ADS
+  FAKE_CHAT MEME_TEXT CENSORED RATE_ROOM SLOW_TALKER EMOJI PINBALL TRAMPOLINE_WALLS HIT_STOP SPEED_LINES CONFETTI_RAIN BUBBLES
+  GIANT_FOOTSTEPS SLIP_N_SLIDE FIRE_TRAIL DINS_HICCUPS LENS_LOCK HOOKSHOT_YANK MEGATON_STEPS LEAKY_BOMB_BAG ARROW_RAIN STORM_CLOUD
+  HEAT_WAVE REWIND_HOUR HAILSTORM METEOR_SHOWER SNEAKY_BOMB FALLING_CRATE YOU_DIED STAMINA_BAR GLASS_ANKLES NOTHING_PERSONAL SWAP_PLACES
+  STOP_MOTION SLIPPERY_GRIP STICKY_WALLS HUMAN_CANNONBALL HEALTH_BARS ENEMY_PINATA ENEMY_SWAP EXPLODING_POTS GRASS_BOMBS LIVING_BUSHES
+  DROP_IN CRT_SCANLINES MOUSE_CURSOR INK_SPLATS RAINDROPS SEARCHLIGHT AMMO_CRATE MAGIC_REFILL BODYGUARD_FAIRY TO_BE_CONTINUED MUCH_WOW
+  STONKS POWER_LEVEL BLUE_SHELL BANANA_PEELS BULLET_BILL KATAMARI WILD_ENCOUNTER INVASION COMIC_BOOK DIGITAL_RAIN CAMCORDER SPEEDING_TICKET
+  HYDRA BULLET_HELL PICKPOCKETS TRASH_TALK TINY_ARMY BLOOD_MAGIC HOT_POTATO ELECTRIC_WALLS SNIPER_DOT CURSED_TRAIL MINE_FIELD MEDUSA
+  STALKER SUS ONLY_IN_OHIO POV CLICKBAIT CREEPER TETRIS GRUNT_BIRTHDAY SMASH_BALL STUDIO_AUDIENCE VILLAIN_MONOLOGUE OPENING_CREDITS
+  JUMPSCARE ENEMY_SHIELDS TWINS SORE_LOSERS BOUNTY_TARGET GRUDGE_HOLDER HEALERS ADAPTIVE_ENEMIES REVENGE FRONT_ARMOR ELEMENTAL_ENEMIES
+  MIRROR_DAMAGE EXPLODING_DOORS LASER_GRID NO_PAUSE SWEATY_LINK OVERPACKED BAD_BEANS WRECKING_BALL GRAND_ENTRANCE SLIME_TRAILS
+  REINFORCEMENTS TIME_BOMB_ENEMIES VENGEFUL_GHOSTS SHAPESHIFTERS GIANT_CUCCO WALK_THE_DOG BOMB_GARDEN TIDAL_WAVE CRUSHING_WALLS GIANT_FOOT
+  OVERGROWN EYES_EVERYWHERE FAULT_LINE DUST_DEVILS SKY_INVADERS FLY_SWATTER BEN WINDSHIELD FLY_ON_THE_SCREEN DOUBLE_VISION KARMA
+  CHAIN_REACTION CHANNEL_SURFING FIGHT_IT_OFF ANGRY_PARENTS FOOD_FIGHT SUBSTITUTION JACK_IN_THE_BOX COW_STAMPEDE MIME_ATTACK STRICT_GRANDMA
+  SPECIAL_DELIVERY HAUNTED_BACKPACK MAGNIFYING_GLASS GEYSERS VOLCANO SWINGING_AXES STEAMROLLER GAS_LEAK LIT_FUSE TURNTABLE LOOSE_PORTALS
+  ICICLES FREAK_ACCIDENTS TOAST_CAT TYRANT POWER_PELLET ANGRY_CUCCOS THWOMPS SANITY_METER SOUL_CHAIN PAY_PER_STEP BUTTERFLY_EFFECT
+  HOT_SHOWER DAM_BREAK AFTERSHOCKS NEW_ROOM_NEW_RULES LATE_NOTICE SALT_IN_THE_WOUND NO_REST CHAOS_FORECAST STUCK_ON_REPEAT MUSICAL_CHAIRS
+  RAINING_CHAOS CUT_OFF_ONE_HEAD SLEEPER_AGENTS PERFECT_PAIRS SNOWBALL_EFFECT TRIPWIRES SIDE_EFFECTS FALSE_ALARMS POPCORN_BELLY MOTH_BRAIN
+  CUCKOO_CLOCK FLEAS BAD_BREATH UNDERFOOT DOWN_CAME_THE_SPIDER TUMBLEWEEDS SPRING_CLEANING BEACH_BALL SPRINKLERS SHARK_IN_THE_GRASS
+  ITS_RAINING_LINKS SPEAK_TO_THE_MANAGER CLOUD_RIDER DONT_DISTURB_HER
+`.trim().split(/\s+/);
 
 test('The app and the game number the chaos effects the same way', () => {
   const { max, effects } = headerEffects();
@@ -52,7 +105,7 @@ test('The app and the game number the chaos effects the same way', () => {
 
 test('Every chaos effect has the same kind in the app and the module, and a name the game can show', () => {
   const module = moduleEffects();
-  expect(module.size, 'kChaosEffects has one { flags, group } entry per effect').toBe(CHAOS_EFFECTS.length);
+  expect(module.size, 'kChaosEffects has one entry per effect').toBe(CHAOS_EFFECTS.length);
   for (const effect of CHAOS_EFFECTS) {
     const entry = module.get(snake(effect.key));
     expect(entry, `CHAOS_${snake(effect.key)} has no entry in kChaosEffects`).toBeDefined();
@@ -143,7 +196,7 @@ test('The models in the ROM file are the ones the game asks for', () => {
       expect([asked[i + 1][2], size(asked[i + 1][3])], `ASK_${asked[i + 1][1]}`).toEqual([kind[1], size(kind[2])]);
   });
 
-  /* A row of 32 bytes each, the textures, how likely each answer is, then the models */
+  /* A row of 32 bytes each, the textures (0x80: four times as big a one), how likely each answer is, then the models */
   expect(file.readUInt32BE(0), 'run scripts/chaos-models.py again').toBe(names.length * 32 + textures * 512 + ((contexts + 15) & ~15));
   names.forEach((name, i) => {
     const row = file.subarray(i * 32, (i + 1) * 32);
@@ -151,7 +204,7 @@ test('The models in the ROM file are the ones the game asks for', () => {
     expect(end, `${name}: something is there`).toBeGreaterThan(row.readUInt32BE(0));
     expect(row.readUInt16BE(6), `${name}: its display list starts inside it`).toBeLessThan(row.readUInt16BE(4));
     expect(row.readUInt16BE(24), `${name}: it takes a while to read`).toBeGreaterThan(0);
-    [...row.subarray(26)].forEach(t => expect(t, `${name}: a texture that isn't there`).toBeLessThanOrEqual(textures));
+    [...row.subarray(26)].forEach(t => expect(t & 0x7f, `${name}: a texture that isn't there`).toBeLessThanOrEqual(textures));
   });
 });
 
@@ -512,4 +565,46 @@ test("Perfect Pairs' effects: main ones, and never the same pair twice", () => {
   for (const effect of pairs.flat())
     expect(module.get(effect), `CHAOS_${effect} is a main effect`).toMatchObject({ meta: false });
   expect(new Set(pairs.map(p => [...p].sort().join())).size).toBe(pairs.length);
+
+  /* Nor two that can't run together: one would end the other */
+  const { groups } = moduleClaims();
+  for (const [a, b] of pairs) {
+    for (const [name, g] of groups)
+      expect((g.alone.includes(a) && [...g.alone, ...g.share].includes(b)) || (g.alone.includes(b) && g.share.includes(a)), `${a} and ${b} both want ${name}`).toBe(false);
+  }
+});
+
+test("Every effect says what it takes for itself, so that two that change the same thing don't run together", () => {
+  const { groups, heads } = moduleClaims();
+  const names = new Set(headerEffects().effects.map(e => e.name));
+  expect(new Set(heads).size, 'each group has its effects in one place').toBe(heads.length);
+  const claimed = new Set<string>();
+  for (const [name, { alone, share }] of groups) {
+    const all = [...alone, ...share];
+    expect(alone.length > 0 && all.length > 1, `${name}: two effects, at least, and not all of them sharing it`).toBe(true);
+    expect(new Set(all).size, `${name} has each effect once`).toBe(all.length);
+    for (const effect of all) {
+      expect(names.has(effect), `${name}: there is no CHAOS_${effect}`).toBe(true);
+      claimed.add(effect);
+    }
+  }
+  expect(new Set(TAKES_NOTHING).size).toBe(TAKES_NOTHING.length);
+  for (const effect of TAKES_NOTHING)
+    expect(names.has(effect) && !claimed.has(effect), `${effect} is an effect, and not in claims.c`).toBe(true);
+  const nothing = new Set(TAKES_NOTHING);
+  expect([...names].filter(n => !claimed.has(n) && !nothing.has(n)), 'look up what these change, and put them in the groups of it in Custom_Chaos/claims.c (or in TAKES_NOTHING, if it is nothing another effect changes)').toEqual([]);
+
+  /* Which of the two stays is up to the player (CFG_CUSTOM_CHAOS_CLASH_WAIT) */
+  expect(setting('chaosClash').values.map((v: any) => v.value)).toEqual(['replace', 'wait']);
+  expect((DEFAULT_SETTINGS as any).chaosClash).toBe('replace');
+  expect(setting('chaosClash').cond({ ...DEFAULT_SETTINGS, chaosMode: false })).toBe(false);
+});
+
+test('The spoiler log only names the effects that were changed', () => {
+  const settings: any = { ...DEFAULT_SETTINGS, chaosMode: true, chaosGaleForce: false, chaosGiantLinkLength: 99 };
+  const unchanged = chaosUnchanged(settings);
+  const shown = CHAOS_EFFECTS
+    .flatMap(e => 'length' in e ? [chaosToggleKey(e.key), chaosLengthKey(e.key)] : [chaosToggleKey(e.key)])
+    .filter(key => !unchanged.has(key));
+  expect(shown.sort()).toEqual(['chaosGaleForce', 'chaosGiantLinkLength']);
 });

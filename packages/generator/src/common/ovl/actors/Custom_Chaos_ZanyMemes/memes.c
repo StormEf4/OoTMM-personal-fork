@@ -584,7 +584,8 @@ static int Memes_BadGoesOn(PlayState* play, Player* link)
     case BAD_BOMBS:
         if (t % 7 == 0 && Pack_Spot(play, &link->actor.world.pos, 20.f, 120.f, &at))
         {
-            a = Actor_Spawn(&play->actorCtx, play, ACTOR_EN_BOM, at.x, at.y + 170.f, at.z, 0, 0, 0, 0);
+            Pack_Rise(play, &at, 170.f);
+            a = Actor_Spawn(&play->actorCtx, play, ACTOR_EN_BOM, at.x, at.y, at.z, 0, 0, 0, 0);
             if (a)
                 BOMB_TIMER(a) = 34;
         }
@@ -1006,8 +1007,8 @@ static void Memes_PepperHud(Gfx** dl)
     k = (f32)sMemes.pepperTime / sMemes.pepperMost;
     Art_Glow(dl, 160.f, y, 34.f, 0x00000090);
     Art_Ring(dl, 160.f, y, 13.f + k * 26.f, 3.f, k > 0.35f ? 0xffe060ff : 0xff5030ff);
-    Art_Ring(dl, 160.f, y, 13.f, 1.6f, 0xffffffc0);
-    Art_Text(dl, 160.f - Art_TextWidth(kPepperIcons[sMemes.pepperKey], 18.f) * 0.5f, y - 9.f, kPepperIcons[sMemes.pepperKey], 0xffffffff, 18.f, 0);
+    Art_Glow(dl, 160.f, y, 24.f, 0xff602060);
+    Art_Button(dl, kPepperIcons[sMemes.pepperKey], 160.f, y, 12.f, 0);
 }
 
 /*

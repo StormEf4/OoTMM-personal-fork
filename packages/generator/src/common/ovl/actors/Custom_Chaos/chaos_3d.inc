@@ -24,6 +24,7 @@
 #define MODEL_SCALE     (1.f / 16.f)    /* Their vertices are 16 to a unit */
 #define MODEL_GIVEN     0
 #define MODEL_POLISHED  1
+#define MODEL_BIG       0x80            /* A texture of 64x64 */
 #define MODEL_SLOTS     20              /* In memory at once */
 #define MODEL_ASKED     (20000 >> 4)    /* ...and read in one frame, unless it's just one: this many questions (a millisecond for a thousand of them) */
 #define MODEL_TRY       40              /* Frames before trying again to find memory for one */
@@ -42,7 +43,7 @@ typedef struct
     u16 dim[3];
     u32 rgba;       /* What it mostly is: with no memory for it, a plain shape is drawn. MODEL_GIVEN, MODEL_POLISHED: the color given */
     u16 asked;      /* How long it takes to read: how many questions (Custom_Chaos_Reader/model.c), in 16s */
-    u8  textures[6];    /* + 1 (0: none) */
+    u8  textures[6];    /* Which 512 bytes of them, + 1 (0: none); MODEL_BIG: four times as many */
 }
 K3ModelInfo;
 
@@ -126,7 +127,31 @@ static void K3_BindPoint(Light* l, const LightPoint* p, const Vec3f* pos)
     l->l.dir[2] = dz * k;
 }
 
-/* The scene's lights, around Link */
+/*
+ * One of our own, behind everything as the camera sees it, and above: it
+ * draws a bright line along the tops and the far sides, so that things stand
+ * out from what is behind them. As strong as the place is lit: hardly there
+ * in the dark. (sum: all the light there is)
+ */
+static void K3_BindBehind(PlayState* play, Light* l, const u32* sum)
+{
+    Vec3f a;
+    f32 k;
+
+    a.x = play->view.at.x - sK3.eye.x;
+    a.y = 0.f;
+    a.z = play->view.at.z - sK3.eye.z;
+    k = sqrtf(a.x * a.x + a.z * a.z);
+    k = (k > 0.01f) ? 74.f / k : 0.f;
+    /* A little from the right: most scenes have theirs from the left */
+    l->l.dir[0] = a.x * k - a.z * k * 0.4f;
+    l->l.dir[1] = 88;
+    l->l.dir[2] = a.z * k + a.x * k * 0.4f;
+    for (int i = 0; i < 3; ++i)
+        l->l.col[i] = l->l.colc[i] = MIN(sum[i] * 2 / 7, 112);
+}
+
+/* The scene's lights, around Link, and that one */
 static void K3_BindLights(PlayState* play, Gfx** pdl)
 {
     LightContext* ctx;
@@ -136,6 +161,7 @@ static void K3_BindLights(PlayState* play, Gfx** pdl)
     Player* link;
     Vec3f pos;
     Gfx* dl;
+    u32 sum[3];
     int n;
 
     ctx = &play->lightCtx;
@@ -144,7 +170,7 @@ static void K3_BindLights(PlayState* play, Gfx** pdl)
     pos.y += 30.f;
     k = (K3Lights*)GRAPH_ALLOC(sK3.gfx, sizeof(K3Lights));
     n = 0;
-    for (node = ctx->listHead; node && n < K3_LIGHTS; node = node->next)
+    for (node = ctx->listHead; node && n < K3_LIGHTS - 1; node = node->next)
     {
         info = node->info;
         if (info->type == LIGHT_DIRECTIONAL)
@@ -172,13 +198,13 @@ static void K3_BindLights(PlayState* play, Gfx** pdl)
                 K3_BindPoint(&k->l[n++], &info->params.point, &pos);
         }
     }
-    if (n == 0)
+    for (int i = 0; i < 3; ++i)
     {
-        /* None: one that gives nothing, as gSPSetLights0 does */
-        memset(&k->l[0], 0, sizeof(Light));
-        k->l[0].l.dir[1] = 120;
-        n = 1;
+        sum[i] = ctx->ambientColor[i];
+        for (int j = 0; j < n; ++j)
+            sum[i] += k->l[j].l.col[i];
     }
+    K3_BindBehind(play, &k->l[n++], sum);
     k->a.l.col[0] = k->a.l.colc[0] = ctx->ambientColor[0];
     k->a.l.col[1] = k->a.l.colc[1] = ctx->ambientColor[1];
     k->a.l.col[2] = k->a.l.colc[2] = ctx->ambientColor[2];
@@ -456,6 +482,7 @@ static void K3_ModelLoad(K3ModelSlot* s)
 {
     const ChaosReader* reader;
     u8* at;
+    u32 size;
     int ok;
 
     s->tried = gChaosState.ticks;
@@ -465,8 +492,9 @@ static void K3_ModelLoad(K3ModelSlot* s)
     at = s->mem;
     for (int i = 0; i < ARRAY_COUNT(s->info.textures) && s->info.textures[i]; ++i)
     {
-        comboDmaLoadFilePartial(at, CHAOS_MODELS_VROM, MODEL_TEXTURES_AT + (s->info.textures[i] - 1) * MODEL_TEXTURE, MODEL_TEXTURE);
-        at += MODEL_TEXTURE;
+        size = (s->info.textures[i] & MODEL_BIG) ? MODEL_TEXTURE * 4 : MODEL_TEXTURE;
+        comboDmaLoadFilePartial(at, CHAOS_MODELS_VROM, MODEL_TEXTURES_AT + ((s->info.textures[i] & ~MODEL_BIG) - 1) * MODEL_TEXTURE, size);
+        at += size;
     }
     ok = 0;
     reader = Chaos_ReaderGet();

@@ -671,7 +671,8 @@ static void Things_HudWay(PlayState* play, Gfx** dl, const char* what)
     /* On which side of what the camera sees */
     x = (s16)(Wild_Yaw(&play->view.eye, &sThings.pos) - Wild_Yaw(&play->view.eye, &play->view.at)) > 0 ? 14.f : 306.f;
     y = Math_SinS((s16)(sThings.frames * 0x1000)) * 3.f;
-    Art_Circle(dl, x, 150.f, 10.f, 0x0a0714c0);
+    Art_Glow(dl, x, 150.f, 20.f, 0xffd04060);
+    Art_Badge(dl, ART_KNOB, x, 150.f, 11.f, 0x584880ff);
     for (int i = 0; i < 6; ++i)
         Art_Fill(dl, x < 160.f ? x - 6.f + i * 1.8f + y * 0.4f : x + 4.2f - i * 1.8f + y * 0.4f, 150.f - i * 1.1f, x < 160.f ? x - 4.2f + i * 1.8f + y * 0.4f : x + 6.f - i * 1.8f + y * 0.4f, 150.f + i * 1.1f, 0xffd040ff);
 }

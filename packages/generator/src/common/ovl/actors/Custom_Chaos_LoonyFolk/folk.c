@@ -802,11 +802,13 @@ static void Folk_Cats(PlayState* play, Player* link)
         Pack_Tone(NA_SE_EN_STALTU_LAUGH, 12);
 }
 
-static void Folk_DrawCat(const MtxF* f, s16 step, u32 fur)
+/* `mood`: where its tail is in its swish; `angry`: it lashes */
+static void Folk_DrawCat(const MtxF* f, s16 step, u32 fur, s16 mood, int angry)
 {
-    K3_Model(K3M_ALLEY_CAT, f, fur);
+    K3_ModelR(K3M_ALLEY_CAT, f, 0.f, 0.3f * Math_CosS((s16)(step * 2)), 0.f, 0, 0, 0, 1.f, 1.f + 0.02f * Math_SinS(mood), 1.f, fur);
     K3_ModelR(K3M_ALLEY_LEGS, f, 0.f, 6.f, 4.6f, step, 0, 0, 1.f, 1.f, 1.f, fur);
     K3_ModelR(K3M_ALLEY_LEGS, f, 0.f, 6.f, -4.6f, -step, 0, 0, 1.f, 1.f, 1.f, fur);
+    K3_ModelR(K3M_ALLEY_TAIL, f, 0.f, 8.6f, -6.4f, (s16)(Math_CosS((s16)(mood * 2)) * 0x400), 0, (s16)(Math_SinS(mood) * (angry ? 0x1800 : 0xc00)), angry ? 1.5f : 1.f, 1.f, angry ? 1.5f : 1.f, fur);
 }
 
 static void Folk_DrawCats(PlayState* play, Player* link)
@@ -829,7 +831,7 @@ static void Folk_DrawCats(PlayState* play, Player* link)
         if (!sFolk.catAttack)
         {
             K3_Frame(&f, &w->pos, 0, w->yaw, w->speed > 0.f ? 0 : (s16)(Math_SinS((s16)(sFolk.frames * 0x300 + i * 0x1000)) * 0x200), 0.9f);
-            Folk_DrawCat(&f, w->speed > 0.f ? (s16)(Math_SinS(w->step) * 0x2000) : 0, kFurs[i % ARRAY_COUNT(kFurs)]);
+            Folk_DrawCat(&f, w->speed > 0.f ? (s16)(Math_SinS(w->step) * 0x2000) : 0, kFurs[i % ARRAY_COUNT(kFurs)], (s16)(sFolk.frames * (0x400 + (i % 3) * 0x100) + i * 0x2700), 0);
             continue;
         }
         /* In a ball around his head, claws out */
@@ -837,7 +839,7 @@ static void Folk_DrawCats(PlayState* play, Player* link)
         up = (s16)(i < 6 ? 0x200 : 0x2000);
         at = Pack_Ahead(&mid, a, (13.f + (CAT_ATTACK - sFolk.catAttack < 6 ? 6.f * (6 - (CAT_ATTACK - sFolk.catAttack)) : 0.f)) * Math_CosS(up), 13.f * Math_SinS(up) - 6.f);
         K3_Frame(&f, &at, (s16)(-0x2800 + Math_SinS((s16)(sFolk.frames * 0x2100 + i * 0x1000)) * 0x600), (s16)(a + 0x8000), 0, 0.72f);
-        Folk_DrawCat(&f, (s16)(-0x2000 + Math_SinS((s16)(sFolk.frames * 0x3000 + i * 0x1700)) * 0x1800), kFurs[i % ARRAY_COUNT(kFurs)]);
+        Folk_DrawCat(&f, (s16)(-0x2000 + Math_SinS((s16)(sFolk.frames * 0x3000 + i * 0x1700)) * 0x1800), kFurs[i % ARRAY_COUNT(kFurs)], (s16)(sFolk.frames * 0x1700 + i * 0x2700), 1);
     }
 }
 
@@ -1256,6 +1258,7 @@ static void Folk_Ants(PlayState* play, Player* link)
         link->actor.velocity.y = 0.f;
         LINK_SPEED(link) = 0.f;
         Brawl_BlockInput(input);
+        Pack_Hold();
         ChaosBase_SafeFall();
         Wild_Safe(link);
         if (sFolk.under % 8 == 0)

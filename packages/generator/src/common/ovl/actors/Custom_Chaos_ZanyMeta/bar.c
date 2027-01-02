@@ -321,9 +321,8 @@ static void Bar_DrawForecast(PlayState* play, Gfx** dl)
     /* A crystal ball that shows them (beside the D-pad's items) */
     y = 74.f;
     Art_Glow(dl, BALL_X, y + 1.f, 17.f, 0x80c0ff60 + (u32)(24.f * Math_SinS((s16)(sBar.frames * 0x500))));
-    Art_Triangle(dl, BALL_X, y + 4.f, 7.f, 7.f, 0xb07820ff);
-    Art_Circle(dl, BALL_X, y, 7.f, 0x3050a0ff);
-    Art_Circle(dl, BALL_X, y + 0.6f, 6.f, 0x70a8f0ff);
+    Art_Taper(dl, BALL_X, y + 5.f, 4.f, 7.f, 6.f, 0.f, 0xffd870ff, 0x805010ff);
+    Art_Badge(dl, ART_BALL, BALL_X, y, 7.6f, 0x70b0ffff);
     Art_Icon(dl, ART_SMOKE, BALL_X + Math_SinS((s16)(sBar.frames * 0x300)) * 1.5f, y + 1.f, 5.f, 0xe0e8ffa0);
     Art_Oval(dl, BALL_X - 2.2f, y - 3.f, 1.9f, 1.2f, 0xffffffd0);
     Art_Text(dl, BALL_X - 11.f - Art_TextWidth("Coming up", 11.f), y - 5.f, "Coming up", 0xa8d8ffff, 11.f, ART_TITLE);
@@ -335,11 +334,16 @@ static void Bar_DrawForecast(PlayState* play, Gfx** dl)
 static void Bar_DrawDam(PlayState* play, Gfx** dl)
 {
     static const ArtPiece kPlanks[] = {
-        { ART_PANEL, 0, 0, 98, 9, { 0xa87038ff, 0x70441cff, 0x3c2008ff } },
-        { ART_PANEL, 2, 9, 96, 18, { 0x986430ff, 0x643a16ff, 0x3c2008ff } },
-        { ART_PANEL, 0, 18, 98, 27, { 0xa06a34ff, 0x5c3412ff, 0x3c2008ff } },
-        { ART_PANEL, 10, -4, 16, 30, { 0x8c8c98ff, 0x50505cff, 0x202028ff } },
-        { ART_PANEL, 82, -4, 88, 30, { 0x8c8c98ff, 0x50505cff, 0x202028ff } },
+        { ART_PANEL, 0, 0, 98, 9, { 0xc08848ff, 0x70441cff, 0x3c2008ff } },
+        { ART_PANEL, 2, 9, 96, 18, { 0xa87038ff, 0x643a16ff, 0x3c2008ff } },
+        { ART_PANEL, 0, 18, 98, 27, { 0xb47c40ff, 0x5c3412ff, 0x3c2008ff } },
+        { ART_SOFT + ART_WOOD, 2, 1, 96, 26, { 0x20080080 } },
+        { ART_PANEL, 10, -4, 16, 30, { 0xb0b4c4ff, 0x50505cff, 0x202028ff } },
+        { ART_PANEL, 82, -4, 88, 30, { 0xb0b4c4ff, 0x50505cff, 0x202028ff } },
+        { ART_SHADED + ART_BALL, 13, 5, 2, 2, { 0xe0e4f0ff } },
+        { ART_SHADED + ART_BALL, 13, 22, 2, 2, { 0xe0e4f0ff } },
+        { ART_SHADED + ART_BALL, 85, 5, 2, 2, { 0xe0e4f0ff } },
+        { ART_SHADED + ART_BALL, 85, 22, 2, 2, { 0xe0e4f0ff } },
     };
     f32 top;
     f32 y;

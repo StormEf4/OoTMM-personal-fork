@@ -466,6 +466,7 @@ static void Body_Ledge(PlayState* play, Player* link)
     {
         /* Hanging in the air: he stays where he left the ground */
         sBody.ledge--;
+        Pack_Hold();
         link->actor.world.pos = sBody.ledgePos;
         link->actor.velocity.y = 0.f;
         LINK_SPEED(link) = 0.f;

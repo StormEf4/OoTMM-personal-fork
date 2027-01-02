@@ -24,7 +24,7 @@ import numpy as np
 
 # Kinds of questions: how many contexts each has. The same in model.c
 KINDS = [
-    ('OP', 16 * 16), ('TEXTURE', 8), ('COLOR', 3 * 16), ('SHIFT', 4), ('COUNT', 16), ('COUNT_TOP', 64), ('EDGE', 17 * 18),
+    ('OP', 16 * 16), ('TEXTURE', 32), ('COLOR', 3 * 16), ('SHIFT', 4), ('COUNT', 16), ('COUNT_TOP', 64), ('EDGE', 17 * 18),
     ('CORNER', 4 * 64), ('FAR', 16), ('FAR_TOP', 64), ('SEAM', 4), ('PLACE', 2 * 16), ('PLACE_TOP', 64), ('PLACE_SIGN', 1),
     ('NEW', 1), ('WHICH', 8), ('AT', 3 * 11 * 16), ('AT_TOP', 3 * 64), ('AT_SIGN', 3), ('UV', 2 * 2 * 11 * 3 * 16), ('UV_TOP', 2 * 64),
     ('UV_SIGN', 2), ('LONG', 4 * 16), ('LONG_TOP', 64), ('LONG_SIGN', 1), ('NORMAL', 3 * 4 * 16), ('NORMAL_TOP', 3 * 64), ('NORMAL_SIGN', 3),
@@ -42,7 +42,7 @@ CORNERS = 62        # How many corners back is said by how many; further, by the
 STEPS = 512         # Places are in this many steps at least, of its longest side
 UV_STEP = 8         # Places on a texture: a quarter of a texel
 NORMAL_STEP = 4     # Normals: 31 steps
-OP_TEXTURE, OP_END, OP_PRIM, OP_ENV, OP_PART = 8, 9, 10, 11, 12
+OP_TEXTURE, OP_BIG, OP_END, OP_PRIM, OP_ENV, OP_PART = 8, 9, 10, 11, 12, 13
 
 
 def step(v, size):
@@ -214,8 +214,8 @@ def questions(shift, parts, end):
         for o in ops:
             q.tree(AT['OP'] + op * 16, 4, o[0])
             op = o[0]
-            if op == OP_TEXTURE:
-                q.tree(AT['TEXTURE'], 3, o[1])
+            if op in (OP_TEXTURE, OP_BIG):
+                q.tree(AT['TEXTURE'], 5, o[1])
             elif op in (OP_PRIM, OP_ENV):
                 for k in range(3):
                     q.tree(AT['COLOR'] + k * 16, 4, o[1 + k] >> 4)

@@ -574,12 +574,11 @@ static void Ground_DrawVolcano(PlayState* play)
  */
 static void Ground_FallIn(PlayState* play, Player* link)
 {
-    static const f32 kHigh[] = { 420.f, 260.f, 130.f, 50.f };
     Vec3f to;
-    Vec3f up;
 
     sGround.fall++;
     Brawl_BlockInput(Wild_Input(play));
+    Pack_Hold();
     LINK_SPEED(link) = 0.f;
     Pack_Push((sGround.fallTo.x - link->actor.world.pos.x) * 0.3f, (sGround.fallTo.z - link->actor.world.pos.z) * 0.3f);
     if (sGround.fall < FALL_FRAMES)
@@ -589,20 +588,14 @@ static void Ground_FallIn(PlayState* play, Player* link)
     sGround.dropped = 1;
     if (!Pack_Spot(play, &sGround.fallTo, 70.f, 140.f, &to))
         to = sGround.fallTo;
-    for (int i = 0; i < 4; ++i)
-    {
-        up = to;
-        up.y += kHigh[i];
-        if (!Pack_Blocked(play, &to, &up))
-            break;
-    }
-    link->actor.world.pos = up;
+    Pack_Rise(play, &to, 420.f);
+    link->actor.world.pos = to;
     link->actor.velocity.y = 0.f;
     ChaosBase_SafeFall();
     Pack_Hurt(play, link, ONE_HEART, 0);
     Pack_Voice(link, VOICE_FALL);
     PlaySound(NA_SE_EV_BUTTERFRY_TO_FAIRY);
-    Pack_Burst(&up, PART_SMOKE, 10, 5.f, 0xf0f4ffd0);
+    Pack_Burst(&to, PART_SMOKE, 10, 5.f, 0xf0f4ffd0);
 }
 
 static void Ground_Holes(PlayState* play, Player* link)

@@ -184,6 +184,19 @@ An effect of the ninth list takes 2,950 bytes on average: 1,838 for its code in 
 its name and settings. So **about 380 more** of that kind fit in the seed with everything on. (Pack numbers go up to 91
 with the addresses as they are, `CHAOS_PACK_VROM`: past that the files after them have to move.)
 
+Later that day the ninth list's effects got better models and more movement (`chaos-art.md`): 411 models in 729,502 bytes and the packs
+in 717,757. The seed with everything on has **1,027 KB** free. An effect of that list takes 3,800 bytes on average now, half
+of it for its models, so **about 280 more** as detailed as these fit.
+
+On 2026-12-29 every model and every drawing on the screen was refined (`chaos-art.md`): the models take 937,993 bytes (59 KB of them
+textures, most of 64x64, which the models share), the pictures of the drawing kit 56,576 (12 KB before), the packs 725,196. The seed with
+everything on has **765 KB** free: an effect like the ninth list's takes about 4,300 bytes now, so **about 180 more** fit. The module
+is 3 KB bigger in Majora's Mask; its sparks (`sPack.particles` in `packlib.c`) went to the game's own memory there, as the
+letters and pictures are (55 KB with the new ones).
+
+Since 2027-01-02 the rules for effects that can't run together (`claims.c`, 2 KB in the module) and the effects that wait for
+each other took 7 KB of that: **758 KB** free.
+
 What made the difference:
 
 - **Packs share their codes.** A zip brings its Huffman codes along in every file, and has one for all bytes. Here there are 64

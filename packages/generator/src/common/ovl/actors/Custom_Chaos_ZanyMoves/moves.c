@@ -690,6 +690,7 @@ static void Move_Rope(PlayState* play, Player* link)
     if (sMove.hung > 8 && ((input->press.button & A_BUTTON) || sMove.hung > ROPE_MOST))
         Move_LetGo(link, 1);
     Brawl_BlockInput(input);
+    Pack_Hold();
 }
 
 static void Move_DrawRope(PlayState* play, Player* link)

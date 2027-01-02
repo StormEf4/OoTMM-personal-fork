@@ -27,7 +27,6 @@ void func_80169EFC(PlayState* play);
 void EnemyNativeFixedHitMark(PlayState* play, s32 type, Vec3f* pos);
 
 #define MAX_KNOCKS  6
-#define MAX_MINE    12
 
 typedef struct
 {
@@ -47,8 +46,6 @@ static struct
     /* Enemies sliding away */
     BrawlKnock  knocks[MAX_KNOCKS];
     /* The arrows and bombs this pack made */
-    Actor*      mine[MAX_MINE];
-    u8          mineNext;
 }
 sBrawl;
 
@@ -80,7 +77,7 @@ void Brawl_ShootAt(PlayState* play, Actor* target, f32 back, s16 params)
     from.y = to.y + 10.f;
     from.z = to.z + back * Math_CosS(yaw);
     pitch = Math_Vec3f_Pitch(&from, &to);
-    Brawl_Arrow(play, &from, -pitch, Math_Vec3f_Yaw(&from, &to), params);
+    Pack_Arrow(play, &from, -pitch, Math_Vec3f_Yaw(&from, &to), params);
 }
 
 void Brawl_Defeat(PlayState* play, Actor* a, s16 params)
@@ -179,6 +176,7 @@ void Brawl_Stop(PlayState* play, Input* input)
 {
     Pack_FreezeAll(play, 2, 1);
     Brawl_BlockInput(input);
+    Pack_Hold();
 }
 
 int Brawl_Pixels(f32 units, f32 w)
@@ -302,33 +300,6 @@ static void Brawl_KnockUpdate(PlayState* play)
     }
 }
 
-void Brawl_Mine(Actor* a)
-{
-    if (!a)
-        return;
-    sBrawl.mine[sBrawl.mineNext] = a;
-    sBrawl.mineNext = (sBrawl.mineNext + 1) % MAX_MINE;
-}
-
-int Brawl_IsMine(Actor* a)
-{
-    for (int i = 0; i < MAX_MINE; ++i)
-    {
-        if (sBrawl.mine[i] == a)
-            return 1;
-    }
-    return 0;
-}
-
-Actor* Brawl_Arrow(PlayState* play, const Vec3f* pos, s16 pitch, s16 yaw, s16 params)
-{
-    Actor* a;
-
-    a = Pack_Arrow(play, pos, pitch, yaw, params);
-    Brawl_Mine(a);
-    return a;
-}
-
 /* Added to what else pushes him this frame (a current, another effect): the
  * module sets the sum once, after every pack's update (Pack_Push) */
 void Brawl_Push(Player* link, s16 yaw, f32 speed)
@@ -373,8 +344,6 @@ static void Brawl_NewScene(void)
 {
     for (int i = 0; i < MAX_KNOCKS; ++i)
         sBrawl.knocks[i].frames = 0;
-    for (int i = 0; i < MAX_MINE; ++i)
-        sBrawl.mine[i] = NULL;
 }
 
 static const ChaosPart kBrawlFirst = {

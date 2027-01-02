@@ -142,9 +142,6 @@ int     Brawl_SwordOnB(void);
 void    Brawl_VoidOut(PlayState* play);         /* Back to where Link came into the area, as from a pit */
 
 void    Brawl_Knock(Actor* a, s16 yaw, f32 dist);   /* Slid that far away over a few frames, never through a wall */
-Actor*  Brawl_Arrow(PlayState* play, const Vec3f* pos, s16 pitch, s16 yaw, s16 params);   /* An arrow of this pack's, not Link's */
-void    Brawl_Mine(Actor* a);                   /* An arrow or bomb this pack made */
-int     Brawl_IsMine(Actor* a);
 void    Brawl_Push(Player* link, s16 yaw, f32 speed);   /* Moved that way this frame, as by a current */
 void    Brawl_HitMark(PlayState* play, int type, const Vec3f* pos);
 u8      Brawl_CItem(int c);                     /* The item on C-left (1), C-down (2) or C-right (3) */

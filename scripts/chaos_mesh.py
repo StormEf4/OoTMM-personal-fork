@@ -63,15 +63,33 @@ class Mat:
     color: the color, or None: the one K3_Model is given.
     tex:   a texture's name: from `dark` (where it is 0) to the color.
     shine: polished: the light of its surroundings slides over it as it
-           turns (the texture 'shine'), this strong a color.
+           turns, this strong a color.
+    env:   ...which surroundings, a texture's name: 'shine' (a window and the
+           sky: paint, plastic, glass, skin that is wet) or 'metal' (a bright
+           horizon over dark ground).
     glow:  not shaded at all.
     two:   seen from both sides (a leaf, cloth, a flap).
+    A plain color that is none of these gets a faint sheen (sheen, below).
     """
-    def __init__(self, color, dark=None, tex=None, shine=None, glow=False, two=False):
-        self.color, self.dark, self.tex, self.shine, self.glow, self.two = color, dark, tex, shine, glow, two
+    def __init__(self, color, dark=None, tex=None, shine=None, glow=False, two=False, env='shine'):
+        self.color, self.dark, self.tex, self.shine, self.glow, self.two, self.env = color, dark, tex, shine, glow, two, env
 
     def key(self):
-        return (self.color, self.dark, self.tex, self.shine, self.glow, self.two)
+        return (self.color, self.dark, self.tex, self.shine, self.glow, self.two, self.shine is not None and self.env)
+
+    def picture(self):
+        """The texture it is drawn with, or None"""
+        return self.tex if self.shine is None else self.env
+
+
+def sheen(mat):
+    """A plain color, unless it is nearly black (a hole, the inside of a mouth): the surroundings show on it too, just"""
+    if mat.color is None or mat.tex or mat.glow or mat.shine is not None:
+        return mat
+    c = [mat.color >> k & 255 for k in (16, 8, 0)]
+    if max(c) < 0x30:
+        return mat
+    return Mat(mat.color, mat.dark, None, sum(int(14 + (255 - v) * 0.2) << k for v, k in zip(c, (16, 8, 0))), False, mat.two)
 
 
 class Mesh:
@@ -124,6 +142,11 @@ class Mesh:
     def bend(self, f):
         """Every point moved by f(x, y, z)"""
         self.tris = [(m, g, [(tuple(f(*p)), uv) for p, uv in c]) for m, g, c in self.tris]
+        return self
+
+    def flip(self):
+        """Inside out"""
+        self.tris = [(m, g, c[::-1]) for m, g, c in self.tris]
         return self
 
 
@@ -198,7 +221,13 @@ def loft(mat, line, seg, up=(0, 1, 0), uv=(1, 1), shape=None, closed=(False, Fal
     total = length[-1] or 1
     u = np.asarray(up, float)
     for i in range(n):
-        ahead = norm(pts[min(n - 1, i + 1)] - pts[max(0, i - 1)])
+        way = pts[min(n - 1, i + 1)] - pts[max(0, i - 1)]
+        if np.linalg.norm(way) < 1e-9:
+            way = pts[-1] - pts[0]      # (Steps at one place: a hard edge)
+        ahead = norm(way)
+        if i and np.dot(ahead, was) < -0.7:
+            ahead = -ahead              # (A rim turned in: back along the same line, not turned around)
+        was = ahead
         side = np.cross(u, ahead)
         if np.linalg.norm(side) < 1e-3:
             side = np.cross(u + (0.01, 0.02, 0.03), ahead)
@@ -411,10 +440,12 @@ def blob(mat, balls, seg=16, bands=10, uv=(3, 1), mid=(0, 0, 0)):
 # Finished: normals, then vertices
 # ---------------------------------------------------------------------------
 
-def finish(mesh, crease=100):
+def finish(mesh, crease=100, sheens=True):
     """[(mat, [(p, normal, uv)], [(a, b, c)])]: normals smooth within a smoothing group, up to `crease` degrees"""
     tris = []
+    dressed = {}
     for mat, g, c in mesh.tris:
+        mat = dressed.setdefault(id(mat), sheen(mat) if sheens else mat)
         p = [np.array([round(x * SCALE) for x in q[0]], float) for q in c]
         n = np.cross(p[1] - p[0], p[2] - p[0])
         if np.linalg.norm(n) < 1e-6:
@@ -457,7 +488,7 @@ def finish(mesh, crease=100):
             faces.append(tuple(face))
     # What is given its color first: K3_Model sets it before the list
     # (and of the rest, what is seen from both sides last: nothing after it hides its back)
-    order = sorted(mats, key=lambda k: (groups[k][0].color is not None, groups[k][0].two, groups[k][0].tex or '', groups[k][0].shine is not None))
+    order = sorted(mats, key=lambda k: (groups[k][0].color is not None, groups[k][0].two, groups[k][0].picture() or '', groups[k][0].shine is not None))
     return [groups[k][:3] for k in order]
 
 
@@ -510,10 +541,10 @@ class Shade:
 
 
 def lit(mat):
-    return not mat.glow and mat.shine is None
+    return not mat.glow
 
 
-def rounded(parts, most=700, grow=1.7):
+def rounded(parts, most=900, grow=1.9):
     """
     Rounder, where it shows: the edges that cut the most off a curved surface
     get a corner more in their middle, on the curve that the shading already
@@ -568,7 +599,7 @@ def rounded(parts, most=700, grow=1.7):
                 score[q[0]] += max(0.0, abs((x + y) / 2 - z) - 0.12) * min(long, 0.3) * 0.12
     split = set()
     for e in sorted(score, key=lambda e: (-score[e], sorted(e))):
-        if score[e] < 0.0022 or room < len(edges[e]):
+        if score[e] < 0.0042 or room < len(edges[e]):
             break
         split.add(e)
         room -= len(edges[e])
@@ -612,6 +643,20 @@ def rounded(parts, most=700, grow=1.7):
     return out
 
 
+def edges(parts):
+    """How much light the shape itself gives each place: all of it on what sticks out (an edge, a knuckle), less where it is flat, least in a crease"""
+    at = {}
+    for mat, vs, ts in parts:
+        for t in ts:
+            for i in range(3):
+                p, q = np.array(vs[t[i]][0], float), [np.array(vs[t[(i + k) % 3]][0], float) for k in (1, 2)]
+                n, count, out = at.setdefault(vs[t[i]][0], [np.zeros(3), 0, np.zeros(3)])
+                n += norm(np.cross(q[0] - p, q[1] - p))
+                out += norm(q[0] - p) + norm(q[1] - p)
+                at[vs[t[i]][0]][1] += 2
+    return {p: clamp(0.88 - 0.42 * float(np.dot(norm(n), out / count)), 0.72, 1.0) for p, (n, count, out) in at.items()}
+
+
 def shaded(parts, least=0.25):
     """
     Darker where less light gets to it (Shade): its normals are made shorter
@@ -620,9 +665,11 @@ def shaded(parts, least=0.25):
     around (its ambient light) stays. least: how much always gets there.
     """
     shade = Shade(parts)
+    worn = edges(parts)
     out = []
     for mat, vs, ts in parts:
-        # (What is polished finds what it reflects with its normals)
+        # (What is polished finds what it reflects with its normals too: a
+        # shorter one, nearer to the middle, where there is the least of it)
         if lit(mat):
             p = np.array([v[0] for v in vs], float)
             mid, count = np.zeros_like(p), np.zeros((len(p), 1))
@@ -632,6 +679,7 @@ def shaded(parts, least=0.25):
                     count[i] += 1
             light = shade.at(p, [norm(v[1]) for v in vs], mid / np.maximum(count, 1), 128)
             light = least + (1 - least) * np.clip(light * 1.05, 0, 1) ** 1.7
+            light = light * np.array([worn.get(v[0], 0.9) for v in vs])
             vs = [(v[0], tuple(int(round(z * k / 2)) * 2 for z in v[1]), v[2]) for v, k in zip(vs, light)]
         out.append((mat, vs, ts))
     return out
@@ -700,40 +748,49 @@ def batches(tris):
 # A look at it, without the game
 # ---------------------------------------------------------------------------
 
-LIGHT = norm((0.45, 0.8, 0.55))
-
-
 def rgb(c):
     return np.array([(c >> 16) & 255, (c >> 8) & 255, c & 255], float) / 255
 
 
-def render(parts, textures, key=0xd04040, size=260, turn=30, tilt=18, back=(74, 88, 70)):
-    """The model turned `turn` degrees, as the game would shade it"""
-    img = np.empty((size * 2, size * 2, 3))
+def filtered(tex, s, t):
+    """A texture between its texels; s and t in texels of a 32x32 one"""
+    n = tex.shape[0]
+    s, t = s * n / TEX - 0.5, t * n / TEX - 0.5
+    a, b = np.floor(s).astype(int), np.floor(t).astype(int)
+    x, y = s - a, t - b
+    at = lambda i, j: tex[(b + j) % n, (a + i) % n]
+    return (at(0, 0) * (1 - x) + at(1, 0) * x) * (1 - y) + (at(0, 1) * (1 - x) + at(1, 1) * x) * y
+
+
+def render(parts, textures, key=0xd04040, size=260, turn=30, tilt=18, back=(66, 74, 84)):
+    """The model turned `turn` degrees, as the game would shade it: a light, the one behind it (K3_BindLights), what is all around"""
+    n2 = size * 2
+    img = np.empty((n2, n2, 3))
     img[:] = np.array(back) / 255.0
-    depth = np.full((size * 2, size * 2), -1e9)
+    img *= np.linspace(1.12, 0.78, n2)[:, None, None]
+    depth = np.full((n2, n2), -1e9)
     r = rotation((tilt, 0, 0)) @ rotation((0, turn, 0))
     allp = np.array([v[0] for _, vs, _ in parts for v in vs], float)
     lo, hi = (allp @ r.T).min(0), (allp @ r.T).max(0)
-    k = size * 2 * 0.88 / max(hi[0] - lo[0], hi[1] - lo[1])
+    k = n2 * 0.88 / max(hi[0] - lo[0], hi[1] - lo[1])
     mid = (lo + hi) / 2
+    light, rim = norm((-0.4, 0.75, 0.7)), norm((0.25, 0.75, -0.62))
     for mat, vs, tris in parts:
         p = (np.array([v[0] for v in vs], float) @ r.T - mid) * k
         x, y, z = p[:, 0] + size, size - p[:, 1], p[:, 2]
-        n = np.array([norm(v[1]) for v in vs]) @ r.T
-        world = np.array([v[1] for v in vs], float) / 126
-        light = r.T @ norm((-0.4, 0.75, 0.7))
-        lit = 0.42 + 0.72 * np.clip(world @ light, 0, 1)
+        n = np.array([v[1] for v in vs], float) @ r.T / 126
+        lit = 0.42 + 0.66 * np.clip(n @ light, 0, 1) + 0.4 * np.clip(n @ rim, 0, 1)
         uv = np.array([v[2] for v in vs], float) / 32
         col = rgb(key if mat.color is None else mat.color)
         dark = rgb(mat.dark) if mat.dark is not None else col * 0.6
-        tex = np.array(textures[mat.tex if mat.tex else 'shine'], float).reshape(TEX, TEX) / 15
+        tex = np.array(textures[mat.picture() or 'shine'], float) / 15
+        tex = tex.reshape((int(len(tex) ** 0.5),) * 2)
         for a, b, c in tris:
             area = (x[b] - x[a]) * (y[c] - y[a]) - (x[c] - x[a]) * (y[b] - y[a])
             if abs(area) < 1e-6 or (area > 0 and not mat.two):
                 continue
-            x0, x1 = max(0, int(min(x[a], x[b], x[c]))), min(size * 2 - 1, int(max(x[a], x[b], x[c])) + 1)
-            y0, y1 = max(0, int(min(y[a], y[b], y[c]))), min(size * 2 - 1, int(max(y[a], y[b], y[c])) + 1)
+            x0, x1 = max(0, int(min(x[a], x[b], x[c]))), min(n2 - 1, int(max(x[a], x[b], x[c])) + 1)
+            y0, y1 = max(0, int(min(y[a], y[b], y[c]))), min(n2 - 1, int(max(y[a], y[b], y[c])) + 1)
             if x1 < x0 or y1 < y0:
                 continue
             gx, gy = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
@@ -746,18 +803,16 @@ def render(parts, textures, key=0xd04040, size=260, turn=30, tilt=18, back=(74, 
             ok = (w0 >= -1e-4) & (w1 >= -1e-4) & (w2 >= -1e-4) & (zz > d)
             if not ok.any():
                 continue
-            shade = np.ones_like(zz) if mat.glow else at(lit)
-            if mat.tex:
-                s, t = np.floor(at(uv[:, 0])).astype(int) % TEX, np.floor(at(uv[:, 1])).astype(int) % TEX
-                out = (dark + (col - dark) * tex[t, s][..., None]) * shade[..., None]
+            shade = np.ones_like(zz) if mat.glow else np.minimum(at(lit), 1)
+            if mat.shine is not None:
+                # As in the game: toward the brighter color, then the light
+                s = filtered(tex, (at(n[:, 0]) + 1) / 2 * (TEX - 1) + 0.5, (1 - at(n[:, 1])) / 2 * (TEX - 1) + 0.5)
+                out = (col + (np.minimum(1, col + rgb(mat.shine)) - col) * s[..., None]) * shade[..., None]
+            elif mat.tex:
+                out = (dark + (col - dark) * filtered(tex, at(uv[:, 0]), at(uv[:, 1]))[..., None]) * shade[..., None]
             else:
                 out = col * shade[..., None]
-                if mat.shine is not None:
-                    # As in the game: toward the brighter color, then the light
-                    s = np.clip(((at(n[:, 0]) + 1) / 2 * (TEX - 1)).astype(int), 0, TEX - 1)
-                    t = np.clip(((1 - at(n[:, 1])) / 2 * (TEX - 1)).astype(int), 0, TEX - 1)
-                    out = (col + (np.minimum(1, col + rgb(mat.shine)) - col) * tex[t, s][..., None]) * shade[..., None]
             d[ok] = zz[ok]
             img[y0:y1 + 1, x0:x1 + 1][ok] = np.clip(out, 0, 1)[ok]
     img = (img[::2, ::2] + img[1::2, ::2] + img[::2, 1::2] + img[1::2, 1::2]) / 4
-    return (img * 255).astype(np.uint8)
+    return (np.clip(img, 0, 1) * 255).astype(np.uint8)

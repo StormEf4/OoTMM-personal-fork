@@ -209,9 +209,10 @@ static void Screen_DrawClip(PlayState* play, Gfx** dl)
     if (!sScreen.clipShown)
         return;
     /* The paperclip: its wire with a dark edge and a shine */
-    Screen_Wire(dl, 5.f, 0x383848ff);
-    Screen_Wire(dl, 3.f, 0xb4b8c8ff);
-    Screen_Wire(dl, 1.f, 0xf4f6ffff);
+    Screen_Wire(dl, 6.f, 0x282838ff);
+    Screen_Wire(dl, 4.4f, 0x7c84a0ff);
+    Screen_Wire(dl, 3.f, 0xc0c8dcff);
+    Screen_Wire(dl, 1.2f, 0xffffffff);
     /* His eyes and brows */
     blink = (sScreen.clipAge % 60) < 4;
     for (int i = 0; i < 2; ++i)
@@ -229,11 +230,10 @@ static void Screen_DrawClip(PlayState* play, Gfx** dl)
     }
     /* The bubble, its tail pointing at him */
     Art_Panel(dl, 98, 110, 316, 202, 0xfffff0f8, 0xfff2c4f8, 0x303030ff);
-    for (int i = 0; i < 6; ++i)
-    {
-        Art_Fill(dl, 92 + i, 149 + i / 2, 100, 160 - i / 2, 0x303030ff);
-        Art_Fill(dl, 93 + i, 150 + i / 2, 100, 159 - i / 2, 0xfff8dcf8);
-    }
+    Art_Taper(dl, 99, 147, 0, 4.5f, 9, -4.5f, 0x303030ff, 0x303030ff);
+    Art_Taper(dl, 94.5f, 156, 4.5f, 0, 6, 4.5f, 0x303030ff, 0x303030ff);
+    Art_Taper(dl, 100.5f, 148.5f, 0, 4.f, 7.5f, -4.f, 0xfff8e0ff, 0xfff7daff);
+    Art_Taper(dl, 96.5f, 156, 4.f, 0, 4.5f, 4.f, 0xfff7daff, 0xfff6d8ff);
     s = sScreen.clipText;
     row = 0;
     n = 0;
@@ -252,8 +252,9 @@ static void Screen_DrawClip(PlayState* play, Gfx** dl)
         }
         line[n++] = *s++;
     }
-    Art_Panel(dl, 106, 168, 164, 188, 0xfafafaff, 0xc8c8ccff, 0x404040ff);
-    Art_Text(dl, 135 - Art_TextWidth(ART_A " OK", 13.f) * 0.5f, 171, ART_A " OK", 0x202020ff, 13.f, 0);
+    Art_Panel(dl, 106, 167, 164, 189, 0xffffffff, 0xb8bcc8ff, 0x404040ff);
+    Art_Button(dl, ART_A, 121, 178, 7.5f, 0);
+    Art_Mark(dl, 144, 178, "OK", 0x202020ff, 14.f, 0);
     Art_Panel(dl, 174, 173, 184, 183, 0xffffffff, 0xe0e0e0ff, 0x606060ff);
     Art_Text(dl, 189, 172, "Don't show again", 0x606060ff, 11.f, 0);
 }
@@ -312,8 +313,7 @@ static void Screen_DrawHelmet(PlayState* play, Gfx** dl)
     Screen_Vignette(dl, 0x70);
     if ((gChaosState.ticks / 12) & 1)
     {
-        Art_Glow(dl, 18, 231, 9, 0xff202080);
-        Art_Circle(dl, 18, 231, 4, 0xff3030ff);
+        Art_Lamp(dl, 18, 231, 4.5f, 0xff3030ff, 1);
     }
     Art_Text(dl, 27, 225, "REC  HELMET CAM", 0xffffffff, 12.f, ART_SHADOW);
 }
@@ -436,23 +436,35 @@ static void Screen_DrawScare(PlayState* play, Gfx** dl)
     Art_Fill(dl, 0, 0, SCREEN_W, SCREEN_H, (t & 1) ? 0x200000ff : 0x050000ff);
     Art_Glow(dl, cx, cy, 160, 0x60201060);
 
-    /* A ReDead's face: dead gray-green skin over a skull, sunken cheeks, a
-     * brow of deep wrinkles */
-    Show_Ellipse(dl, cx, cy, SC(118), SC(138), 0x6e6c58ff);
-    Show_Ellipse(dl, cx, cy - SC(48), SC(104), SC(70), 0x807c66ff);
-    Show_Ellipse(dl, cx - SC(74), cy + SC(30), SC(26), SC(48), 0x3c382cff);
-    Show_Ellipse(dl, cx + SC(74), cy + SC(30), SC(26), SC(48), 0x3c382cff);
+    /* A ReDead's face: dead gray-green skin over a skull, cracked and
+     * mottled, sunken cheeks, a brow of deep wrinkles */
+    Art_BadgeWide(dl, ART_BALL, cx, cy, SC(122), SC(142), 0x8c8a70ff);
+    Art_BadgeWide(dl, ART_BALL, cx, cy - SC(44), SC(108), SC(78), 0xb4b094ff);
+    Art_Flow(dl, ART_CELLS, cx - SC(84), cy - SC(100), cx + SC(84), cy + SC(100), t * 0.3f, 0.f, 0.3f, 0x2a201870);
+    Art_Flow(dl, ART_LIQUID, cx - SC(70), cy - SC(110), cx + SC(70), cy + SC(20), 0.f, t * 0.2f, 0.25f, 0x48502c50);
+    for (int i = -1; i <= 1; i += 2)
+    {
+        Art_Icon(dl, ART_GLOW, cx + i * SC(76), cy + SC(34), SC(52), 0x1c1810f0);
+        Show_Ellipse(dl, cx + i * SC(70), cy + SC(2), SC(26), SC(7), 0xb0ac90a0);
+    }
     for (int i = 0; i < 3; ++i)
-        Show_Line(dl, cx - SC(70 - i * 6), cy - SC(96 - i * 12), cx + SC(70 - i * 6), cy - SC(92 - i * 12), 2, 0x3a3428ff);
+    {
+        Show_Line(dl, cx - SC(70 - i * 6), cy - SC(95 - i * 12), cx + SC(70 - i * 6), cy - SC(91 - i * 12), 3, 0x2a2418c0);
+        Show_Line(dl, cx - SC(66 - i * 6), cy - SC(92 - i * 12), cx + SC(66 - i * 6), cy - SC(88 - i * 12), 1, 0xd0ccb080);
+    }
 
     /* Huge hollow eyes, a red point glowing deep in each, and bloody tears */
-    Show_Ellipse(dl, cx - SC(46), cy - SC(26), SC(36), SC(32), 0x000000ff);
-    Show_Ellipse(dl, cx + SC(46), cy - SC(26), SC(36), SC(32), 0x000000ff);
+    for (int i = -1; i <= 1; i += 2)
+    {
+        Art_Icon(dl, ART_GLOW, cx + i * SC(46), cy - SC(24), SC(64), 0x0c0804ff);
+        Show_Ellipse(dl, cx + i * SC(46), cy - SC(26), SC(35), SC(31), 0x000000ff);
+        Show_Ellipse(dl, cx + i * SC(46), cy + SC(2), SC(26), SC(4), 0x7c2018a0);
+    }
     eye = (t & 2) ? 0xff2010ff : 0xff8040ff;
     for (int i = -1; i <= 1; i += 2)
     {
-        Art_Glow(dl, cx + i * SC(46), cy - SC(22), 6 + SC(14), (eye & 0xffffff00) | 0xa0);
-        Art_Circle(dl, cx + i * SC(46), cy - SC(22), 2 + SC(5), eye);
+        Art_Glow(dl, cx + i * SC(46), cy - SC(22), 8 + SC(20), (eye & 0xffffff00) | 0xb0);
+        Art_Badge(dl, ART_BALL, cx + i * SC(46), cy - SC(22), 2 + SC(7), eye);
         Art_Circle(dl, cx + i * SC(46) - 1, cy - SC(23), 1 + SC(2), 0xffe0c0ff);
     }
     Show_Line(dl, cx - SC(56), cy + SC(4), cx - SC(60), cy + SC(70), 3, 0x8a0808ff);

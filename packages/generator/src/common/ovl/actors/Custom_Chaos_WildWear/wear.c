@@ -746,13 +746,15 @@ static void Wear_DrawBucket(PlayState* play, Gfx** dl)
     bottom = mid + open;
     Art_Gradient(dl, 0, 0, 320, top - 5, 0x0c0e12ff, 0x2a3038ff);
     Art_Gradient(dl, 0, bottom + 5, 320, 240, 0x323a42ff, 0x0a0c10ff);
-    /* The hoops of the bucket, over the dark */
+    /* Brushed steel, its dents; the hoops of the bucket, over the dark */
+    Art_Flow(dl, ART_STEEL, 0, 0, 320, top - 5, 0.f, 0.f, 0.4f, 0xb0c8e030);
+    Art_Flow(dl, ART_STEEL, 0, bottom + 5, 320, 240, 0.f, 20.f, 0.4f, 0xb0c8e030);
     Art_Gradient(dl, 0, top - 52, 320, top - 44, 0x3c444cff, 0x14181cff);
     Art_Gradient(dl, 0, bottom + 46, 320, bottom + 54, 0x3c444cff, 0x14181cff);
     for (int i = 0; i < 6; ++i)
     {
-        Art_Circle(dl, 28.f + i * 53.f, top - 48.f, 2.6f, 0x68707cff);
-        Art_Circle(dl, 28.f + i * 53.f, bottom + 50.f, 2.6f, 0x68707cff);
+        Art_Screw(dl, 28.f + i * 53.f, top - 48.f, 3.f);
+        Art_Screw(dl, 28.f + i * 53.f, bottom + 50.f, 3.f);
     }
     /* The torn edge */
     Art_Gradient(dl, 0, top - 5, 320, top, 0x2a3038ff, 0x8c98a4ff);

@@ -507,6 +507,8 @@ static void Body_Sponge(PlayState* play, Player* link)
             vel.y = -1.f;
             Pack_Particle(&at, &vel, PART_DROP, 12, 0xa0d8ffff);
         }
+        if (sBody.frames % 23 == 0)
+            Pack_Burst(&link->bodyPartsPos[BP_HEAD], PART_BUBBLE, 1, 1.5f, 0xf0f8ffff);
         if (LINK_SPEED(link) > 1.f && sBody.frames % 12 == 0)
             PlaySound(NA_SE_PL_WALK_WATER1);
         Pack_Sign(NULL, SIGN_STRIP, 9.f + 8.f * sBody.wet, 0, 0x2860a040, 0xa0d8ff60);
@@ -550,9 +552,11 @@ static void Body_DrawSponge(PlayState* play, Player* link)
         /* Darker and rounder the more is in it */
         k = 0.92f + 0.75f * sBody.wet;
         squeeze = sBody.jet ? 0.5f + 0.5f * (1.f - (f32)sBody.jet / JET_FRAMES) : 1.f;
+        /* Soft: it bulges with every step, and after a squeeze */
+        t = Math_SinS((s16)(sBody.frames * 0x1800)) * (sBody.jet ? 0.12f : LINK_SPEED(link) > 0.5f ? 0.03f + 0.05f * sBody.wet : 0.015f);
         K3_Begin(play, 0);
-        K3_ModelR(K3M_SPONGE_BODY, &sBody.chest, 480.f * THICK, 0.f, 0.f, 0, 0, 0, 78.f * THICK * (1.f + 0.2f * sBody.wet), 100.f * THICK * k * squeeze, 100.f * THICK * k,
-            Loony_Mix(0xf0d050ff, 0xb08828ff, sBody.wet));
+        K3_ModelR(K3M_SPONGE_BODY, &sBody.chest, 480.f * THICK, 0.f, 0.f, 0x4000, 0, 0, 74.f * THICK * (1.f + 0.2f * sBody.wet - t), 88.f * THICK * k * (1.f + t), 100.f * THICK * k * squeeze * (1.f + t),
+            Loony_Mix(0xffe058ff, 0xb08828ff, sBody.wet));
     }
     K3_Begin(play, 0);
     if (sBody.cloudWait && sBody.cloudWait <= CLOUD_RAIN && !Pack_Outside(play, &sBody.cloud, 60.f))
@@ -665,6 +669,7 @@ static void Body_DrawCuckoo(PlayState* play, Player* link)
     Vec3f bird;
     f32 open;
     f32 k;
+    f32 swing;
     s16 yaw;
     s16 bob;
 
@@ -674,9 +679,13 @@ static void Body_DrawCuckoo(PlayState* play, Player* link)
     open = sBody.cuckoo ? Wild_Clamp(sBody.cuckoo > 10 ? (CUCKOO_FRAMES - sBody.cuckoo) / 4.f : sBody.cuckoo / 6.f, 0.f, 1.f) : 0.f;
     K3_Begin(play, 0);
     Loony_OnChest(K3M_CLOCK_FACE, &sBody.chest, 720.f, 330.f, 0.f, 0.62f, 0.62f, 0.8f, 0);
-    /* The minute hand goes around to the next one */
-    K3_PartR(K3_CUBE, &sBody.chest, (720.f + 130.f * Math_CosS((s16)(sBody.cuckooWait * (0x10000 / CUCKOO_EVERY)))) * k, 420.f * k, 130.f * k * Math_SinS((s16)(sBody.cuckooWait * (0x10000 / CUCKOO_EVERY))),
-        0, (s16)-(sBody.cuckooWait * (0x10000 / CUCKOO_EVERY)), 0, 260.f * k, 24.f * k, 40.f * k, 0x301808ff);
+    /* The minute hand goes around to the next one, a jump each second */
+    K3_ModelR(K3M_CLOCK_HAND, &sBody.chest, 720.f * k, 425.f * k, 0.f, -0x4000, (s16)(-0x4000 + sBody.cuckooWait / (FPS / 2) * (0x10000 / (CUCKOO_EVERY / (FPS / 2)))), 0, 58.f * k, 58.f * k, 80.f * k, 0);
+    /* The pendulum behind him, and the weights at his hips: one goes up as the other goes down */
+    swing = Math_SinS((s16)(sBody.frames * (0x8000 / FPS)));
+    K3_ModelR(K3M_CLOCK_SWING, &sBody.chest, 150.f * k, -520.f * k, 0.f, -0x4000, (s16)(-0x4000 + swing * 0xf00), 0, 66.f * k, 66.f * k, 66.f * k, 0);
+    for (int i = -1; i <= 1; i += 2)
+        K3_ModelR(K3M_CLOCK_WEIGHT, &sBody.chest, (60.f + i * 170.f * (0.5f - (f32)sBody.cuckooWait / CUCKOO_EVERY)) * k, -120.f * k, 560.f * i * k, -0x4000, (s16)(-0x4000 - swing * 0x300), 0, 46.f * k, 46.f * k, 46.f * k, 0);
     /* The doors, under it: a leaf to each side */
     for (int i = -1; i <= 1; i += 2)
     {
@@ -912,7 +921,7 @@ static void Body_Soda(PlayState* play, Player* link)
             if (sBody.shakes > 1)
                 PlaySound(NA_SE_EV_WATER_BUBBLE);
         }
-        if (!gPackEv.rolled)
+        if (!gPackEv.rolled || Pack_Taken())
             return;
         sBody.shakes++;
         sBody.calm = 8 * FPS;
@@ -997,6 +1006,16 @@ static void Body_DrawSoda(PlayState* play, Player* link)
         shake = sBody.shakes ? 0.04f * sBody.shakes * Math_SinS((s16)(sBody.frames * 0x3800)) : 0.f;
         k = 100.f * THICK * (2.2f + 0.2f * sBody.shakes + shake);
         K3_ModelR(K3M_POP_CAN, &sBody.chest, 420.f * THICK, 0.f, 0.f, 0, 0, 0, 136.f * THICK * (1.f - shake), k, k, 0xe03838ff);
+    }
+    if (sBody.headSet && sBody.shakes && !sBody.blow)
+    {
+        /* Foam comes out from under his cap, more of it with every shake, and lifts it */
+        for (int i = 0; i < 9; ++i)
+        {
+            s16 a = (s16)(i * 0x1c71);
+            f32 s = (0.55f + 0.45f * Math_SinS((s16)(sBody.frames * 0x700 + i * 0x2e00))) * sBody.shakes;
+            K3_Part(K3_BALL, &sBody.head, 60.f + 520.f * Math_CosS(a), -(620.f - 60.f * s), 540.f * Math_SinS(a), 190.f + 90.f * s, 170.f + 110.f * s, 190.f + 90.f * s, i & 1 ? 0xfff8ecff : 0xffecd0ff);
+        }
     }
     if (sBody.capOn)
     {
@@ -1126,6 +1145,8 @@ static void Body_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, V
         Body_TipLimb(limbIndex, rot);
     if (Body_On(CHAOS_GOLDFISH_BRAIN) && limbIndex == LIMB_HEAD && sBody.look)
         rot->y += (s16)(Math_SinS((s16)(sBody.look * 0xc00)) * 0x2200);
+    if (Body_On(CHAOS_CUCKOO_CLOCK) && limbIndex == LIMB_HEAD)
+        rot->y += (s16)(Math_SinS((s16)(sBody.frames * (0x8000 / FPS))) * 0x700);
     if (Body_On(CHAOS_MOTH_BRAIN) && sBody.drawn && (limbIndex == LIMB_L_SHOULDER || limbIndex == LIMB_R_SHOULDER))
         Loony_Rot(rot, 0, side * 0x300, (s16)(0x3c00 + Math_SinS((s16)(sBody.frames * 0x900 + side * 0x4000)) * 0x500));
     if (Body_On(CHAOS_SHAKEN_SODA) && sBody.blow)

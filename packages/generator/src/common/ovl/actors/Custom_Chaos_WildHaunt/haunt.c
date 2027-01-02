@@ -629,6 +629,7 @@ static void Haunt_Devils(PlayState* play, Player* link)
     LINK_SPEED(link) = 0.f;
     Brawl_Turn(link, a + 0x4000);
     Brawl_BlockInput(Wild_Input(play));
+    Pack_Hold();
     ChaosBase_SafeFall();
     if (sHaunt.inDevil)
         return;
@@ -934,8 +935,8 @@ static void Haunt_DrawMeter(PlayState* play, Player* link, Gfx** dl)
         return;
     k = (f32)sHaunt.air / AIR;
     Art_Bar(dl, x - 30.f, y - 8.f, x + 30.f, y, k, k > 0.33f ? 0x60c8ffff : (sHaunt.frames & 4) ? 0xff4040ff : 0xffb0a0ff);
-    Art_Circle(dl, x - 36.f, y - 4.f, 6.f, 0xb0e8ffd0);
-    Art_Circle(dl, x - 38.f, y - 6.f, 2.f, 0xffffffff);
+    Art_Badge(dl, ART_BALL, x - 36.f, y - 4.f, 7.f, 0x90d8ffe0);
+    Art_Icon(dl, ART_BUBBLE, x - 30.f, y - 11.f, 3.f, 0xe0f8ffff);
 }
 
 /*

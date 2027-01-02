@@ -520,26 +520,31 @@ static Gfx* Signs_Hand(PlayState* play, Gfx* dl, const Sign* s, const Vec3f* pos
     return dl;
 }
 
-/* A picture in each vertex's color, `badge`: with its own light and shade */
-static Gfx* Signs_Picture(Gfx* dl, int kind, int badge, int lit)
+/* A picture in each vertex's color. `badge`: it has a light and shade of its own and is in this color, the vertices only
+ * have how clear it is */
+static Gfx* Signs_Picture(Gfx* dl, int kind, u32 badge, int lit)
 {
     const u8* tex;
 
-    tex = Art_Texture(kind);
-    if (!tex)
-        return NULL;
     gDPPipeSync(dl++);
-    gSPTexture(dl++, 0xffff, 0xffff, 0, G_TX_RENDERTILE, G_ON);
     gDPSetTextureFilter(dl++, G_TF_BILERP);
-    /* (The two formats are 4 bits: only the tile's differs) */
-    gDPLoadTextureBlock_4b(dl++, tex, badge ? G_IM_FMT_IA : G_IM_FMT_I, 32, 32, 0,
-        G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
     if (badge)
     {
-        gDPSetCombineLERP(dl++, TEXEL0, 0, SHADE, 0, TEXEL0, 0, SHADE, 0, 0, 0, 0, COMBINED, 0, 0, 0, COMBINED);
+        gSPTexture(dl++, BADGE_SCALE, BADGE_SCALE, 0, G_TX_RENDERTILE, G_ON);
+        dl = Art_BadgeTiles(dl, kind - ART_TEXTURES);
+        if (!dl)
+            return NULL;
+        gDPSetPrimColor(dl++, 0, 0, badge >> 24, badge >> 16, badge >> 8, 0xff);
+        gDPSetCombineLERP(dl++, TEXEL0, 0, PRIMITIVE, TEXEL1, TEXEL0, 0, SHADE, 0, 0, 0, 0, COMBINED, 0, 0, 0, COMBINED);
     }
     else
     {
+        tex = Art_Texture(kind);
+        if (!tex)
+            return NULL;
+        gSPTexture(dl++, 0xffff, 0xffff, 0, G_TX_RENDERTILE, G_ON);
+        gDPLoadTextureBlock_4b(dl++, tex, G_IM_FMT_I, 32, 32, 0,
+            G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
         gDPSetCombineLERP(dl++, 0, 0, 0, SHADE, TEXEL0, 0, SHADE, 0, 0, 0, 0, COMBINED, 0, 0, 0, COMBINED);
     }
     if (lit)
@@ -635,7 +640,7 @@ static Gfx* Signs_Arrows(PlayState* play, Gfx* dl, const Sign* s, const Vec3f* p
     f32 side;
     s16 yaw;
 
-    v = GRAPH_ALLOC(play->state.gfxCtx, 5 * 6 * sizeof(Vtx));
+    v = GRAPH_ALLOC(play->state.gfxCtx, 2 * 5 * 6 * sizeof(Vtx));
     if (!v)
         return NULL;
     dl = Signs_Plain(dl, 0);
@@ -646,22 +651,32 @@ static Gfx* Signs_Arrows(PlayState* play, Gfx* dl, const Sign* s, const Vec3f* p
     for (int i = 0; i < 5; ++i)
     {
         along = Signs_Wrap(gChaosState.ticks * 2.5f + i * (2.f * s->size / 5.f), 2.f * s->size) - s->size;
-        for (int c = -1; c <= 1; ++c)
+        /* Its dark rim, then itself, its front the lighter side */
+        for (int in = 0; in < 2; ++in)
         {
-            for (int k = 0; k < 2; ++k, ++w)
+            for (int c = -1; c <= 1; ++c)
             {
-                side = c * s->size * 0.32f;
-                dist = along + (c ? -14.f : 0.f) - k * 9.f;
-                x = dist * sn + side * cs;
-                z = dist * cs - side * sn;
-                yaw = Math_Atan2S(z, x);
-                Mesh_Vtx(w, x * UNIT, Signs_Height(s, yaw, sqrtf(x * x + z * z)) * UNIT, z * UNIT, (k ? s->dark : s->light) >> 8,
-                    (s->light & 0xff) * (1.f - along * along / (s->size * s->size)));
+                for (int k = 0; k < 2; ++k, ++w)
+                {
+                    side = c * (s->size * 0.32f + (in ? 0.f : 3.f));
+                    dist = along + (c ? -14.f : 0.f) - k * 9.f;
+                    if (!in)
+                        dist += k ? -3.f : 3.f;
+                    x = dist * sn + side * cs;
+                    z = dist * cs - side * sn;
+                    yaw = Math_Atan2S(z, x);
+                    Mesh_Vtx(w, x * UNIT, Signs_Height(s, yaw, sqrtf(x * x + z * z)) * UNIT, z * UNIT,
+                        in ? (k ? s->dark : s->light) >> 8 : Art_Shade(s->dark | 0xff, -0.72f) >> 8,
+                        (s->light & 0xff) * (in ? 1.f : 0.7f) * (1.f - along * along / (s->size * s->size)));
+                }
             }
         }
-        gSPVertex(dl++, w - 6, 6, 0);
-        gSP2Triangles(dl++, 0, 1, 3, 0, 0, 3, 2, 0);
-        gSP2Triangles(dl++, 2, 3, 5, 0, 2, 5, 4, 0);
+        gSPVertex(dl++, w - 12, 12, 0);
+        for (int in = 0; in < 12; in += 6)
+        {
+            gSP2Triangles(dl++, in, in + 1, in + 3, 0, in, in + 3, in + 2, 0);
+            gSP2Triangles(dl++, in + 2, in + 3, in + 5, 0, in + 2, in + 5, in + 4, 0);
+        }
     }
     return dl;
 }
@@ -790,7 +805,7 @@ static Gfx* Signs_Air(PlayState* play, Gfx* dl, const Sign* s, const Vec3f* pos)
     if (kind == AIR_STREAK)
         dl = Signs_Plain(dl, 1);
     else
-        dl = Signs_Picture(dl, kind == AIR_SNOW ? ART_GLOW : kind >= AIR_LEAF ? ART_LEAF : kind, kind >= ART_TEXTURES && kind < AIR_STREAK,
+        dl = Signs_Picture(dl, kind == AIR_SNOW ? ART_GLOW : kind >= AIR_LEAF ? ART_LEAF : kind, (kind >= ART_TEXTURES && kind < AIR_STREAK) ? s->light : 0,
             kind == ART_SPARK || kind == ART_FLAME || kind == ART_GLOW);
     if (!dl)
         return NULL;

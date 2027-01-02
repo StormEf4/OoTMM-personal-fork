@@ -954,13 +954,19 @@ static void Game_DrawSmash(Gfx** dl)
         x += (sGame.percentShake & 2) ? 3 : -3;
         y += (sGame.percentShake & 1) ? 2 : -2;
     }
-    /* The player's plate: a slanted green card, the Triforce faint behind the number */
-    for (int i = 0; i < 7; ++i)
-        Art_Gradient(dl, 113 - i * 2, 138 + i * 5, 213 - i * 2, 143 + i * 5, Art_Shade(0x30a040ff, -0.08f * i), Art_Shade(0x30a040ff, -0.08f * (i + 1)));
+    /* The player's plate: a slanted green card in a pale rim, light across it,
+     * the Triforce faint in it, his name on a dark strip */
+    Art_Taper(dl, 170, 140, 56, 56, 38, -15, 0x00000060, 0x00000060);
+    Art_Taper(dl, 168, 136, 56, 56, 38, -15, 0xe8ffe0ff, 0x70a878ff);
+    Art_Taper(dl, 168, 138, 54, 54, 34, -14, 0x58d868ff, 0x105020ff);
+    Art_Taper(dl, 168, 138, 53, 53, 11, -4, 0xffffff50, 0xffffff10);
     for (int i = 0; i < 3; ++i)
-        Art_Triangle(dl, 124 + (i == 0 ? 0 : i == 1 ? -8 : 8), i ? 157 : 143, 8, 14, 0xffe070a0);
-    k = sGame.percentShake ? 40.f : 34.f;
+        Art_Taper(dl, 127 + (i == 0 ? 0 : i == 1 ? -8 : 8), i ? 155 : 141, 0, 8, 13, 0, 0xfff0a0d0, 0xe0a020d0);
+    Art_Taper(dl, 158, 163, 50, 50, 9, -3, 0x001808a0, 0x001808a0);
+    k = sGame.percentShake ? 42.f : 36.f;
     k += (sGame.percent > 100) ? 4.f : 0.f;
+    if (sGame.percent >= 100)
+        Art_Glow(dl, x + 10, y + 20, 34.f + 3.f * Math_SinS((s16)(gChaosState.ticks * 0xa00)), (color & 0xffffff00) | 0x60);
     Art_Text(dl, x + 10 - Art_TextWidth(buf, k) * 0.5f, y + 20 - k * 0.5f, buf, color, k, ART_TITLE);
     Art_Text(dl, x + 12 + Art_TextWidth(buf, k) * 0.5f, y + 16, "%", color, 18.f, ART_TITLE);
     Art_Text(dl, 140, 162, "LINK", 0xffffffff, 11.f, ART_SHADOW);
@@ -1137,7 +1143,6 @@ static void Game_Encounter(PlayState* play, Player* link)
     Actor* model;
     Actor* bomb;
     Vec3f pos;
-    s16 yaw;
 
     if (sGame.encounterFlash)
     {
@@ -1145,11 +1150,7 @@ static void Game_Encounter(PlayState* play, Player* link)
         if (--sGame.encounterFlash)
             return;
         /* A wild one appears in front of him */
-        yaw = link->actor.shape.rot.y;
-        pos = link->actor.world.pos;
-        pos.x += Math_SinS(yaw) * 90.f;
-        pos.z += Math_CosS(yaw) * 90.f;
-        Game_OnFloor(play, &pos, 40.f);
+        pos = Pack_Place(play, &link->actor.world.pos, link->actor.shape.rot.y, 90.f);
         pos.y += 10.f;
         model = Meme_Clonable(play, &link->actor.world.pos);
         if (model && Meme_Clone(play, model, &pos, 1.f))
@@ -1194,21 +1195,20 @@ static void Game_DrawEncounter(Gfx** dl)
         Art_Fill(dl, 0, 0, SCREEN_W, SCREEN_H, (t & 4 ? 0x00000000 : 0xffffff00) | (int)(220 * (w < 0.f ? -w : w)));
         return;
     }
-    for (int i = 0; i < 12; ++i)
+    for (int i = 0; i < 16; ++i)
     {
-        w = (t - 12 - (i % 3) * 0.7f) * (SCREEN_W + 24) / (ENCOUNTER_FLASH - 14);
+        w = (t - 12 - (i % 4) * 0.7f) * (SCREEN_W + 40) / (ENCOUNTER_FLASH - 15);
         if (w <= 0.f)
             continue;
-        if (i & 1)
+        /* Each a dark blade with a glowing point */
+        for (int k = 0; k < 3; ++k)
         {
-            Art_Fill(dl, SCREEN_W - w, i * 20, SCREEN_W, i * 20 + 20, 0x000000ff);
-            Art_Fill(dl, SCREEN_W - w - 3, i * 20, SCREEN_W - w, i * 20 + 20, 0xffffffff);
+            f32 tip = w + (k == 1 ? 7.f : 0.f);
+
+            Art_Fill(dl, (i & 1) ? SCREEN_W - tip : 0, i * 15 + k * 5, (i & 1) ? SCREEN_W : tip, i * 15 + k * 5 + 5, 0x04040cff);
         }
-        else
-        {
-            Art_Fill(dl, 0, i * 20, w, i * 20 + 20, 0x000000ff);
-            Art_Fill(dl, w, i * 20, w + 3, i * 20 + 20, 0xffffffff);
-        }
+        Art_Glow(dl, (i & 1) ? SCREEN_W - w - 4 : w + 4, i * 15 + 7.5f, 15, 0x80b0ffc0);
+        Art_Icon(dl, ART_SPARK, (i & 1) ? SCREEN_W - w - 6 : w + 6, i * 15 + 7.5f, 9, 0xffffffff);
     }
 }
 

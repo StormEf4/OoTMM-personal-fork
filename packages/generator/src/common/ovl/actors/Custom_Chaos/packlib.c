@@ -5,6 +5,7 @@
  * Notes: docs/custom/chaos-mode.md.
  */
 #include "chaos_lib.h"
+#include "chaos_reader.h"
 
 #define HUD_ALPHAS      9
 #define MAX_TRACKED     24              /* Enemies whose health is watched */
@@ -72,9 +73,14 @@ static struct
     PackTracked  tracked[MAX_TRACKED];
     u8          trackedCount;
 
+#if defined(GAME_MM)
+    PackParticle* particles;    /* In the game's memory, as ours is short (Pack_Flying) */
+    u8            place;        /* gChaosInfo.places when they got it */
+#else
     PackParticle particles[MAX_PARTICLES];
+#endif
     PackFloat    floats[MAX_FLOATS];
-    u8           flying;        /* There are particles, */
+    u8           flying;        /* There are particles (Pack_Flying), */
     u8           floating;      /* and there are words, still in the air */
 
     /* Drawing */
@@ -152,13 +158,17 @@ void Pack_Explode(PlayState* play, const Vec3f* pos)
 Actor* Pack_Arrow(PlayState* play, const Vec3f* pos, s16 pitch, s16 yaw, s16 params)
 {
     Player* link;
+    Actor* a;
 
     link = GET_PLAYER(play);
     if (!link)
         return NULL;
     if (ARROW_WINDOW(link) < 2)
         ARROW_WINDOW(link) = 2;
-    return Actor_Spawn(&play->actorCtx, play, ACTOR_EN_ARROW, pos->x, pos->y, pos->z, pitch, yaw, 0, params);
+    a = Actor_Spawn(&play->actorCtx, play, ACTOR_EN_ARROW, pos->x, pos->y, pos->z, pitch, yaw, 0, params);
+    if (a)
+        SHOT_FLAGS(a) = SHOT_MADE;
+    return a;
 }
 
 Actor* Pack_Enemies(PlayState* play)
@@ -282,14 +292,40 @@ void Pack_Voice(Player* link, u16 sfx)
     Player_PlaySfx(link, sfx);
 }
 
+/*
+ * Link in the hands of an effect: carried off, tied up, or asked something
+ * while everything stands still. It says so in each frame that it has him
+ * (Pack_Hold), and for those of every other file he isn't free (Pack_Free), so
+ * what would grab him too waits for its turn. Those of the same file are kept
+ * apart in claims.c (G_CARRY_...), or see to it themselves
+ */
+#define HOLD_FRAMES     3               /* Its own word holds this long: every effect has run once by then */
+
+const ChaosPart* gPackPart;             /* Whose update, canPick or fire this is (NULL: none of those) */
+static const ChaosPart* sHolder;
+static u8 sHeld;
+
+void Pack_Hold(void)
+{
+    if (!gPackPart || (sHeld && sHolder != gPackPart))
+        return;
+    sHolder = gPackPart;
+    sHeld = HOLD_FRAMES;
+}
+
+int Pack_Taken(void)
+{
+    return sHeld && gPackPart && sHolder != gPackPart;
+}
+
 int Pack_Free(Player* link)
 {
-    return !(link->stateFlags1 & P1_NOT_FREE);
+    return !(link->stateFlags1 & P1_NOT_FREE) && !Pack_Taken();
 }
 
 int Pack_Standing(Player* link)
 {
-    return (link->actor.bgCheckFlags & BGCHECKFLAG_GROUND) && !(link->stateFlags1 & (P1_NOT_FREE | P1_WATER));
+    return (link->actor.bgCheckFlags & BGCHECKFLAG_GROUND) && !(link->stateFlags1 & (P1_NOT_FREE | P1_WATER)) && !Pack_Taken();
 }
 
 f32 Pack_Floor(PlayState* play, const Vec3f* pos)
@@ -576,11 +612,36 @@ static void Pack_Events(PlayState* play, Player* link)
 /*
  * Confetti, stars, smoke, notes, and numbers that fly
  */
+
+/* There are particles. Majora's Mask's memory starts over with each place, and what flew in the last one is gone */
+static int Pack_Flying(void)
+{
+#if defined(GAME_MM)
+    if (sPack.particles && sPack.place != gChaosInfo.places)
+    {
+        sPack.particles = NULL;
+        sPack.flying = 0;
+    }
+#endif
+    return sPack.flying;
+}
+
 void Pack_Particle(const Vec3f* pos, const Vec3f* vel, u8 kind, u8 life, u32 rgba)
 {
     PackParticle* p;
     PackParticle* oldest;
 
+#if defined(GAME_MM)
+    Pack_Flying();
+    if (!sPack.particles)
+    {
+        sPack.particles = GameMemory_Get(MAX_PARTICLES * sizeof(PackParticle), GAME_RESERVE_LEAST);
+        if (!sPack.particles)
+            return;
+        memset(sPack.particles, 0, MAX_PARTICLES * sizeof(PackParticle));
+        sPack.place = gChaosInfo.places;
+    }
+#endif
     oldest = &sPack.particles[0];
     for (int i = 0; i < MAX_PARTICLES; ++i)
     {
@@ -627,13 +688,19 @@ void Pack_FloatText(const Vec3f* pos, const char* text, u32 rgba, u8 big)
     int i;
 
     oldest = &sPack.floats[0];
-    for (i = 0; i < MAX_FLOATS; ++i)
+    for (int n = 0; n < MAX_FLOATS; ++n)
     {
-        f = &sPack.floats[i];
-        if (!f->life)
+        f = &sPack.floats[n];
+        if (f->life > 14)
         {
-            oldest = f;
-            break;
+            /* The same word from about there, moments ago: that one again, no pile of them */
+            for (i = 0; i < (int)sizeof(f->text) - 1 && text[i] && f->text[i] == text[i]; ++i)
+                ;
+            if (f->text[i] == (i < (int)sizeof(f->text) - 1 ? text[i] : 0) && Math_Vec3f_DistXYZ(&f->pos, (Vec3f*)pos) < 90.f)
+            {
+                oldest = f;
+                break;
+            }
         }
         if (f->life < oldest->life)
             oldest = f;
@@ -758,7 +825,7 @@ static void Pack_UpdateParticles(void)
     PackFloat* f;
     int left;
 
-    left = sPack.flying;
+    left = Pack_Flying();
     sPack.flying = 0;
     for (int i = 0; left && i < MAX_PARTICLES; ++i)
     {
@@ -858,14 +925,14 @@ static const u8 kPartTex[] = {
 
 int PackLib_WorldBusy(void)
 {
-    return sPack.flying || Signs_Busy();
+    return Pack_Flying() || Signs_Busy();
 }
 
 /* Something still in the air, or a word over Link: the kit runs on until it
  * is gone, though no pack is loaded (the module's own effects have some) */
 int PackLib_Flying(void)
 {
-    return sPack.flying || sPack.floating;
+    return Pack_Flying() || sPack.floating;
 }
 
 void PackLib_DrawWorld(PlayState* play)
@@ -884,7 +951,7 @@ void PackLib_DrawWorld(PlayState* play)
     u32 c;
 
     Signs_DrawWorld(play);
-    if (!sPack.flying)
+    if (!Pack_Flying())
         return;
     kinds = 0;
     for (int i = 0; i < MAX_PARTICLES; ++i)
@@ -908,9 +975,20 @@ void PackLib_DrawWorld(PlayState* play)
         if (!(kinds & (1 << kind)))
             continue;
         tex = NULL;
-        if (kPartTex[kind] != 0xff && (tex = Art_Texture(kPartTex[kind])) == NULL)
-            continue;
         gDPPipeSync(dl++);
+        if (kind >= PART_HEART)
+        {
+            /* (A badge: the last kinds are) */
+            Gfx* g;
+
+            g = Art_BadgeTiles(dl, kPartTex[kind] - ART_TEXTURES);
+            if (!g)
+                continue;
+            dl = g;
+            gSPTexture(dl++, BADGE_SCALE, BADGE_SCALE, 0, G_TX_RENDERTILE, G_ON);
+        }
+        else if (kPartTex[kind] != 0xff && (tex = Art_Texture(kPartTex[kind])) == NULL)
+            continue;
         if (kind == PART_STAR || kind == PART_FLAME)
         {
             gDPSetRenderMode(dl++, G_RM_PASS, RM_ADD2);
@@ -919,13 +997,10 @@ void PackLib_DrawWorld(PlayState* play)
         {
             gDPSetRenderMode(dl++, G_RM_FOG_SHADE_A, G_RM_AA_ZB_XLU_SURF2);
         }
-        if (tex && kind >= PART_HEART)
+        if (kind >= PART_HEART)
         {
-            /* A badge: its picture times the color */
-            gDPLoadTextureBlock_4b(dl++, tex, G_IM_FMT_IA, 32, 32, 0,
-                G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
-            gDPPipeSync(dl++);
-            gDPSetCombineLERP(dl++, TEXEL0, 0, PRIMITIVE, 0, TEXEL0, 0, PRIMITIVE, 0, 0, 0, 0, COMBINED, 0, 0, 0, COMBINED);
+            /* Its picture times the color, its shine on it */
+            gDPSetCombineLERP(dl++, TEXEL0, 0, PRIMITIVE, TEXEL1, TEXEL0, 0, PRIMITIVE, 0, 0, 0, 0, COMBINED, 0, 0, 0, COMBINED);
         }
         else if (tex)
         {
@@ -1052,6 +1127,32 @@ void PackLib_NameAt(int line, int y, int end)
     }
 }
 
+/* The panel that says what to press: the floating words stay clear of it too. It is there while it is asked for in every frame */
+static struct
+{
+    s16 y;
+    s16 x;
+    s16 end;
+    u8  left;
+}
+sPrompt;
+
+void Pack_PromptAt(f32* x, f32* y, f32 half)
+{
+#if defined(GAME_MM)
+    /* The clock is where it would be, and right over that is Link: beside him, over the map */
+    if (*y > 120.f)
+    {
+        *x = 312.f - half;
+        *y = 142.f;
+    }
+#endif
+    sPrompt.y = *y - 9.f;
+    sPrompt.x = *x - half;
+    sPrompt.end = *x + half;
+    sPrompt.left = 2;
+}
+
 /* Numbers and words that fly up, on the screen */
 void PackLib_DrawFloats(PlayState* play, Gfx** dl)
 {
@@ -1061,7 +1162,10 @@ void PackLib_DrawFloats(PlayState* play, Gfx** dl)
     f32 w;
     f32 size;
     f32 pop;
+    struct { s16 x, end, top, y; } put[MAX_FLOATS];
+    int n;
 
+    n = 0;
     for (int i = 0; sPack.floating && i < MAX_FLOATS; ++i)
     {
         f = &sPack.floats[i];
@@ -1075,18 +1179,36 @@ void PackLib_DrawFloats(PlayState* play, Gfx** dl)
             y = 78.f + size;
         w = Art_TextWidth(f->text, size);
         x -= w * 0.5f;
-        /* Beside the names, or below them: not behind */
-        for (int j = 0; j < LIST_LINES; ++j)
+        /* Beside the names, or below them: not behind. The same for a prompt */
+        for (int j = 0; j <= LIST_LINES; ++j)
         {
-            if (x > sNames[j].end + 3.f || y < sNames[j].y || y - size > sNames[j].y + 19.f)
+            f32 top = j < LIST_LINES ? sNames[j].y : sPrompt.y;
+            f32 end = j < LIST_LINES ? sNames[j].end : sPrompt.end;
+            f32 high = j < LIST_LINES ? 19.f : 27.f;
+
+            if ((j == LIST_LINES && (!sPrompt.left || x + w < sPrompt.x)) || x > end + 3.f || y < top || y - size > top + high)
                 continue;
-            if (sNames[j].end + w < SCREEN_W - 8.f)
-                x = sNames[j].end + 3.f;
+            if (end + w < SCREEN_W - 8.f)
+                x = end + 3.f;
             else
-                y = sNames[j].y + 21.f + size;
+                y = top + high + 2.f + size;
         }
+        /* Nor over each other */
+        for (int j = 0; j < n; ++j)
+        {
+            if (x < put[j].end && x + w > put[j].x && y > put[j].top && y - size < put[j].y)
+                y = put[j].y + size;
+        }
+        put[n].x = x;
+        put[n].end = x + w;
+        put[n].top = y - size;
+        put[n++].y = y;
+        /* On a soft shade, the big ones in a light of their color */
+        Art_GlowWide(dl, x + w * 0.5f, y - size * 0.58f, w * 0.62f + 6.f, size * 0.8f, Pack_Fade(f->big ? (f->color & 0xffffff00) | 0x68 : 0x00000060, f->life, 30));
         Art_Text(dl, x, y - size, f->text, Pack_Fade(f->color, f->life, 30), size, ART_TITLE);
     }
+    if (sPrompt.left)
+        sPrompt.left--;
 }
 
 /*
@@ -1213,7 +1335,11 @@ void PackLib_Update(PlayState* play, Player* link)
     Pack_Events(play, link);
     Signs_Begin(play, link);
     if (gChaosState.ctrl)
+    {
         Pack_UpdateParticles();
+        if (sHeld)
+            sHeld--;
+    }
 }
 
 /* No pack loaded: nothing to watch, and the next pack starts afresh */
@@ -1232,7 +1358,8 @@ void PackLib_NewScene(void)
     sPack.trackedCount = 0;
     sPack.newScene = 1;
     sPack.air = 0;
-    for (int i = 0; i < MAX_PARTICLES; ++i)
+    /* (Only when some fly: in Majora's Mask there may be no memory for them yet) */
+    for (int i = 0; Pack_Flying() && i < MAX_PARTICLES; ++i)
         sPack.particles[i].life = 0;
     for (int i = 0; i < MAX_FLOATS; ++i)
         sPack.floats[i].life = 0;
@@ -1343,7 +1470,7 @@ int Pack_Blocked(PlayState* play, const Vec3f* from, const Vec3f* to)
     b = *to;
     a.y += 20.f;
     b.y += 20.f;
-    return BgCheck_EntityLineTest1(&play->colCtx, &a, &b, &hit, &poly, 1, 0, 0, 1, &bgId);
+    return BgCheck_EntityLineTest1(&play->colCtx, &a, &b, &hit, &poly, 1, 0, 1, 1, &bgId);
 }
 
 void Pack_StepToward(PlayState* play, Actor* a, const Vec3f* to, f32 speed)
@@ -1412,6 +1539,54 @@ f32 Pack_Dist(const Vec3f* a, const Vec3f* b)
     y = a->y - b->y;
     z = a->z - b->z;
     return sqrtf(x * x + y * y + z * z);
+}
+
+/* An enemy behind a wall or down a pit can't be reached, and where all of them have to be defeated the door stays shut */
+Vec3f Pack_Place(PlayState* play, const Vec3f* from, s16 yaw, f32 d)
+{
+    Vec3f p;
+    f32 y;
+    f32 low;
+
+    /* (In the air or the water, the ground can be anywhere below) */
+    low = (GET_PLAYER(play)->actor.bgCheckFlags & BGCHECKFLAG_GROUND) ? 120.f : 2000.f;
+    for (; d > 15.f; d *= 0.6f)
+    {
+        p = Pack_Ahead(from, yaw, d, 0.f);
+        y = Pack_FloorAt(play, &p, 50.f);
+        if (y < from->y - low || y > from->y + 70.f || Pack_Blocked(play, from, &p))
+            continue;
+        if (y > from->y - 120.f)
+            p.y = y;
+        return p;
+    }
+    return *from;
+}
+
+void Pack_Rise(PlayState* play, Vec3f* pos, f32 up)
+{
+    CollisionPoly* poly;
+    Vec3f a;
+    Vec3f b;
+    Vec3f hit;
+    s32 bgId;
+
+    a = b = *pos;
+    a.y += 10.f;
+    b.y += up + 50.f;
+    if (BgCheck_EntityLineTest1(&play->colCtx, &a, &b, &hit, &poly, 0, 0, 1, 1, &bgId))
+        up = hit.y - 50.f - pos->y;
+    if (up > 0.f)
+        pos->y += up;
+}
+
+void Pack_Land(PlayState* play, Actor* a)
+{
+    f32 y;
+
+    y = Pack_FloorAt(play, &a->world.pos, 30.f);
+    if (y > a->world.pos.y - 1500.f)
+        a->world.pos.y = y;
 }
 
 int Pack_Spot(PlayState* play, const Vec3f* around, f32 r0, f32 r1, Vec3f* out)

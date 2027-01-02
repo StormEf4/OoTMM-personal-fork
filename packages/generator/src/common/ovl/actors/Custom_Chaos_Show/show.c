@@ -190,6 +190,7 @@ void Show_BlockInput(Input* input)
     Show_SetStick(input, 0, 0);
     Show_Release(input, A_BUTTON | B_BUTTON | Z_TRIG | R_TRIG | L_TRIG | START_BUTTON | U_CBUTTONS | D_CBUTTONS
         | L_CBUTTONS | R_CBUTTONS | U_JPAD | D_JPAD | L_JPAD | R_JPAD);
+    Pack_Hold();
 }
 
 void Show_Turn(Player* link, s16 yaw)
@@ -294,10 +295,14 @@ void Show_Arrow(Gfx** dl, int x0, int y0, int x1, int y1, int thick, u32 rgba)
     hy[0] = y1 - (int)(head * (dx * 0.5f + dy * 0.866f));
     hx[1] = x1 - (int)(head * (dx * 0.866f + dy * 0.5f));
     hy[1] = y1 - (int)(head * (-dx * 0.5f + dy * 0.866f));
-    for (int pass = 0; pass < 2; ++pass)
+    /* Its dark rim, itself, a light along it */
+    for (int pass = 0; pass < 3; ++pass)
     {
-        int t = pass ? thick : thick + 2;
-        u32 c = pass ? rgba : (Art_Shade(rgba, -0.6f) & 0xffffff00) | (rgba & 0xff);
+        int t = pass == 0 ? thick + 2 : pass == 1 ? thick : 1;
+        u32 c = pass == 1 ? rgba : (Art_Shade(rgba, pass ? 0.55f : -0.6f) & 0xffffff00) | (rgba & 0xff);
+
+        if (pass == 2 && thick < 4)
+            break;
 
         Show_Line(dl, x0, y0, x1, y1, t, c);
         Show_Line(dl, x1, y1, hx[0], hy[0], t, c);
@@ -360,37 +365,70 @@ void Show_Face(Gfx** dl, int cx, int cy, int size, int mood)
 {
     /* In hundredths of his face's half width */
     static const ArtPiece kHead[] = {
-        /* The hat's tip flopping back, his pointed ears */
-        { ART_OVAL, 95, -95, 55, 30, { 0x307e30ff } },
-        { ART_OVAL | ART_MIRROR, 105, 0, 38, 15, { 0xcfaa88ff } },
-        /* His face with a darker edge, his cheeks */
-        { ART_OVAL, 0, 5, 106, 109, { 0xaa8c70ff } },
-        { ART_OVAL, 0, 0, 100, 102, { 0xf4c8a0ff } },
-        { (ART_SOFT + ART_GLOW) | ART_MIRROR, 55, 32, 30, 30, { 0xff707060 } },
-        /* His bangs, then the hat over them */
-        { ART_OVAL, 0, -50, 95, 30, { 0xf0c840ff } },
-        { ART_OVAL | ART_MIRROR, 56, -31, 28, 24, { 0xf0c840ff } },
-        { ART_OVAL, 0, -78, 102, 42, { 0x40a840ff } },
-        { ART_SOFT + ART_GLOW, -35, -90, 40, 34, { 0xffffff50 } },
+        /* The hat's end, folded over and hanging down beside him, narrower to its tip */
+        { ART_OVAL, 60, -112, 62, 46, { 0x1c5420ff } },
+        { ART_OVAL, 98, -90, 44, 40, { 0x1c5420ff } },
+        { ART_TAPER, 114, -84, 34, 62, { 0x1c5420ff, 0x1c5420ff, ART_FOOT(5, 24) } },
+        { ART_OVAL, 60, -110, 57, 41, { 0x3ca844ff } },
+        { ART_OVAL, 97, -89, 39, 35, { 0x3ca844ff } },
+        { ART_TAPER, 113, -84, 29, 56, { 0x3ca844ff, 0x267a2cff, ART_FOOT(3, 23) } },
+        { ART_SOFT + ART_GLOW, 88, -112, 44, 26, { 0xa0f090a0 } },
+        /* His pointed ears */
+        { ART_OVAL | ART_MIRROR, 106, 2, 31, 21, { 0x8c6444ff } },
+        { ART_OVAL | ART_MIRROR, 128, -9, 23, 14, { 0x8c6444ff } },
+        { ART_OVAL | ART_MIRROR, 146, -18, 13, 8, { 0x8c6444ff } },
+        { ART_OVAL | ART_MIRROR, 106, 1, 27, 17, { 0xf4c8a0ff } },
+        { ART_OVAL | ART_MIRROR, 127, -10, 19, 10, { 0xf4c8a0ff } },
+        { ART_OVAL | ART_MIRROR, 144, -18, 10, 5, { 0xf4c8a0ff } },
+        { ART_OVAL | ART_MIRROR, 112, 0, 17, 7, { 0xc88868ff } },
+        /* His face, round, its cheeks warm */
+        { ART_OVAL, 0, 8, 107, 110, { 0x7c5438ff } },
+        { ART_OVAL, 0, 0, 101, 103, { 0xf0c098ff } },
+        { ART_SOFT + ART_GLOW, 0, -10, 100, 90, { 0xffe4c4c0 } },
+        { ART_SOFT + ART_GLOW, 0, 92, 90, 36, { 0xb8785080 } },
+        { (ART_SOFT + ART_GLOW) | ART_MIRROR, 58, 34, 34, 30, { 0xff606880 } },
+        { ART_OVAL, 0, 26, 9, 6, { 0xc88860ff } },
+        { ART_OVAL, 0, 23, 9, 6, { 0xffdcb8ff } },
+        /* His bangs in locks, then the hat over them and its folded rim */
+        { ART_OVAL, 0, -48, 96, 32, { 0xb88020ff } },
+        { ART_OVAL | ART_MIRROR, 60, -28, 30, 28, { 0xb88020ff } },
+        { ART_OVAL, 0, -54, 95, 30, { 0xf8d050ff } },
+        { ART_OVAL | ART_MIRROR, 60, -34, 28, 26, { 0xf8d050ff } },
+        { ART_OVAL, 8, -30, 22, 16, { 0xf8d050ff } },
+        { ART_OVAL, 0, -92, 109, 60, { 0x1c5420ff } },
+        { ART_OVAL, 2, -92, 104, 55, { 0x3ca844ff } },
+        { ART_SOFT + ART_GLOW, -34, -112, 60, 34, { 0xb8ffa0c0 } },
+        { ART_SOFT + ART_GLOW, 72, -84, 40, 44, { 0x0c401480 } },
+        { ART_OVAL, 0, -57, 105, 17, { 0x1c5420ff } },
+        { ART_OVAL, 0, -61, 102, 15, { 0x54c858ff } },
+        { ART_OVAL, -10, -65, 84, 6, { 0x98f088ff } },
     };
     static const ArtPiece kCalm[] = {
-        { ART_OVAL | ART_MIRROR, 45, 0, 20, 28, { 0xffffffff } },
-        { ART_OVAL | ART_MIRROR, 47, 4, 14, 21, { 0x2060c0ff } },
-        { ART_OVAL | ART_MIRROR, 47, 5, 7, 8, { 0x101830ff } },
-        { ART_OVAL | ART_MIRROR, 42, -6, 6, 6, { 0xffffffff } },
-        { ART_OVAL, 0, 48, 24, 12, { 0x904030ff } },
-        { ART_OVAL, 0, 42, 26, 10, { 0xf4c8a0ff } },
+        { ART_OVAL | ART_MIRROR, 45, 1, 23, 31, { 0x503020ff } },
+        { ART_OVAL | ART_MIRROR, 45, 2, 20, 28, { 0xffffffff } },
+        { ART_OVAL | ART_MIRROR, 46, 5, 15, 22, { 0x1c4c9cff } },
+        { ART_OVAL | ART_MIRROR, 46, 10, 12, 15, { 0x50a0f0ff } },
+        { ART_OVAL | ART_MIRROR, 46, 5, 7, 10, { 0x081028ff } },
+        { ART_OVAL | ART_MIRROR, 40, -6, 6, 7, { 0xffffffff } },
+        { ART_OVAL, 0, 50, 24, 12, { 0x803028ff } },
+        { ART_OVAL, 0, 43, 26, 11, { 0xf4c8a0ff } },
     };
     static const ArtPiece kGrin[] = {
-        { ART_OVAL, 0, 42, 50, 27, { 0x602020ff } },
-        { ART_OVAL, 0, 38, 44, 15, { 0xffffffff } },
-        { ART_FILL, -55, 12, 55, 28, { 0xf4c8a0ff } },
+        { ART_OVAL, 0, 42, 52, 29, { 0x501818ff } },
+        { ART_OVAL, 0, 38, 46, 16, { 0xffffffff } },
+        { ART_FILL, -46, 39, 46, 41, { 0xb0a8b0ff } },
+        { ART_FILL, -55, 10, 55, 28, { 0xf4c8a0ff } },
+        { ART_OVAL, 0, 26, 9, 6, { 0xc88860ff } },
+        { ART_OVAL, 0, 23, 9, 6, { 0xffdcb8ff } },
     };
     static const ArtPiece kShock[] = {
-        { ART_OVAL | ART_MIRROR, 45, 0, 29, 31, { 0xffffffff } },
-        { ART_OVAL | ART_MIRROR, 45, 0, 8, 8, { 0x202020ff } },
-        { ART_OVAL, 0, 54, 25, 31, { 0x602020ff } },
-        { ART_OVAL, 0, 66, 15, 12, { 0xe05060ff } },
+        { ART_OVAL | ART_MIRROR, 45, 0, 33, 35, { 0x503020ff } },
+        { ART_OVAL | ART_MIRROR, 45, 0, 30, 32, { 0xffffffff } },
+        { ART_OVAL | ART_MIRROR, 45, 0, 11, 11, { 0x2060c0ff } },
+        { ART_OVAL | ART_MIRROR, 45, 0, 6, 6, { 0x081028ff } },
+        { ART_OVAL, 0, 58, 27, 33, { 0x501818ff } },
+        { ART_OVAL, 0, 70, 17, 14, { 0xf06070ff } },
+        { ART_OVAL, 0, 38, 17, 6, { 0xffffffff } },
     };
     f32 r;
     f32 k;
@@ -415,7 +453,7 @@ void Show_Face(Gfx** dl, int cx, int cy, int size, int mood)
     else
     {
         /* The grin goes over the calm eyes, in place of the smile */
-        Art_Pieces(dl, kCalm, mood == FACE_GRIN ? 4 : ARRAY_COUNT(kCalm), cx, cy, k);
+        Art_Pieces(dl, kCalm, mood == FACE_GRIN ? 6 : ARRAY_COUNT(kCalm), cx, cy, k);
         if (mood == FACE_GRIN)
             Art_Pieces(dl, kGrin, ARRAY_COUNT(kGrin), cx, cy, k);
     }

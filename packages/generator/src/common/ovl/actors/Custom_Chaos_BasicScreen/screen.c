@@ -439,7 +439,10 @@ static void Chaos_Storm(PlayState* play, Player* link, int doomsday)
         /* Bombs fall from the sky (a short fuse, so they go off as they land) */
         if (Chaos_SpotNear(play, link, 40.f, 250.f, &pos))
         {
-            Actor* bomb = Actor_Spawn(&play->actorCtx, play, ACTOR_EN_BOM, pos.x, pos.y + 200.f, pos.z, 0, 0, 0, 0);
+            Actor* bomb;
+
+            Pack_Rise(play, &pos, 200.f);
+            bomb = Actor_Spawn(&play->actorCtx, play, ACTOR_EN_BOM, pos.x, pos.y, pos.z, 0, 0, 0, 0);
             if (bomb)
                 BOMB_TIMER(bomb) = 28;
         }
@@ -748,16 +751,22 @@ static void Chaos_DrawGameOver(Gfx** dl, ChaosSlot* slot)
         a = 230;
     else
         a = (u8)((100 - t) * 230 / 10);
-    /* Red, darker at the edges */
-    Art_Gradient(dl, 0, 0, SCREEN_W, SCREEN_H / 2, 0x0a0000ff & (0xffffff00 | a), 0x500808ff & (0xffffff00 | a));
-    Art_Gradient(dl, 0, SCREEN_H / 2, SCREEN_W, SCREEN_H, 0x500808ff & (0xffffff00 | a), 0x0a0000ff & (0xffffff00 | a));
+    /* Red like embers in the middle, black at the edges, smoke drifting over it */
+    Art_Fill(dl, 0, 0, SCREEN_W, SCREEN_H, 0x10000200 | a);
+    Art_Flow(dl, ART_CELLS, 0, 0, SCREEN_W, SCREEN_H, slot->age * 0.12f, slot->age * 0.3f, 0.13f, 0xa0141000 | (u32)(a / 3));
+    Art_Flow(dl, ART_LIQUID, 0, 0, SCREEN_W, SCREEN_H, slot->age * -0.1f, slot->age * 0.17f, 0.17f, 0x70080800 | (u32)(a / 3));
+    Art_Vignette(dl, 0.75f, (u32)a);
     if (t >= 25 && t < 70)
     {
         /* Big letters settling in from bigger, fading in */
         f32 k = (t < 33) ? (33 - t) / 8.f : 0.f;
         u32 fade = (t < 33) ? (u32)(255 - k * 200) : 255;
 
-        Art_Glow(dl, SCREEN_W / 2, 118, 110, 0xff202000 | (fade / 3));
+        Art_Glow(dl, SCREEN_W / 2, 119, 96, 0xff301000 | (fade / 4));
+        Art_Glow(dl, SCREEN_W / 2, 119, 60, 0xff301000 | (fade / 5));
+        /* A line of light above and below, fading out at its ends */
+        for (int i = -1; i <= 1; i += 2)
+            Art_Oval(dl, SCREEN_W / 2, 119 + i * 24, 92, 0.9f, 0xff806000 | (fade * 3 / 4));
         Chaos_TextCentered(dl, 104 - k * 10, "GAME OVER", 0xff3a2a00 | fade, 30.f + k * 14.f, ART_TITLE);
     }
     else if (t >= 70 && t < 92)

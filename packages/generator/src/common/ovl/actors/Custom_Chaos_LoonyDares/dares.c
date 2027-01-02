@@ -20,7 +20,7 @@
 #define BREATH_LATE     9               /* Frames he may be late */
 #if defined(GAME_OOT)
 # define LUNGS_X        108.f
-# define LUNGS_Y        188.f
+# define LUNGS_Y        208.f
 #else
 # define LUNGS_X        34.f            /* Beside him: under him is the clock */
 # define LUNGS_Y        150.f
@@ -374,19 +374,25 @@ static void Dares_LungsHud(Gfx** dl)
     x = LUNGS_X;
     y = LUNGS_Y;
     k = in ? (f32)sDares.breath / BREATH_IN : 1.f - (f32)(sDares.breath - BREATH_IN) / BREATH_OUT;
-    Art_Panel(dl, x - 26.f, y - 23.f, x + 112.f, y + 23.f, 0x2c2446e8, 0x0a0714f0, right ? 0x70e080c0 : 0xff6050d0);
+    Art_Panel(dl, x - 26.f, y - 23.f, x + 112.f, y + 23.f, 0x403468f0, 0x0c0818f4, right ? 0x80f090ff : 0xff6050ff);
     ring = right ? 0x80f090ff : 0xff7060ff;
     r = 9.f + 11.f * k;
     Art_Glow(dl, x, y, r * 1.3f, (ring & 0xffffff00) | 0x40);
     Art_Ring(dl, x, y, r, 1.8f, ring);
     flesh = Loony_Mix(0x5070e0ff, 0xf07888ff, sDares.air);
     s = 0.74f + 0.56f * sDares.lungs;
-    Art_Oval(dl, x, y - 9.f, 1.5f, 8.f, Art_Shade(flesh, 0.35f));
+    /* The windpipe with its rings, and its two branches */
+    Art_Oval(dl, x, y - 9.f, 2.2f, 8.5f, Art_Shade(flesh, 0.1f));
+    for (int i = 0; i < 5; ++i)
+        Art_Fill(dl, x - 2.f, y - 16.f + i * 2.4f, x + 2.f, y - 15.2f + i * 2.4f, Art_Shade(flesh, 0.6f));
+    for (int i = -1; i <= 1; i += 2)
+        Art_Line(dl, x, y - 4.f, x + i * 5.f * s, y - 1.f, 2.f, Art_Shade(flesh, 0.1f));
     for (int i = -1; i <= 1; i += 2)
     {
         Art_Oval(dl, x + i * 7.2f * s, y + 1.f, 6.2f * s, 11.f * s, Art_Shade(flesh, -0.45f));
-        Art_Oval(dl, x + i * 7.2f * s, y + 0.4f, 5.2f * s, 10.f * s, flesh);
-        Art_Oval(dl, x + i * 6.0f * s - 1.f, y - 3.f * s, 1.8f * s, 3.6f * s, Art_Shade(flesh, 0.45f));
+        Art_BadgeWide(dl, ART_BALL, x + i * 7.2f * s, y + 0.4f, 5.8f * s, 10.6f * s, Art_Shade(flesh, 0.15f));
+        Art_Line(dl, x + i * 5.f * s, y - 1.f, x + i * 8.4f * s, y + 4.f * s, 0.9f, Art_Shade(flesh, 0.55f));
+        Art_Line(dl, x + i * 6.4f * s, y + 1.4f * s, x + i * 6.f * s, y + 6.f * s, 0.8f, Art_Shade(flesh, 0.55f));
     }
     Art_Text(dl, x + 28.f, y - 17.f, in ? "Hold " ART_L : "Let go " ART_L, 0xffffffff, 15.f, ART_SHADOW);
     Art_Text(dl, x + 28.f, y - 1.f, in ? "breathe in" : "breathe out", 0xc8c0e0ff, 10.f, ART_SHADOW);

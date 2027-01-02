@@ -19,6 +19,7 @@
 #define SHOT_LINES      5               /* As many of its lines at a time as texture memory holds of the picture's */
 #define SHOT_SIZE       (SHOT * SHOT * 2)
 #define SHUFFLE         (8 * FPS)
+#define JEWELS          7               /* In each pane of plain glass: at most 7, 32 vertices */
 /* Glass Floor */
 #define PANE_WIDE       90.f
 /* Swing Set */
@@ -248,6 +249,15 @@ static void Lens_Corner(s16 way, int k, f32* x, f32* y)
     *y = -Math_CosS(way) * PANE_R;
 }
 
+/* A corner of something in a pane: so far out along its middle line, and so far beside it */
+static void Lens_Jewel(Vtx* v, s16 way, f32 out, f32 beside, u32 rgba)
+{
+    f32 sn = Math_SinS(way);
+    f32 cs = Math_CosS(way);
+
+    Lens_Vtx(v, 160.f + sn * out + cs * beside, 120.f - cs * out + sn * beside, 0.f, 0.f, rgba);
+}
+
 static void Lens_DrawPanes(PlayState* play, Gfx** dlp)
 {
     /* A pane in four, each small enough for texture memory: where their corners are between its own */
@@ -351,26 +361,40 @@ static void Lens_DrawPanes(PlayState* play, Gfx** dlp)
     }
     else
     {
-        /* Glass in five colors */
+        /* Glass in five colors, and in each the same jewels, which wander, turn and meet their own reflection */
         dl = Lens_Flat(play, dl);
         gSPTexture(dl++, 0, 0, 0, G_TX_RENDERTILE, G_OFF);
         gDPSetCombineMode(dl++, G_CC_SHADE, G_CC_SHADE);
         gDPSetRenderMode(dl++, G_RM_XLU_SURF, G_RM_XLU_SURF2);
-        v = (Vtx*)GRAPH_ALLOC(play->state.gfxCtx, PANES * 7 * sizeof(Vtx));
+        v = (Vtx*)GRAPH_ALLOC(play->state.gfxCtx, PANES * (3 + JEWELS * 4) * sizeof(Vtx));
         for (int i = 1; i < PANES; ++i)
         {
             way = (s16)(real + i * 0x2aab);
-            gSPVertex(dl++, v, 7, 0);
+            gSPVertex(dl++, v, 3 + JEWELS * 4, 0);
             for (int k = 0; k < 3; ++k)
+            {
                 Lens_Corner(way, k, &px[k], &py[k]);
-            for (int k = 0; k < 3; ++k)
-                Lens_Vtx(v++, 160.f + px[k] * 1.7f, 120.f + py[k] * 1.7f, 0.f, 0.f, k ? Art_Shade(kGlass[i], -0.55f) : Art_Shade(kGlass[i], 0.25f));
-            /* A smaller pane upside down in it */
-            for (int k = 0; k < 3; ++k)
-                Lens_Vtx(v++, 160.f + (px[(k + 1) % 3] + px[(k + 2) % 3]) * 0.5f, 120.f + (py[(k + 1) % 3] + py[(k + 2) % 3]) * 0.5f, 0.f, 0.f, k & 1 ? 0xffffff10 : 0xffffff78);
-            Lens_Vtx(v++, 160.f, 120.f, 0.f, 0.f, 0);
+                Lens_Vtx(v++, 160.f + px[k] * 1.7f, 120.f + py[k] * 1.7f, 0.f, 0.f, k ? Art_Shade(kGlass[i], -0.62f) : Art_Shade(kGlass[i], 0.1f));
+            }
             gSP1Triangle(dl++, 0, 1, 2, 0);
-            gSP1Triangle(dl++, 3, 4, 5, 0);
+            for (int j = 0; j < JEWELS; ++j)
+            {
+                /* The first is on the pane's middle line, the others come in twos, one on each side of it */
+                int one = (j + 1) / 2;
+                s16 when = (s16)(sLens.frames * (0x90 + one * 0x38) + one * 0x4100);
+
+                s = 34.f + one * 38.f + Math_SinS(when) * 16.f;
+                t = j ? (s * 0.27f + Math_CosS((s16)(when * 2)) * 7.f) * (j & 1 ? 1.f : -1.f) : 0.f;
+                x = (13.f + one * 5.f) * (0.8f + 0.25f * Math_SinS((s16)(when * 3)));
+                y = x * (0.45f + 0.2f * Math_CosS((s16)(when * 2)));
+                lit = Art_Shade(kGlass[1 + (i + one) % (PANES - 1)], 0.25f);
+                /* Its four corners: outward, a side, inward, the other; lit from one of them */
+                Lens_Jewel(v++, way, s + x, t, Art_Shade(lit, 0.55f));
+                Lens_Jewel(v++, way, s, t + y, lit);
+                Lens_Jewel(v++, way, s - x, t, Art_Shade(lit, -0.6f));
+                Lens_Jewel(v++, way, s, t - y, Art_Shade(lit, -0.2f));
+                gSP2Triangles(dl++, 3 + j * 4, 4 + j * 4, 5 + j * 4, 0, 3 + j * 4, 5 + j * 4, 6 + j * 4, 0);
+            }
         }
         gDPPipeSync(dl++);
     }
@@ -772,8 +796,7 @@ static void Lens_ThiefHud(Gfx** dl)
         Brawl_Cat(text, "0");
     Pack_Number(num, s % 60);
     Brawl_Cat(text, num);
-    if (sLens.frames / 10 & 1)
-        Art_Circle(dl, 128.f, LOW(207.f), 3.6f, 0xff2020ff);
+    Art_Lamp(dl, 128.f, LOW(206.f), 4.f, 0xff2020ff, sLens.frames / 10 & 1);
     Art_Text(dl, 136.f, LOW(201.f), text, 0xffffffff, 12.f, ART_SHADOW);
 }
 
@@ -887,7 +910,12 @@ static void Lens_DrawMap(PlayState* play, Player* link, Gfx** dl)
 
     Art_Fill(dl, 0.f, 0.f, SCREEN_W, SCREEN_H, 0x0c0806ff);
     /* Old paper, its edges torn and burnt */
-    Art_Gradient(dl, 14.f, 27.f, 306.f, 221.f, 0xeed8a4ff, 0xd4b47cff);
+    Art_Gradient(dl, 14.f, 27.f, 306.f, 221.f, 0xf4e0b0ff, 0xd0ac70ff);
+    Art_Flow(dl, ART_PAPER, 14.f, 27.f, 306.f, 221.f, 0.f, 0.f, 0.4f, 0x50300860);
+    /* Folded once each way */
+    Art_Gradient(dl, 14.f, 121.f, 306.f, 124.f, 0x50300800, 0x50300850);
+    Art_Fill(dl, 14.f, 124.f, 306.f, 124.8f, 0xfff4d470);
+    Art_Fill(dl, 159.f, 27.f, 159.8f, 221.f, 0x50300848);
     for (int i = 0; i < 25; ++i)
     {
         h = Wild_Hash(i, 3, 822);
@@ -966,6 +994,7 @@ static void Lens_DrawMap(PlayState* play, Player* link, Gfx** dl)
     }
     /* Which way is north */
     Art_Circle(dl, 280.f, 196.f, 13.f, 0x4c2c1430);
+    Art_Ring(dl, 280.f, 196.f, 13.f, 1.f, 0x4c2c14c0);
     Art_Triangle(dl, 280.f, 182.f, 4.f, 14.f, 0xa03020ff);
     Art_Triangle(dl, 280.f, 210.f, 4.f, -14.f, 0x4c2c14ff);
     Art_Text(dl, 277.f, 169.f, "N", 0xa03020ff, 11.f, ART_DARK_INK);

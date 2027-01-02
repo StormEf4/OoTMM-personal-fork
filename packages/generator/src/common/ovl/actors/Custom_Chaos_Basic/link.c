@@ -750,21 +750,25 @@ static void BasicLink_PostDraw(PlayState* play)
 /*
  * The hooks
  */
+/* Link stands on his own feet, on the ground, out of the water */
+static int Chaos_Standing(Player* link)
+{
+    return Pack_Standing(link);
+}
+
 static int BasicLink_CanPick(PlayState* play, int effect)
 {
     switch (effect)
     {
+    case CHAOS_LAUNCH:
+    case CHAOS_SKYFALL:
+        /* (Not while he swims: those would pile up until he gets out) */
+        return Chaos_Standing(GET_PLAYER(play));
     case CHAOS_ENEMY_MAGNET:
     case CHAOS_REPULSOR:
         return ChaosFx_EnemyCount(play) > 0;
     }
     return 1;
-}
-
-/* Link stands on his own feet, on the ground, out of the water */
-static int Chaos_Standing(Player* link)
-{
-    return (link->actor.bgCheckFlags & BGCHECKFLAG_GROUND) && !(link->stateFlags1 & (P1_NOT_FREE | P1_WATER));
 }
 
 static void BasicLink_Start(PlayState* play, int effect)

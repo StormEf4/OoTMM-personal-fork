@@ -918,6 +918,9 @@ typedef struct
     void (*draw)(PlayState* play, int hud);     /* After the frame's update, before its drawing. hud: draw the effect timer */
     void (*postDraw)(PlayState* play);          /* Right after the frame's drawing */
     void (*limb)(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot);  /* A limb of Link, while ChaosInfo.limbHook is set */
+#if defined(GAME_OOT)
+    void (*leave)(PlayState* play);             /* The game goes to the title or file select screen */
+#endif
 }
 ChaosApi;
 
@@ -1060,6 +1063,9 @@ const void* Chaos_LoadModule(void* dst, u32 size);      /* Its file is at dst, f
 void Chaos_Update(PlayState* play);     /* Multi_Update, after Pranks_Update */
 void Chaos_PreDraw(PlayState* play);    /* OoT: Play_Main's call of Play_Draw. MM: Play_DrawMainWrapper */
 void Chaos_PostDraw(PlayState* play);
+#if defined(GAME_OOT)
+void Chaos_Leave(PlayState* play);      /* Play_MainWrapper's last frame, when what comes next isn't normal play */
+#endif
 void Chaos_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot);  /* The end of the player's override limb hooks, while ChaosInfo.limbHook is set */
 
 #endif

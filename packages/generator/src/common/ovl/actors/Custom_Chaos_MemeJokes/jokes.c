@@ -130,6 +130,12 @@ static const char* const kCast[][2] = {
     { "BEEDLE", "as The Salesman" },
 };
 
+/* One of these has stopped everything */
+static int Joke_Stops(void)
+{
+    return sJoke.tbcLeft || sJoke.meetStep || sJoke.dirStep || sJoke.cutStep;
+}
+
 /*
  * To Be Continued
  */
@@ -151,6 +157,8 @@ static void Joke_Tbc(PlayState* play, Player* link, Input* input)
         sJoke.tbcWait--;
         return;
     }
+    if (Pack_Taken() || Joke_Stops())
+        return;
     sJoke.tbcLeft = TBC_FREEZE;
     PlaySound(NA_SE_SY_TRE_BOX_APPEAR);
 }
@@ -183,7 +191,11 @@ static void Joke_DrawTbc(Gfx** dl)
         }
         Art_Gradient(dl, x + 22 - rim, 201 - 12 - rim, x + 184 + rim, 201 + 12 + rim, top, bottom);
     }
-    Art_Text(dl, x + 26, 192, "To Be Continued", 0x3a2408ff, 18.f, ART_DARK_INK);
+    /* Old paper: its grain, a line along its edges */
+    Art_Flow(dl, ART_PAPER, x + 12, 189, x + 184, 213, 0.f, 0.f, 0.6f, 0x50300850);
+    Art_Fill(dl, x + 24, 191, x + 181, 192, 0x6a4a1890);
+    Art_Fill(dl, x + 24, 210, x + 181, 211, 0x6a4a1890);
+    Art_Mark(dl, x + 100, 201, "To Be Continued", 0x3a2408ff, 19.f, ART_DARK_INK);
 }
 
 /*
@@ -248,7 +260,7 @@ static int Joke_MeetFire(PlayState* play, Player* link)
     int enemies;
     f32 d;
 
-    if (!Pack_Standing(link) || sJoke.meetStep)
+    if (!Pack_Standing(link) || Joke_Stops())
         return 0;
     sJoke.memberCount = 0;
     enemies = 0;
@@ -404,22 +416,29 @@ static void Joke_MeetPostDraw(PlayState* play)
 /* A villager in a hood and a wooden mask, at (x, y), k times its size (about 20 high) */
 static void Joke_Masked(Gfx** dl, f32 x, f32 y, f32 k, u32 color)
 {
+    /* (Ten times its size) */
     static const ArtPiece kMask[] = {
-        { ART_OVAL, 0.f, -3.f, 4.6f, 5.2f, { 0x4c2c14ff } },
-        { ART_OVAL, 0.f, -3.3f, 3.9f, 4.5f, { 0xd8a868ff } },
-        { ART_OVAL | ART_MIRROR, 1.7f, -4.f, 1.1f, 1.5f, { 0x201008ff } },
-        { ART_OVAL | ART_MIRROR, 2.8f, -1.6f, 0.8f, 0.6f, { 0xc04030ff } },
-        { ART_FILL, -0.9f, -0.9f, 0.9f, -0.2f, { 0x201008ff } },
+        { ART_OVAL, 0, -30, 48, 54, { 0x3c200cff } },
+        { ART_SHADED + ART_BALL, 0, -33, 41, 47, { 0xf0c088ff } },
+        { ART_SOFT + ART_WOOD, -28, -66, 28, 0, { 0x60300840 } },
+        { ART_OVAL | ART_MIRROR, 18, -40, 12, 16, { 0x100804ff } },
+        { ART_OVAL | ART_MIRROR, 15, -45, 3, 5, { 0xffffffd0 } },
+        { ART_OVAL | ART_MIRROR, 28, -16, 9, 7, { 0xd84030ff } },
+        { ART_TAPER, 0, -62, 5, 14, { 0xd84030ff, 0xa02818ff, ART_FOOT(1, 0) } },
+        { ART_OVAL, 0, -5, 11, 5, { 0x100804ff } },
     };
     u32 dark;
 
     dark = Art_Shade(color, -0.5f);
-    /* The cloak, wide at the ground, its hood coming to a point */
-    Art_Triangle(dl, x, y - 14.f * k, 8.2f * k, 25.f * k, dark);
+    /* The cloak, wide at the ground, its hood coming to a point; folds in it */
+    Art_Oval(dl, x, y + 11.f * k, 9.5f * k, 2.2f * k, 0x00000060);
+    Art_Taper(dl, x, y - 14.f * k, 0.6f * k, 8.4f * k, 25.f * k, 0.f, dark, Art_Shade(dark, -0.4f));
     Art_Oval(dl, x, y - 3.f * k, 6.6f * k, 7.4f * k, dark);
-    Art_Triangle(dl, x, y - 12.f * k, 6.8f * k, 22.f * k, color);
-    Art_Oval(dl, x, y - 3.4f * k, 5.7f * k, 6.6f * k, color);
-    Art_Pieces(dl, kMask, ARRAY_COUNT(kMask), x, y, k);
+    Art_Taper(dl, x, y - 12.f * k, 0.4f * k, 7.2f * k, 22.f * k, 0.f, Art_Shade(color, 0.25f), Art_Shade(color, -0.35f));
+    Art_Badge(dl, ART_BALL, x, y - 3.4f * k, 6.6f * k, Art_Shade(color, 0.2f));
+    for (int i = -1; i <= 1; ++i)
+        Art_Line(dl, x + i * 1.6f * k, y + 4.f * k, x + i * 3.6f * k, y + 9.6f * k, 0.8f * k, Art_Shade(color, -0.45f));
+    Art_Pieces(dl, kMask, ARRAY_COUNT(kMask), x, y, k * 0.1f);
 }
 
 static void Joke_DrawMeet(Gfx** dl)
@@ -437,7 +456,13 @@ static void Joke_DrawMeet(Gfx** dl)
         pulse = 0.5f + 0.5f * Math_SinS(sJoke.meetStep * 0x1800);
         Art_Vignette(dl, 0.8f, 0xe0000000 | (int)(90 + pulse * 150));
         x = (sJoke.meetStep < 6) ? (6 - sJoke.meetStep) * 50.f : 0.f;
-        Art_Gradient(dl, -x, 72, SCREEN_W - x, 164, 0x300000f0, 0x080000f0);
+        Art_Gradient(dl, -x, 72, SCREEN_W - x, 164, 0x480404f0, 0x080000f0);
+        /* Warning stripes sliding along it */
+        for (int i = 0; i < 22; ++i)
+        {
+            Art_Taper(dl, i * 16 - x - (sJoke.meetStep & 15), 74, 4, 4, 5, -5, 0xf0c020d0, 0xb88010d0);
+            Art_Taper(dl, i * 16 + x - 16 + (sJoke.meetStep & 15), 157, 4, 4, 5, -5, 0xf0c020d0, 0xb88010d0);
+        }
         Art_Gradient(dl, -x, 69, SCREEN_W - x, 73, 0xffffffff, 0xff4040ff);
         Art_Gradient(dl, x, 163, SCREEN_W + x, 167, 0xff4040ff, 0xffffffff);
         for (int i = -1; i <= 1; i += 2)
@@ -454,7 +479,10 @@ static void Joke_DrawMeet(Gfx** dl)
         /* The tablet: a row for everyone, the votes as little masks */
         n = 54 + 17 * (sJoke.memberCount + 1);
         Art_Panel(dl, 176, 50, 316, n + 24, 0x606870ff, 0x30363cff, 0x101418ff);
-        Art_Panel(dl, 181, 55, 311, n + 19, 0xd0e4f4f8, 0xa0bcd4f8, 0x182028ff);
+        Art_Panel(dl, 181, 55, 311, n + 19, 0xd8ecfcf8, 0x90b0ccf8, 0x182028ff);
+        /* Its button, the glass's light */
+        Art_Badge(dl, ART_KNOB, 313.5f, (n + 74) * 0.5f, 1.9f, 0x404850ff);
+        Art_Taper(dl, 220, 57, 10, 10, n - 40, -20, 0xffffff38, 0xffffff08);
         Art_Text(dl, 246 - Art_TextWidth("Who is sus?", 13.f) * 0.5f, 56, "Who is sus?", 0x18242cff, 13.f, ART_DARK_INK);
         y = 71;
         e = 0;
@@ -567,11 +595,18 @@ static void Joke_StonkArrow(Gfx** dl, f32 x, f32 y, f32 k, int up, u32 color)
     f32 s;
 
     s = up ? k : -k;
-    for (int pass = 0; pass < 2; ++pass)
+    /* Its shadow, its dark rim, itself, the light along its top */
+    for (int pass = 0; pass < 4; ++pass)
     {
-        u32 c = pass ? color : Art_Shade(color, -0.65f);
-        f32 thick = pass ? 7.f * k : 7.f * k + 4.f;
+        u32 c = pass == 0 ? 0x00000050 : pass == 1 ? Art_Shade(color, -0.7f) : pass == 2 ? color : Art_Shade(color, 0.6f);
+        f32 thick = pass == 0 ? 7.f * k + 5.f : pass == 1 ? 7.f * k + 4.f : pass == 2 ? 7.f * k : 1.6f * k;
 
+        if (pass == 0)
+            y += 4.f;
+        else if (pass == 1)
+            y -= 4.f;
+        else if (pass == 3)
+            y -= 2.f * k;
         for (int i = 1; i < ARRAY_COUNT(kZig); ++i)
             Art_Line(dl, x + kZig[i - 1][0] * k, y + kZig[i - 1][1] * s, x + kZig[i][0] * k, y + kZig[i][1] * s, thick, c);
         /* The head: its corner at the tip, both its edges along the axes */
@@ -629,7 +664,10 @@ static void Joke_DrawStonks(Gfx** dl, int live)
         py = y;
     }
     if (sJoke.stonkCount)
-        Art_Glow(dl, px, py, 6, 0xffffffff);
+    {
+        Art_Glow(dl, px, py, 9, (color & 0xffffff00) | 0xc0);
+        Art_Badge(dl, ART_BALL, px, py, 2.4f, 0xffffffff);
+    }
     if (!live)
     {
         /* The meme: the big arrow over a wall of numbers */
@@ -829,16 +867,29 @@ static void Joke_DrawPower(Gfx** dl)
     f32 r;
 
     /* The scouter: its green glass at the left, marks turning around the reading */
-    Art_Oval(dl, 58, 172, 57, 31, 0x103018ff);
-    Art_Oval(dl, 58, 172, 55, 29, 0x208040ff);
-    Art_Oval(dl, 58, 170, 50, 25, 0x40c068ff);
-    Art_Oval(dl, 46, 160, 26, 9, 0xb0ffc868);
-    Art_Ring(dl, 58, 172, 24, 1.5f, 0x105020ff);
+    Art_Oval(dl, 58, 174, 59, 33, 0x00000060);
+    Art_Oval(dl, 58, 172, 58, 32, 0xc8ccd8ff);
+    Art_Oval(dl, 58, 172, 56, 30, 0x485060ff);
+    Art_Badge(dl, ART_BALL, 3, 172, 8, 0xb0b4c4ff);
+    Art_Oval(dl, 58, 172, 54, 28, 0x18582cff);
+    Art_Oval(dl, 58, 171, 51, 25.5f, 0x2c9850ff);
+    Art_Icon(dl, ART_GLOW, 58, 176, 44, 0x90ffa890);
+    /* A grid in the glass, the shine across it */
+    for (int i = -3; i <= 3; ++i)
+    {
+        f32 h = sqrtf(1.f - i * i * 0.07f) * 25.f;
+
+        Art_Fill(dl, 58 + i * 13, 171 - h, 58.7f + i * 13, 171 + h, 0x0c401c60);
+        if (i > -3 && i < 3)
+            Art_Fill(dl, 58 - 2.f * h, 171 + i * 9, 58 + 2.f * h, 171.7f + i * 9, 0x0c401c60);
+    }
+    Art_Oval(dl, 44, 156, 30, 8, 0xe0ffe870);
+    Art_Ring(dl, 58, 172, 24, 1.5f, 0xf0ff80c0);
     for (int i = 0; i < 4; ++i)
     {
         s16 a = gChaosState.ticks * 0x300 + i * 0x4000;
 
-        Art_Circle(dl, 58 + Math_SinS(a) * 24.f, 172 + Math_CosS(a) * 24.f, 2.5f, 0xfff060ff);
+        Art_Lamp(dl, 58 + Math_SinS(a) * 24.f, 172 + Math_CosS(a) * 24.f, 2.6f, 0xfff060ff, 1);
     }
     Meme_Number(buf, sJoke.power);
     Art_Text(dl, 58 - Art_TextWidth("POWER", 10.f) * 0.5f, 156, "POWER", 0x083010ff, 10.f, 0);
@@ -956,8 +1007,10 @@ static void Joke_DrawDirected(Gfx** dl)
     {
         /* The title pops in over a tilted stack of cards and a big sun */
         x = (t < 6) ? 6 - t : 0;
-        Art_Circle(dl, 160, 112 + x * 20, 62, 0xffe060ff);
-        Art_Circle(dl, 160, 112 + x * 20, 54, 0xffb040ff);
+        Art_Glow(dl, 160, 112 + x * 20, 86, 0xfff0a0a0);
+        Art_Circle(dl, 160, 112 + x * 20, 62, 0xfff0a0ff);
+        Art_Circle(dl, 160, 112 + x * 20, 57, 0xffc850ff);
+        Art_Circle(dl, 160, 114 + x * 20, 50, 0xffa038ff);
         Art_Panel(dl, 44, 86 + x * 12, 288, 152 + x * 12, 0x30b0c8ff, 0x2080a8ff, 0x104058ff);
         Art_Panel(dl, 36, 78 - x * 12, 280, 144 - x * 12, 0xff78b8ff, 0xe04088ff, 0xffffffff);
         Art_Text(dl, 158 - Art_TextWidth("HYRULE", 40.f) * 0.5f, 78 - x * 12, "HYRULE", 0xfff060ff, 40.f, ART_TITLE);
@@ -1080,16 +1133,17 @@ static void Joke_DrawFried(PlayState* play, Gfx** dl)
     /* Crying with laughter, of course */
     static const ArtPiece kLaugh[] = {
         { ART_SOFT + ART_GLOW, 0, 0, 34, 34, { 0xff600090 } },
-        { ART_OVAL, 0, 0, 22, 22, { 0x904000ff } },
-        { ART_OVAL, 0, 0, 20, 20, { 0xffa000ff } },
-        { ART_OVAL, 0, -2, 18, 17, { 0xffd820ff } },
-        { ART_OVAL, 0, 6, 12, 9, { 0x601000ff } },
-        { ART_FILL, -12, -3, 12, 4, { 0xffd820ff } },
-        { ART_FILL, -10, 4, 10, 7, { 0xffffffff } },
-        { ART_OVAL | ART_MIRROR, 9, -4, 6, 4, { 0x601000ff } },
-        { ART_OVAL | ART_MIRROR, 9, -1, 6, 4, { 0xffd820ff } },
-        { ART_OVAL | ART_MIRROR, 19, 4, 4, 7, { 0x2090ffff } },
-        { ART_OVAL | ART_MIRROR, 18, 2, 2, 3, { 0xc0f0ffff } },
+        { ART_SHADED + ART_BALL, 0, 0, 23, 23, { 0xffa018ff } },
+        { ART_OVAL, -1, -1, 21, 20, { 0xffcc28b8 } },
+        { ART_SOFT + ART_GLOW, -8, -11, 12, 9, { 0xffffc0a0 } },
+        { ART_OVAL, 0, 6, 14, 10, { 0x601000ff } },
+        { ART_SOFT + ART_GLOW, 0, 14, 9, 5, { 0xff6060ff } },
+        { ART_FILL, -14, -4, 14, 3, { 0xffc424ff } },
+        { ART_RAMP, -12, 3, 12, 7, { 0xffffffff, 0xd8d8e0ff } },
+        { ART_OVAL | ART_MIRROR, 9, -5, 7, 4, { 0x501000ff } },
+        { ART_OVAL | ART_MIRROR, 9, -2, 7, 4, { 0xffc828ff } },
+        { (ART_SHADED + ART_BALL) | ART_MIRROR, 20, 4, 5, 8, { 0x40a8ffff } },
+        { ART_OVAL | ART_MIRROR, 19, 1, 2, 3, { 0xe0f8ffff } },
     };
     Player* link;
     JokeFlare* f;
@@ -1364,14 +1418,20 @@ static void Joke_DrawGrass(Gfx** dl)
     f32 x;
     f32 sway;
 
-    for (int i = 0; i < 26; ++i)
+    for (int i = 0; i < 40; ++i)
     {
-        x = 106 + i * 4.3f;
-        sway = Math_SinS(gChaosState.ticks * 0x300 + i * 0x700) * 2.5f;
-        Art_Line(dl, x, 180, x + sway + (i % 3 - 1) * 2, 172 - (i * 7 % 6), 2.f, (i & 1) ? 0x50c038ff : 0x2c8a28ff);
+        x = 104 + (i * 17 % 40) * 2.85f;
+        sway = Math_SinS(gChaosState.ticks * 0x300 + (s16)(x * 163.f)) * 2.5f;
+        /* A blade: thick at its foot, bent, thin at its tip; those behind darker */
+        Art_Line(dl, x, 180, x + sway * 0.4f, 174 - (i * 7 % 6), 2.4f, i < 20 ? 0x1c6420ff : (i & 1) ? 0x58c83cff : 0x3ca030ff);
+        Art_Line(dl, x + sway * 0.4f, 174 - (i * 7 % 6), x + sway + (i % 3 - 1) * 3, 168 - (i * 7 % 6) * 1.3f, 1.2f, i < 20 ? 0x28782cff : (i & 1) ? 0x90e858ff : 0x60c848ff);
     }
-    Art_Panel(dl, 102, 177, 218, 197, 0x9a6a38ff, 0x5c3a18ff, 0x2c1a08ff);
-    Art_Text(dl, 160 - Art_TextWidth("touch grass", 15.f) * 0.5f, 178, "touch grass", (gChaosState.ticks & 8) ? 0xd8ff90ff : 0xffffffff, 15.f, ART_OUTLINE);
+    for (int i = 0; i < 2; ++i)
+        Art_Panel(dl, 114 + i * 88, 190, 118 + i * 88, 206, 0x885828ff, 0x482c10ff, 0x2c1a08ff);
+    Art_Board(dl, ART_WOOD, 102, 177, 218, 198, 0xb8824cff, 0x6c441cff, 0x2c1a08ff);
+    for (int i = 0; i < 2; ++i)
+        Art_Screw(dl, 107 + i * 106, 187, 1.5f);
+    Art_Text(dl, 160 - Art_TextWidth("touch grass", 15.f) * 0.5f, 179, "touch grass", (gChaosState.ticks & 8) ? 0xd8ff90ff : 0xffffffff, 15.f, ART_OUTLINE);
 }
 
 static void Joke_DrawHud(PlayState* play, Gfx** dl)
@@ -1523,13 +1583,13 @@ static int Joke_Fire(PlayState* play, Player* link, int effect)
     case CHAOS_EMERGENCY_MEETING:
         return Joke_MeetFire(play, link);
     case CHAOS_DIRECTED_BY:
-        if (!Pack_Standing(link) || sJoke.dirStep)
+        if (!Pack_Standing(link) || Joke_Stops())
             return 0;
         sJoke.dirStep = 1;
         sJoke.dirYaw = Pack_Rand(ARRAY_COUNT(kCast));
         return 1;
     case CHAOS_UNSKIPPABLE:
-        if (!Pack_Standing(link) || sJoke.cutStep)
+        if (!Pack_Standing(link) || Joke_Stops())
             return 0;
         sJoke.cutStep = 1;
         sJoke.cutKind = Pack_Rand(ARRAY_COUNT(kCutLines));

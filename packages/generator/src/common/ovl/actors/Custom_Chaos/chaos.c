@@ -40,6 +40,8 @@
 #include "chaos_local.h"
 #include "chaos_lib.h"
 #include "chaos_reader.h"
+#include <combo/entrance.h>
+#include <combo/save.h>
 
 #define FLASH_FRAMES    (3 * FPS)       /* How long an effect that happens once stays listed */
 #define NEW_FRAMES      FPS             /* An effect is listed in yellow for its first second */
@@ -63,860 +65,861 @@
 #define LIST_Y          56              /* ...under the hearts and the magic meter, clear of the buttons */
 
 /*
- * Each effect's kind and group, in the order of chaos.h. Their names are in
- * the ROM (CHAOS_NAMES_VROM, from the Chaos page's CHAOS_EFFECTS): Chaos_Name
+ * Each effect's kind, in the order of chaos.h. Which ones can't run together
+ * is in claims.c, and their names are in the ROM (CHAOS_NAMES_VROM, from the
+ * Chaos page's CHAOS_EFFECTS): Chaos_Name
  */
-const ChaosEffect kChaosEffects[CHAOS_MAX] = {
-    [CHAOS_REVERSE_CONTROLS]    = { F_TIMED,          G_STICK },
-    [CHAOS_MIRROR_CONTROLS]     = { F_TIMED,          G_STICK },
-    [CHAOS_DRUNK_CONTROLS]      = { F_TIMED,          G_STICK },
-    [CHAOS_NO_B]                = { F_TIMED,          G_NONE },
-    [CHAOS_NO_Z]                = { F_TIMED,          G_NONE },
-    [CHAOS_PHANTOM_BUTTONS]     = { F_TIMED,          G_NONE },
-    [CHAOS_MOON_GRAVITY]        = { F_TIMED,          G_GRAVITY },
-    [CHAOS_HEAVY_GRAVITY]       = { F_TIMED,          G_GRAVITY },
-    [CHAOS_GALE_FORCE]          = { F_TIMED,          G_NONE },
-    [CHAOS_GIANT_LINK]          = { F_TIMED,          G_SIZE },
-    [CHAOS_TINY_LINK]           = { F_TIMED,          G_SIZE },
-    [CHAOS_PAPER_LINK]          = { F_TIMED,          G_SIZE },
-    [CHAOS_INVINCIBLE]          = { F_TIMED,          G_NONE },
-    [CHAOS_DISCO]               = { F_TIMED,          G_LIGHT },
-    [CHAOS_LIGHTS_OUT]          = { F_TIMED,          G_LIGHT },
-    [CHAOS_FOG]                 = { F_TIMED,          G_LIGHT },
-    [CHAOS_FISHEYE]             = { F_TIMED,          G_FOV },
-    [CHAOS_TUNNEL_VISION]       = { F_TIMED,          G_FOV },
-    [CHAOS_UPSIDE_DOWN]         = { F_TIMED,          G_ROLL },
-    [CHAOS_DRUNK_CAMERA]        = { F_TIMED,          G_ROLL },
-    [CHAOS_NO_HUD]              = { F_TIMED,          G_NONE },
-    [CHAOS_HEY_LISTEN]          = { F_TIMED,          G_NONE },
-    [CHAOS_LOW_HEALTH_ALARM]    = { F_TIMED,          G_NONE },
-    [CHAOS_OVERDRIVE]           = { F_TIMED | F_META, G_CHAOS_SPEED },
-    [CHAOS_ICE_TRAP]            = { 0,                G_NONE },
-    [CHAOS_SHOCK]               = { 0,                G_NONE },
-    [CHAOS_FIRE]                = { 0,                G_NONE },
-    [CHAOS_KNOCKBACK]           = { 0,                G_NONE },
-    [CHAOS_ANTI_MAGIC]          = { 0,                G_NONE },
-    [CHAOS_BOMB_RAIN]           = { F_SAFE,           G_NONE },
-    [CHAOS_AMBUSH]              = { F_SAFE,           G_NONE },
-    [CHAOS_RUPEE_RAIN]          = { F_SAFE,           G_NONE },
-    [CHAOS_RUPEE_TAX]           = { F_SAFE,           G_NONE },
-    [CHAOS_FULL_HEAL]           = { F_SAFE,           G_NONE },
-    [CHAOS_OUCH]                = { F_SAFE,           G_NONE },
-    [CHAOS_DOUBLE_TROUBLE]      = { F_META,           G_NONE },
-    [CHAOS_NO_A]                = { F_TIMED,          G_NONE },
-    [CHAOS_NO_SHIELD]           = { F_TIMED,          G_NONE },
-    [CHAOS_NO_ITEMS]            = { F_TIMED,          G_NONE },
-    [CHAOS_AB_SWAP]             = { F_TIMED,          G_BUTTONS },
-    [CHAOS_BUTTON_SHUFFLE]      = { F_TIMED,          G_BUTTONS },
-    [CHAOS_INPUT_LAG]           = { F_TIMED,          G_NONE },
-    [CHAOS_STICKY_STICK]        = { F_TIMED,          G_NONE },
-    [CHAOS_SNAIL_PACE]          = { F_TIMED,          G_NONE },
-    [CHAOS_TANK_CONTROLS]       = { F_TIMED,          G_STICK },
-    [CHAOS_FORCED_Z]            = { F_TIMED,          G_NONE },
-    [CHAOS_ROLL_ADDICT]         = { F_TIMED,          G_NONE },
-    [CHAOS_C_CAROUSEL]          = { F_TIMED,          G_CITEMS },
-    [CHAOS_SUPER_SPEED]         = { F_TIMED,          G_SPEED },
-    [CHAOS_SLOW_MOTION]         = { F_TIMED,          G_SPEED },
-    [CHAOS_ICE_FLOORS]          = { F_TIMED,          G_NONE },
-    [CHAOS_SUPER_JUMP]          = { F_TIMED,          G_NONE },
-    [CHAOS_POGO]                = { F_TIMED,          G_NONE },
-    [CHAOS_FLOOR_IS_LAVA]       = { F_TIMED,          G_NONE },
-    [CHAOS_CONVEYOR]            = { F_TIMED,          G_NONE },
-    [CHAOS_WHIRLPOOL]           = { F_TIMED,          G_NONE },
-    [CHAOS_ENEMY_MAGNET]        = { F_TIMED,          G_NONE },
-    [CHAOS_REPULSOR]            = { F_TIMED,          G_NONE },
-    [CHAOS_REWIND]              = { F_SAFE,           G_NONE },
-    [CHAOS_RANDOM_BONKS]        = { F_TIMED,          G_NONE },
-    [CHAOS_FEATHERWEIGHT]       = { F_TIMED,          G_KNOCK },
-    [CHAOS_SPIN_CYCLE]          = { F_TIMED,          G_NONE },
-    [CHAOS_INVISIBLE_LINK]      = { F_TIMED,          G_NONE },
-    [CHAOS_BIG_HEAD]            = { F_TIMED,          G_NONE },
-    [CHAOS_STRETCHED_LINK]      = { F_TIMED,          G_SIZE },
-    [CHAOS_HEADSTAND]           = { F_TIMED,          G_POSE },
-    [CHAOS_MOONWALK]            = { F_TIMED,          G_POSE },
-    [CHAOS_RAINBOW_TUNIC]       = { F_TIMED,          G_NONE },
-    [CHAOS_SHADOW_LINK]         = { F_TIMED,          G_NONE },
-    [CHAOS_JELLY_LINK]          = { F_TIMED,          G_NONE },
-    [CHAOS_BARREL_ROLL]         = { F_TIMED,          G_ROLL },
-    [CHAOS_DUTCH_ANGLE]         = { F_TIMED,          G_ROLL },
-    [CHAOS_CAMERA_SHAKE]        = { F_TIMED,          G_QUAKE },
-    [CHAOS_EARTHQUAKE]          = { F_TIMED,          G_QUAKE },
-    [CHAOS_WOBBLE_VISION]       = { F_TIMED,          G_FOV },
-    [CHAOS_BIRDS_EYE]           = { F_TIMED,          G_CAMERA },
-    [CHAOS_FAR_CAMERA]          = { F_TIMED,          G_CAMERA },
-    [CHAOS_ORBIT_CAM]           = { F_TIMED,          G_CAMERA },
-    [CHAOS_LAGGY_CAMERA]        = { F_TIMED,          G_CAMERA },
-    [CHAOS_LETTERBOX]           = { F_TIMED,          G_NONE },
-    [CHAOS_FLASHBANG]           = { F_TIMED,          G_NONE },
-    [CHAOS_BLINK]               = { F_TIMED,          G_NONE },
-    [CHAOS_NIGHT_VISION]        = { F_TIMED,          G_MONO },
-    [CHAOS_SEPIA]               = { F_TIMED,          G_MONO },
-    [CHAOS_BLOOD_MOON]          = { F_TIMED,          G_LIGHT },
-    [CHAOS_NAVI_TIPS]           = { F_TIMED,          G_NONE },
-    [CHAOS_BLACK_AND_WHITE]     = { F_TIMED,          G_MONO },
-    [CHAOS_HEART_DRAIN]         = { F_TIMED,          G_HEALTH },
-    [CHAOS_REGENERATION]        = { F_TIMED,          G_HEALTH },
-    [CHAOS_DOUBLE_DAMAGE]       = { F_TIMED,          G_DAMAGE },
-    [CHAOS_ONE_HEART]           = { F_TIMED,          G_NONE },
-    [CHAOS_MAGIC_DRAIN]         = { F_TIMED,          G_NONE },
-    [CHAOS_RUPEE_DRAIN]         = { F_TIMED,          G_NONE },
-    [CHAOS_JACKPOT]             = { F_SAFE,           G_NONE },
-    [CHAOS_HEART_RAIN]          = { F_SAFE,           G_NONE },
-    [CHAOS_FREE_FAIRY]          = { F_SAFE,           G_NONE },
-    [CHAOS_AMMO_SPILL]          = { 0,                G_NONE },
-    [CHAOS_BOMBCHU_PANIC]       = { F_SAFE,           G_NONE },
-    [CHAOS_NO_SWORD]            = { F_TIMED,          G_NONE },
-    [CHAOS_ITEM_ROULETTE]       = { F_TIMED,          G_CITEMS },
-    [CHAOS_DEKU_FLASH]          = { 0,                G_NONE },
-    [CHAOS_CUCCO_STORM]         = { F_SAFE,           G_NONE },
-    [CHAOS_ARWING]              = { F_SAFE,           G_NONE },
-    [CHAOS_GIANT_ENEMIES]       = { F_TIMED,          G_ENEMY_SIZE },
-    [CHAOS_TINY_ENEMIES]        = { F_TIMED,          G_ENEMY_SIZE },
-    [CHAOS_IRON_ENEMIES]        = { F_TIMED,          G_IRON },
-    [CHAOS_ENEMY_HEAL]          = { 0,                G_NONE },
-    [CHAOS_FREEZE_TAG]          = { F_TIMED,          G_NONE },
-    [CHAOS_LIKE_LIKE]           = { F_SAFE,           G_NONE },
-    [CHAOS_REDEAD]              = { F_SAFE,           G_NONE },
-    [CHAOS_STALCHILD]           = { F_SAFE,           G_NONE },
-    [CHAOS_FAST_CLOCK]          = { F_TIMED,          G_CLOCK },
-    [CHAOS_FROZEN_CLOCK]        = { F_TIMED,          G_CLOCK },
-    [CHAOS_DAY_NIGHT_FLIP]      = { 0,                G_NONE },
-    [CHAOS_MOON_TREMORS]        = { F_TIMED,          G_QUAKE },
-    [CHAOS_TIME_SKIP]           = { 0,                G_NONE },
-    [CHAOS_FAKE_CRASH]          = { F_TIMED,          G_FAKE },
-    [CHAOS_FAKE_GAME_OVER]      = { F_TIMED,          G_FAKE },
-    [CHAOS_RUDE_NAVI]           = { 0,                G_NONE },
-    [CHAOS_TRIPLE_TROUBLE]      = { F_META,           G_NONE },
-    [CHAOS_SLOWDOWN]            = { F_TIMED | F_META, G_CHAOS_SPEED },
-    [CHAOS_INSTANT_CHAOS]       = { F_META,           G_NONE },
-    [CHAOS_ENCORE]              = { F_META,           G_NONE },
-    [CHAOS_EXTEND]              = { F_META,           G_NONE },
-    [CHAOS_CLEAN_SLATE]         = { F_META,           G_NONE },
-    [CHAOS_HIDDEN_CHAOS]        = { F_TIMED | F_META, G_NONE },
-    [CHAOS_REROLL]              = { F_META,           G_NONE },
-    [CHAOS_SUDDEN_DEATH]        = { F_TIMED | F_META, G_NONE },
-    [CHAOS_PACIFIST]            = { F_TIMED,          G_IRON },
-    [CHAOS_EXPLOSIVE_COMBAT]    = { F_TIMED,          G_NONE },
-    [CHAOS_EXPLOSIVE_ARROWS]    = { F_TIMED,          G_NONE },
-    [CHAOS_FLAMETHROWER]        = { F_TIMED,          G_NONE },
-    [CHAOS_RAPID_FIRE]          = { F_TIMED,          G_AMMO },
-    [CHAOS_ONE_BULLET]          = { F_TIMED,          G_AMMO },
-    [CHAOS_AUTO_AIM]            = { F_TIMED,          G_NONE },
-    [CHAOS_AIMBOT_ENEMIES]      = { F_TIMED,          G_NONE },
-    [CHAOS_ITCHY_TRIGGER]       = { F_TIMED,          G_NONE },
-    [CHAOS_HEAVY_RECOIL]        = { F_TIMED,          G_NONE },
-    [CHAOS_ONE_HIT_KO]          = { F_TIMED,          G_DAMAGE },
-    [CHAOS_USE_THE_FORCE]       = { F_TIMED,          G_NONE },
-    [CHAOS_IGNITE]              = { F_SAFE,           G_NONE },
-    [CHAOS_SMART_BOMB]          = { F_SAFE,           G_NONE },
-    [CHAOS_EXPLOSIVE_KILLS]     = { F_TIMED,          G_NONE },
-    [CHAOS_RAGDOLL]             = { F_TIMED,          G_NONE },
-    [CHAOS_CUCCO_CANNON]        = { F_TIMED,          G_NONE },
-    [CHAOS_RAINBOW_SWORD]       = { F_TIMED,          G_NONE },
-    [CHAOS_MIDAS_TOUCH]         = { F_TIMED,          G_NONE },
-    [CHAOS_STUCK_DIRECTION]     = { F_TIMED,          G_NONE },
-    [CHAOS_LAUNCH]              = { F_SAFE,           G_NONE },
-    [CHAOS_U_TURN]              = { F_SAFE,           G_NONE },
-    [CHAOS_AUTOPILOT]           = { F_TIMED,          G_STICK },
-    [CHAOS_AFK]                 = { F_TIMED,          G_FAKE },
-    [CHAOS_SO_TIRED]            = { F_TIMED,          G_NONE },
-    [CHAOS_UNTIED_SHOES]        = { F_TIMED,          G_NONE },
-    [CHAOS_CRUISE_CONTROL]      = { F_TIMED,          G_NONE },
-    [CHAOS_KICKFLIP]            = { F_TIMED,          G_NONE },
-    [CHAOS_SENSITIVE_TOUCH]     = { F_TIMED,          G_KNOCK },
-    [CHAOS_TELEPORTER]          = { F_TIMED,          G_NONE },
-    [CHAOS_LAG]                 = { F_TIMED,          G_NONE },
-    [CHAOS_HYPER_LINK]          = { F_TIMED,          G_SPEED },
-    [CHAOS_RANDOM_GRAVITY]      = { F_TIMED,          G_GRAVITY },
-    [CHAOS_SMOKE_TRAIL]         = { F_TIMED,          G_NONE },
-    [CHAOS_BLACK_HOLE]          = { F_TIMED,          G_NONE },
-    [CHAOS_SKYFALL]             = { F_SAFE,           G_NONE },
-    [CHAOS_NO_OCARINA]          = { F_TIMED,          G_NONE },
-    [CHAOS_NO_MASKS]            = { F_TIMED,          G_NONE },
-    [CHAOS_GHOST_TOWN]          = { F_TIMED,          G_NPC },
-    [CHAOS_RIOT]                = { F_TIMED,          G_NONE },
-    [CHAOS_SCAREDY_CATS]        = { F_TIMED,          G_NONE },
-    [CHAOS_STOP_AND_STARE]      = { F_TIMED,          G_NONE },
-    [CHAOS_WANTED]              = { F_TIMED,          G_NONE },
-    [CHAOS_SPINNING_ENEMIES]    = { F_TIMED,          G_NONE },
-    [CHAOS_JUMP_JUMP]           = { F_TIMED,          G_NONE },
-    [CHAOS_SLIDY_ENEMIES]       = { F_TIMED,          G_NONE },
-    [CHAOS_INVISIBLE_ENEMIES]   = { F_TIMED,          G_ENEMY_DRAW },
-    [CHAOS_PROP_HUNT]           = { F_TIMED,          G_ENEMY_DRAW },
-    [CHAOS_DOGGO]               = { F_TIMED,          G_NONE },
-    [CHAOS_DANCE_TROUPE]        = { F_TIMED,          G_NONE },
-    [CHAOS_FAMOUS]              = { F_TIMED,          G_NPC },
-    [CHAOS_FISH_RAIN]           = { F_SAFE,           G_NONE },
-    [CHAOS_STORMY_WEATHER]      = { F_TIMED,          G_LIGHT },
-    [CHAOS_AIRSTRIKE]           = { F_SAFE,           G_NONE },
-    [CHAOS_FIREWORKS]           = { F_TIMED,          G_NONE },
-    [CHAOS_BEES]                = { F_SAFE,           G_NONE },
-    [CHAOS_SNOW]                = { F_TIMED,          G_LIGHT },
-    [CHAOS_JUMPY_POTS]          = { F_TIMED,          G_POTS },
-    [CHAOS_FLYING_POTS]         = { F_TIMED,          G_POTS },
-    [CHAOS_SIMON_SAYS]          = { F_TIMED,          G_NONE },
-    [CHAOS_HEAT_VISION]         = { F_TIMED,          G_LIGHT },
-    [CHAOS_LOW_RENDER]          = { F_TIMED,          G_LIGHT },
-    [CHAOS_FULLBRIGHT]          = { F_TIMED,          G_LIGHT },
-    [CHAOS_NO_SKY]              = { F_TIMED,          G_NONE },
-    [CHAOS_SHATTERED_SCREEN]    = { F_TIMED,          G_NONE },
-    [CHAOS_TV_STATIC]           = { F_TIMED,          G_NONE },
-    [CHAOS_PORTRAIT_MODE]       = { F_TIMED,          G_NONE },
-    [CHAOS_AUTO_ROTATE]         = { F_TIMED,          G_ROLL },
-    [CHAOS_BINOCULARS]          = { F_TIMED,          G_FOV },
-    [CHAOS_LOCK_CAMERA]         = { F_TIMED,          G_CAMERA },
-    [CHAOS_NO_MINIMAP]          = { F_TIMED,          G_NONE },
-    [CHAOS_NEED_GLASSES]        = { F_TIMED,          G_NONE },
-    [CHAOS_DVD_SCREENSAVER]     = { F_TIMED | F_META, G_NONE },
-    [CHAOS_ROLL_CREDITS]        = { F_TIMED,          G_NONE },
-    [CHAOS_BULLET_TIME]         = { F_TIMED,          G_SPEED },
-    [CHAOS_FAKE_TELEPORT]       = { F_TIMED,          G_FAKE },
-    [CHAOS_PAUSE]               = { F_SAFE,           G_NONE },
-    [CHAOS_NO_CHAOS]            = { F_TIMED | F_META, G_CHAOS_SPEED },
-    [CHAOS_HALF_DURATION]       = { F_TIMED | F_META, G_DURATION },
-    [CHAOS_DOUBLE_DURATION]     = { F_TIMED | F_META, G_DURATION },
-    [CHAOS_DOOMSDAY]            = { F_TIMED,          G_LIGHT },
-    [CHAOS_RE_INVOKE]           = { F_META,           G_NONE },    /* The third list (packs Fun...) */
-    [CHAOS_T_POSE]              = { F_TIMED,          G_BODY },
-    [CHAOS_TINY_LEGS]           = { F_TIMED,          G_NONE },
-    [CHAOS_NOODLE_ARMS]         = { F_TIMED,          G_NONE },
-    [CHAOS_BOBBLEHEAD]          = { F_TIMED,          G_HEAD },
-    [CHAOS_OWL_HEAD]            = { F_TIMED,          G_HEAD },
-    [CHAOS_LONG_NECK]           = { F_TIMED,          G_HEAD },
-    [CHAOS_PANCAKE_LANDING]     = { F_TIMED,          G_NONE },
-    [CHAOS_BALLOON_LINK]        = { F_TIMED,          G_GRAVITY },
-    [CHAOS_HICCUPS]             = { F_TIMED,          G_NONE },
-    [CHAOS_SNEEZES]             = { F_TIMED,          G_NONE },
-    [CHAOS_DIZZY_ROLLS]         = { F_TIMED,          G_NONE },
-    [CHAOS_DRAMA_QUEEN]         = { F_TIMED,          G_NONE },
-    [CHAOS_VICTORY_POSE]        = { F_TIMED,          G_BODY },
-    [CHAOS_BREAKDANCE]          = { F_TIMED,          G_POSE },
-    [CHAOS_GLITCHY_LINK]        = { F_TIMED,          G_BODY },
-    [CHAOS_CARTOON_LEDGE]       = { F_TIMED,          G_NONE },
-    [CHAOS_PARTY_HATS]          = { F_TIMED,          G_NONE },
-    [CHAOS_GOOGLY_EYES]         = { F_TIMED,          G_NONE },
-    [CHAOS_MUSTACHE_DAY]        = { F_TIMED,          G_NONE },
-    [CHAOS_UPSIDE_DOWN_WORLD]   = { F_TIMED,          G_ENEMY_DRAW },
-    [CHAOS_MOONWALKING_ENEMIES] = { F_TIMED,          G_ENEMY_DRAW },
-    [CHAOS_FLAT_ENEMIES]        = { F_TIMED,          G_ENEMY_SCALE },
-    [CHAOS_NOODLE_ENEMIES]      = { F_TIMED,          G_ENEMY_SCALE },
-    [CHAOS_JELLY_ENEMIES]       = { F_TIMED,          G_ENEMY_SCALE },
-    [CHAOS_HOME_RUN]            = { F_TIMED,          G_NONE },
-    [CHAOS_PANCAKE_ENEMIES]     = { F_TIMED,          G_NONE },
-    [CHAOS_HUGE_NAVI]           = { F_TIMED,          G_NONE },
-    [CHAOS_CLINGY_FAIRY]        = { F_TIMED,          G_NONE },
-    [CHAOS_KAMIKAZE]            = { F_TIMED,          G_NONE },
-    [CHAOS_TINY_SWORD]          = { F_TIMED,          G_SWORD },
-    [CHAOS_GIANT_SWORD]         = { F_TIMED,          G_SWORD },
-    [CHAOS_SWORD_BEAM]          = { F_TIMED,          G_NONE },
-    [CHAOS_BALLOON_BOMBS]       = { F_TIMED,          G_BOMBS },
-    [CHAOS_BOUNCY_BOMBS]        = { F_TIMED,          G_BOMBS },
-    [CHAOS_GIANT_BOMBS]         = { F_TIMED,          G_NONE },
-    [CHAOS_TICKING_HEAD]        = { F_TIMED,          G_NONE },
-    [CHAOS_OCARINA_SOLO]        = { F_TIMED,          G_NONE },
-    [CHAOS_RUPEE_SPLASH]        = { F_TIMED,          G_NONE },
-    [CHAOS_SHY_ITEMS]           = { F_TIMED,          G_NONE },
-    [CHAOS_CONFETTI_SWORD]      = { F_TIMED,          G_NONE },
-    [CHAOS_PARTY_POPPERS]       = { F_TIMED,          G_NONE },
-    [CHAOS_EXPLOSIVE_LANDING]   = { F_TIMED,          G_NONE },
-    [CHAOS_ROCKET_JUMP]         = { F_TIMED,          G_NONE },
-    [CHAOS_EXPLODING_RUPEES]    = { F_TIMED,          G_NONE },
-    [CHAOS_ACHIEVEMENTS]        = { F_TIMED,          G_NONE },
-    [CHAOS_COMMENTATOR]         = { F_TIMED,          G_NONE },
-    [CHAOS_DAMAGE_NUMBERS]      = { F_TIMED,          G_NONE },
-    [CHAOS_POPUP_ADS]           = { F_TIMED,          G_NONE },
-    [CHAOS_FAKE_CHAT]           = { F_TIMED,          G_NONE },
-    [CHAOS_MEME_TEXT]           = { F_TIMED,          G_NONE },
-    [CHAOS_CENSORED]            = { F_TIMED,          G_NONE },
-    [CHAOS_RATE_ROOM]           = { F_TIMED,          G_NONE },
-    [CHAOS_TRANSLATION_ERROR]   = { F_TIMED,          G_TEXT },
-    [CHAOS_SLOW_TALKER]         = { F_TIMED,          G_NONE },
-    [CHAOS_WINGDINGS]           = { F_TIMED,          G_TEXT },
-    [CHAOS_LOADING_SCREEN]      = { F_TIMED,          G_FAKE },
-    [CHAOS_BUFFERING]           = { F_TIMED,          G_FAKE },
-    [CHAOS_EMOJI]               = { F_TIMED,          G_NONE },
-    [CHAOS_CAPTCHA]             = { F_TIMED,          G_GAME },
-    [CHAOS_SLOT_MACHINE]        = { F_TIMED,          G_GAME },
-    [CHAOS_COIN_FLIP]           = { F_TIMED,          G_GAME },
-    [CHAOS_ARE_YOU_SURE]        = { F_TIMED,          G_GAME },
-    [CHAOS_PINBALL]             = { F_TIMED,          G_NONE },
-    [CHAOS_TRAMPOLINE_WALLS]    = { F_TIMED,          G_NONE },
-    [CHAOS_HELICOPTER]          = { F_TIMED,          G_NONE },
-    [CHAOS_JETPACK]             = { F_TIMED,          G_NONE },
-    [CHAOS_TORNADO]             = { F_TIMED,          G_NONE },
-    [CHAOS_BUBBLE_LINK]         = { F_TIMED,          G_GRAVITY },
-    [CHAOS_RUBBER_LINK]         = { F_TIMED,          G_NONE },
-    [CHAOS_KILL_CAM]            = { F_TIMED,          G_NONE },
-    [CHAOS_HIT_STOP]            = { F_TIMED,          G_NONE },
-    [CHAOS_DRAMATIC_ZOOM]       = { F_TIMED,          G_CAMERA },
-    [CHAOS_SPEED_LINES]         = { F_TIMED,          G_NONE },
-    [CHAOS_CONFETTI_RAIN]       = { F_TIMED,          G_NONE },
-    [CHAOS_BUBBLES]             = { F_TIMED,          G_NONE },
-    [CHAOS_GIANT_FOOTSTEPS]     = { F_TIMED,          G_NONE },
-    [CHAOS_SLIP_N_SLIDE]        = { F_TIMED,          G_NONE },
+const u8 kChaosEffects[CHAOS_MAX] = {
+    [CHAOS_REVERSE_CONTROLS]    = F_TIMED,
+    [CHAOS_MIRROR_CONTROLS]     = F_TIMED,
+    [CHAOS_DRUNK_CONTROLS]      = F_TIMED,
+    [CHAOS_NO_B]                = F_TIMED,
+    [CHAOS_NO_Z]                = F_TIMED,
+    [CHAOS_PHANTOM_BUTTONS]     = F_TIMED,
+    [CHAOS_MOON_GRAVITY]        = F_TIMED,
+    [CHAOS_HEAVY_GRAVITY]       = F_TIMED,
+    [CHAOS_GALE_FORCE]          = F_TIMED,
+    [CHAOS_GIANT_LINK]          = F_TIMED,
+    [CHAOS_TINY_LINK]           = F_TIMED,
+    [CHAOS_PAPER_LINK]          = F_TIMED,
+    [CHAOS_INVINCIBLE]          = F_TIMED,
+    [CHAOS_DISCO]               = F_TIMED,
+    [CHAOS_LIGHTS_OUT]          = F_TIMED,
+    [CHAOS_FOG]                 = F_TIMED,
+    [CHAOS_FISHEYE]             = F_TIMED,
+    [CHAOS_TUNNEL_VISION]       = F_TIMED,
+    [CHAOS_UPSIDE_DOWN]         = F_TIMED,
+    [CHAOS_DRUNK_CAMERA]        = F_TIMED,
+    [CHAOS_NO_HUD]              = F_TIMED,
+    [CHAOS_HEY_LISTEN]          = F_TIMED,
+    [CHAOS_LOW_HEALTH_ALARM]    = F_TIMED,
+    [CHAOS_OVERDRIVE]           = F_TIMED | F_META,
+    [CHAOS_ICE_TRAP]            = 0,
+    [CHAOS_SHOCK]               = 0,
+    [CHAOS_FIRE]                = 0,
+    [CHAOS_KNOCKBACK]           = 0,
+    [CHAOS_ANTI_MAGIC]          = 0,
+    [CHAOS_BOMB_RAIN]           = F_SAFE,
+    [CHAOS_AMBUSH]              = F_SAFE,
+    [CHAOS_RUPEE_RAIN]          = F_SAFE,
+    [CHAOS_RUPEE_TAX]           = F_SAFE,
+    [CHAOS_FULL_HEAL]           = F_SAFE,
+    [CHAOS_OUCH]                = F_SAFE,
+    [CHAOS_DOUBLE_TROUBLE]      = F_META,
+    [CHAOS_NO_A]                = F_TIMED,
+    [CHAOS_NO_SHIELD]           = F_TIMED,
+    [CHAOS_NO_ITEMS]            = F_TIMED,
+    [CHAOS_AB_SWAP]             = F_TIMED,
+    [CHAOS_BUTTON_SHUFFLE]      = F_TIMED,
+    [CHAOS_INPUT_LAG]           = F_TIMED,
+    [CHAOS_STICKY_STICK]        = F_TIMED,
+    [CHAOS_SNAIL_PACE]          = F_TIMED,
+    [CHAOS_TANK_CONTROLS]       = F_TIMED,
+    [CHAOS_FORCED_Z]            = F_TIMED,
+    [CHAOS_ROLL_ADDICT]         = F_TIMED,
+    [CHAOS_C_CAROUSEL]          = F_TIMED,
+    [CHAOS_SUPER_SPEED]         = F_TIMED,
+    [CHAOS_SLOW_MOTION]         = F_TIMED,
+    [CHAOS_ICE_FLOORS]          = F_TIMED,
+    [CHAOS_SUPER_JUMP]          = F_TIMED,
+    [CHAOS_POGO]                = F_TIMED,
+    [CHAOS_FLOOR_IS_LAVA]       = F_TIMED,
+    [CHAOS_CONVEYOR]            = F_TIMED,
+    [CHAOS_WHIRLPOOL]           = F_TIMED,
+    [CHAOS_ENEMY_MAGNET]        = F_TIMED,
+    [CHAOS_REPULSOR]            = F_TIMED,
+    [CHAOS_REWIND]              = F_SAFE,
+    [CHAOS_RANDOM_BONKS]        = F_TIMED,
+    [CHAOS_FEATHERWEIGHT]       = F_TIMED,
+    [CHAOS_SPIN_CYCLE]          = F_TIMED,
+    [CHAOS_INVISIBLE_LINK]      = F_TIMED,
+    [CHAOS_BIG_HEAD]            = F_TIMED,
+    [CHAOS_STRETCHED_LINK]      = F_TIMED,
+    [CHAOS_HEADSTAND]           = F_TIMED,
+    [CHAOS_MOONWALK]            = F_TIMED,
+    [CHAOS_RAINBOW_TUNIC]       = F_TIMED,
+    [CHAOS_SHADOW_LINK]         = F_TIMED,
+    [CHAOS_JELLY_LINK]          = F_TIMED,
+    [CHAOS_BARREL_ROLL]         = F_TIMED,
+    [CHAOS_DUTCH_ANGLE]         = F_TIMED,
+    [CHAOS_CAMERA_SHAKE]        = F_TIMED,
+    [CHAOS_EARTHQUAKE]          = F_TIMED,
+    [CHAOS_WOBBLE_VISION]       = F_TIMED,
+    [CHAOS_BIRDS_EYE]           = F_TIMED,
+    [CHAOS_FAR_CAMERA]          = F_TIMED,
+    [CHAOS_ORBIT_CAM]           = F_TIMED,
+    [CHAOS_LAGGY_CAMERA]        = F_TIMED,
+    [CHAOS_LETTERBOX]           = F_TIMED,
+    [CHAOS_FLASHBANG]           = F_TIMED,
+    [CHAOS_BLINK]               = F_TIMED,
+    [CHAOS_NIGHT_VISION]        = F_TIMED,
+    [CHAOS_SEPIA]               = F_TIMED,
+    [CHAOS_BLOOD_MOON]          = F_TIMED,
+    [CHAOS_NAVI_TIPS]           = F_TIMED,
+    [CHAOS_BLACK_AND_WHITE]     = F_TIMED,
+    [CHAOS_HEART_DRAIN]         = F_TIMED,
+    [CHAOS_REGENERATION]        = F_TIMED,
+    [CHAOS_DOUBLE_DAMAGE]       = F_TIMED,
+    [CHAOS_ONE_HEART]           = F_TIMED,
+    [CHAOS_MAGIC_DRAIN]         = F_TIMED,
+    [CHAOS_RUPEE_DRAIN]         = F_TIMED,
+    [CHAOS_JACKPOT]             = F_SAFE,
+    [CHAOS_HEART_RAIN]          = F_SAFE,
+    [CHAOS_FREE_FAIRY]          = F_SAFE,
+    [CHAOS_AMMO_SPILL]          = 0,
+    [CHAOS_BOMBCHU_PANIC]       = F_SAFE,
+    [CHAOS_NO_SWORD]            = F_TIMED,
+    [CHAOS_ITEM_ROULETTE]       = F_TIMED,
+    [CHAOS_DEKU_FLASH]          = 0,
+    [CHAOS_CUCCO_STORM]         = F_SAFE,
+    [CHAOS_ARWING]              = F_SAFE,
+    [CHAOS_GIANT_ENEMIES]       = F_TIMED,
+    [CHAOS_TINY_ENEMIES]        = F_TIMED,
+    [CHAOS_IRON_ENEMIES]        = F_TIMED,
+    [CHAOS_ENEMY_HEAL]          = 0,
+    [CHAOS_FREEZE_TAG]          = F_TIMED,
+    [CHAOS_LIKE_LIKE]           = F_SAFE,
+    [CHAOS_REDEAD]              = F_SAFE,
+    [CHAOS_STALCHILD]           = F_SAFE,
+    [CHAOS_FAST_CLOCK]          = F_TIMED,
+    [CHAOS_FROZEN_CLOCK]        = F_TIMED,
+    [CHAOS_DAY_NIGHT_FLIP]      = 0,
+    [CHAOS_MOON_TREMORS]        = F_TIMED,
+    [CHAOS_TIME_SKIP]           = 0,
+    [CHAOS_FAKE_CRASH]          = F_TIMED,
+    [CHAOS_FAKE_GAME_OVER]      = F_TIMED,
+    [CHAOS_RUDE_NAVI]           = 0,
+    [CHAOS_TRIPLE_TROUBLE]      = F_META,
+    [CHAOS_SLOWDOWN]            = F_TIMED | F_META,
+    [CHAOS_INSTANT_CHAOS]       = F_META,
+    [CHAOS_ENCORE]              = F_META,
+    [CHAOS_EXTEND]              = F_META,
+    [CHAOS_CLEAN_SLATE]         = F_META,
+    [CHAOS_HIDDEN_CHAOS]        = F_TIMED | F_META,
+    [CHAOS_REROLL]              = F_META,
+    [CHAOS_SUDDEN_DEATH]        = F_TIMED | F_META,
+    [CHAOS_PACIFIST]            = F_TIMED,
+    [CHAOS_EXPLOSIVE_COMBAT]    = F_TIMED,
+    [CHAOS_EXPLOSIVE_ARROWS]    = F_TIMED,
+    [CHAOS_FLAMETHROWER]        = F_TIMED,
+    [CHAOS_RAPID_FIRE]          = F_TIMED,
+    [CHAOS_ONE_BULLET]          = F_TIMED,
+    [CHAOS_AUTO_AIM]            = F_TIMED,
+    [CHAOS_AIMBOT_ENEMIES]      = F_TIMED,
+    [CHAOS_ITCHY_TRIGGER]       = F_TIMED,
+    [CHAOS_HEAVY_RECOIL]        = F_TIMED,
+    [CHAOS_ONE_HIT_KO]          = F_TIMED,
+    [CHAOS_USE_THE_FORCE]       = F_TIMED,
+    [CHAOS_IGNITE]              = F_SAFE,
+    [CHAOS_SMART_BOMB]          = F_SAFE,
+    [CHAOS_EXPLOSIVE_KILLS]     = F_TIMED,
+    [CHAOS_RAGDOLL]             = F_TIMED,
+    [CHAOS_CUCCO_CANNON]        = F_TIMED,
+    [CHAOS_RAINBOW_SWORD]       = F_TIMED,
+    [CHAOS_MIDAS_TOUCH]         = F_TIMED,
+    [CHAOS_STUCK_DIRECTION]     = F_TIMED,
+    [CHAOS_LAUNCH]              = F_SAFE,
+    [CHAOS_U_TURN]              = F_SAFE,
+    [CHAOS_AUTOPILOT]           = F_TIMED,
+    [CHAOS_AFK]                 = F_TIMED,
+    [CHAOS_SO_TIRED]            = F_TIMED,
+    [CHAOS_UNTIED_SHOES]        = F_TIMED,
+    [CHAOS_CRUISE_CONTROL]      = F_TIMED,
+    [CHAOS_KICKFLIP]            = F_TIMED,
+    [CHAOS_SENSITIVE_TOUCH]     = F_TIMED,
+    [CHAOS_TELEPORTER]          = F_TIMED,
+    [CHAOS_LAG]                 = F_TIMED,
+    [CHAOS_HYPER_LINK]          = F_TIMED,
+    [CHAOS_RANDOM_GRAVITY]      = F_TIMED,
+    [CHAOS_SMOKE_TRAIL]         = F_TIMED,
+    [CHAOS_BLACK_HOLE]          = F_TIMED,
+    [CHAOS_SKYFALL]             = F_SAFE,
+    [CHAOS_NO_OCARINA]          = F_TIMED,
+    [CHAOS_NO_MASKS]            = F_TIMED,
+    [CHAOS_GHOST_TOWN]          = F_TIMED,
+    [CHAOS_RIOT]                = F_TIMED,
+    [CHAOS_SCAREDY_CATS]        = F_TIMED,
+    [CHAOS_STOP_AND_STARE]      = F_TIMED,
+    [CHAOS_WANTED]              = F_TIMED,
+    [CHAOS_SPINNING_ENEMIES]    = F_TIMED,
+    [CHAOS_JUMP_JUMP]           = F_TIMED,
+    [CHAOS_SLIDY_ENEMIES]       = F_TIMED,
+    [CHAOS_INVISIBLE_ENEMIES]   = F_TIMED,
+    [CHAOS_PROP_HUNT]           = F_TIMED,
+    [CHAOS_DOGGO]               = F_TIMED,
+    [CHAOS_DANCE_TROUPE]        = F_TIMED,
+    [CHAOS_FAMOUS]              = F_TIMED,
+    [CHAOS_FISH_RAIN]           = F_SAFE,
+    [CHAOS_STORMY_WEATHER]      = F_TIMED,
+    [CHAOS_AIRSTRIKE]           = F_SAFE,
+    [CHAOS_FIREWORKS]           = F_TIMED,
+    [CHAOS_BEES]                = F_SAFE,
+    [CHAOS_SNOW]                = F_TIMED,
+    [CHAOS_JUMPY_POTS]          = F_TIMED,
+    [CHAOS_FLYING_POTS]         = F_TIMED,
+    [CHAOS_SIMON_SAYS]          = F_TIMED,
+    [CHAOS_HEAT_VISION]         = F_TIMED,
+    [CHAOS_LOW_RENDER]          = F_TIMED,
+    [CHAOS_FULLBRIGHT]          = F_TIMED,
+    [CHAOS_NO_SKY]              = F_TIMED,
+    [CHAOS_SHATTERED_SCREEN]    = F_TIMED,
+    [CHAOS_TV_STATIC]           = F_TIMED,
+    [CHAOS_PORTRAIT_MODE]       = F_TIMED,
+    [CHAOS_AUTO_ROTATE]         = F_TIMED,
+    [CHAOS_BINOCULARS]          = F_TIMED,
+    [CHAOS_LOCK_CAMERA]         = F_TIMED,
+    [CHAOS_NO_MINIMAP]          = F_TIMED,
+    [CHAOS_NEED_GLASSES]        = F_TIMED,
+    [CHAOS_DVD_SCREENSAVER]     = F_TIMED | F_META,
+    [CHAOS_ROLL_CREDITS]        = F_TIMED,
+    [CHAOS_BULLET_TIME]         = F_TIMED,
+    [CHAOS_FAKE_TELEPORT]       = F_TIMED,
+    [CHAOS_PAUSE]               = F_SAFE,
+    [CHAOS_NO_CHAOS]            = F_TIMED | F_META,
+    [CHAOS_HALF_DURATION]       = F_TIMED | F_META,
+    [CHAOS_DOUBLE_DURATION]     = F_TIMED | F_META,
+    [CHAOS_DOOMSDAY]            = F_TIMED,
+    [CHAOS_RE_INVOKE]           = F_META,    /* The third list (packs Fun...) */
+    [CHAOS_T_POSE]              = F_TIMED,
+    [CHAOS_TINY_LEGS]           = F_TIMED,
+    [CHAOS_NOODLE_ARMS]         = F_TIMED,
+    [CHAOS_BOBBLEHEAD]          = F_TIMED,
+    [CHAOS_OWL_HEAD]            = F_TIMED,
+    [CHAOS_LONG_NECK]           = F_TIMED,
+    [CHAOS_PANCAKE_LANDING]     = F_TIMED,
+    [CHAOS_BALLOON_LINK]        = F_TIMED,
+    [CHAOS_HICCUPS]             = F_TIMED,
+    [CHAOS_SNEEZES]             = F_TIMED,
+    [CHAOS_DIZZY_ROLLS]         = F_TIMED,
+    [CHAOS_DRAMA_QUEEN]         = F_TIMED,
+    [CHAOS_VICTORY_POSE]        = F_TIMED,
+    [CHAOS_BREAKDANCE]          = F_TIMED,
+    [CHAOS_GLITCHY_LINK]        = F_TIMED,
+    [CHAOS_CARTOON_LEDGE]       = F_TIMED,
+    [CHAOS_PARTY_HATS]          = F_TIMED,
+    [CHAOS_GOOGLY_EYES]         = F_TIMED,
+    [CHAOS_MUSTACHE_DAY]        = F_TIMED,
+    [CHAOS_UPSIDE_DOWN_WORLD]   = F_TIMED,
+    [CHAOS_MOONWALKING_ENEMIES] = F_TIMED,
+    [CHAOS_FLAT_ENEMIES]        = F_TIMED,
+    [CHAOS_NOODLE_ENEMIES]      = F_TIMED,
+    [CHAOS_JELLY_ENEMIES]       = F_TIMED,
+    [CHAOS_HOME_RUN]            = F_TIMED,
+    [CHAOS_PANCAKE_ENEMIES]     = F_TIMED,
+    [CHAOS_HUGE_NAVI]           = F_TIMED,
+    [CHAOS_CLINGY_FAIRY]        = F_TIMED,
+    [CHAOS_KAMIKAZE]            = F_TIMED,
+    [CHAOS_TINY_SWORD]          = F_TIMED,
+    [CHAOS_GIANT_SWORD]         = F_TIMED,
+    [CHAOS_SWORD_BEAM]          = F_TIMED,
+    [CHAOS_BALLOON_BOMBS]       = F_TIMED,
+    [CHAOS_BOUNCY_BOMBS]        = F_TIMED,
+    [CHAOS_GIANT_BOMBS]         = F_TIMED,
+    [CHAOS_TICKING_HEAD]        = F_TIMED,
+    [CHAOS_OCARINA_SOLO]        = F_TIMED,
+    [CHAOS_RUPEE_SPLASH]        = F_TIMED,
+    [CHAOS_SHY_ITEMS]           = F_TIMED,
+    [CHAOS_CONFETTI_SWORD]      = F_TIMED,
+    [CHAOS_PARTY_POPPERS]       = F_TIMED,
+    [CHAOS_EXPLOSIVE_LANDING]   = F_TIMED,
+    [CHAOS_ROCKET_JUMP]         = F_TIMED,
+    [CHAOS_EXPLODING_RUPEES]    = F_TIMED,
+    [CHAOS_ACHIEVEMENTS]        = F_TIMED,
+    [CHAOS_COMMENTATOR]         = F_TIMED,
+    [CHAOS_DAMAGE_NUMBERS]      = F_TIMED,
+    [CHAOS_POPUP_ADS]           = F_TIMED,
+    [CHAOS_FAKE_CHAT]           = F_TIMED,
+    [CHAOS_MEME_TEXT]           = F_TIMED,
+    [CHAOS_CENSORED]            = F_TIMED,
+    [CHAOS_RATE_ROOM]           = F_TIMED,
+    [CHAOS_TRANSLATION_ERROR]   = F_TIMED,
+    [CHAOS_SLOW_TALKER]         = F_TIMED,
+    [CHAOS_WINGDINGS]           = F_TIMED,
+    [CHAOS_LOADING_SCREEN]      = F_TIMED,
+    [CHAOS_BUFFERING]           = F_TIMED,
+    [CHAOS_EMOJI]               = F_TIMED,
+    [CHAOS_CAPTCHA]             = F_TIMED,
+    [CHAOS_SLOT_MACHINE]        = F_TIMED,
+    [CHAOS_COIN_FLIP]           = F_TIMED,
+    [CHAOS_ARE_YOU_SURE]        = F_TIMED,
+    [CHAOS_PINBALL]             = F_TIMED,
+    [CHAOS_TRAMPOLINE_WALLS]    = F_TIMED,
+    [CHAOS_HELICOPTER]          = F_TIMED,
+    [CHAOS_JETPACK]             = F_TIMED,
+    [CHAOS_TORNADO]             = F_TIMED,
+    [CHAOS_BUBBLE_LINK]         = F_TIMED,
+    [CHAOS_RUBBER_LINK]         = F_TIMED,
+    [CHAOS_KILL_CAM]            = F_TIMED,
+    [CHAOS_HIT_STOP]            = F_TIMED,
+    [CHAOS_DRAMATIC_ZOOM]       = F_TIMED,
+    [CHAOS_SPEED_LINES]         = F_TIMED,
+    [CHAOS_CONFETTI_RAIN]       = F_TIMED,
+    [CHAOS_BUBBLES]             = F_TIMED,
+    [CHAOS_GIANT_FOOTSTEPS]     = F_TIMED,
+    [CHAOS_SLIP_N_SLIDE]        = F_TIMED,
     /* The fourth list (packs Plus...) */
-    [CHAOS_FIRE_TRAIL]          = { F_TIMED,          G_NONE },
-    [CHAOS_FROST_TOUCH]         = { F_TIMED,          G_NONE },
-    [CHAOS_DINS_HICCUPS]        = { F_TIMED,          G_NONE },
-    [CHAOS_LENS_LOCK]           = { F_TIMED,          G_NONE },
-    [CHAOS_HOOKSHOT_YANK]       = { F_TIMED,          G_NONE },
-    [CHAOS_MEGATON_STEPS]       = { F_TIMED,          G_NONE },
-    [CHAOS_SPIN_TO_WIN]         = { F_TIMED,          G_SWING },
-    [CHAOS_JUMP_ATTACK_ONLY]    = { F_TIMED,          G_SWING },
-    [CHAOS_LEAKY_BOMB_BAG]      = { F_TIMED,          G_NONE },
-    [CHAOS_ARROW_RAIN]          = { F_TIMED,          G_NONE },
-    [CHAOS_OWL_ADVICE]          = { F_SAFE,           G_NONE },
-    [CHAOS_STATUE_LINK]         = { F_TIMED,          G_NONE },
-    [CHAOS_STORM_CLOUD]         = { F_TIMED,          G_NONE },
-    [CHAOS_HEAT_WAVE]           = { F_TIMED,          G_NONE },
-    [CHAOS_QUICKSAND]           = { F_TIMED,          G_NONE },
-    [CHAOS_NORTHERN_LIGHTS]     = { F_TIMED,          G_LIGHT },
-    [CHAOS_ECLIPSE]             = { F_TIMED,          G_LIGHT },
-    [CHAOS_REWIND_HOUR]         = { 0,                G_NONE },
-    [CHAOS_HAUNTED_ROOM]        = { F_TIMED,          G_LIGHT },
-    [CHAOS_HAILSTORM]           = { F_TIMED,          G_NONE },
-    [CHAOS_METEOR_SHOWER]       = { F_TIMED,          G_NONE },
-    [CHAOS_SNEAKY_BOMB]         = { 0,                G_NONE },
-    [CHAOS_FALLING_CRATE]       = { 0,                G_NONE },
-    [CHAOS_SHADOW_HAND]         = { F_TIMED,          G_NONE },
-    [CHAOS_YOU_DIED]            = { F_TIMED,          G_NONE },
-    [CHAOS_STAMINA_BAR]         = { F_TIMED,          G_NONE },
-    [CHAOS_DODGE_MASTER]        = { F_TIMED,          G_DAMAGE },
-    [CHAOS_GLASS_ANKLES]        = { F_TIMED,          G_NONE },
-    [CHAOS_JUMP_BUTTON]         = { F_TIMED,          G_NONE },
-    [CHAOS_GOOMBA_STOMP]        = { F_TIMED,          G_NONE },
-    [CHAOS_STAR_POWER]          = { F_TIMED,          G_NONE },
-    [CHAOS_LIGHTNING_BOLT]      = { F_TIMED,          G_ENEMY_SIZE },
-    [CHAOS_STORM_CIRCLE]        = { F_TIMED,          G_NONE },
-    [CHAOS_HUNGER]              = { F_TIMED,          G_NONE },
-    [CHAOS_NOTHING_PERSONAL]    = { F_TIMED,          G_NONE },
-    [CHAOS_SWAP_PLACES]         = { F_TIMED,          G_NONE },
-    [CHAOS_STOP_MOTION]         = { F_TIMED,          G_NONE },
-    [CHAOS_GRID_WALK]           = { F_TIMED,          G_STICK },
-    [CHAOS_ORBIT]               = { F_TIMED,          G_STICK },
-    [CHAOS_ROLLING_STONE]       = { F_TIMED,          G_NONE },
-    [CHAOS_LUNGE]               = { F_TIMED,          G_NONE },
-    [CHAOS_BELLY_FLOP]          = { F_TIMED,          G_NONE },
-    [CHAOS_SLIPPERY_GRIP]       = { F_TIMED,          G_NONE },
-    [CHAOS_STICKY_WALLS]        = { F_TIMED,          G_NONE },
-    [CHAOS_HUMAN_CANNONBALL]    = { F_TIMED,          G_NONE },
-    [CHAOS_GLUED_FEET]          = { F_TIMED,          G_NONE },
-    [CHAOS_HEALTH_BARS]         = { F_TIMED,          G_NONE },
-    [CHAOS_ELITE_ENEMY]         = { F_TIMED,          G_NONE },
-    [CHAOS_BOO_RULES]           = { F_TIMED,          G_NONE },
-    [CHAOS_SHRINKING_ENEMIES]   = { F_TIMED,          G_ENEMY_SIZE },
-    [CHAOS_GROWING_ENEMIES]     = { F_TIMED,          G_ENEMY_SIZE },
-    [CHAOS_ENEMY_PINATA]        = { F_TIMED,          G_NONE },
-    [CHAOS_ENEMY_SWAP]          = { F_TIMED,          G_NONE },
-    [CHAOS_EXPLODING_POTS]      = { F_TIMED,          G_NONE },
-    [CHAOS_GRASS_BOMBS]         = { F_TIMED,          G_NONE },
-    [CHAOS_LIVING_BUSHES]       = { F_TIMED,          G_NONE },
-    [CHAOS_DROP_IN]             = { 0,                G_NONE },
-    [CHAOS_RESPECTFUL_ENEMIES]  = { F_TIMED,          G_ENEMY_DRAW },
-    [CHAOS_CLUMSY_ENEMIES]      = { F_TIMED,          G_ENEMY_DRAW },
-    [CHAOS_CRT_SCANLINES]       = { F_TIMED,          G_NONE },
-    [CHAOS_SILENT_FILM]         = { F_TIMED,          G_MONO },
-    [CHAOS_ENEMY_CAM]           = { F_TIMED,          G_CAMERA },
-    [CHAOS_SURVIVAL_HORROR]     = { F_TIMED,          G_CAMERA },
-    [CHAOS_SELFIE_CAM]          = { F_TIMED,          G_CAMERA },
-    [CHAOS_ANKLE_CAM]           = { F_TIMED,          G_CAMERA },
-    [CHAOS_SIDE_SCROLLER]       = { F_TIMED,          G_CAMERA },
-    [CHAOS_DOLLY_ZOOM]          = { F_TIMED,          G_FOV },
-    [CHAOS_MOUSE_CURSOR]        = { F_TIMED,          G_NONE },
-    [CHAOS_INK_SPLATS]          = { F_TIMED,          G_NONE },
-    [CHAOS_RAINDROPS]           = { F_TIMED,          G_NONE },
-    [CHAOS_DEAL_WITH_IT]        = { F_TIMED,          G_NONE },
-    [CHAOS_BUTTON_MASH]         = { F_TIMED,          G_GAME },
-    [CHAOS_RED_LIGHT]           = { F_TIMED,          G_NONE },
-    [CHAOS_SEARCHLIGHT]         = { F_TIMED,          G_NONE },
-    [CHAOS_BALANCE_BEAM]        = { F_TIMED,          G_GAME },
-    [CHAOS_QUICK_DRAW]          = { F_TIMED,          G_GAME },
-    [CHAOS_BOMB_DEFUSE]         = { F_TIMED,          G_GAME },
-    [CHAOS_STARING_CONTEST]     = { F_TIMED,          G_GAME },
-    [CHAOS_THICK_SKIN]          = { F_TIMED,          G_DAMAGE },
-    [CHAOS_GOLDEN_HOUR]         = { F_TIMED,          G_NONE },
-    [CHAOS_AMMO_CRATE]          = { F_SAFE,           G_NONE },
-    [CHAOS_MAGIC_REFILL]        = { F_SAFE,           G_NONE },
-    [CHAOS_SHARP_SWORD]         = { F_TIMED,          G_NONE },
-    [CHAOS_FREE_SHOPPING]       = { F_TIMED,          G_NONE },
-    [CHAOS_BODYGUARD_FAIRY]     = { F_TIMED,          G_NONE },
-    [CHAOS_TO_BE_CONTINUED]     = { F_TIMED,          G_NONE },
-    [CHAOS_MUCH_WOW]            = { F_TIMED,          G_NONE },
-    [CHAOS_EMERGENCY_MEETING]   = { 0,                G_NONE },
-    [CHAOS_WIDE_LINK]           = { F_TIMED,          G_SIZE },
-    [CHAOS_STONKS]              = { F_TIMED,          G_NONE },
-    [CHAOS_THATS_ILLEGAL]       = { F_TIMED,          G_NONE },
-    [CHAOS_POWER_LEVEL]         = { F_TIMED,          G_NONE },
-    [CHAOS_DIRECTED_BY]         = { 0,                G_NONE },
-    [CHAOS_DEEP_FRIED]          = { F_TIMED,          G_LIGHT },
-    [CHAOS_TOUCH_GRASS]         = { F_TIMED,          G_HEALTH },
-    [CHAOS_UNSKIPPABLE]         = { 0,                G_NONE },
-    [CHAOS_BLUE_SHELL]          = { 0,                G_NONE },
-    [CHAOS_BANANA_PEELS]        = { F_TIMED,          G_NONE },
-    [CHAOS_BULLET_BILL]         = { F_TIMED,          G_NONE },
-    [CHAOS_KATAMARI]            = { F_TIMED,          G_NONE },
-    [CHAOS_FINISH_HIM]          = { F_TIMED,          G_NONE },
-    [CHAOS_SMASH_PERCENT]       = { F_TIMED,          G_DAMAGE },
-    [CHAOS_SPIN_DASH]           = { F_TIMED,          G_NONE },
-    [CHAOS_CARDBOARD_BOX]       = { F_TIMED,          G_NONE },
-    [CHAOS_WILD_ENCOUNTER]      = { F_TIMED,          G_NONE },
-    [CHAOS_INVASION]            = { F_TIMED,          G_NONE },
-    [CHAOS_HONK]                = { F_TIMED,          G_CITEMS },
-    [CHAOS_HEARTBEAT]           = { F_TIMED,          G_FOV },
-    [CHAOS_COMIC_BOOK]          = { F_TIMED,          G_NONE },
-    [CHAOS_DIGITAL_RAIN]        = { F_TIMED,          G_NONE },
-    [CHAOS_CAMCORDER]           = { F_TIMED,          G_NONE },
-    [CHAOS_SHRINKING_SCREEN]    = { F_TIMED,          G_NONE },
-    [CHAOS_GIANT_HUD]           = { F_TIMED,          G_NONE },
-    [CHAOS_SPEEDING_TICKET]     = { F_TIMED,          G_NONE },
-    [CHAOS_COMMERCIAL_BREAK]    = { 0,                G_NONE },
-    [CHAOS_MOTION_BLUR]         = { F_TIMED,          G_NONE },
-    [CHAOS_OVER_THE_SHOULDER]   = { F_TIMED,          G_CAMERA },
-    [CHAOS_JUMP_CUTS]           = { F_TIMED,          G_CAMERA },
-    [CHAOS_FLASHLIGHT]          = { F_TIMED,          G_NONE },
-    [CHAOS_NEWS_TICKER]         = { F_TIMED,          G_NONE },
-    [CHAOS_GAME_BOY]            = { F_TIMED,          G_MONO },
-    [CHAOS_DOUBLE_JUMP]         = { F_TIMED,          G_NONE },
-    [CHAOS_BLJ]                 = { F_TIMED,          G_NONE },
-    [CHAOS_MOMENTUM]            = { F_TIMED,          G_SPEED },
-    [CHAOS_WIDE_TURNS]          = { F_TIMED,          G_STICK },
-    [CHAOS_CRAB_WALK]           = { F_TIMED,          G_STICK },
-    [CHAOS_SIDEHOPS]            = { F_TIMED,          G_STICK },
-    [CHAOS_HYDRA]               = { F_TIMED,          G_NONE },
-    [CHAOS_BULLET_HELL]         = { F_TIMED,          G_NONE },
-    [CHAOS_PICKPOCKETS]         = { F_TIMED,          G_NONE },
-    [CHAOS_PRICE_SURGE]         = { F_TIMED,          G_NONE },
-    [CHAOS_PANIC_MODE]          = { F_TIMED,          G_NPC },
-    [CHAOS_TRASH_TALK]          = { F_TIMED,          G_NONE },
-    [CHAOS_TINY_ARMY]           = { 0,                G_NONE },
-    [CHAOS_FLOATING_ENEMIES]    = { F_TIMED,          G_NONE },
-    [CHAOS_MAGNETIC_ENEMIES]    = { F_TIMED,          G_NONE },
-    [CHAOS_LOVESTRUCK]          = { F_TIMED,          G_NONE },
-    [CHAOS_GIANT_NPCS]          = { F_TIMED,          G_NPC },
-    [CHAOS_WRONG_LINES]         = { F_TIMED,          G_TEXT },
-    [CHAOS_SPREAD_SHOT]         = { F_TIMED,          G_NONE },
-    [CHAOS_NEGATIVE_RUPEES]     = { F_TIMED,          G_NONE },
-    [CHAOS_SWORD_TOSS]          = { F_TIMED,          G_SWING },
-    [CHAOS_BLOOD_MAGIC]         = { F_TIMED,          G_NONE },
-    [CHAOS_RUSTY_SWORD]         = { F_TIMED,          G_NONE },
-    [CHAOS_BOMBCHU_SWAP]        = { F_TIMED,          G_BOMBS },
-    [CHAOS_LONGEST_HOOKSHOT]    = { F_TIMED,          G_NONE },
-    [CHAOS_STUCK_MASK]          = { F_TIMED,          G_NONE },
-    [CHAOS_HOT_POTATO]          = { F_TIMED,          G_NONE },
-    [CHAOS_ELECTRIC_WALLS]      = { F_TIMED,          G_NONE },
-    [CHAOS_DONT_STOP]           = { F_TIMED,          G_NONE },
-    [CHAOS_BLOODLUST]           = { F_TIMED,          G_NONE },
-    [CHAOS_GLASS_CANNON]        = { F_TIMED,          G_DAMAGE },
-    [CHAOS_SNIPER_DOT]          = { F_TIMED,          G_NONE },
-    [CHAOS_GET_OUT]             = { F_TIMED,          G_NONE },
-    [CHAOS_NO_HEALING]          = { F_TIMED,          G_HEALTH },
-    [CHAOS_HOLD_IT]             = { F_TIMED,          G_NONE },
-    [CHAOS_CURSED_TRAIL]        = { F_TIMED,          G_NONE },
-    [CHAOS_MINE_FIELD]          = { F_TIMED,          G_NONE },
-    [CHAOS_FORBIDDEN_BUTTON]    = { F_TIMED,          G_NONE },
-    [CHAOS_MEDUSA]              = { F_TIMED,          G_NONE },
-    [CHAOS_STALKER]             = { F_TIMED,          G_NONE },
-    [CHAOS_RUPEE_ARMOR]         = { F_TIMED,          G_DAMAGE },
-    [CHAOS_BOMB_PROOF]          = { F_TIMED,          G_DAMAGE },
-    [CHAOS_BIG_HEARTS]          = { F_TIMED,          G_HEALTH },
-    [CHAOS_THREE_HIT_SHIELD]    = { F_TIMED,          G_DAMAGE },
-    [CHAOS_SLOW_ENEMIES]        = { F_TIMED,          G_NONE },
-    [CHAOS_UNSHAKABLE]          = { F_TIMED,          G_KNOCK },
+    [CHAOS_FIRE_TRAIL]          = F_TIMED,
+    [CHAOS_FROST_TOUCH]         = F_TIMED,
+    [CHAOS_DINS_HICCUPS]        = F_TIMED,
+    [CHAOS_LENS_LOCK]           = F_TIMED,
+    [CHAOS_HOOKSHOT_YANK]       = F_TIMED,
+    [CHAOS_MEGATON_STEPS]       = F_TIMED,
+    [CHAOS_SPIN_TO_WIN]         = F_TIMED,
+    [CHAOS_JUMP_ATTACK_ONLY]    = F_TIMED,
+    [CHAOS_LEAKY_BOMB_BAG]      = F_TIMED,
+    [CHAOS_ARROW_RAIN]          = F_TIMED,
+    [CHAOS_OWL_ADVICE]          = F_SAFE,
+    [CHAOS_STATUE_LINK]         = F_TIMED,
+    [CHAOS_STORM_CLOUD]         = F_TIMED,
+    [CHAOS_HEAT_WAVE]           = F_TIMED,
+    [CHAOS_QUICKSAND]           = F_TIMED,
+    [CHAOS_NORTHERN_LIGHTS]     = F_TIMED,
+    [CHAOS_ECLIPSE]             = F_TIMED,
+    [CHAOS_REWIND_HOUR]         = 0,
+    [CHAOS_HAUNTED_ROOM]        = F_TIMED,
+    [CHAOS_HAILSTORM]           = F_TIMED,
+    [CHAOS_METEOR_SHOWER]       = F_TIMED,
+    [CHAOS_SNEAKY_BOMB]         = 0,
+    [CHAOS_FALLING_CRATE]       = 0,
+    [CHAOS_SHADOW_HAND]         = F_TIMED,
+    [CHAOS_YOU_DIED]            = F_TIMED,
+    [CHAOS_STAMINA_BAR]         = F_TIMED,
+    [CHAOS_DODGE_MASTER]        = F_TIMED,
+    [CHAOS_GLASS_ANKLES]        = F_TIMED,
+    [CHAOS_JUMP_BUTTON]         = F_TIMED,
+    [CHAOS_GOOMBA_STOMP]        = F_TIMED,
+    [CHAOS_STAR_POWER]          = F_TIMED,
+    [CHAOS_LIGHTNING_BOLT]      = F_TIMED,
+    [CHAOS_STORM_CIRCLE]        = F_TIMED,
+    [CHAOS_HUNGER]              = F_TIMED,
+    [CHAOS_NOTHING_PERSONAL]    = F_TIMED,
+    [CHAOS_SWAP_PLACES]         = F_TIMED,
+    [CHAOS_STOP_MOTION]         = F_TIMED,
+    [CHAOS_GRID_WALK]           = F_TIMED,
+    [CHAOS_ORBIT]               = F_TIMED,
+    [CHAOS_ROLLING_STONE]       = F_TIMED,
+    [CHAOS_LUNGE]               = F_TIMED,
+    [CHAOS_BELLY_FLOP]          = F_TIMED,
+    [CHAOS_SLIPPERY_GRIP]       = F_TIMED,
+    [CHAOS_STICKY_WALLS]        = F_TIMED,
+    [CHAOS_HUMAN_CANNONBALL]    = F_TIMED,
+    [CHAOS_GLUED_FEET]          = F_TIMED,
+    [CHAOS_HEALTH_BARS]         = F_TIMED,
+    [CHAOS_ELITE_ENEMY]         = F_TIMED,
+    [CHAOS_BOO_RULES]           = F_TIMED,
+    [CHAOS_SHRINKING_ENEMIES]   = F_TIMED,
+    [CHAOS_GROWING_ENEMIES]     = F_TIMED,
+    [CHAOS_ENEMY_PINATA]        = F_TIMED,
+    [CHAOS_ENEMY_SWAP]          = F_TIMED,
+    [CHAOS_EXPLODING_POTS]      = F_TIMED,
+    [CHAOS_GRASS_BOMBS]         = F_TIMED,
+    [CHAOS_LIVING_BUSHES]       = F_TIMED,
+    [CHAOS_DROP_IN]             = 0,
+    [CHAOS_RESPECTFUL_ENEMIES]  = F_TIMED,
+    [CHAOS_CLUMSY_ENEMIES]      = F_TIMED,
+    [CHAOS_CRT_SCANLINES]       = F_TIMED,
+    [CHAOS_SILENT_FILM]         = F_TIMED,
+    [CHAOS_ENEMY_CAM]           = F_TIMED,
+    [CHAOS_SURVIVAL_HORROR]     = F_TIMED,
+    [CHAOS_SELFIE_CAM]          = F_TIMED,
+    [CHAOS_ANKLE_CAM]           = F_TIMED,
+    [CHAOS_SIDE_SCROLLER]       = F_TIMED,
+    [CHAOS_DOLLY_ZOOM]          = F_TIMED,
+    [CHAOS_MOUSE_CURSOR]        = F_TIMED,
+    [CHAOS_INK_SPLATS]          = F_TIMED,
+    [CHAOS_RAINDROPS]           = F_TIMED,
+    [CHAOS_DEAL_WITH_IT]        = F_TIMED,
+    [CHAOS_BUTTON_MASH]         = F_TIMED,
+    [CHAOS_RED_LIGHT]           = F_TIMED,
+    [CHAOS_SEARCHLIGHT]         = F_TIMED,
+    [CHAOS_BALANCE_BEAM]        = F_TIMED,
+    [CHAOS_QUICK_DRAW]          = F_TIMED,
+    [CHAOS_BOMB_DEFUSE]         = F_TIMED,
+    [CHAOS_STARING_CONTEST]     = F_TIMED,
+    [CHAOS_THICK_SKIN]          = F_TIMED,
+    [CHAOS_GOLDEN_HOUR]         = F_TIMED,
+    [CHAOS_AMMO_CRATE]          = F_SAFE,
+    [CHAOS_MAGIC_REFILL]        = F_SAFE,
+    [CHAOS_SHARP_SWORD]         = F_TIMED,
+    [CHAOS_FREE_SHOPPING]       = F_TIMED,
+    [CHAOS_BODYGUARD_FAIRY]     = F_TIMED,
+    [CHAOS_TO_BE_CONTINUED]     = F_TIMED,
+    [CHAOS_MUCH_WOW]            = F_TIMED,
+    [CHAOS_EMERGENCY_MEETING]   = 0,
+    [CHAOS_WIDE_LINK]           = F_TIMED,
+    [CHAOS_STONKS]              = F_TIMED,
+    [CHAOS_THATS_ILLEGAL]       = F_TIMED,
+    [CHAOS_POWER_LEVEL]         = F_TIMED,
+    [CHAOS_DIRECTED_BY]         = 0,
+    [CHAOS_DEEP_FRIED]          = F_TIMED,
+    [CHAOS_TOUCH_GRASS]         = F_TIMED,
+    [CHAOS_UNSKIPPABLE]         = 0,
+    [CHAOS_BLUE_SHELL]          = 0,
+    [CHAOS_BANANA_PEELS]        = F_TIMED,
+    [CHAOS_BULLET_BILL]         = F_TIMED,
+    [CHAOS_KATAMARI]            = F_TIMED,
+    [CHAOS_FINISH_HIM]          = F_TIMED,
+    [CHAOS_SMASH_PERCENT]       = F_TIMED,
+    [CHAOS_SPIN_DASH]           = F_TIMED,
+    [CHAOS_CARDBOARD_BOX]       = F_TIMED,
+    [CHAOS_WILD_ENCOUNTER]      = F_TIMED,
+    [CHAOS_INVASION]            = F_TIMED,
+    [CHAOS_HONK]                = F_TIMED,
+    [CHAOS_HEARTBEAT]           = F_TIMED,
+    [CHAOS_COMIC_BOOK]          = F_TIMED,
+    [CHAOS_DIGITAL_RAIN]        = F_TIMED,
+    [CHAOS_CAMCORDER]           = F_TIMED,
+    [CHAOS_SHRINKING_SCREEN]    = F_TIMED,
+    [CHAOS_GIANT_HUD]           = F_TIMED,
+    [CHAOS_SPEEDING_TICKET]     = F_TIMED,
+    [CHAOS_COMMERCIAL_BREAK]    = 0,
+    [CHAOS_MOTION_BLUR]         = F_TIMED,
+    [CHAOS_OVER_THE_SHOULDER]   = F_TIMED,
+    [CHAOS_JUMP_CUTS]           = F_TIMED,
+    [CHAOS_FLASHLIGHT]          = F_TIMED,
+    [CHAOS_NEWS_TICKER]         = F_TIMED,
+    [CHAOS_GAME_BOY]            = F_TIMED,
+    [CHAOS_DOUBLE_JUMP]         = F_TIMED,
+    [CHAOS_BLJ]                 = F_TIMED,
+    [CHAOS_MOMENTUM]            = F_TIMED,
+    [CHAOS_WIDE_TURNS]          = F_TIMED,
+    [CHAOS_CRAB_WALK]           = F_TIMED,
+    [CHAOS_SIDEHOPS]            = F_TIMED,
+    [CHAOS_HYDRA]               = F_TIMED,
+    [CHAOS_BULLET_HELL]         = F_TIMED,
+    [CHAOS_PICKPOCKETS]         = F_TIMED,
+    [CHAOS_PRICE_SURGE]         = F_TIMED,
+    [CHAOS_PANIC_MODE]          = F_TIMED,
+    [CHAOS_TRASH_TALK]          = F_TIMED,
+    [CHAOS_TINY_ARMY]           = 0,
+    [CHAOS_FLOATING_ENEMIES]    = F_TIMED,
+    [CHAOS_MAGNETIC_ENEMIES]    = F_TIMED,
+    [CHAOS_LOVESTRUCK]          = F_TIMED,
+    [CHAOS_GIANT_NPCS]          = F_TIMED,
+    [CHAOS_WRONG_LINES]         = F_TIMED,
+    [CHAOS_SPREAD_SHOT]         = F_TIMED,
+    [CHAOS_NEGATIVE_RUPEES]     = F_TIMED,
+    [CHAOS_SWORD_TOSS]          = F_TIMED,
+    [CHAOS_BLOOD_MAGIC]         = F_TIMED,
+    [CHAOS_RUSTY_SWORD]         = F_TIMED,
+    [CHAOS_BOMBCHU_SWAP]        = F_TIMED,
+    [CHAOS_LONGEST_HOOKSHOT]    = F_TIMED,
+    [CHAOS_STUCK_MASK]          = F_TIMED,
+    [CHAOS_HOT_POTATO]          = F_TIMED,
+    [CHAOS_ELECTRIC_WALLS]      = F_TIMED,
+    [CHAOS_DONT_STOP]           = F_TIMED,
+    [CHAOS_BLOODLUST]           = F_TIMED,
+    [CHAOS_GLASS_CANNON]        = F_TIMED,
+    [CHAOS_SNIPER_DOT]          = F_TIMED,
+    [CHAOS_GET_OUT]             = F_TIMED,
+    [CHAOS_NO_HEALING]          = F_TIMED,
+    [CHAOS_HOLD_IT]             = F_TIMED,
+    [CHAOS_CURSED_TRAIL]        = F_TIMED,
+    [CHAOS_MINE_FIELD]          = F_TIMED,
+    [CHAOS_FORBIDDEN_BUTTON]    = F_TIMED,
+    [CHAOS_MEDUSA]              = F_TIMED,
+    [CHAOS_STALKER]             = F_TIMED,
+    [CHAOS_RUPEE_ARMOR]         = F_TIMED,
+    [CHAOS_BOMB_PROOF]          = F_TIMED,
+    [CHAOS_BIG_HEARTS]          = F_TIMED,
+    [CHAOS_THREE_HIT_SHIELD]    = F_TIMED,
+    [CHAOS_SLOW_ENEMIES]        = F_TIMED,
+    [CHAOS_UNSHAKABLE]          = F_TIMED,
     /* The sixth list: memes, borrowed, scenes, the screen (packs Show...) */
-    [CHAOS_PRESS_F]             = { F_TIMED,          G_NONE },
-    [CHAOS_SUS]                 = { F_TIMED,          G_NONE },
-    [CHAOS_HEAD_OUT]            = { F_TIMED,          G_NONE },
-    [CHAOS_UNO_REVERSE]         = { F_TIMED,          G_NONE },
-    [CHAOS_ONLY_IN_OHIO]        = { F_TIMED,          G_NONE },
-    [CHAOS_POV]                 = { F_SAFE,           G_NONE },
-    [CHAOS_CLICKBAIT]           = { F_TIMED,          G_NONE },
-    [CHAOS_YEET]                = { F_TIMED,          G_NONE },
-    [CHAOS_CREEPER]             = { F_TIMED,          G_NONE },
-    [CHAOS_TETRIS]              = { F_TIMED,          G_NONE },
-    [CHAOS_WEAPON_DURABILITY]   = { F_TIMED,          G_NONE },
-    [CHAOS_DOOM_FACE]           = { F_TIMED,          G_NONE },
-    [CHAOS_GRUNT_BIRTHDAY]      = { F_TIMED,          G_NONE },
-    [CHAOS_HOTLINE]             = { F_TIMED,          G_MONO },
-    [CHAOS_KIRBY]               = { F_TIMED,          G_SWING },
-    [CHAOS_BATTLE_SCREEN]       = { F_TIMED,          G_NONE },
-    [CHAOS_RING_LOSS]           = { F_TIMED,          G_DAMAGE },
-    [CHAOS_SMASH_BALL]          = { F_TIMED,          G_NONE },
-    [CHAOS_NOOK_LOAN]           = { F_TIMED,          G_NONE },
-    [CHAOS_GETTING_OVER_IT]     = { F_TIMED,          G_STICK },
-    [CHAOS_QWOP]                = { F_TIMED,          G_STICK },
-    [CHAOS_FLASHBACK]           = { F_SAFE,           G_NONE },
-    [CHAOS_PLOT_TWIST]          = { 0,                G_NONE },
-    [CHAOS_STUDIO_AUDIENCE]     = { F_TIMED,          G_NONE },
-    [CHAOS_PREVIOUSLY_ON]       = { F_SAFE,           G_NONE },
-    [CHAOS_DRAMATIC_DEATH]      = { F_TIMED,          G_NONE },
-    [CHAOS_DREAM_SEQUENCE]      = { F_TIMED,          G_MONO },
-    [CHAOS_VILLAIN_MONOLOGUE]   = { F_TIMED,          G_NONE },
-    [CHAOS_CLIFFHANGER]         = { F_SAFE,           G_NONE },
-    [CHAOS_BEHIND_THE_SCENES]   = { F_TIMED,          G_NONE },
-    [CHAOS_OPENING_CREDITS]     = { F_TIMED,          G_NONE },
-    [CHAOS_COOL_GUYS]           = { F_TIMED,          G_NONE },
-    [CHAOS_PHOTO_FILTERS]       = { F_TIMED,          G_MONO },
-    [CHAOS_HELPFUL_ASSISTANT]   = { F_TIMED,          G_NONE },
-    [CHAOS_HELMET_CAM]          = { F_TIMED,          G_CAMERA },
-    [CHAOS_FILM_NOIR]           = { F_TIMED,          G_MONO },
-    [CHAOS_JUMPSCARE]           = { F_TIMED,          G_NONE },
+    [CHAOS_PRESS_F]             = F_TIMED,
+    [CHAOS_SUS]                 = F_TIMED,
+    [CHAOS_HEAD_OUT]            = F_TIMED,
+    [CHAOS_UNO_REVERSE]         = F_TIMED,
+    [CHAOS_ONLY_IN_OHIO]        = F_TIMED,
+    [CHAOS_POV]                 = F_SAFE,
+    [CHAOS_CLICKBAIT]           = F_TIMED,
+    [CHAOS_YEET]                = F_TIMED,
+    [CHAOS_CREEPER]             = F_TIMED,
+    [CHAOS_TETRIS]              = F_TIMED,
+    [CHAOS_WEAPON_DURABILITY]   = F_TIMED,
+    [CHAOS_DOOM_FACE]           = F_TIMED,
+    [CHAOS_GRUNT_BIRTHDAY]      = F_TIMED,
+    [CHAOS_HOTLINE]             = F_TIMED,
+    [CHAOS_KIRBY]               = F_TIMED,
+    [CHAOS_BATTLE_SCREEN]       = F_TIMED,
+    [CHAOS_RING_LOSS]           = F_TIMED,
+    [CHAOS_SMASH_BALL]          = F_TIMED,
+    [CHAOS_NOOK_LOAN]           = F_TIMED,
+    [CHAOS_GETTING_OVER_IT]     = F_TIMED,
+    [CHAOS_QWOP]                = F_TIMED,
+    [CHAOS_FLASHBACK]           = F_SAFE,
+    [CHAOS_PLOT_TWIST]          = 0,
+    [CHAOS_STUDIO_AUDIENCE]     = F_TIMED,
+    [CHAOS_PREVIOUSLY_ON]       = F_SAFE,
+    [CHAOS_DRAMATIC_DEATH]      = F_TIMED,
+    [CHAOS_DREAM_SEQUENCE]      = F_TIMED,
+    [CHAOS_VILLAIN_MONOLOGUE]   = F_TIMED,
+    [CHAOS_CLIFFHANGER]         = F_SAFE,
+    [CHAOS_BEHIND_THE_SCENES]   = F_TIMED,
+    [CHAOS_OPENING_CREDITS]     = F_TIMED,
+    [CHAOS_COOL_GUYS]           = F_TIMED,
+    [CHAOS_PHOTO_FILTERS]       = F_TIMED,
+    [CHAOS_HELPFUL_ASSISTANT]   = F_TIMED,
+    [CHAOS_HELMET_CAM]          = F_TIMED,
+    [CHAOS_FILM_NOIR]           = F_TIMED,
+    [CHAOS_JUMPSCARE]           = F_TIMED,
     /* The sixth list: enemies, items, dares, Link's body (packs Brawl...) */
-    [CHAOS_GIGACHAD]            = { F_TIMED,          G_MONO },
-    [CHAOS_ENEMY_SHIELDS]       = { F_TIMED,          G_NONE },
-    [CHAOS_TWINS]               = { F_TIMED,          G_NONE },
-    [CHAOS_HUNGRY_ENEMIES]      = { F_TIMED,          G_NONE },
-    [CHAOS_SORE_LOSERS]         = { F_TIMED,          G_NONE },
-    [CHAOS_HECKLERS]            = { F_TIMED,          G_NONE },
-    [CHAOS_BOUNTY_TARGET]       = { F_TIMED,          G_NONE },
-    [CHAOS_PACK_TACTICS]        = { F_TIMED,          G_NONE },
-    [CHAOS_GRUDGE_HOLDER]       = { F_TIMED,          G_NONE },
-    [CHAOS_HEALERS]             = { F_TIMED,          G_NONE },
-    [CHAOS_ADAPTIVE_ENEMIES]    = { F_TIMED,          G_NONE },
-    [CHAOS_REVENGE]             = { F_TIMED,          G_NONE },
-    [CHAOS_HIT_AND_RUN]         = { F_TIMED,          G_NONE },
-    [CHAOS_FRONT_ARMOR]         = { F_TIMED,          G_NONE },
-    [CHAOS_ELEMENTAL_ENEMIES]   = { F_TIMED,          G_NONE },
-    [CHAOS_MEGA_ARROWS]         = { F_TIMED,          G_NONE },
-    [CHAOS_STICKY_BOMBS]        = { F_TIMED,          G_NONE },
-    [CHAOS_HOMING_BOMBCHUS]     = { F_TIMED,          G_NONE },
-    [CHAOS_BOOMERANG_THROWS]    = { F_TIMED,          G_NONE },
-    [CHAOS_HEAVY_SWORD]         = { F_TIMED,          G_DAMAGE },
-    [CHAOS_MYSTERY_ARROWS]      = { F_TIMED,          G_NONE },
-    [CHAOS_ITEM_COOLDOWN]       = { F_TIMED,          G_NONE },
-    [CHAOS_LOOT_BOXES]          = { F_TIMED,          G_NONE },
-    [CHAOS_PAY_TO_WIN]          = { F_TIMED,          G_NONE },
-    [CHAOS_DLC_ITEMS]           = { F_TIMED,          G_NONE },
-    [CHAOS_TRIPLE_BOMBS]        = { F_TIMED,          G_NONE },
-    [CHAOS_MIRROR_DAMAGE]       = { F_TIMED,          G_NONE },
-    [CHAOS_EXPLODING_DOORS]     = { F_TIMED,          G_NONE },
-    [CHAOS_LASER_GRID]          = { F_TIMED,          G_NONE },
-    [CHAOS_SQUARE_ONE]          = { F_TIMED,          G_NONE },
-    [CHAOS_VAMPIRE]             = { F_TIMED,          G_NONE },
-    [CHAOS_NO_PAUSE]            = { F_TIMED,          G_NONE },
-    [CHAOS_CURSED_BLADE]        = { F_TIMED,          G_NONE },
-    [CHAOS_OVERHEAT]            = { F_TIMED,          G_NONE },
-    [CHAOS_ANKLE_WEIGHTS]       = { F_TIMED,          G_NONE },
-    [CHAOS_MUSCLE_LINK]         = { F_TIMED,          G_NONE },
-    [CHAOS_PUPPET_STRINGS]      = { F_TIMED,          G_BODY },
-    [CHAOS_CUCCO_HEAD]          = { F_TIMED,          G_HEAD },
-    [CHAOS_ANIME_RUN]           = { F_TIMED,          G_BODY },
-    [CHAOS_SWEATY_LINK]         = { F_TIMED,          G_NONE },
-    [CHAOS_CLOWN_SHOES]         = { F_TIMED,          G_NONE },
+    [CHAOS_GIGACHAD]            = F_TIMED,
+    [CHAOS_ENEMY_SHIELDS]       = F_TIMED,
+    [CHAOS_TWINS]               = F_TIMED,
+    [CHAOS_HUNGRY_ENEMIES]      = F_TIMED,
+    [CHAOS_SORE_LOSERS]         = F_TIMED,
+    [CHAOS_HECKLERS]            = F_TIMED,
+    [CHAOS_BOUNTY_TARGET]       = F_TIMED,
+    [CHAOS_PACK_TACTICS]        = F_TIMED,
+    [CHAOS_GRUDGE_HOLDER]       = F_TIMED,
+    [CHAOS_HEALERS]             = F_TIMED,
+    [CHAOS_ADAPTIVE_ENEMIES]    = F_TIMED,
+    [CHAOS_REVENGE]             = F_TIMED,
+    [CHAOS_HIT_AND_RUN]         = F_TIMED,
+    [CHAOS_FRONT_ARMOR]         = F_TIMED,
+    [CHAOS_ELEMENTAL_ENEMIES]   = F_TIMED,
+    [CHAOS_MEGA_ARROWS]         = F_TIMED,
+    [CHAOS_STICKY_BOMBS]        = F_TIMED,
+    [CHAOS_HOMING_BOMBCHUS]     = F_TIMED,
+    [CHAOS_BOOMERANG_THROWS]    = F_TIMED,
+    [CHAOS_HEAVY_SWORD]         = F_TIMED,
+    [CHAOS_MYSTERY_ARROWS]      = F_TIMED,
+    [CHAOS_ITEM_COOLDOWN]       = F_TIMED,
+    [CHAOS_LOOT_BOXES]          = F_TIMED,
+    [CHAOS_PAY_TO_WIN]          = F_TIMED,
+    [CHAOS_DLC_ITEMS]           = F_TIMED,
+    [CHAOS_TRIPLE_BOMBS]        = F_TIMED,
+    [CHAOS_MIRROR_DAMAGE]       = F_TIMED,
+    [CHAOS_EXPLODING_DOORS]     = F_TIMED,
+    [CHAOS_LASER_GRID]          = F_TIMED,
+    [CHAOS_SQUARE_ONE]          = F_TIMED,
+    [CHAOS_VAMPIRE]             = F_TIMED,
+    [CHAOS_NO_PAUSE]            = F_TIMED,
+    [CHAOS_CURSED_BLADE]        = F_TIMED,
+    [CHAOS_OVERHEAT]            = F_TIMED,
+    [CHAOS_ANKLE_WEIGHTS]       = F_TIMED,
+    [CHAOS_MUSCLE_LINK]         = F_TIMED,
+    [CHAOS_PUPPET_STRINGS]      = F_TIMED,
+    [CHAOS_CUCCO_HEAD]          = F_TIMED,
+    [CHAOS_ANIME_RUN]           = F_TIMED,
+    [CHAOS_SWEATY_LINK]         = F_TIMED,
+    [CHAOS_CLOWN_SHOES]         = F_TIMED,
     /* Built later, from the third list (also in Custom_Chaos_Brawl) */
-    [CHAOS_TRIVIA_TIME]         = { F_TIMED,          G_NONE },
-    [CHAOS_ACCORDION_LINK]      = { F_TIMED,          G_BODY },
-    [CHAOS_WRONG_WAY_JOINTS]    = { F_TIMED,          G_BODY },
-    [CHAOS_PUDDLE_LINK]         = { F_TIMED,          G_BODY },
-    [CHAOS_SNOWBALL_LINK]       = { F_TIMED,          G_NONE },
-    [CHAOS_HOT_PANTS]           = { F_TIMED,          G_BODY },
-    [CHAOS_STILTS]              = { F_TIMED,          G_SIZE },
-    [CHAOS_LONG_NOSE]           = { F_TIMED,          G_HEAD },
-    [CHAOS_OVERPACKED]          = { F_TIMED,          G_NONE },
-    [CHAOS_PAPER_PLANE]         = { F_TIMED,          G_GRAVITY },
-    [CHAOS_SLEEPY_LINK]         = { F_TIMED,          G_NONE },
-    [CHAOS_BAD_BEANS]           = { F_TIMED,          G_NONE },
-    [CHAOS_SPARE_PARTS]         = { F_TIMED,          G_BODY },
-    [CHAOS_TWO_HEADED_LINK]     = { F_TIMED,          G_HEAD },
-    [CHAOS_HES_A_PHANTOM]       = { F_TIMED,          G_STEER },
-    [CHAOS_OFFICE_CHAIR]        = { F_TIMED,          G_STEER },
-    [CHAOS_BUCKET_HEAD]         = { F_TIMED,          G_HEAD },
-    [CHAOS_STUCK_IN_A_POT]      = { F_TIMED,          G_BODY },
-    [CHAOS_OLD_MAN_LINK]        = { F_TIMED,          G_BODY },
-    [CHAOS_BABY_LINK]           = { F_TIMED,          G_BODY },
-    [CHAOS_RUBBER_BAND]         = { F_TIMED,          G_NONE },
-    [CHAOS_WRECKING_BALL]       = { F_TIMED,          G_NONE },
-    [CHAOS_FROG_HOPS]           = { F_TIMED,          G_STEER },
-    [CHAOS_GOLF_LINK]           = { F_TIMED,          G_STEER },
-    [CHAOS_ROUGH_SEAS]          = { F_TIMED,          G_ROLL },
-    [CHAOS_PATCHWORK_FLOOR]     = { F_TIMED,          G_NONE },
-    [CHAOS_GRAND_ENTRANCE]      = { F_TIMED,          G_NONE },
-    [CHAOS_EPONA_MODE]          = { F_TIMED,          G_STEER },
-    [CHAOS_WIND_UP_LINK]        = { F_TIMED,          G_STEER },
-    [CHAOS_CAGE_MATCH]          = { F_TIMED,          G_NONE },
-    [CHAOS_SLIME_TRAILS]        = { F_TIMED,          G_NONE },
-    [CHAOS_EVERYONE_IS_LINK]    = { F_TIMED,          G_ENEMY_DRAW },
-    [CHAOS_REINFORCEMENTS]      = { F_TIMED,          G_NONE },
-    [CHAOS_TIME_BOMB_ENEMIES]   = { F_TIMED,          G_NONE },
-    [CHAOS_VENGEFUL_GHOSTS]     = { F_TIMED,          G_NONE },
-    [CHAOS_ROLLING_ENEMIES]     = { F_TIMED,          G_FOES },
-    [CHAOS_HONORABLE_DUEL]      = { F_TIMED,          G_FOES },
-    [CHAOS_CEILING_CRAWLERS]    = { F_TIMED,          G_FOES },
-    [CHAOS_HUG_IT_OUT]          = { F_TIMED,          G_FOES },
-    [CHAOS_BURROWERS]           = { F_TIMED,          G_FOES },
-    [CHAOS_ON_STRIKE]           = { F_TIMED,          G_FOES },
-    [CHAOS_SHAPESHIFTERS]       = { F_TIMED,          G_NONE },
-    [CHAOS_BACKWARDS_DAY]       = { F_TIMED,          G_TEXT },
-    [CHAOS_HIDE_AND_SEEK]       = { F_TIMED,          G_NPC },
-    [CHAOS_WILL_YOU_MARRY_ME]   = { F_TIMED,          G_NONE },
-    [CHAOS_GIANT_CUCCO]         = { F_TIMED,          G_NONE },
-    [CHAOS_WALK_THE_DOG]        = { F_TIMED,          G_NONE },
-    [CHAOS_FLASH_MOB]           = { F_TIMED,          G_FOES },
-    [CHAOS_FISH_SLAP]           = { F_TIMED,          G_SWORD },
-    [CHAOS_FLAIL]               = { F_TIMED,          G_SWORD },
-    [CHAOS_STUCK_SWORD]         = { F_TIMED,          G_SWORD },
-    [CHAOS_HEALING_BLADE]       = { F_TIMED,          G_DAMAGE },
-    [CHAOS_RIDE_THE_ARROW]      = { F_TIMED,          G_CAMERA },
-    [CHAOS_ENDLESS_POTS]        = { F_TIMED,          G_SWING },
-    [CHAOS_BOMB_GARDEN]         = { F_TIMED,          G_NONE },
-    [CHAOS_TIDAL_WAVE]          = { F_TIMED,          G_NONE },
-    [CHAOS_CRUSHING_WALLS]      = { F_TIMED,          G_NONE },
-    [CHAOS_RISING_FLOOD]        = { F_TIMED,          G_NONE },
-    [CHAOS_GIANT_FOOT]          = { F_TIMED,          G_NONE },
-    [CHAOS_FIREFLY_NIGHT]       = { F_TIMED,          G_LIGHT },
-    [CHAOS_COBWEBS]             = { F_TIMED,          G_NONE },
-    [CHAOS_OVERGROWN]           = { F_TIMED,          G_NONE },
-    [CHAOS_POLTERGEIST]         = { F_TIMED,          G_NONE },
-    [CHAOS_EYES_EVERYWHERE]     = { F_TIMED,          G_NONE },
-    [CHAOS_FAULT_LINE]          = { F_TIMED,          G_NONE },
-    [CHAOS_DUST_DEVILS]         = { F_TIMED,          G_NONE },
-    [CHAOS_LIGHTNING_ROD]       = { F_TIMED,          G_NONE },
-    [CHAOS_ANGRY_SUN]           = { F_TIMED,          G_NONE },
-    [CHAOS_SKY_INVADERS]        = { F_TIMED,          G_NONE },
-    [CHAOS_CHAINED_TOGETHER]    = { F_TIMED,          G_NONE },
-    [CHAOS_BOARD_GAME]          = { F_TIMED,          G_NONE },
-    [CHAOS_FLY_SWATTER]         = { F_TIMED,          G_NONE },
-    [CHAOS_SHIELD_THROW]        = { F_TIMED,          G_NONE },
-    [CHAOS_COFFIN_DANCE]        = { F_TIMED,          G_NONE },
-    [CHAOS_SKIBIDI_POTS]        = { F_TIMED,          G_POTS },
-    [CHAOS_BONK_JAIL]           = { F_TIMED,          G_NONE },
-    [CHAOS_LASER_EYES]          = { F_TIMED,          G_NONE },
-    [CHAOS_DOVE_JUMP]           = { F_TIMED,          G_NONE },
-    [CHAOS_TROLLEY_PROBLEM]     = { F_SAFE,           G_NONE },
-    [CHAOS_BEN]                 = { F_TIMED,          G_NONE },
-    [CHAOS_BLANK_WORLD]         = { F_TIMED,          G_NONE },
-    [CHAOS_ARROW_CAM]           = { F_TIMED,          G_CAMERA },
-    [CHAOS_CLUMSY_CAMERAMAN]    = { F_TIMED,          G_CAMERA },
-    [CHAOS_WINDSHIELD]          = { F_TIMED,          G_NONE },
-    [CHAOS_FLY_ON_THE_SCREEN]   = { F_TIMED,          G_NONE },
-    [CHAOS_FISH_TANK]           = { F_TIMED,          G_NONE },
-    [CHAOS_GETTING_CLOSER]      = { F_TIMED,          G_CAMERA },
-    [CHAOS_SILHOUETTE]          = { F_TIMED,          G_LIGHT },
-    [CHAOS_DOUBLE_VISION]       = { F_TIMED,          G_NONE },
-    [CHAOS_YO_YO_CAM]           = { F_TIMED,          G_CAMERA },
-    [CHAOS_POISONED]            = { F_TIMED,          G_HEALTH },
-    [CHAOS_TOLL_BOOTH]          = { F_TIMED,          G_NONE },
-    [CHAOS_DANCE_BATTLE]        = { F_TIMED,          G_GAME },
-    [CHAOS_KARMA]               = { F_TIMED,          G_NONE },
-    [CHAOS_POP_QUIZ]            = { F_TIMED,          G_GAME },
-    [CHAOS_DAMAGE_DICE]         = { F_TIMED,          G_DAMAGE },
-    [CHAOS_SPOTLIGHT_HOG]       = { F_TIMED,          G_NONE },
-    [CHAOS_RUNNING_OUT_OF_AIR]  = { F_TIMED,          G_NONE },
-    [CHAOS_BOMB_JUGGLER]        = { F_TIMED,          G_NONE },
-    [CHAOS_FEED_THE_CHAOS]      = { F_TIMED | F_META, G_CHAOS_SPEED },
-    [CHAOS_CHAIN_REACTION]      = { F_TIMED | F_META, G_NONE },
-    [CHAOS_BRIBE]               = { F_TIMED | F_META, G_NONE },
-    [CHAOS_MOTION_METER]        = { F_TIMED | F_META, G_CHAOS_SPEED },
-    [CHAOS_WHO_KNOWS_HOW_LONG]  = { F_TIMED | F_META, G_DURATION },
-    [CHAOS_CHANNEL_SURFING]     = { F_TIMED | F_META, G_NONE },
-    [CHAOS_FIGHT_IT_OFF]        = { F_TIMED | F_META, G_NONE },
+    [CHAOS_TRIVIA_TIME]         = F_TIMED,
+    [CHAOS_ACCORDION_LINK]      = F_TIMED,
+    [CHAOS_WRONG_WAY_JOINTS]    = F_TIMED,
+    [CHAOS_PUDDLE_LINK]         = F_TIMED,
+    [CHAOS_SNOWBALL_LINK]       = F_TIMED,
+    [CHAOS_HOT_PANTS]           = F_TIMED,
+    [CHAOS_STILTS]              = F_TIMED,
+    [CHAOS_LONG_NOSE]           = F_TIMED,
+    [CHAOS_OVERPACKED]          = F_TIMED,
+    [CHAOS_PAPER_PLANE]         = F_TIMED,
+    [CHAOS_SLEEPY_LINK]         = F_TIMED,
+    [CHAOS_BAD_BEANS]           = F_TIMED,
+    [CHAOS_SPARE_PARTS]         = F_TIMED,
+    [CHAOS_TWO_HEADED_LINK]     = F_TIMED,
+    [CHAOS_HES_A_PHANTOM]       = F_TIMED,
+    [CHAOS_OFFICE_CHAIR]        = F_TIMED,
+    [CHAOS_BUCKET_HEAD]         = F_TIMED,
+    [CHAOS_STUCK_IN_A_POT]      = F_TIMED,
+    [CHAOS_OLD_MAN_LINK]        = F_TIMED,
+    [CHAOS_BABY_LINK]           = F_TIMED,
+    [CHAOS_RUBBER_BAND]         = F_TIMED,
+    [CHAOS_WRECKING_BALL]       = F_TIMED,
+    [CHAOS_FROG_HOPS]           = F_TIMED,
+    [CHAOS_GOLF_LINK]           = F_TIMED,
+    [CHAOS_ROUGH_SEAS]          = F_TIMED,
+    [CHAOS_PATCHWORK_FLOOR]     = F_TIMED,
+    [CHAOS_GRAND_ENTRANCE]      = F_TIMED,
+    [CHAOS_EPONA_MODE]          = F_TIMED,
+    [CHAOS_WIND_UP_LINK]        = F_TIMED,
+    [CHAOS_CAGE_MATCH]          = F_TIMED,
+    [CHAOS_SLIME_TRAILS]        = F_TIMED,
+    [CHAOS_EVERYONE_IS_LINK]    = F_TIMED,
+    [CHAOS_REINFORCEMENTS]      = F_TIMED,
+    [CHAOS_TIME_BOMB_ENEMIES]   = F_TIMED,
+    [CHAOS_VENGEFUL_GHOSTS]     = F_TIMED,
+    [CHAOS_ROLLING_ENEMIES]     = F_TIMED,
+    [CHAOS_HONORABLE_DUEL]      = F_TIMED,
+    [CHAOS_CEILING_CRAWLERS]    = F_TIMED,
+    [CHAOS_HUG_IT_OUT]          = F_TIMED,
+    [CHAOS_BURROWERS]           = F_TIMED,
+    [CHAOS_ON_STRIKE]           = F_TIMED,
+    [CHAOS_SHAPESHIFTERS]       = F_TIMED,
+    [CHAOS_BACKWARDS_DAY]       = F_TIMED,
+    [CHAOS_HIDE_AND_SEEK]       = F_TIMED,
+    [CHAOS_WILL_YOU_MARRY_ME]   = F_TIMED,
+    [CHAOS_GIANT_CUCCO]         = F_TIMED,
+    [CHAOS_WALK_THE_DOG]        = F_TIMED,
+    [CHAOS_FLASH_MOB]           = F_TIMED,
+    [CHAOS_FISH_SLAP]           = F_TIMED,
+    [CHAOS_FLAIL]               = F_TIMED,
+    [CHAOS_STUCK_SWORD]         = F_TIMED,
+    [CHAOS_HEALING_BLADE]       = F_TIMED,
+    [CHAOS_RIDE_THE_ARROW]      = F_TIMED,
+    [CHAOS_ENDLESS_POTS]        = F_TIMED,
+    [CHAOS_BOMB_GARDEN]         = F_TIMED,
+    [CHAOS_TIDAL_WAVE]          = F_TIMED,
+    [CHAOS_CRUSHING_WALLS]      = F_TIMED,
+    [CHAOS_RISING_FLOOD]        = F_TIMED,
+    [CHAOS_GIANT_FOOT]          = F_TIMED,
+    [CHAOS_FIREFLY_NIGHT]       = F_TIMED,
+    [CHAOS_COBWEBS]             = F_TIMED,
+    [CHAOS_OVERGROWN]           = F_TIMED,
+    [CHAOS_POLTERGEIST]         = F_TIMED,
+    [CHAOS_EYES_EVERYWHERE]     = F_TIMED,
+    [CHAOS_FAULT_LINE]          = F_TIMED,
+    [CHAOS_DUST_DEVILS]         = F_TIMED,
+    [CHAOS_LIGHTNING_ROD]       = F_TIMED,
+    [CHAOS_ANGRY_SUN]           = F_TIMED,
+    [CHAOS_SKY_INVADERS]        = F_TIMED,
+    [CHAOS_CHAINED_TOGETHER]    = F_TIMED,
+    [CHAOS_BOARD_GAME]          = F_TIMED,
+    [CHAOS_FLY_SWATTER]         = F_TIMED,
+    [CHAOS_SHIELD_THROW]        = F_TIMED,
+    [CHAOS_COFFIN_DANCE]        = F_TIMED,
+    [CHAOS_SKIBIDI_POTS]        = F_TIMED,
+    [CHAOS_BONK_JAIL]           = F_TIMED,
+    [CHAOS_LASER_EYES]          = F_TIMED,
+    [CHAOS_DOVE_JUMP]           = F_TIMED,
+    [CHAOS_TROLLEY_PROBLEM]     = F_SAFE,
+    [CHAOS_BEN]                 = F_TIMED,
+    [CHAOS_BLANK_WORLD]         = F_TIMED,
+    [CHAOS_ARROW_CAM]           = F_TIMED,
+    [CHAOS_CLUMSY_CAMERAMAN]    = F_TIMED,
+    [CHAOS_WINDSHIELD]          = F_TIMED,
+    [CHAOS_FLY_ON_THE_SCREEN]   = F_TIMED,
+    [CHAOS_FISH_TANK]           = F_TIMED,
+    [CHAOS_GETTING_CLOSER]      = F_TIMED,
+    [CHAOS_SILHOUETTE]          = F_TIMED,
+    [CHAOS_DOUBLE_VISION]       = F_TIMED,
+    [CHAOS_YO_YO_CAM]           = F_TIMED,
+    [CHAOS_POISONED]            = F_TIMED,
+    [CHAOS_TOLL_BOOTH]          = F_TIMED,
+    [CHAOS_DANCE_BATTLE]        = F_TIMED,
+    [CHAOS_KARMA]               = F_TIMED,
+    [CHAOS_POP_QUIZ]            = F_TIMED,
+    [CHAOS_DAMAGE_DICE]         = F_TIMED,
+    [CHAOS_SPOTLIGHT_HOG]       = F_TIMED,
+    [CHAOS_RUNNING_OUT_OF_AIR]  = F_TIMED,
+    [CHAOS_BOMB_JUGGLER]        = F_TIMED,
+    [CHAOS_FEED_THE_CHAOS]      = F_TIMED | F_META,
+    [CHAOS_CHAIN_REACTION]      = F_TIMED | F_META,
+    [CHAOS_BRIBE]               = F_TIMED | F_META,
+    [CHAOS_MOTION_METER]        = F_TIMED | F_META,
+    [CHAOS_WHO_KNOWS_HOW_LONG]  = F_TIMED | F_META,
+    [CHAOS_CHANNEL_SURFING]     = F_TIMED | F_META,
+    [CHAOS_FIGHT_IT_OFF]        = F_TIMED | F_META,
     /* The eighth list (packs Zany...) */
-    [CHAOS_SLINKY_LINK]         = { F_TIMED,          G_BODY },
-    [CHAOS_BUBBLEGUM]           = { F_TIMED,          G_NONE },
-    [CHAOS_LEAKY_BALLOON]       = { F_TIMED,          G_BODY },
-    [CHAOS_TOY_BRICK_LINK]      = { F_TIMED,          G_BODY },
-    [CHAOS_SNAIL_SHELL]         = { F_TIMED,          G_BODY },
-    [CHAOS_HOT_SAUCE]           = { F_TIMED,          G_NONE },
-    [CHAOS_GIANT_HANDS]         = { F_TIMED,          G_BODY },
-    [CHAOS_SKELETON_LINK]       = { F_TIMED,          G_BODY },
-    [CHAOS_GLASS_LINK]          = { F_TIMED,          G_BODY },
-    [CHAOS_BONELESS]            = { F_TIMED,          G_BODY },
-    [CHAOS_RUNAWAY_LEGS]        = { F_TIMED,          G_BODY },
-    [CHAOS_SUNBURN]             = { F_TIMED,          G_NONE },
-    [CHAOS_RUBBER_ARM]          = { F_TIMED,          G_SWORD },
-    [CHAOS_GOTTA_GO]            = { F_TIMED,          G_NONE },
-    [CHAOS_KITE_LINK]           = { F_TIMED,          G_GRAVITY },
-    [CHAOS_BACK_TO_BACK]        = { F_TIMED,          G_STEER },
-    [CHAOS_STOP_HITTING_YOURSELF]= { F_TIMED,          G_NONE },
-    [CHAOS_BOUNCY_CASTLE]       = { F_TIMED,          G_NONE },
-    [CHAOS_FIRECRACKER_SHOES]   = { F_TIMED,          G_NONE },
-    [CHAOS_LOG_ROLLING]         = { F_TIMED,          G_STEER },
-    [CHAOS_FLYING_CARPET]       = { F_TIMED,          G_STEER },
-    [CHAOS_ROPE_SWING]          = { F_TIMED,          G_NONE },
-    [CHAOS_SHUFFLEBOARD]        = { F_TIMED,          G_STEER },
-    [CHAOS_MIMICS]              = { F_TIMED,          G_NONE },
-    [CHAOS_ANGRY_PARENTS]       = { F_TIMED,          G_NONE },
-    [CHAOS_FOOD_FIGHT]          = { F_TIMED,          G_NONE },
-    [CHAOS_SUBSTITUTION]        = { F_TIMED,          G_NONE },
-    [CHAOS_CUCCO_CAVALRY]       = { F_TIMED,          G_NONE },
-    [CHAOS_GRABBY_SHADOWS]      = { F_TIMED,          G_NONE },
-    [CHAOS_JACK_IN_THE_BOX]     = { F_TIMED,          G_NONE },
-    [CHAOS_SUMO_RING]           = { F_TIMED,          G_NONE },
-    [CHAOS_CONGA_LINE]          = { F_TIMED,          G_NONE },
-    [CHAOS_TAX_COLLECTORS]      = { F_TIMED,          G_DAMAGE },
-    [CHAOS_COW_STAMPEDE]        = { F_TIMED,          G_NONE },
-    [CHAOS_DOGPILE]             = { F_TIMED,          G_NONE },
-    [CHAOS_MIME_ATTACK]         = { F_TIMED,          G_NONE },
-    [CHAOS_STRICT_GRANDMA]      = { F_TIMED,          G_NONE },
-    [CHAOS_LOUDMOUTH]           = { F_TIMED,          G_NONE },
-    [CHAOS_SPECIAL_DELIVERY]    = { F_TIMED,          G_NONE },
-    [CHAOS_PUSHY_SALESMAN]      = { F_TIMED,          G_GAME },
-    [CHAOS_MISTAKEN_IDENTITY]   = { F_TIMED,          G_NONE },
-    [CHAOS_SKUNKED]             = { F_TIMED,          G_NPC },
-    [CHAOS_SQUEAKY_HAMMER]      = { F_TIMED,          G_SWORD },
-    [CHAOS_OVERGROWN_SWORD]     = { F_TIMED,          G_SWORD },
-    [CHAOS_RUBBER_SWORD]        = { F_TIMED,          G_SWORD },
-    [CHAOS_PROP_SWORD]          = { F_TIMED,          G_SWORD },
-    [CHAOS_FRYING_PAN]          = { F_TIMED,          G_SWORD },
-    [CHAOS_PLUNGER]             = { F_TIMED,          G_SWORD },
-    [CHAOS_LEAF_BLOWER]         = { F_TIMED,          G_SWORD },
-    [CHAOS_BACKFIRE]            = { F_TIMED,          G_NONE },
-    [CHAOS_HAUNTED_BACKPACK]    = { F_TIMED,          G_NONE },
-    [CHAOS_HEARTS_FOR_AMMO]     = { F_TIMED,          G_AMMO },
-    [CHAOS_CAT_TOY]             = { F_TIMED,          G_NONE },
-    [CHAOS_CATCH_OF_THE_DAY]    = { F_TIMED,          G_NONE },
-    [CHAOS_MAGNIFYING_GLASS]    = { F_TIMED,          G_NONE },
-    [CHAOS_DINNER_TABLE]        = { F_TIMED,          G_NONE },
-    [CHAOS_GEYSERS]             = { F_TIMED,          G_NONE },
-    [CHAOS_VOLCANO]             = { F_TIMED,          G_NONE },
-    [CHAOS_SINKHOLES]           = { F_TIMED,          G_NONE },
-    [CHAOS_FALLING_UP]          = { F_TIMED,          G_GRAVITY },
-    [CHAOS_SWINGING_AXES]       = { F_TIMED,          G_NONE },
-    [CHAOS_STEAMROLLER]         = { F_TIMED,          G_NONE },
-    [CHAOS_GAS_LEAK]            = { F_TIMED,          G_NONE },
-    [CHAOS_LIT_FUSE]            = { F_TIMED,          G_NONE },
-    [CHAOS_TURNTABLE]           = { F_TIMED,          G_NONE },
-    [CHAOS_LOOSE_PORTALS]       = { F_TIMED,          G_NONE },
-    [CHAOS_SOMETHING_IN_THE_FOG]= { F_TIMED,          G_NONE },
-    [CHAOS_BALL_PIT]            = { F_TIMED,          G_NONE },
-    [CHAOS_ICICLES]             = { F_TIMED,          G_NONE },
-    [CHAOS_SLIDING_PUZZLE]      = { F_TIMED,          G_NONE },
-    [CHAOS_ECHOLOCATION]        = { F_TIMED,          G_LIGHT },
-    [CHAOS_CAT_IN_THE_WAY]      = { F_TIMED,          G_NONE },
-    [CHAOS_SWORD_CAM]           = { F_TIMED,          G_CAMERA },
-    [CHAOS_WRONG_HERO]          = { F_TIMED,          G_CAMERA },
-    [CHAOS_FAIRY_CAM]           = { F_TIMED,          G_CAMERA },
-    [CHAOS_MOSAIC]              = { F_TIMED,          G_NONE },
-    [CHAOS_HAND_CRANK_LAMP]     = { F_TIMED,          G_LIGHT },
-    [CHAOS_THIS_IS_FINE]        = { F_TIMED,          G_STEER },
-    [CHAOS_PURPLE_SHAKE]        = { F_SAFE,           G_NONE },
-    [CHAOS_FREAK_ACCIDENTS]     = { F_TIMED,          G_NONE },
-    [CHAOS_TOAST_CAT]           = { F_TIMED,          G_NONE },
-    [CHAOS_GHOST_PEPPER]        = { F_TIMED,          G_GAME },
-    [CHAOS_DO_NOT_PRESS]        = { F_TIMED,          G_NONE },
-    [CHAOS_TYRANT]              = { F_TIMED,          G_NONE },
-    [CHAOS_NIGHT_SHIFT]         = { F_TIMED,          G_LIGHT },
-    [CHAOS_POWER_PELLET]        = { F_TIMED,          G_NONE },
-    [CHAOS_CROSS_BLAST]         = { F_TIMED,          G_NONE },
-    [CHAOS_ANGRY_CUCCOS]        = { F_TIMED,          G_NONE },
-    [CHAOS_BONFIRE]             = { F_TIMED,          G_NONE },
-    [CHAOS_THWOMPS]             = { F_TIMED,          G_NONE },
-    [CHAOS_SANITY_METER]        = { F_TIMED,          G_NONE },
-    [CHAOS_TWO_BUTTONS]         = { F_TIMED,          G_GAME },
-    [CHAOS_ORDER_IN_THE_COURT]  = { F_TIMED,          G_GAME },
-    [CHAOS_WHEEL_OF_MISFORTUNE] = { F_TIMED,          G_GAME },
-    [CHAOS_LIBRARY_RULES]       = { F_TIMED,          G_NONE },
-    [CHAOS_SOUL_CHAIN]          = { F_TIMED,          G_NONE },
-    [CHAOS_CURSED_IDOL]         = { F_TIMED,          G_NONE },
-    [CHAOS_PAY_PER_STEP]        = { F_TIMED,          G_NONE },
-    [CHAOS_BUTTERFLY_EFFECT]    = { F_TIMED,          G_NONE },
-    [CHAOS_HOLD_YOUR_FIRE]      = { F_TIMED,          G_NONE },
-    [CHAOS_HOT_SHOWER]          = { F_TIMED,          G_NONE },
-    [CHAOS_DAM_BREAK]           = { F_TIMED | F_META, G_NONE },
-    [CHAOS_BROKEN_TIMER]        = { F_TIMED | F_META, G_CHAOS_SPEED },
-    [CHAOS_AFTERSHOCKS]         = { F_TIMED | F_META, G_NONE },
-    [CHAOS_NEW_ROOM_NEW_RULES]  = { F_TIMED | F_META, G_NONE },
-    [CHAOS_BAR_BITES_BACK]      = { F_TIMED | F_META, G_CHAOS_SPEED },
-    [CHAOS_LATE_NOTICE]         = { F_TIMED | F_META, G_NONE },
-    [CHAOS_SALT_IN_THE_WOUND]   = { F_TIMED | F_META, G_NONE },
-    [CHAOS_NO_REST]             = { F_TIMED | F_META, G_NONE },
-    [CHAOS_CHAOS_FORECAST]      = { F_TIMED | F_META, G_NONE },
-    [CHAOS_STUCK_ON_REPEAT]     = { F_TIMED | F_META, G_NONE },
+    [CHAOS_SLINKY_LINK]         = F_TIMED,
+    [CHAOS_BUBBLEGUM]           = F_TIMED,
+    [CHAOS_LEAKY_BALLOON]       = F_TIMED,
+    [CHAOS_TOY_BRICK_LINK]      = F_TIMED,
+    [CHAOS_SNAIL_SHELL]         = F_TIMED,
+    [CHAOS_HOT_SAUCE]           = F_TIMED,
+    [CHAOS_GIANT_HANDS]         = F_TIMED,
+    [CHAOS_SKELETON_LINK]       = F_TIMED,
+    [CHAOS_GLASS_LINK]          = F_TIMED,
+    [CHAOS_BONELESS]            = F_TIMED,
+    [CHAOS_RUNAWAY_LEGS]        = F_TIMED,
+    [CHAOS_SUNBURN]             = F_TIMED,
+    [CHAOS_RUBBER_ARM]          = F_TIMED,
+    [CHAOS_GOTTA_GO]            = F_TIMED,
+    [CHAOS_KITE_LINK]           = F_TIMED,
+    [CHAOS_BACK_TO_BACK]        = F_TIMED,
+    [CHAOS_STOP_HITTING_YOURSELF]= F_TIMED,
+    [CHAOS_BOUNCY_CASTLE]       = F_TIMED,
+    [CHAOS_FIRECRACKER_SHOES]   = F_TIMED,
+    [CHAOS_LOG_ROLLING]         = F_TIMED,
+    [CHAOS_FLYING_CARPET]       = F_TIMED,
+    [CHAOS_ROPE_SWING]          = F_TIMED,
+    [CHAOS_SHUFFLEBOARD]        = F_TIMED,
+    [CHAOS_MIMICS]              = F_TIMED,
+    [CHAOS_ANGRY_PARENTS]       = F_TIMED,
+    [CHAOS_FOOD_FIGHT]          = F_TIMED,
+    [CHAOS_SUBSTITUTION]        = F_TIMED,
+    [CHAOS_CUCCO_CAVALRY]       = F_TIMED,
+    [CHAOS_GRABBY_SHADOWS]      = F_TIMED,
+    [CHAOS_JACK_IN_THE_BOX]     = F_TIMED,
+    [CHAOS_SUMO_RING]           = F_TIMED,
+    [CHAOS_CONGA_LINE]          = F_TIMED,
+    [CHAOS_TAX_COLLECTORS]      = F_TIMED,
+    [CHAOS_COW_STAMPEDE]        = F_TIMED,
+    [CHAOS_DOGPILE]             = F_TIMED,
+    [CHAOS_MIME_ATTACK]         = F_TIMED,
+    [CHAOS_STRICT_GRANDMA]      = F_TIMED,
+    [CHAOS_LOUDMOUTH]           = F_TIMED,
+    [CHAOS_SPECIAL_DELIVERY]    = F_TIMED,
+    [CHAOS_PUSHY_SALESMAN]      = F_TIMED,
+    [CHAOS_MISTAKEN_IDENTITY]   = F_TIMED,
+    [CHAOS_SKUNKED]             = F_TIMED,
+    [CHAOS_SQUEAKY_HAMMER]      = F_TIMED,
+    [CHAOS_OVERGROWN_SWORD]     = F_TIMED,
+    [CHAOS_RUBBER_SWORD]        = F_TIMED,
+    [CHAOS_PROP_SWORD]          = F_TIMED,
+    [CHAOS_FRYING_PAN]          = F_TIMED,
+    [CHAOS_PLUNGER]             = F_TIMED,
+    [CHAOS_LEAF_BLOWER]         = F_TIMED,
+    [CHAOS_BACKFIRE]            = F_TIMED,
+    [CHAOS_HAUNTED_BACKPACK]    = F_TIMED,
+    [CHAOS_HEARTS_FOR_AMMO]     = F_TIMED,
+    [CHAOS_CAT_TOY]             = F_TIMED,
+    [CHAOS_CATCH_OF_THE_DAY]    = F_TIMED,
+    [CHAOS_MAGNIFYING_GLASS]    = F_TIMED,
+    [CHAOS_DINNER_TABLE]        = F_TIMED,
+    [CHAOS_GEYSERS]             = F_TIMED,
+    [CHAOS_VOLCANO]             = F_TIMED,
+    [CHAOS_SINKHOLES]           = F_TIMED,
+    [CHAOS_FALLING_UP]          = F_TIMED,
+    [CHAOS_SWINGING_AXES]       = F_TIMED,
+    [CHAOS_STEAMROLLER]         = F_TIMED,
+    [CHAOS_GAS_LEAK]            = F_TIMED,
+    [CHAOS_LIT_FUSE]            = F_TIMED,
+    [CHAOS_TURNTABLE]           = F_TIMED,
+    [CHAOS_LOOSE_PORTALS]       = F_TIMED,
+    [CHAOS_SOMETHING_IN_THE_FOG]= F_TIMED,
+    [CHAOS_BALL_PIT]            = F_TIMED,
+    [CHAOS_ICICLES]             = F_TIMED,
+    [CHAOS_SLIDING_PUZZLE]      = F_TIMED,
+    [CHAOS_ECHOLOCATION]        = F_TIMED,
+    [CHAOS_CAT_IN_THE_WAY]      = F_TIMED,
+    [CHAOS_SWORD_CAM]           = F_TIMED,
+    [CHAOS_WRONG_HERO]          = F_TIMED,
+    [CHAOS_FAIRY_CAM]           = F_TIMED,
+    [CHAOS_MOSAIC]              = F_TIMED,
+    [CHAOS_HAND_CRANK_LAMP]     = F_TIMED,
+    [CHAOS_THIS_IS_FINE]        = F_TIMED,
+    [CHAOS_PURPLE_SHAKE]        = F_SAFE,
+    [CHAOS_FREAK_ACCIDENTS]     = F_TIMED,
+    [CHAOS_TOAST_CAT]           = F_TIMED,
+    [CHAOS_GHOST_PEPPER]        = F_TIMED,
+    [CHAOS_DO_NOT_PRESS]        = F_TIMED,
+    [CHAOS_TYRANT]              = F_TIMED,
+    [CHAOS_NIGHT_SHIFT]         = F_TIMED,
+    [CHAOS_POWER_PELLET]        = F_TIMED,
+    [CHAOS_CROSS_BLAST]         = F_TIMED,
+    [CHAOS_ANGRY_CUCCOS]        = F_TIMED,
+    [CHAOS_BONFIRE]             = F_TIMED,
+    [CHAOS_THWOMPS]             = F_TIMED,
+    [CHAOS_SANITY_METER]        = F_TIMED,
+    [CHAOS_TWO_BUTTONS]         = F_TIMED,
+    [CHAOS_ORDER_IN_THE_COURT]  = F_TIMED,
+    [CHAOS_WHEEL_OF_MISFORTUNE] = F_TIMED,
+    [CHAOS_LIBRARY_RULES]       = F_TIMED,
+    [CHAOS_SOUL_CHAIN]          = F_TIMED,
+    [CHAOS_CURSED_IDOL]         = F_TIMED,
+    [CHAOS_PAY_PER_STEP]        = F_TIMED,
+    [CHAOS_BUTTERFLY_EFFECT]    = F_TIMED,
+    [CHAOS_HOLD_YOUR_FIRE]      = F_TIMED,
+    [CHAOS_HOT_SHOWER]          = F_TIMED,
+    [CHAOS_DAM_BREAK]           = F_TIMED | F_META,
+    [CHAOS_BROKEN_TIMER]        = F_TIMED | F_META,
+    [CHAOS_AFTERSHOCKS]         = F_TIMED | F_META,
+    [CHAOS_NEW_ROOM_NEW_RULES]  = F_TIMED | F_META,
+    [CHAOS_BAR_BITES_BACK]      = F_TIMED | F_META,
+    [CHAOS_LATE_NOTICE]         = F_TIMED | F_META,
+    [CHAOS_SALT_IN_THE_WOUND]   = F_TIMED | F_META,
+    [CHAOS_NO_REST]             = F_TIMED | F_META,
+    [CHAOS_CHAOS_FORECAST]      = F_TIMED | F_META,
+    [CHAOS_STUCK_ON_REPEAT]     = F_TIMED | F_META,
     /* The ninth list (packs Loony...) */
-    [CHAOS_RUNAWAY_BAR]         = { F_TIMED | F_META, G_CHAOS_SPEED },
-    [CHAOS_KILL_SWITCH]         = { F_TIMED | F_META, G_NONE },
-    [CHAOS_ONE_UPPER]           = { F_TIMED | F_META, G_DURATION },
-    [CHAOS_MUSICAL_CHAIRS]      = { F_TIMED | F_META, G_NONE },
-    [CHAOS_SWING_AND_SWAP]      = { F_TIMED | F_META, G_NONE },
-    [CHAOS_RAINING_CHAOS]       = { F_TIMED | F_META, G_NONE },
-    [CHAOS_DEADLINE]            = { F_TIMED | F_META, G_NONE },
-    [CHAOS_TRIGGER_HAPPY]       = { F_TIMED | F_META, G_CHAOS_SPEED },
-    [CHAOS_NIGHT_OWL]           = { F_TIMED | F_META, G_CHAOS_SPEED },
-    [CHAOS_KICK_HIM_WHEN_DOWN]  = { F_TIMED | F_META, G_CHAOS_SPEED },
-    [CHAOS_CUT_OFF_ONE_HEAD]    = { F_TIMED | F_META, G_NONE },
-    [CHAOS_SLEEPER_AGENTS]      = { F_TIMED | F_META, G_NONE },
-    [CHAOS_PERFECT_PAIRS]       = { F_TIMED | F_META, G_NONE },
-    [CHAOS_CHAOS_GENERATOR]     = { F_TIMED | F_META, G_NONE },
-    [CHAOS_SNOWBALL_EFFECT]     = { F_TIMED | F_META, G_NONE },
-    [CHAOS_NO_LOITERING]        = { F_TIMED | F_META, G_CHAOS_SPEED },
-    [CHAOS_TRIPWIRES]           = { F_TIMED | F_META, G_NONE },
-    [CHAOS_AUTO_RENEWAL]        = { F_TIMED | F_META, G_NONE },
-    [CHAOS_SIDE_EFFECTS]        = { F_TIMED | F_META, G_NONE },
-    [CHAOS_WINNING_STREAK]      = { F_TIMED | F_META, G_CHAOS_SPEED },
-    [CHAOS_FOUR_LITTLE_BARS]    = { F_TIMED | F_META, G_CHAOS_SPEED },
-    [CHAOS_DEAD_MANS_SWITCH]    = { F_TIMED | F_META, G_NONE },
-    [CHAOS_VENDING_MACHINE]     = { F_TIMED | F_META, G_NONE },
-    [CHAOS_NEEDY_BAR]           = { F_TIMED | F_META, G_NONE },
-    [CHAOS_FALSE_ALARMS]        = { F_TIMED | F_META, G_NONE },
-    [CHAOS_POPCORN_BELLY]       = { F_TIMED,          G_NONE },
-    [CHAOS_TOP_HEAVY]           = { F_TIMED,          G_BODY },
-    [CHAOS_MOTH_BRAIN]          = { F_TIMED,          G_NONE },
-    [CHAOS_SPONGE_LINK]         = { F_TIMED,          G_BODY },
-    [CHAOS_CUCKOO_CLOCK]        = { F_TIMED,          G_NONE },
-    [CHAOS_INCHWORM]            = { F_TIMED,          G_BODY },
-    [CHAOS_BEEHIVE_HAT]         = { F_TIMED,          G_HEAD },
-    [CHAOS_GOLDFISH_BRAIN]      = { F_TIMED,          G_NONE },
-    [CHAOS_SHAKEN_SODA]         = { F_TIMED,          G_NONE },
-    [CHAOS_LOBSTER_HANDS]       = { F_TIMED,          G_SWORD },
-    [CHAOS_FLEAS]               = { F_TIMED,          G_NONE },
-    [CHAOS_MOLE_ROLLS]          = { F_TIMED,          G_NONE },
-    [CHAOS_TWO_LEFT_FEET]       = { F_TIMED,          G_NONE },
-    [CHAOS_HUNGRY_HAT]          = { F_TIMED,          G_HEAD },
-    [CHAOS_BURIED_TO_THE_NECK]  = { F_TIMED,          G_BODY },
-    [CHAOS_YO_YO_LINK]          = { F_TIMED,          G_NONE },
-    [CHAOS_KNOTTED_ARMS]        = { F_TIMED,          G_NONE },
-    [CHAOS_HAMSTER_BALL]        = { F_TIMED,          G_STEER },
-    [CHAOS_SKIPPING_STONE]      = { F_TIMED,          G_NONE },
-    [CHAOS_BALLET]              = { F_TIMED,          G_BODY },
-    [CHAOS_DRAGGED_ALONG]       = { F_TIMED,          G_BODY },
-    [CHAOS_HOPSCOTCH]           = { F_TIMED,          G_NONE },
-    [CHAOS_WRESTLERS]           = { F_TIMED,          G_NONE },
-    [CHAOS_GONE_FISHING]        = { F_TIMED,          G_NONE },
-    [CHAOS_BELLY_FLOPPERS]      = { F_TIMED,          G_NONE },
-    [CHAOS_BAD_BREATH]          = { F_TIMED,          G_NONE },
-    [CHAOS_ROCKET_PACKS]        = { F_TIMED,          G_NONE },
-    [CHAOS_ON_THE_BEAT]         = { F_TIMED,          G_NONE },
-    [CHAOS_MOVING_DAY]          = { F_TIMED,          G_NONE },
-    [CHAOS_BOXING_KANGAROO]     = { F_TIMED,          G_NONE },
-    [CHAOS_UNDERFOOT]           = { F_TIMED,          G_NONE },
-    [CHAOS_KICK_ME]             = { F_TIMED,          G_NONE },
-    [CHAOS_ANT_COLONY]          = { F_TIMED,          G_NONE },
-    [CHAOS_VACUUM_CLEANER]      = { F_TIMED,          G_SWORD },
-    [CHAOS_EGG_BOMBS]           = { F_TIMED,          G_BOMBS },
-    [CHAOS_POWER_CHORD]         = { F_TIMED,          G_SWORD },
-    [CHAOS_REACTIVE_SHIELD]     = { F_TIMED,          G_NONE },
-    [CHAOS_DOWN_CAME_THE_SPIDER]= { F_TIMED,          G_NONE },
-    [CHAOS_TUMBLEWEEDS]         = { F_TIMED,          G_NONE },
-    [CHAOS_SPRING_CLEANING]     = { F_TIMED,          G_NONE },
-    [CHAOS_THIN_ICE]            = { F_TIMED,          G_NONE },
-    [CHAOS_BEACH_BALL]          = { F_TIMED,          G_NONE },
-    [CHAOS_OPEN_GRAVE]          = { F_TIMED,          G_NONE },
-    [CHAOS_SPRINKLERS]          = { F_TIMED,          G_NONE },
-    [CHAOS_KALEIDOSCOPE]        = { F_TIMED,          G_NONE },
-    [CHAOS_GLASS_FLOOR]         = { F_TIMED,          G_CAMERA },
-    [CHAOS_SWING_SET]           = { F_TIMED,          G_CAMERA },
-    [CHAOS_STOLEN_CAMERA]       = { F_TIMED,          G_CAMERA },
-    [CHAOS_MAP_ONLY]            = { F_TIMED,          G_LIGHT },
-    [CHAOS_PERISCOPE]           = { F_TIMED,          G_CAMERA },
-    [CHAOS_BORING]              = { F_TIMED,          G_CAMERA },
-    [CHAOS_SHARK_IN_THE_GRASS]  = { F_TIMED,          G_NONE },
-    [CHAOS_ITS_RAINING_LINKS]   = { F_TIMED,          G_NONE },
-    [CHAOS_THIS_IS_HYRULE]      = { F_TIMED,          G_SWORD },
-    [CHAOS_HYRULE_MAN]          = { F_TIMED,          G_NONE },
-    [CHAOS_SPEAK_TO_THE_MANAGER]= { F_TIMED,          G_NONE },
-    [CHAOS_SLAP_CONTEST]        = { F_TIMED,          G_GAME },
-    [CHAOS_GET_OVER_HERE]       = { F_TIMED,          G_SWORD },
-    [CHAOS_DISAPPEARING_TILES]  = { F_TIMED,          G_NONE },
-    [CHAOS_PIRANHA_POTS]        = { F_TIMED,          G_POTS },
-    [CHAOS_CLOUD_RIDER]         = { F_TIMED,          G_NONE },
-    [CHAOS_DONT_DISTURB_HER]    = { F_TIMED,          G_NONE },
-    [CHAOS_GRAVITY_GUN]         = { F_TIMED,          G_SWORD },
-    [CHAOS_PONG]                = { F_TIMED,          G_NONE },
-    [CHAOS_FRUIT_SLICER]        = { F_TIMED,          G_NONE },
-    [CHAOS_JUMP_ROPE]           = { F_TIMED,          G_NONE },
-    [CHAOS_MANUAL_BREATHING]    = { F_TIMED,          G_NONE },
-    [CHAOS_DETENTION]           = { F_TIMED,          G_GAME },
-    [CHAOS_TOWER_OF_PLATES]     = { F_TIMED,          G_NONE },
-    [CHAOS_COLOR_CALL]          = { F_TIMED,          G_NONE },
+    [CHAOS_RUNAWAY_BAR]         = F_TIMED | F_META,
+    [CHAOS_KILL_SWITCH]         = F_TIMED | F_META,
+    [CHAOS_ONE_UPPER]           = F_TIMED | F_META,
+    [CHAOS_MUSICAL_CHAIRS]      = F_TIMED | F_META,
+    [CHAOS_SWING_AND_SWAP]      = F_TIMED | F_META,
+    [CHAOS_RAINING_CHAOS]       = F_TIMED | F_META,
+    [CHAOS_DEADLINE]            = F_TIMED | F_META,
+    [CHAOS_TRIGGER_HAPPY]       = F_TIMED | F_META,
+    [CHAOS_NIGHT_OWL]           = F_TIMED | F_META,
+    [CHAOS_KICK_HIM_WHEN_DOWN]  = F_TIMED | F_META,
+    [CHAOS_CUT_OFF_ONE_HEAD]    = F_TIMED | F_META,
+    [CHAOS_SLEEPER_AGENTS]      = F_TIMED | F_META,
+    [CHAOS_PERFECT_PAIRS]       = F_TIMED | F_META,
+    [CHAOS_CHAOS_GENERATOR]     = F_TIMED | F_META,
+    [CHAOS_SNOWBALL_EFFECT]     = F_TIMED | F_META,
+    [CHAOS_NO_LOITERING]        = F_TIMED | F_META,
+    [CHAOS_TRIPWIRES]           = F_TIMED | F_META,
+    [CHAOS_AUTO_RENEWAL]        = F_TIMED | F_META,
+    [CHAOS_SIDE_EFFECTS]        = F_TIMED | F_META,
+    [CHAOS_WINNING_STREAK]      = F_TIMED | F_META,
+    [CHAOS_FOUR_LITTLE_BARS]    = F_TIMED | F_META,
+    [CHAOS_DEAD_MANS_SWITCH]    = F_TIMED | F_META,
+    [CHAOS_VENDING_MACHINE]     = F_TIMED | F_META,
+    [CHAOS_NEEDY_BAR]           = F_TIMED | F_META,
+    [CHAOS_FALSE_ALARMS]        = F_TIMED | F_META,
+    [CHAOS_POPCORN_BELLY]       = F_TIMED,
+    [CHAOS_TOP_HEAVY]           = F_TIMED,
+    [CHAOS_MOTH_BRAIN]          = F_TIMED,
+    [CHAOS_SPONGE_LINK]         = F_TIMED,
+    [CHAOS_CUCKOO_CLOCK]        = F_TIMED,
+    [CHAOS_INCHWORM]            = F_TIMED,
+    [CHAOS_BEEHIVE_HAT]         = F_TIMED,
+    [CHAOS_GOLDFISH_BRAIN]      = F_TIMED,
+    [CHAOS_SHAKEN_SODA]         = F_TIMED,
+    [CHAOS_LOBSTER_HANDS]       = F_TIMED,
+    [CHAOS_FLEAS]               = F_TIMED,
+    [CHAOS_MOLE_ROLLS]          = F_TIMED,
+    [CHAOS_TWO_LEFT_FEET]       = F_TIMED,
+    [CHAOS_HUNGRY_HAT]          = F_TIMED,
+    [CHAOS_BURIED_TO_THE_NECK]  = F_TIMED,
+    [CHAOS_YO_YO_LINK]          = F_TIMED,
+    [CHAOS_KNOTTED_ARMS]        = F_TIMED,
+    [CHAOS_HAMSTER_BALL]        = F_TIMED,
+    [CHAOS_SKIPPING_STONE]      = F_TIMED,
+    [CHAOS_BALLET]              = F_TIMED,
+    [CHAOS_DRAGGED_ALONG]       = F_TIMED,
+    [CHAOS_HOPSCOTCH]           = F_TIMED,
+    [CHAOS_WRESTLERS]           = F_TIMED,
+    [CHAOS_GONE_FISHING]        = F_TIMED,
+    [CHAOS_BELLY_FLOPPERS]      = F_TIMED,
+    [CHAOS_BAD_BREATH]          = F_TIMED,
+    [CHAOS_ROCKET_PACKS]        = F_TIMED,
+    [CHAOS_ON_THE_BEAT]         = F_TIMED,
+    [CHAOS_MOVING_DAY]          = F_TIMED,
+    [CHAOS_BOXING_KANGAROO]     = F_TIMED,
+    [CHAOS_UNDERFOOT]           = F_TIMED,
+    [CHAOS_KICK_ME]             = F_TIMED,
+    [CHAOS_ANT_COLONY]          = F_TIMED,
+    [CHAOS_VACUUM_CLEANER]      = F_TIMED,
+    [CHAOS_EGG_BOMBS]           = F_TIMED,
+    [CHAOS_POWER_CHORD]         = F_TIMED,
+    [CHAOS_REACTIVE_SHIELD]     = F_TIMED,
+    [CHAOS_DOWN_CAME_THE_SPIDER]= F_TIMED,
+    [CHAOS_TUMBLEWEEDS]         = F_TIMED,
+    [CHAOS_SPRING_CLEANING]     = F_TIMED,
+    [CHAOS_THIN_ICE]            = F_TIMED,
+    [CHAOS_BEACH_BALL]          = F_TIMED,
+    [CHAOS_OPEN_GRAVE]          = F_TIMED,
+    [CHAOS_SPRINKLERS]          = F_TIMED,
+    [CHAOS_KALEIDOSCOPE]        = F_TIMED,
+    [CHAOS_GLASS_FLOOR]         = F_TIMED,
+    [CHAOS_SWING_SET]           = F_TIMED,
+    [CHAOS_STOLEN_CAMERA]       = F_TIMED,
+    [CHAOS_MAP_ONLY]            = F_TIMED,
+    [CHAOS_PERISCOPE]           = F_TIMED,
+    [CHAOS_BORING]              = F_TIMED,
+    [CHAOS_SHARK_IN_THE_GRASS]  = F_TIMED,
+    [CHAOS_ITS_RAINING_LINKS]   = F_TIMED,
+    [CHAOS_THIS_IS_HYRULE]      = F_TIMED,
+    [CHAOS_HYRULE_MAN]          = F_TIMED,
+    [CHAOS_SPEAK_TO_THE_MANAGER]= F_TIMED,
+    [CHAOS_SLAP_CONTEST]        = F_TIMED,
+    [CHAOS_GET_OVER_HERE]       = F_TIMED,
+    [CHAOS_DISAPPEARING_TILES]  = F_TIMED,
+    [CHAOS_PIRANHA_POTS]        = F_TIMED,
+    [CHAOS_CLOUD_RIDER]         = F_TIMED,
+    [CHAOS_DONT_DISTURB_HER]    = F_TIMED,
+    [CHAOS_GRAVITY_GUN]         = F_TIMED,
+    [CHAOS_PONG]                = F_TIMED,
+    [CHAOS_FRUIT_SLICER]        = F_TIMED,
+    [CHAOS_JUMP_ROPE]           = F_TIMED,
+    [CHAOS_MANUAL_BREATHING]    = F_TIMED,
+    [CHAOS_DETENTION]           = F_TIMED,
+    [CHAOS_TOWER_OF_PLATES]     = F_TIMED,
+    [CHAOS_COLOR_CALL]          = F_TIMED,
 };
 
 ChaosState gChaosState;
@@ -1007,9 +1010,12 @@ static void Chaos_CallParts(u32 hook, PlayState* play, void* arg)
     for (const ChaosPart** p = gChaosParts; *p; ++p)
     {
         call = *(void (**)(PlayState*, void*))((u32)*p + hook);
-        if (call)
-            call(play, arg);
+        if (!call)
+            continue;
+        gPackPart = hook == offsetof(ChaosPart, update) ? *p : NULL;
+        call(play, arg);
     }
+    gPackPart = NULL;
 }
 
 #define CALL_PARTS(hook, play, arg) Chaos_CallParts(offsetof(ChaosPart, hook), play, (void*)(arg))
@@ -1215,6 +1221,28 @@ void Chaos_End(PlayState* play, ChaosSlot* slot)
     Chaos_MetaEnd(play, effect);
 }
 
+#if defined(GAME_OOT)
+void Play_GoToFileSelect(GameState* gs);
+#endif
+
+void Chaos_Reset(PlayState* play)
+{
+    if (Config_Flag(CFG_CUSTOM_CHAOS_RESET_SAVES))
+    {
+        /* As the pause menu does, which shows and saves the items as they were before any effect */
+        CALL_PARTS(paused, play, NULL);
+        Save_DoSave(play, SF_OWL);
+    }
+#if defined(GAME_OOT)
+    gSaveContext.gameMode = GAMEMODE_FILE_SELECT;
+    Play_GoToFileSelect(&play->state);
+    play->state.running = false;
+#else
+    gSaveContext.fileNum = 0xff;
+    comboGameSwitch(NULL, ENTR_INVALID);
+#endif
+}
+
 static int Chaos_TestMode(void)
 {
     return Config_Flag(CFG_CUSTOM_CHAOS_TEST_MODE);
@@ -1225,7 +1253,7 @@ int Chaos_CanRun(PlayState* play, int effect)
 {
     u8 flags;
 
-    flags = kChaosEffects[effect].flags;
+    flags = kChaosEffects[effect];
 #if defined(GAME_OOT)
     if (flags & F_MM)
         return 0;
@@ -1253,7 +1281,7 @@ int Chaos_CanRun(PlayState* play, int effect)
 
 static int Chaos_IsMeta(int effect)
 {
-    return (kChaosEffects[effect].flags & F_META) != 0;
+    return (kChaosEffects[effect] & F_META) != 0;
 }
 
 /* Held back by Dam Break, or in Chaos Forecast's three */
@@ -1267,12 +1295,52 @@ static int Chaos_IsAhead(int effect)
     return 0;
 }
 
+/* Effects that can't run together (claims.c). For Chaos_CanPick, worked out
+ * once for all it is asked about: what clashes with an effect that only just
+ * came or is about to, which nothing ends yet, and with any that runs */
+#define FRESH_FRAMES    (10 * FPS)
+#define DEEP            2500.f          /* An enemy so far below its place and Link has fallen out of the world... */
+#define LOW             400.f           /* ...and one so far below, with a wall in between, too */
+#define WAIT_FRAMES     (30 * FPS)      /* One that hasn't had its moment by then (on the ground, out of the water...) gives its place back */
+
+static u32 sClashNew[CHAOS_WORDS];
+static u32 sClashAny[CHAOS_WORDS];
+
+static void Chaos_FindClashes(void)
+{
+    const ChaosSlot* s;
+    u32 fresh[CHAOS_WORDS];
+    u32 any[CHAOS_WORDS];
+
+    bzero(fresh, sizeof(fresh));
+    bzero(any, sizeof(any));
+    for (int i = 0; i < ALL_SLOTS; ++i)
+    {
+        s = &gChaosState.slots[i];
+        if (s->state == SLOT_FREE)
+            continue;
+        any[s->effect >> 5] |= 1u << (s->effect & 31);
+        /* A main effect never ends a meta one, nor what is waiting to happen, or just did */
+        if (i == META_SLOT || s->state != SLOT_TIMED || s->age < FRESH_FRAMES)
+            fresh[s->effect >> 5] |= 1u << (s->effect & 31);
+    }
+    for (int i = 0; i < gChaosState.aheads; ++i)
+        fresh[gChaosState.ahead[i] >> 5] |= 1u << (gChaosState.ahead[i] & 31);
+    Chaos_Clashes(fresh, sClashNew);
+    Chaos_Clashes(any, sClashAny);
+}
+
+/* After Chaos_FindClashes */
 static int Chaos_CanPick(PlayState* play, int effect)
 {
+    const u32* clash;
+
     if (!Chaos_Allowed(effect) || Chaos_Listed(effect) || Chaos_IsAhead(effect))
         return 0;
-    /* Both take his hands off the controls */
-    if ((effect == CHAOS_HYRULE_MAN && Pack_Running(CHAOS_SLAP_CONTEST)) || (effect == CHAOS_SLAP_CONTEST && Pack_Running(CHAOS_HYRULE_MAN)))
+    /* One that lasts may end what it clashes with, once that has had its time (unless the player wants it to stay: the
+     * setting When Effects Clash). One that is over at once, or a meta one, isn't worth that */
+    clash = (kChaosEffects[effect] & (F_TIMED | F_META)) == F_TIMED && !Config_Flag(CFG_CUSTOM_CHAOS_CLASH_WAIT) ? sClashNew : sClashAny;
+    if ((clash[effect >> 5] >> (effect & 31)) & 1)
         return 0;
     return Chaos_CanRun(play, effect);
 }
@@ -1343,13 +1411,18 @@ void Chaos_Start(PlayState* play, int effect, u16 frames)
         return;
     }
 
-    /* One effect per group */
-    if (kChaosEffects[effect].group != G_NONE)
+    /* What can't run together with it ends */
+    if (!Chaos_IsMeta(effect))
     {
+        u32 clash[CHAOS_WORDS];
+
+        bzero(clash, sizeof(clash));
+        clash[effect >> 5] = 1u << (effect & 31);
+        Chaos_Clashes(clash, clash);
         for (int i = 0; i < SLOTS; ++i)
         {
             ChaosSlot* s = &gChaosState.slots[i];
-            if (s->state == SLOT_TIMED && kChaosEffects[s->effect].group == kChaosEffects[effect].group)
+            if (s->state == SLOT_TIMED && (clash[s->effect >> 5] >> (s->effect & 31)) & 1)
                 Chaos_End(play, s);
         }
     }
@@ -1363,7 +1436,7 @@ void Chaos_Start(PlayState* play, int effect, u16 frames)
     slot->effect = effect;
     slot->age = 0;
     slot->marks = 0;
-    if (kChaosEffects[effect].flags & F_TIMED)
+    if (kChaosEffects[effect] & F_TIMED)
     {
         if (!frames)
         {
@@ -1417,14 +1490,22 @@ void Chaos_Start(PlayState* play, int effect, u16 frames)
  * effect can't be picked after all) */
 int Chaos_PackCanPick(PlayState* play, int effect)
 {
+    const ChaosPart* asked;
+    int ret;
+
     if (!Chaos_PackLoad(effect))
         return 0;
-    for (const ChaosPart* const* p = Chaos_PartsOf(effect); *p; ++p)
+    /* (A meta effect asks from its own update) */
+    asked = gPackPart;
+    ret = 1;
+    for (const ChaosPart* const* p = Chaos_PartsOf(effect); ret && *p; ++p)
     {
+        gPackPart = *p;
         if ((*p)->canPick && !(*p)->canPick(play, effect))
-            return 0;
+            ret = 0;
     }
-    return 1;
+    gPackPart = asked;
+    return ret;
 }
 
 /* One of the effects that can happen now, a meta one or a main one, with its pack loaded. CHAOS_NONE: none can */
@@ -1435,6 +1516,7 @@ u16 Chaos_Choose(PlayState* play, int meta)
     int n;
     int i;
 
+    Chaos_FindClashes();
     bzero(list, sizeof(list));
     count = 0;
     for (i = 0; i < CHAOS_MAX; ++i)
@@ -1473,6 +1555,7 @@ u16 Chaos_Pick(PlayState* play, int meta, u16 frames)
 
 int Chaos_Ready(PlayState* play, int effect)
 {
+    Chaos_FindClashes();
     return Chaos_CanPick(play, effect) && Chaos_PackCanPick(play, effect);
 }
 
@@ -1705,7 +1788,7 @@ static void Chaos_Aftershocks(PlayState* play)
             Pack_Note(play, "Awake!", 0xff6050ff);
             continue;
         }
-        if (!Chaos_CanPick(play, effect) || !Chaos_PackCanPick(play, effect))
+        if (!Chaos_Ready(play, effect))
             continue;
         Chaos_Start(play, effect, AFTER_LENGTH);
         slot = Pack_Slot(effect);
@@ -1744,7 +1827,7 @@ static u16 Chaos_TakeAhead(PlayState* play)
         gChaosState.aheads--;
         for (int i = 0; i < gChaosState.aheads; ++i)
             gChaosState.ahead[i] = gChaosState.ahead[i + 1];
-        if (Chaos_CanPick(play, effect) && Chaos_PackCanPick(play, effect))
+        if (Chaos_Ready(play, effect))
             return effect;
     }
     return CHAOS_NONE;
@@ -1786,7 +1869,7 @@ static void Chaos_Again(PlayState* play)
             slot->total = slot->left = sMeta.repeatFrames;
             slot->age = 0;
         }
-        else if (Chaos_CanPick(play, effect) && Chaos_PackCanPick(play, effect))
+        else if (Chaos_Ready(play, effect))
             Chaos_Start(play, effect, sMeta.repeatFrames);
         else
             effect = CHAOS_NONE;
@@ -1800,7 +1883,7 @@ static void Chaos_Again(PlayState* play)
     for (int i = 0; i < 8; ++i)
     {
         effect = Chaos_Choose(play, 0);
-        if (effect == CHAOS_NONE || (kChaosEffects[effect].flags & F_TIMED))
+        if (effect == CHAOS_NONE || (kChaosEffects[effect] & F_TIMED))
             break;
     }
     sMeta.repeat = effect;
@@ -1930,7 +2013,7 @@ static void Chaos_OfferUpdate(PlayState* play)
     if (--gChaosState.offerLeft)
         return;
     /* Not paid: here it comes, or another if it can't any more */
-    if (Chaos_CanPick(play, gChaosState.offer) && Chaos_PackCanPick(play, gChaosState.offer))
+    if (Chaos_Ready(play, gChaosState.offer))
         Chaos_Start(play, gChaosState.offer, 0);
     else
         Chaos_Pick(play, 0, 0);
@@ -2113,7 +2196,7 @@ static int Chaos_Fire(PlayState* play, Player* link, int effect)
 {
     int ret;
 
-    if ((kChaosEffects[effect].flags & F_SAFE) && (!Item_SafeToReceive(play) || (link->stateFlags1 & (P1_CLIMBING | P1_DEAD | P1_TALKING))))
+    if ((kChaosEffects[effect] & F_SAFE) && (!Item_SafeToReceive(play) || (link->stateFlags1 & (P1_CLIMBING | P1_DEAD | P1_TALKING))))
         return 0;
 
     ret = Chaos_Meta(play, effect);
@@ -2122,9 +2205,11 @@ static int Chaos_Fire(PlayState* play, Player* link, int effect)
     /* Its pack was loaded when it was picked, and stays loaded while it waits */
     for (const ChaosPart* const* p = Chaos_PartsOf(effect); ret < 0 && *p; ++p)
     {
+        gPackPart = *p;
         if ((*p)->fire)
             ret = (*p)->fire(play, link, effect);
     }
+    gPackPart = NULL;
     return ret != 0;
 }
 
@@ -2166,6 +2251,68 @@ static void Chaos_MetaKeep(void)
 {
     if (!Config_Flag(CFG_CUSTOM_PRANKS))
         gComboCtx.prank = gChaosState.metaTimer / FPS;
+}
+
+/*
+ * The hits of this frame, early. The game looks for them (what touches what,
+ * and how much it hurts) at the start of its own update and every actor takes
+ * its own right after that, so an effect, which runs before the game's update,
+ * would never see one: not what is about to hurt Link or an enemy
+ * (colChkInfo.damage), nor AC_HIT and AC_BOUNCED. So the same check is done
+ * here, just before the effects, and the game's own finds its lists empty.
+ */
+static void Chaos_Hits(PlayState* play)
+{
+    CollisionCheckContext* ctx;
+
+    /* The flash of a bomb: no actor moves, so none would take its hit */
+    if (play->actorCtx.freezeFlashTimer)
+        return;
+    ctx = &play->colChkCtx;
+    CollisionCheck_AT(play, ctx);
+    CollisionCheck_Damage(play, ctx);
+    ctx->colATCount = 0;
+    ctx->colACCount = 0;
+}
+
+/* An enemy pushed through a wall falls out of the world or below it, and the door of a "defeat them all" room stays shut: it is back where it was first, or near Link */
+static void Chaos_Fallen(PlayState* play, Player* link)
+{
+    Vec3f above;
+    f32 deep;
+
+    for (Actor* a = Pack_Enemies(play); a; a = a->next)
+    {
+        if (!Pack_LiveEnemy(a) || !a->draw || a->gravity >= 0.f || a->world.pos.y > link->actor.world.pos.y - LOW)
+            continue;
+        deep = a->home.pos.y - a->world.pos.y;
+        above = a->world.pos;
+        above.y = a->home.pos.y;
+        /* Over an edge, it is where it should be */
+        if (deep < LOW || (deep < DEEP && !Pack_Blocked(play, &a->home.pos, &above)))
+            continue;
+        if (Pack_FloorAt(play, &a->home.pos, 60.f) < a->home.pos.y - 300.f)
+            a->home.pos = Pack_Place(play, &link->actor.world.pos, (s16)Pack_Rand(0x10000), 120.f);
+        a->world.pos = a->prevPos = a->home.pos;
+        a->velocity.y = 0.f;
+    }
+}
+
+/* Out of hearts, and a second later still not down: something holds him (in the air, on a chair...). It is over */
+static void Chaos_LetDie(PlayState* play)
+{
+    static u8 sWait;
+
+    if (gSave.info.playerData.health > 0)
+        sWait = 0;
+    else if (++sWait == FPS)
+    {
+        for (int i = 0; i < META_SLOT; ++i)
+        {
+            if (gChaosState.slots[i].state == SLOT_TIMED)
+                Chaos_End(play, &gChaosState.slots[i]);
+        }
+    }
 }
 
 static void Chaos_ModUpdate(PlayState* play)
@@ -2243,6 +2390,8 @@ static void Chaos_ModUpdate(PlayState* play)
                     if (Pack_Running(CHAOS_LATE_NOTICE) && i != META_SLOT)
                         slot->left += LATE_FRAMES;
                 }
+                else if (slot->age >= WAIT_FRAMES)
+                    slot->state = SLOT_FREE;
                 continue;
             }
             if (slot->state != SLOT_TIMED)
@@ -2268,9 +2417,13 @@ static void Chaos_ModUpdate(PlayState* play)
                 Chaos_DamBreaks(play);
         }
         Chaos_Aftershocks(play);
-        gChaosState.ticks++;
+        if ((++gChaosState.ticks & 15) == 0)
+            Chaos_Fallen(play, link);
+        Chaos_LetDie(play);
     }
 
+    if (gChaosParts[0])
+        Chaos_Hits(play);
     /* The effects themselves: each checks whether the player has control */
     ChaosBase_Update(play, link);
     /* What happened this frame, once for every pack, and only while one is loaded */
@@ -2318,7 +2471,7 @@ static void Chaos_Bounce(int* x, int* y)
  * badges and the small stick between. Returns how wide it is; dl NULL: only that */
 f32 Chaos_Hint(Gfx** dl, f32 x, f32 y, const char* hint, u32 rgba)
 {
-    static const u32 kColors[ART_BADGES] = { 0xff4858ff, 0x40e860ff, 0xffd840ff, 0xf0f0f0ff };
+    static const u32 kColors[] = { 0xff4858ff, 0x40e860ff, 0xffd840ff, 0xf4f0e4ff };    /* ART_HEART... */
     char text[CHAOS_HINT_SIZE];
     f32 x0;
     int n;
@@ -2326,7 +2479,7 @@ f32 Chaos_Hint(Gfx** dl, f32 x, f32 y, const char* hint, u32 rgba)
     x0 = x;
     while (*hint)
     {
-        if (*hint >= CHAOS_HINT_BADGE && *hint < CHAOS_HINT_BADGE + ART_BADGES)
+        if (*hint >= CHAOS_HINT_BADGE && *hint < CHAOS_HINT_BADGE + ARRAY_COUNT(kColors))
         {
             if (dl)
                 Art_Badge(dl, *hint - CHAOS_HINT_BADGE, x + 5.f, y, 5.5f, kColors[*hint - CHAOS_HINT_BADGE]);
@@ -2788,6 +2941,64 @@ static void Chaos_DrawHud(PlayState* play)
     Room_End(play);
 }
 
+/*
+ * The view that the effects made, before the game draws with it. There is no picture straight along `up` (Arrow Cam behind
+ * an arrow of Arrow Rain), nor from a place to itself: the numbers of its matrix grow without end, and what the game
+ * works out from them (where the sun is on the screen) can freeze it. Then the way the camera looked before is up
+ */
+static struct
+{
+    Vec3f   base;
+    Vec3f   set;
+    f32     x;      /* Where it looked when that was known, along the ground */
+    f32     z;
+    u8      on;
+}
+sView;
+
+static void Chaos_KeepView(View* view)
+{
+    Vec3f d;
+    f32 flat;
+
+    d.x = view->at.x - view->eye.x;
+    d.y = view->at.y - view->eye.y;
+    d.z = view->at.z - view->eye.z;
+    flat = d.x * d.x + d.z * d.z;
+    sView.on = 0;
+    if (flat > 1e-4f * d.y * d.y && flat > 1e-4f)
+    {
+        flat = sqrtf(flat);
+        sView.x = d.x / flat;
+        sView.z = d.z / flat;
+        return;
+    }
+    if (sView.x == 0.f && sView.z == 0.f)
+        sView.z = 1.f;
+    if (flat + d.y * d.y < 1e-2f)
+    {
+        view->at.x = view->eye.x + sView.x * 10.f;
+        view->at.z = view->eye.z + sView.z * 10.f;
+        return;
+    }
+    if (view->up.x * view->up.x + view->up.z * view->up.z > 1e-4f)
+        return;
+    sView.base = view->up;
+    flat = (d.y > 0.f) == (view->up.y > 0.f) ? -1.f : 1.f;
+    view->up.x = sView.x * flat;
+    view->up.y = 0.f;
+    view->up.z = sView.z * flat;
+    sView.set = view->up;
+    sView.on = 1;
+}
+
+static void Chaos_ViewBack(View* view)
+{
+    if (sView.on && view->up.x == sView.set.x && view->up.y == sView.set.y && view->up.z == sView.set.z)
+        view->up = sView.base;
+    sView.on = 0;
+}
+
 static void Chaos_ModDraw(PlayState* play, int hud)
 {
     ChaosSlot* slot;
@@ -2804,6 +3015,7 @@ static void Chaos_ModDraw(PlayState* play, int hud)
     /* The camera's view first, then what changes only for the picture */
     CALL_PARTS(view, play, NULL);
     CALL_PARTS(preDraw, play, NULL);
+    Chaos_KeepView(&play->view);
 
     /* Listed effects that happened once go away after a while (counted here,
      * as they also go away during text boxes) */
@@ -2842,6 +3054,7 @@ static void Chaos_ModPostDraw(PlayState* play)
     Room_Begin(play);
     for (n = 0; gChaosParts[n]; ++n)
         ;
+    Chaos_ViewBack(&play->view);
     while (n--)
     {
         if (gChaosParts[n]->postDraw)
@@ -2854,11 +3067,40 @@ static void Chaos_ModPostDraw(PlayState* play)
     Room_EndFrame();
 }
 
+#if defined(GAME_OOT)
+/* To the title or the file select screen, which needs the memory: no effect goes on, and what they worked and were drawn
+ * with is loaded again when it is needed */
+static void Chaos_ModLeave(PlayState* play)
+{
+    for (int i = 0; i < ALL_SLOTS; ++i)
+    {
+        ChaosSlot* s = &gChaosState.slots[i];
+
+        if (s->state == SLOT_TIMED)
+            Chaos_End(play, s);
+        s->state = SLOT_FREE;
+    }
+    for (int i = 0; i <= CHAOS_PACKS; ++i)
+    {
+        if (sPacks[i].parts)
+            Chaos_PackUnload(i);
+    }
+    /* (Even those drawn in this frame) */
+    gChaosState.ticks++;
+    K3_ModelsFree(0);
+    Art_Free();
+    Room_Free();
+}
+#endif
+
 static const ChaosApi kChaosApi = {
     Chaos_ModUpdate,
     Chaos_ModDraw,
     Chaos_ModPostDraw,
     ChaosBase_Limb,
+#if defined(GAME_OOT)
+    Chaos_ModLeave,
+#endif
 };
 
 /* Type 0x11: the Chaos module for src/common/chaos.c, not an actor (lib/combo/randomizer/custom-chaos.ts, which reads kPackOf) */

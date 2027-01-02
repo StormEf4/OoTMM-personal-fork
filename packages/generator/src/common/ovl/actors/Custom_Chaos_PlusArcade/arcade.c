@@ -73,6 +73,7 @@ static void Arcade_BlockInput(Input* input)
 {
     Plus_SetStick(input, 0, 0);
     Plus_Release(input, A_BUTTON | B_BUTTON | Z_TRIG | R_TRIG | U_CBUTTONS | D_CBUTTONS | L_CBUTTONS | R_CBUTTONS);
+    Pack_Hold();
 }
 
 /*
@@ -667,11 +668,12 @@ static void Arcade_DrawHud(PlayState* play, Gfx** dl)
             color = (k > 0.3f) ? 0x50d050ff : 0xf0b030ff;
         }
         Art_Panel(dl, 112, 57, 208, 73, 0x283040d0, 0x101420d0, 0x90a0b8c0);
-        /* A little lightning bolt */
-        Art_Line(dl, 123, 59, 118, 65, 2.2f, color);
-        Art_Line(dl, 118, 65, 124, 65, 2.2f, color);
-        Art_Line(dl, 124, 65, 119, 71, 2.2f, color);
-        Art_Bar(dl, 130, 60, 204, 70, k, color);
+        Art_Bar(dl, 126, 60, 204, 70, k, color);
+        /* Notches; a lightning bolt over its end */
+        for (int i = 1; i < 4; ++i)
+            Art_Fill(dl, 126 + i * 19.5f, 61, 127 + i * 19.5f, 69, 0x00000060);
+        Art_Glow(dl, 119, 65, 13, (color & 0xffffff00) | 0x80);
+        Art_Badge(dl, ART_BOLT, 119, 65, 11, (color == 0x50d050ff) ? 0xffe040ff : color);
     }
 
     /* YOU DIED */

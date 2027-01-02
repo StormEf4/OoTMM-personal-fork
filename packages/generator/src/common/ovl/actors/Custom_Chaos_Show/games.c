@@ -453,11 +453,12 @@ static void Games_Cell(Gfx** dl, int layer, int x, int y, u32 color)
         Art_Gradient(dl, x + 1, y + 1, x + CELL - 1, y + CELL - 1, Art_Shade(color, 0.3f), Art_Shade(color, -0.3f));
         break;
     case 2:
-        Art_Fill(dl, x + 1, y + 1, x + CELL - 1, y + 3, 0xffffff70);
-        Art_Fill(dl, x + 1, y + 3, x + 3, y + CELL - 1, 0xffffff70);
+        Art_Fill(dl, x + 1, y + 1, x + CELL - 1, y + 2.5f, 0xffffff90);
+        Art_Fill(dl, x + 1, y + 2.5f, x + 2.5f, y + CELL - 1, 0xffffff60);
         break;
     case 3:
-        Art_Fill(dl, x + 3, y + CELL - 3, x + CELL - 1, y + CELL - 1, 0x00000060);
+        Art_Fill(dl, x + 2.5f, y + CELL - 2.5f, x + CELL - 1, y + CELL - 1, 0x00000070);
+        Art_Fill(dl, x + CELL - 2.5f, y + 2.5f, x + CELL - 1, y + CELL - 2.5f, 0x00000040);
         break;
     }
 }
@@ -533,6 +534,11 @@ static void Games_DrawDurability(PlayState* play, Gfx** dl)
     /* Nearly gone: it blinks */
     if (left <= 5 && (gChaosState.ticks & 8))
         Art_Glow(dl, 160, 46, 44, 0xff202070);
+    /* Set in steel, a sword's hilt at its left */
+    Art_Board(dl, ART_STEEL, 104, 37, 201, 55, 0x505868e0, 0x1c2028e0, 0xb0b8c8ff);
+    Art_Taper(dl, 118, 41, 1.4f, 0.8f, 10, -6, 0xffffffff, 0xb0bccc00 | 0xff);
+    Art_Line(dl, 110, 46, 116, 51, 2.f, 0xd8a838ff);
+    Art_Line(dl, 112, 49, 109, 52, 2.2f, 0x4860d0ff);
     Art_Bar(dl, 124, 41, 196, 51, (f32)left / DUR_BREAK, (left > 10) ? 0x40e040ff : (left > 5) ? 0xf0d020ff : 0xff4040ff);
 }
 
@@ -573,12 +579,16 @@ static void Games_DrawDoom(PlayState* play, Gfx** dl)
     max = gSave.info.playerData.healthCapacity;
     pct = max ? health * 100 / max : 0;
     /* The bar: speckled stone with a lit edge, split by grooves */
-    Art_Gradient(dl, 0, 204, SCREEN_W, SCREEN_H, 0x807a72ff, 0x3c3834ff);
-    for (int i = 0; i < 80; ++i)
+    Art_Gradient(dl, 0, 204, SCREEN_W, SCREEN_H, 0x908880ff, 0x3c3834ff);
+    Art_Flow(dl, ART_STEEL, 0, 206, SCREEN_W, SCREEN_H, 3.f, 5.f, 0.9f, 0x00000070);
+    Art_Flow(dl, ART_PAPER, 0, 206, SCREEN_W, SCREEN_H, 9.f, 0.f, 0.7f, 0xffffff28);
+    for (int i = 0; i < 40; ++i)
     {
         h = (u32)i * 2654435761u;
-        Art_Fill(dl, h % SCREEN_W, 206 + (h >> 12) % 33, h % SCREEN_W + 2 + (i & 1), 207 + (h >> 12) % 33, i < 40 ? 0x00000048 : 0xffffff20);
+        Art_Fill(dl, h % SCREEN_W, 206 + (h >> 12) % 33, h % SCREEN_W + 2 + (i & 1), 207 + (h >> 12) % 33, i < 20 ? 0x00000048 : 0xffffff28);
     }
+    for (int i = 0; i < 4; ++i)
+        Art_Screw(dl, (i & 1) ? SCREEN_W - 7 : 7, (i & 2) ? 233 : 212, 2.4f);
     Art_Fill(dl, 0, 203, SCREEN_W, 204, 0x181614ff);
     Art_Fill(dl, 0, 204, SCREEN_W, 206, 0xb8b0a4ff);
     for (int i = 0; i < 2; ++i)
@@ -597,9 +607,9 @@ static void Games_DrawDoom(PlayState* play, Gfx** dl)
     blood = (pct >= 80) ? 0 : (pct >= 60) ? 1 : (pct >= 40) ? 2 : (pct >= 20) ? 3 : 4;
     for (int i = 0; i < blood; ++i)
     {
-        Art_Oval(dl, kBlood[i][0], kBlood[i][1], 3.f, 2.f, 0xa80000ff);
-        Art_Oval(dl, kBlood[i][0], kBlood[i][1] + kBlood[i][2] * 0.5f, 1.5f, kBlood[i][2] * 0.5f, 0xa80000ff);
-        Art_Circle(dl, kBlood[i][0], kBlood[i][1] + kBlood[i][2], 2.f, 0xd01010ff);
+        Art_Oval(dl, kBlood[i][0], kBlood[i][1], 3.2f, 2.f, 0x980000ff);
+        Art_Oval(dl, kBlood[i][0], kBlood[i][1] + kBlood[i][2] * 0.5f, 1.4f, kBlood[i][2] * 0.5f, 0xa80000ff);
+        Art_Badge(dl, ART_BALL, kBlood[i][0], kBlood[i][1] + kBlood[i][2], 2.4f, 0xf01818ff);
     }
 }
 
@@ -676,6 +686,7 @@ static void Games_DrawHotline(PlayState* play, Gfx** dl)
     if ((sGames.hotTicks % 60) < 40)
     {
         dx = 1.5f + Math_SinS((s16)(sGames.hotTicks * 0x900)) * 1.f;
+        Art_Glow(dl, 62, 222, 60, 0xff208050);
         Art_Text(dl, 10 + dx, 210, "ONE HIT", 0x00f0e0c0, 26.f, 0);
         Art_Text(dl, 10 - dx, 210, "ONE HIT", 0xff40c0ff, 26.f, ART_TITLE);
     }
@@ -804,9 +815,12 @@ static void Games_DrawKirby(PlayState* play, Gfx** dl)
 {
     const char* text;
 
+    /* Pink candy, a star on it */
     text = sGames.mouthful ? "Mouthful!  " ART_B " spit a star" : "Hold " ART_B " to inhale";
-    Art_Panel(dl, 6, 184, 18 + Art_TextWidth(text, 13.f), 202, 0xff98c8d8, 0xb84080d8, 0xffffffa0);
-    Art_Text(dl, 12, 186, text, 0xffffffff, 13.f, ART_SHADOW);
+    Art_Panel(dl, 6, 183, 32 + Art_TextWidth(text, 13.f), 203, 0xffb0d8f0, 0xc84890f0, 0xffffffff);
+    Art_Flow(dl, ART_DOTS, 8, 185, 30 + Art_TextWidth(text, 13.f), 201, 0.f, 0.f, 0.8f, 0xffffff28);
+    Art_Badge(dl, ART_STAR, 18, 193, 9, 0xffe860ff);
+    Art_Text(dl, 28, 186, text, 0xffffffff, 13.f, ART_SHADOW);
 }
 
 /*
@@ -837,7 +851,7 @@ static void Games_Battle(PlayState* play, Player* link)
     {
         if (sGames.battleWait)
             sGames.battleWait--;
-        if (!gChaosState.ctrl || sGames.battleWait)
+        if (!gChaosState.ctrl || sGames.battleWait || Pack_Taken())
             return;
         a = Show_NearestEnemy(play, &link->actor.world.pos, 60.f);
         if (!a)
@@ -935,8 +949,8 @@ static void Games_HpBar(Gfx** dl, int x, int y, int value, int max)
 /* A name plate: cream, a dark rim, a green stripe down its side */
 static void Games_Plate(Gfx** dl, int x, int y, const char* name, int hp, int max)
 {
-    Art_Panel(dl, x, y, x + 132, y + 34, 0xfffff0ff, 0xe0dcc0ff, 0x383c44ff);
-    Art_Gradient(dl, x + 2, y + 4, x + 6, y + 30, 0x70c060ff, 0x307838ff);
+    Art_Board(dl, ART_PAPER, x, y, x + 132, y + 34, 0xfffff4ff, 0xd8d4b4ff, 0x383c44ff);
+    Art_Gradient(dl, x + 2, y + 4, x + 7, y + 30, 0x90e078ff, 0x286c30ff);
     Art_Text(dl, x + 11, y + 3, name, 0x282828ff, 13.f, 0);
     Games_HpBar(dl, x + 14, y + 21, hp, max);
 }
@@ -960,8 +974,9 @@ static void Games_DrawBattle(PlayState* play, Gfx** dl)
     Show_Number(buf + 8, gSave.info.playerData.healthCapacity / ONE_HEART);
     Games_Plate(dl, 174, 122 + (int)bob, buf, gSave.info.playerData.health, gSave.info.playerData.healthCapacity);
     /* The message, in a double frame */
-    Art_Panel(dl, 5, 164, 315, 232, 0xe8b850ff, 0xa87020ff, 0x40301cff);
-    Art_Panel(dl, 10, 169, 310, 227, 0x3c6c80ff, 0x1c3c4cff, 0xf0f8ffff);
+    Art_Panel(dl, 5, 164, 315, 232, 0xffd468ff, 0xa06818ff, 0x40301cff);
+    Art_Panel(dl, 10, 169, 310, 227, 0x4880a0ff, 0x18384cff, 0xf0f8ffff);
+    Art_Flow(dl, ART_WEAVE, 13, 172, 307, 224, 0.f, 0.f, 0.5f, 0x00000038);
     switch (sGames.battle)
     {
     case BATTLE_INTRO:
@@ -975,8 +990,10 @@ static void Games_DrawBattle(PlayState* play, Gfx** dl)
         Art_Panel(dl, 198, 166, 313, 230, 0xffffffff, 0xe0e4f0ff, 0x485068ff);
         for (int i = 0; i < 2; ++i)
             Art_Text(dl, 226, 176 + i * 23, i ? "RUN" : "FIGHT", 0x303038ff, 17.f, 0);
-        for (int i = 0; i < 5; ++i)
-            Art_Fill(dl, 212 + i, 179 + sGames.cursor * 23 + i, 213 + i, 189 + sGames.cursor * 23 - i, 0xe03030ff);
+        /* (The chosen one on a pale light) */
+        Art_Gradient(dl, 203, 174 + sGames.cursor * 23, 308, 195 + sGames.cursor * 23, 0xffe06090, 0xffc02030);
+        for (int i = 0; i < 7; ++i)
+            Art_Fill(dl, 211 + i, 177 + sGames.cursor * 23 + i, 212 + i, 191 + sGames.cursor * 23 - i, 0xe03030ff);
         break;
     case BATTLE_FIGHT:
         Show_Copy(buf, "LINK used SWORD!");
@@ -1150,7 +1167,8 @@ static void Games_DrawLoan(PlayState* play, Gfx** dl)
     char buf[24];
 
     /* A leaf green card, what he owes beside a rupee */
-    Art_Panel(dl, 208, 106, 314, 142, 0x58b068f0, 0x246038f0, 0xf8f0c0ff);
+    Art_Board(dl, ART_WEAVE, 208, 104, 314, 143, 0x68c878f4, 0x1c5830f4, 0xf8f0c0ff);
+    Art_Icon(dl, ART_LEAF, 300, 112, 12, 0xb8f080c0);
     Art_Text(dl, 261 - Art_TextWidth("NOOK LOAN", 12.f) * 0.5f, 109, "NOOK LOAN", 0xfff4c0ff, 12.f, ART_TITLE);
     Art_Badge(dl, ART_RUPEE, 219, 131, 7, 0x40e060ff);
     Show_Copy(buf, "Owed: ");
@@ -1261,9 +1279,11 @@ static void Games_DrawQwop(PlayState* play, Gfx** dl)
 
         if (down)
             Art_Glow(dl, x + 18, y + 13, 34, 0xffffff80);
-        Art_Panel(dl, x, 202, x + 36, 230, 0x505058ff, 0x282830ff, 0);
-        Art_Panel(dl, x + 1, y, x + 35, y + 25, down ? 0xffffffff : 0xb8b8c4ff, down ? 0xe0e0f0ff : 0x787884ff, 0xffffff80);
-        Art_Text(dl, x + 18 - Art_TextWidth(i ? "R" : "L", 18.f) * 0.5f, y + 4, i ? "R" : "L", 0x202028ff, 18.f, 0);
+        /* The key's skirt, its cap, the dip in the cap */
+        Art_Panel(dl, x - 1, 200, x + 37, 231, 0x686874ff, 0x202028ff, 0x101014ff);
+        Art_Panel(dl, x + 2, y, x + 34, y + 25, down ? 0xffffffff : 0xe4e4ecff, down ? 0xe0e8ffff : 0x9898a8ff, down ? 0x60a0ffff : 0xffffffff);
+        Art_Panel(dl, x + 5, y + 2, x + 31, y + 20, down ? 0xe8f0ffff : 0xc4c4d0ff, down ? 0xffffffff : 0xe8e8f0ff, 0);
+        Art_Mark(dl, x + 18, y + 11, i ? "R" : "L", 0x202028ff, 19.f, 0);
     }
 }
 

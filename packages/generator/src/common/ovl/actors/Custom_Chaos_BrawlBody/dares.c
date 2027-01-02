@@ -318,25 +318,30 @@ static void Dares_DrawVampire(PlayState* play, Gfx** dl)
     {
         /* A blazing sun, its rays turning; the edges of the screen on fire */
         Art_Vignette(dl, 0.25f, 0xff600000 | (int)(120 + 60 * Math_SinS((s16)(gChaosState.ticks * 0x1000))));
-        Art_Glow(dl, x, y, 30, 0xffa020c0);
-        for (int i = 0; i < 8; ++i)
+        Art_Glow(dl, x, y, 34, 0xffa020c0);
+        for (int i = 0; i < 12; ++i)
         {
-            s16 a = (s16)(i * 0x2000 + gChaosState.ticks * 0x180);
+            s16 a = (s16)(i * 0x1555 + gChaosState.ticks * 0x180);
 
-            r = (i & 1) ? 16.f : 19.f;
-            Art_Line(dl, x + Math_SinS(a) * 11.f, y + Math_CosS(a) * 11.f, x + Math_SinS(a) * r, y + Math_CosS(a) * r, 3.f, 0xffc030ff);
+            /* Long and short rays, tapering */
+            r = (i & 1) ? 15.f : 20.f;
+            Art_Line(dl, x + Math_SinS(a) * 10.f, y + Math_CosS(a) * 10.f, x + Math_SinS(a) * (r - 4.f), y + Math_CosS(a) * (r - 4.f), 4.f, 0xff9018ff);
+            Art_Line(dl, x + Math_SinS(a) * (r - 4.f), y + Math_CosS(a) * (r - 4.f), x + Math_SinS(a) * r, y + Math_CosS(a) * r, 1.8f, 0xffc030ff);
         }
-        Art_Circle(dl, x, y, 11, 0xf08010ff);
-        Art_Circle(dl, x, y, 10, 0xffc828ff);
-        Art_Glow(dl, x - 3, y - 3, 8, 0xffffffc0);
+        Art_Badge(dl, ART_BALL, x, y, 12, 0xffb020ff);
+        Art_Flow(dl, ART_CELLS, x - 7, y - 7, x + 7, y + 7, gChaosState.ticks * 0.1f, 0.f, 0.8f, 0xffff9060);
+        Art_Glow(dl, x, y, 11, 0xffffa0c0);
         word = "BURN";
     }
     else
     {
         /* A crescent moon, stars by it */
         Art_Glow(dl, x, y, 26, 0x80a0ff80);
-        Art_Circle(dl, x, y, 12, 0xfff4c8ff);
-        Art_Circle(dl, x + 5, y - 3, 10, 0x182048ff);
+        Art_Circle(dl, x, y, 13.5f, 0x080c28ff);
+        Art_Badge(dl, ART_BALL, x, y, 12.5f, 0xfff0c0ff);
+        Art_Circle(dl, x - 7, y + 4, 1.6f, 0xd0b88890);
+        Art_Circle(dl, x - 3, y + 8, 1.2f, 0xd0b88890);
+        Art_Circle(dl, x + 5, y - 3, 10.2f, 0x101840ff);
         Art_Icon(dl, ART_SPARK, x + 7, y - 4, 4.f + Math_SinS((s16)(gChaosState.ticks * 0x600)), 0xffffffff);
         Art_Icon(dl, ART_SPARK, x + 3, y + 3, 3, 0xc0d0ffff);
         word = "SAFE";
@@ -446,7 +451,8 @@ static void Dares_DrawOverheat(PlayState* play, Gfx** dl)
     if (sDares.lockLeft)
         Art_Vignette(dl, 0.15f, 0xff200000 | (blink ? 0xa0 : 0x60));
     /* Between his magic and the buttons, out of the way */
-    Art_Panel(dl, 82, 28, 157, 45, 0x383038f0, 0x141014f0, sDares.lockLeft ? color : 0xffffff70);
+    Art_Board(dl, ART_STEEL, 82, 27, 157, 46, 0x585058f4, 0x1c181cf4, sDares.lockLeft ? color : 0xc8c0c8ff);
+    Art_Glow(dl, 92, 36.5f, 8.f + 7.f * k, (color & 0xffffff00) | 0x80);
     Art_Icon(dl, ART_FLAME, 92, 35.5f, 5.f + 3.5f * k, color);
     Art_Bar(dl, 101, 33, sDares.lockLeft ? 138 : 151, 40, k, color);
     if (sDares.lockLeft)

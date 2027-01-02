@@ -2,6 +2,7 @@ import type { ComponentChildren } from 'preact';
 import type { CustomSection } from '@ootmm/core';
 import type { TabViewRoute } from '../nav';
 
+import { useMemo } from 'preact/hooks';
 import { LuWrench, LuSword, LuDrama, LuSwords, LuTornado, LuScrollText } from 'react-icons/lu';
 import { CUSTOM_CATEGORIES, CUSTOM_SECTIONS, CUSTOM_SETTINGS } from '@ootmm/core';
 
@@ -151,8 +152,9 @@ const PAGES = CUSTOM_CATEGORIES.map(c => ({
 const CHANGE_LOG: TabViewRoute = { name: 'Change Log', icon: LuScrollText, component: ChangeLog };
 
 export function GeneratorCustom() {
-  const settings = useStore(state => state.settings);
-  const routes = [...PAGES.filter(p => !p.cond || p.cond(settings)).map(p => p.route), CHANGE_LOG];
+  /* Only which pages there are: drawn again for that, and not for each change on them */
+  const shown = useStore(state => PAGES.filter(p => !p.cond || p.cond(state.settings)).map(p => p.route.name).join());
+  const routes = useMemo(() => [...PAGES.filter(p => shown.split(',').includes(p.route.name)).map(p => p.route), CHANGE_LOG], [shown]);
 
   return <TabView routes={routes}/>;
 }

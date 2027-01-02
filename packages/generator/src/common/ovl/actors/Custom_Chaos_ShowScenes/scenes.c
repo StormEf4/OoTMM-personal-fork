@@ -210,6 +210,12 @@ static void Scenes_Place(Player* link, const Vec3f* pos, s16 yaw)
     link->actor.speed = 0.f;
 }
 
+/* One of these has stopped everything, or another pack's has */
+static int Scenes_Stops(void)
+{
+    return sScenes.flashLeft || sScenes.prevLeft || sScenes.cliffLeft || sScenes.monoActor || Pack_Taken();
+}
+
 /*
  * Flashback: the picture goes wavy and sepia, then Link is back where he came
  * into the area
@@ -374,17 +380,19 @@ static void Scenes_DrawAudience(PlayState* play, Gfx** dl)
     word = on ? ((sScenes.sign == SIGN_CLAP) ? "APPLAUSE" : "LAUGHTER") : "ON AIR";
     if (on)
         Art_Glow(dl, 212, 82, 88, 0xff503090);
-    Art_Fill(dl, 174, 62, 176, 70, 0x30303cff);
-    Art_Fill(dl, 248, 62, 250, 70, 0x30303cff);
-    Art_Panel(dl, 156, 68, 268, 97, 0x505864ff, 0x20242cff, 0x0c0c10ff);
-    Art_Panel(dl, 162, 73, 262, 92, on ? 0xff6848ff : 0x481818ff, on ? 0xd01818ff : 0x280808ff, 0x080000ff);
-    Art_Text(dl, 212 - Art_TextWidth(word, 18.f) * 0.5f, 72, word, on ? 0xffffffff : 0x906060ff, 18.f, on ? ART_OUTLINE : 0);
+    Art_Gradient(dl, 174, 60, 176.5f, 70, 0x808898ff, 0x40444cff);
+    Art_Gradient(dl, 248, 60, 250.5f, 70, 0x808898ff, 0x40444cff);
+    Art_Board(dl, ART_STEEL, 156, 68, 268, 98, 0x707884ff, 0x20242cff, 0x0c0c10ff);
+    Art_Panel(dl, 162, 73, 262, 93, on ? 0xff7850ff : 0x481818ff, on ? 0xd01818ff : 0x280808ff, 0x080000ff);
+    if (on)
+        Art_Glow(dl, 212, 83, 46, 0xffc080a0);
+    Art_Text(dl, 212 - Art_TextWidth(word, 18.f) * 0.5f, 76, word, on ? 0xffffffff : 0x906060ff, 18.f, on ? ART_OUTLINE : 0);
     for (int i = 0; i < 26; ++i)
     {
         int lit = on && ((i + (sScenes.crowdTicks >> 2)) & 1);
 
         x = 160 + (i % 13) * 8.7f;
-        Art_Circle(dl, x, (i < 13) ? 70.5f : 94.5f, 1.6f, lit ? 0xffffa0ff : 0x806830ff);
+        Art_Lamp(dl, x, (i < 13) ? 70.5f : 95.5f, 1.8f, 0xffe880ff, lit);
     }
     /* The audience from behind: two rows, lit from the stage, bobbing when they laugh or clap */
     for (int row = 0; row < 2; ++row)
@@ -409,7 +417,7 @@ static void Scenes_DrawAudience(PlayState* play, Gfx** dl)
             }
             Art_Oval(dl, x, SCREEN_H - 13 + bob, 11.5f, 2.6f, 0x805840ff);
             Art_Circle(dl, x, SCREEN_H - 15 + bob, 10, 0xffd89868);
-            Art_Circle(dl, x, SCREEN_H - 14 + bob, 9.6f, hair);
+            Art_Badge(dl, ART_BALL, x, SCREEN_H - 14 + bob, 9.6f, Art_Shade(hair, 0.22f));
             if (who == 1)
             {
                 /* A pony tail */
@@ -419,21 +427,21 @@ static void Scenes_DrawAudience(PlayState* play, Gfx** dl)
             else if (who == 4)
             {
                 /* Two buns */
-                Art_Circle(dl, x - 7, SCREEN_H - 23 + bob, 4, Art_Shade(hair, 0.08f));
-                Art_Circle(dl, x + 7, SCREEN_H - 23 + bob, 4, Art_Shade(hair, 0.08f));
+                Art_Badge(dl, ART_BALL, x - 7, SCREEN_H - 23 + bob, 4.2f, Art_Shade(hair, 0.3f));
+                Art_Badge(dl, ART_BALL, x + 7, SCREEN_H - 23 + bob, 4.2f, Art_Shade(hair, 0.3f));
             }
             else if (who == 6)
             {
                 /* A straw hat, in the way of whoever is behind */
                 Art_Oval(dl, x, SCREEN_H - 17 + bob, 15, 4.5f, 0x9a7838ff);
-                Art_Oval(dl, x, SCREEN_H - 21 + bob, 8.5f, 6.5f, 0xb89048ff);
+                Art_BadgeWide(dl, ART_BALL, x, SCREEN_H - 21 + bob, 8.5f, 7.f, 0xd8b060ff);
                 Art_Fill(dl, x - 8, SCREEN_H - 19 + bob, x + 8, SCREEN_H - 17 + bob, 0x702020ff);
             }
             else if (who == 3)
             {
                 /* A long green cap: a fan */
-                Art_Oval(dl, x, SCREEN_H - 18 + bob, 10, 7.5f, 0x2c6a28ff);
-                Art_Oval(dl, x + 5, SCREEN_H - 9 + bob, 4, 9, 0x255a22ff);
+                Art_BadgeWide(dl, ART_BALL, x, SCREEN_H - 18 + bob, 10.5f, 8.f, 0x3c9438ff);
+                Art_BadgeWide(dl, ART_BALL, x + 5, SCREEN_H - 9 + bob, 4.2f, 9.5f, 0x358432ff);
             }
             else
                 Art_Oval(dl, x - 2.5f, SCREEN_H - 18 + bob, 5, 3, Art_Shade(hair, 0.14f));
@@ -782,7 +790,7 @@ static void Scenes_Monologue(PlayState* play, Player* link)
         sScenes.monoGrace--;
         return;
     }
-    if (!gChaosState.ctrl || sScenes.monoUsedCount >= MONO_USED)
+    if (!gChaosState.ctrl || sScenes.monoUsedCount >= MONO_USED || Scenes_Stops())
         return;
     best = NULL;
     range = 300.f;
@@ -982,7 +990,8 @@ static void Scenes_DrawBehind(PlayState* play, Gfx** dl)
                 Art_Fill(dl, 10 + i * 9 + 4 - j, 104 + j * 2, 19 + i * 9 + 4 - j < 100 ? 19 + i * 9 + 4 - j : 100, 106 + j * 2, 0xf4f4f4ff);
         }
     }
-    Art_Panel(dl, 8, 114, 102, 164, 0x34343cff, 0x18181cff, 0xe8e8e8ff);
+    Art_Board(dl, ART_WOOD, 8, 114, 102, 164, 0x44444eff, 0x18181cff, 0xe8e8e8ff);
+    Art_Screw(dl, 13, 109, 2.f);
     Art_Fill(dl, 10, 130, 100, 131, 0xffffff90);
     Art_Fill(dl, 10, 147, 100, 148, 0xffffff90);
     Art_Text(dl, 55 - Art_TextWidth("HYRULE: THE MOVIE", 8.4f) * 0.5f, 117, "HYRULE: THE MOVIE", 0xffe070ff, 8.4f, 0);
@@ -990,7 +999,7 @@ static void Scenes_DrawBehind(PlayState* play, Gfx** dl)
     Show_Copy(buf, "TAKE ");
     Show_Number(buf + 5, sScenes.take);
     Art_Text(dl, 14, 149, buf, 0xffffffff, 13.f, 0);
-    Art_Circle(dl, 90, 156, 3.5f, (gChaosState.ticks & 8) ? 0xff3030ff : 0x601010ff);
+    Art_Lamp(dl, 90, 156, 4.f, 0xff3030ff, gChaosState.ticks & 8);
     if (sScenes.clapLeft)
     {
         const char* line = sScenes.clapLeft > CLAP_TIME / 2 ? "No no no! From the top!" : "Places, everyone!";
@@ -1166,6 +1175,9 @@ static void Scenes_End(PlayState* play, int effect)
 
 static int Scenes_Fire(PlayState* play, Player* link, int effect)
 {
+    /* Another has stopped everything: after that */
+    if (Scenes_Stops())
+        return 0;
     switch (effect)
     {
     case CHAOS_FLASHBACK:

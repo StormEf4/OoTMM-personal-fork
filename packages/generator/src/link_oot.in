@@ -948,6 +948,8 @@ D_8011D3AC = 0x800ef1b4;
 CollisionCheck_SetAT_SAC = 0x8004be30;
 CollisionCheck_SetAC_SAC = 0x8004c020;
 CollisionCheck_SetOC_SAC = 0x8004c210;
+CollisionCheck_AT = 0x8004f80c; /* Fork: Chaos Mode (Chaos_Hits) */
+CollisionCheck_Damage = 0x80050718; /* Fork: Chaos Mode (Chaos_Hits) */
 
 Gfx_SetupDL = 0x8007dfbc;
 gIdentityMtx = 0x800fedb0;

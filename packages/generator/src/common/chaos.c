@@ -143,6 +143,14 @@ void Chaos_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* pos, Vec3s* 
 }
 
 #if defined(GAME_OOT)
+/* The file select screen needs 401 KB of the custom heap for its pictures, and has no way to go on without them: the
+ * module gives back all it can, and its effects end */
+void Chaos_Leave(PlayState* play)
+{
+    if (gChaos)
+        gChaos->leave(play);
+}
+
 /* Vanilla: draws the frame, called by Play_Main right after Play_Update */
 void Play_Draw(PlayState* play);
 
@@ -154,4 +162,16 @@ static void Chaos_PlayDraw(PlayState* play)
 }
 
 PATCH_CALL(0x8009caf0, Chaos_PlayDraw);
+
+/* Vanilla: how far away what is drawn at the sun's place on the screen is, for its lens flare. It reads there even if
+ * that is off the screen, which the game's own camera never makes far enough to matter. An effect's can (a narrow view
+ * with the sun high up), and reading outside of the memory is a crash. Off the screen no flare is drawn anyway */
+static u16 Chaos_SunDepth(s32 x, s32 y)
+{
+    if (x < 0 || x >= 320 || y < 0 || y >= 240)
+        return 0;
+    return ((u16*)0x8012be40)[y * 320 + x];
+}
+
+PATCH_CALL(0x8005bf20, Chaos_SunDepth);
 #endif

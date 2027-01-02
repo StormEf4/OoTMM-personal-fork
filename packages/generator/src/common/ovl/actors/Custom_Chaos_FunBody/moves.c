@@ -543,7 +543,8 @@ static void FunMoves_DrawHud(PlayState* play, Gfx** dl)
     if (Pack_Running(CHAOS_JETPACK) && (sMoves.thrusting || sMoves.fuel < JETPACK_FUEL))
     {
         n = sMoves.fuel < FPS / 2;
-        Art_Panel(dl, 104, 145, 216, 163, 0x283040e0, 0x10141ce0, 0xffffff80);
+        Art_Board(dl, ART_STEEL, 104, 145, 216, 163, 0x485468f0, 0x181c28f0, 0xd0d8e8ff);
+        Art_Glow(dl, 115, 154, 14, sMoves.thrusting ? 0xff801080 : 0);
         Art_Icon(dl, ART_FLAME, 115, 153 + (sMoves.thrusting ? (gChaosState.ticks & 1) : 0), 9, sMoves.thrusting ? 0xffa030ff : 0x909090ff);
         Art_Bar(dl, 126, 150, 211, 158, (f32)sMoves.fuel / JETPACK_FUEL, n ? ((gChaosState.ticks & 2) ? 0xff4030ff : 0xffc0a0ff) : 0xffa020ff);
     }
@@ -569,11 +570,17 @@ static void FunMoves_DrawHud(PlayState* play, Gfx** dl)
                 buf[n++] = ',';
         }
         buf[n] = 0;
-        Art_Panel(dl, 104, 142, 216, 172, 0x585060ff, 0x282430ff, 0xd0c8e0ff);
-        Art_Fill(dl, 108, 146, 212, 168, 0x140800ff);
-        Art_Center(dl, 145, buf, 0xff8818ff, 23.f, 0);
-        for (int i = 0; i < 11; ++i)
-            Art_Fill(dl, 108, 147 + i * 2, 212, 147.7f + i * 2, 0x14080090);
+        Art_Board(dl, ART_STEEL, 98, 139, 222, 175, 0x706878ff, 0x2c2834ff, 0xe0d8f0ff);
+        Art_Panel(dl, 106, 144, 214, 170, 0x0c0400ff, 0x1c0c00ff, 0x0c0808ff);
+        Art_Glow(dl, 160, 157, 50, 0xff701040);
+        Art_Mark(dl, 160, 157, buf, 0xff9020ff, 24.f, 0);
+        /* Its dots: the dark grid over them */
+        for (int i = 0; i < 12; ++i)
+            Art_Fill(dl, 107, 145 + i * 2, 213, 145.6f + i * 2, 0x140800a0);
+        for (int i = 0; i < 53; ++i)
+            Art_Fill(dl, 107 + i * 2, 145, 107.6f + i * 2, 169, 0x14080080);
+        for (int i = 0; i < 2; ++i)
+            Art_Lamp(dl, i ? 218 : 102, 157, 2.8f, 0xff4030ff, ((gChaosState.ticks >> 2) & 1) == i);
     }
 }
 

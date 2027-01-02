@@ -771,8 +771,9 @@ static void FunProps_Limb(PlayState* play, int limbIndex, Gfx** dList, Vec3f* po
  */
 static int Props_Near(PlayState* play, Actor* a)
 {
-    /* Not under the ground still: Wolfos are flat there, Stalchildren far below their place */
-    return a->draw && a->scale.y > a->scale.x * 0.05f && a->shape.yOffset * a->scale.y > -15.f
+    /* Set up already (it isn't while its object loads, or the game's own frames are skipped: no skeleton yet).
+     * Not under the ground still: Wolfos are flat there, Stalchildren far below their place */
+    return !a->init && a->draw && a->scale.y > a->scale.x * 0.05f && a->shape.yOffset * a->scale.y > -15.f
         && Math_Vec3f_DistXYZ(&a->focus.pos, &play->view.eye) < DRAW_RANGE;
 }
 
@@ -844,6 +845,8 @@ static int Props_Head(PlayState* play, Actor* a, Vec3f* pos)
         if (kHeads[i].id != a->id)
             continue;
         skel = (void*)((u8*)a + kHeads[i].skelAnime);
+        if (!skel->skeleton || !skel->jointTable)
+            return 0;
         pos->x = kHeads[i].x;
         pos->y = kHeads[i].y;
         pos->z = 0.f;

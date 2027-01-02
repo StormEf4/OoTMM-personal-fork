@@ -99,60 +99,9 @@ void EffectSsDust_Spawn(PlayState* play, u16 drawFlags, Vec3f* pos, Vec3f* veloc
 #define F_MM            0x08            /* Majora's Mask only (none now) */
 #define F_META          0x10            /* About chaos itself (Double Trouble...): picked by the meta timer only, in a slot of its own */
 
-/* Effects of one group change the same thing: picking one ends the others */
-enum
-{
-    G_NONE,
-    G_STICK,
-    G_GRAVITY,
-    G_SIZE,
-    G_LIGHT,
-    G_FOV,
-    G_ROLL,
-    G_BUTTONS,
-    G_CITEMS,
-    G_MONO,
-    G_CAMERA,
-    G_QUAKE,
-    G_ENEMY_SIZE,
-    G_CLOCK,
-    G_POSE,
-    G_HEALTH,
-    G_SPEED,
-    G_FAKE,
-    G_CHAOS_SPEED,
-    G_IRON,
-    G_KNOCK,
-    G_DAMAGE,
-    G_AMMO,
-    G_NPC,
-    G_ENEMY_DRAW,
-    G_POTS,
-    G_DURATION,
-    /* The effect pack Custom_Chaos_Fun */
-    G_BODY,         /* Link's whole pose */
-    G_HEAD,
-    G_SWORD,
-    G_BOMBS,        /* How bombs move */
-    G_ENEMY_SCALE,  /* How enemies are drawn stretched */
-    G_TEXT,         /* What text boxes say */
-    G_GAME,         /* A mini-game in the middle of the screen */
-    /* The effect pack Custom_Chaos_Plus */
-    G_SWING,        /* What a press of B does */
-    /* The Wild packs */
-    G_STEER,        /* How Link gets around */
-    G_FOES,         /* What every enemy does instead of fighting */
-};
-
-/* An effect's kind (its name is in the ROM: Chaos_Name in chaos.c) */
-typedef struct
-{
-    u8          flags;
-    u8          group;
-}
-ChaosEffect;
-
-extern const ChaosEffect kChaosEffects[CHAOS_MAX];
+/* An effect's kind (its name is in the ROM: Chaos_Name in chaos.c; what it can't run with is in claims.c) */
+extern const u8 kChaosEffects[CHAOS_MAX];
+void Chaos_Clashes(const u32* with, u32* out);     /* claims.c: every effect that can't run with one of those in `with` (CHAOS_WORDS each) */
 
 /* What a slot holds */
 enum
@@ -329,6 +278,8 @@ void Room_Keep(int keep);               /* Bytes that Room_Has leaves alone from
 int  Room_Has(PlayState* play, Gfx* dl, int size);   /* dl: where drawing is now, if not (yet) in the list; or NULL */
 #if defined(GAME_OOT)
 void Room_EndFrame(void);
+void Room_Free(void);
+void Art_Free(void);
 void Room_Begin(PlayState* play);
 void Room_End(PlayState* play);
 #else

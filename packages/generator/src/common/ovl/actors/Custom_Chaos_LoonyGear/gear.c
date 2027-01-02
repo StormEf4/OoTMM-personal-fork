@@ -497,7 +497,7 @@ static void Gear_Chord(PlayState* play, Player* link)
     front = Gear_Muzzle(link, 40.f);
     PlaySound(NA_SE_IT_HAMMER_HIT);
     Pack_Tone(SFX_CURSOR, kRiff[(sGear.riff + 7) % 8] - 12);
-    Pack_Burst(&front, PART_NOTE, 6, 6.f, kPackColors[Pack_Rand(8)]);
+    Pack_Burst(&front, PART_STAR, 5, 7.f, kPackColors[Pack_Rand(8)]);
     Pack_Quake(play, 3, 6);
     Gear_Recoil(link, &sGear.slide, (s16)(yaw + 0x8000), 11.f);
     for (int c = 0; c < 3; ++c)
@@ -523,6 +523,7 @@ static void Gear_Chord(PlayState* play, Player* link)
 
 static void Gear_DrawChord(PlayState* play, Player* link)
 {
+    MtxF f;
     Vec3f at;
     Vec3f arc[9];
     f32 r;
@@ -547,6 +548,15 @@ static void Gear_DrawChord(PlayState* play, Player* link)
     }
     at = Gear_Muzzle(link, 20.f);
     K3_Halo(&at, 90.f - 4.f * age, 0xff80a090);
+    /* Notes ride on them, hopping and turning */
+    K3_Begin(play, 0);
+    for (int i = 0; i < 5; ++i)
+    {
+        at = Pack_Ahead(&link->actor.world.pos, (s16)(link->actor.shape.rot.y + (i - 2) * 0xc00), 34.f + age * (13.f + (i & 1) * 3.f), 24.f + fabsf(Math_SinS((s16)(age * 0x1500 + i * 0x3000))) * 16.f);
+        r = Wild_Clamp(age < 4 ? age / 4.f : (CHORD_WAIT - age) / 5.f, 0.f, 1.f) * 1.5f;
+        K3_Frame(&f, &at, 0, (s16)(sGear.frames * 0x900 + i * 0x3300), (s16)(Math_SinS((s16)(age * 0x1500 + i * 0x3000)) * 0xc00), r);
+        K3_Model((i + sGear.riff) & 1 ? K3M_MUSIC_NOTE : K3M_MUSIC_NOTES, &f, kPackColors[(sGear.riff + i * 3) % 8]);
+    }
 }
 
 /*
@@ -737,6 +747,7 @@ static void Gear_Spear(PlayState* play, Player* link)
         sGear.tip = Pack_Ahead(&sGear.caught->world.pos, 0, 0.f, Wild_Middle(sGear.caught));
         d = Pack_DistXZ(&sGear.caught->world.pos, &link->actor.world.pos);
         Brawl_BlockInput(Wild_Input(play));
+        Pack_Hold();
         LINK_SPEED(link) = 0.f;
         ChaosBase_SafeFall();
         Brawl_Turn(link, Wild_Yaw(&link->actor.world.pos, &sGear.caught->world.pos));

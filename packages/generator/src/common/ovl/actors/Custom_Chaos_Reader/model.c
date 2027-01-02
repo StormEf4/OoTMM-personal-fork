@@ -18,7 +18,7 @@ enum
 {
     ASK_OP          = 0,
     ASK_TEXTURE     = ASK_OP + 16 * 16,
-    ASK_COLOR       = ASK_TEXTURE + 8,
+    ASK_COLOR       = ASK_TEXTURE + 32,
     ASK_SHIFT       = ASK_COLOR + 3 * 16,
     ASK_COUNT       = ASK_SHIFT + 4,
     ASK_COUNT_TOP   = ASK_COUNT + 16,
@@ -725,8 +725,8 @@ int Reader_Model(u32 offset, Vtx* vtx, Gfx* list, Gfx* end, u8* textures)
             for (u32 i = 0; i < op; ++i)
                 same += 1 + 2 * same[0];
             memcpy(r->list, same + 1, same[0] * sizeof(Gfx));
-            if (op == K3M_DL_TEXTURE)
-                r->list->words.w1 = (u32)textures + Model_Tree(r, ASK_TEXTURE, 3, 0) * MODEL_TEXTURE;
+            if (op == K3M_DL_TEXTURE || op == K3M_DL_TEXTURE_BIG)
+                r->list->words.w1 = (u32)textures + Model_Tree(r, ASK_TEXTURE, 5, 0) * MODEL_TEXTURE;
             r->list += same[0];
             break;
         }

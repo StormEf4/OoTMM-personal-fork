@@ -659,7 +659,7 @@ static void Foe_RiderOff(PlayState* play, Player* link, ZanyRider* r)
     {
         r->rider->freezeTimer = 0;
         Brawl_Knock(r->rider, yaw, 80.f);
-        r->rider->world.pos.y = Pack_FloorAt(play, &r->rider->world.pos, 10.f);
+        Pack_Land(play, r->rider);
         Wild_Stun(r->rider, 30);
     }
     else
@@ -1312,10 +1312,7 @@ static void Foe_Ring(PlayState* play, Player* link)
         sFoe.ring.mid = Pack_Ahead(&link->actor.world.pos, link->actor.shape.rot.y, 60.f, 0.f);
         if (Pack_Blocked(play, &link->actor.world.pos, &sFoe.ring.mid) || fabsf(Pack_FloorAt(play, &sFoe.ring.mid, 40.f) - link->actor.world.pos.y) > 30.f)
             sFoe.ring.mid = link->actor.world.pos;
-        at = Pack_Ahead(&sFoe.ring.mid, link->actor.shape.rot.y, 50.f, 0.f);
-        at.y = Pack_FloorAt(play, &at, 40.f);
-        if (Pack_Blocked(play, &sFoe.ring.mid, &at))
-            at = sFoe.ring.mid;
+        at = Pack_Place(play, &sFoe.ring.mid, link->actor.shape.rot.y, 50.f);
         foe = Brawl_NearestEnemy(play, &link->actor.world.pos, 700.f);
         if (foe && foe->colChkInfo.health <= 160 && foe->colChkInfo.mass != MASS_IMMOVABLE)
         {
@@ -1526,7 +1523,7 @@ static void Foe_End(PlayState* play, int effect)
             if (!a || !Pack_EnemyOk(play, a))
                 continue;
             a->freezeTimer = 0;
-            a->world.pos.y = Pack_FloorAt(play, &a->world.pos, 10.f);
+            Pack_Land(play, a);
         }
     }
 }

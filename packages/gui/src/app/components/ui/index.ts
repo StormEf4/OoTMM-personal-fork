@@ -9,6 +9,8 @@ export * from './Select';
 export * from './MultiSelect';
 export * from './Input';
 export * from './InputField';
+export * from './NumberInput';
+export * from './NumberInputField';
 export * from './RadioCardGroup';
 export * from './RadioCard';
 export * from './SelectField';

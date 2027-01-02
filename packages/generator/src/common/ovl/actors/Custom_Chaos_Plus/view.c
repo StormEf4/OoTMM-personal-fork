@@ -561,6 +561,7 @@ static void View_DealWithIt(PlayState* play, Player* link)
     input = &play->state.input[0];
     Plus_SetStick(input, 0, 0);
     Plus_Release(input, 0xffff);
+    Pack_Hold();
 
     for (int i = 0; i < MAX_MARKERS; ++i)
     {
@@ -805,7 +806,9 @@ static void View_DrawSplats(Gfx** dl)
             Art_Fill(dl, x - 1.5f, s->y, x + 1.5f, end, color);
             Art_Oval(dl, x, end, 2.8f, 4.f, color);
         }
-        /* Wet: the light on it */
+        /* Thick: violet in its middle, darker toward its foot. Wet: the light on it */
+        Art_Glow(dl, s->x, s->y, s->r * 0.95f, 0x54407c00 | (u32)(a / 2));
+        Art_GlowWide(dl, s->x, s->y + s->r * 0.6f, s->r * 0.9f, s->r * 0.4f, 0x04020800 | (u32)(a * 2 / 3));
         Art_Glow(dl, s->x - s->r * 0.3f, s->y - s->r * 0.4f, s->r * 0.5f, 0xc0b0ff00 | (u32)(a / 3));
         Art_Oval(dl, s->x - s->r * 0.4f, s->y - s->r * 0.5f, s->r * 0.18f, s->r * 0.1f, 0xffffff00 | (u32)(a * 2 / 3));
     }
@@ -974,17 +977,23 @@ static void View_DrawDealWithIt(PlayState* play, Gfx** dl)
         if (m->kind == 0)
         {
             /* An Illuminati triangle, its eye glowing */
-            Art_Glow(dl, m->x, m->y, 26, 0x60ff6060);
-            Art_Triangle(dl, m->x, m->y - 18, 19, 35, 0x105818ff);
-            Art_Triangle(dl, m->x, m->y - 14, 15, 29, 0x48d058ff);
+            Art_Glow(dl, m->x, m->y, 28, 0x60ff6070);
+            Art_Triangle(dl, m->x, m->y - 18, 19, 35, 0x083810ff);
+            Art_Taper(dl, m->x, m->y - 14, 0, 15, 29, 0, 0xa0ff90ff, 0x209838ff);
+            /* Bricks */
+            for (int k = 1; k < 5; ++k)
+                Art_Fill(dl, m->x - k * 3.1f, m->y - 14 + k * 6, m->x + k * 3.1f, m->y - 13.2f + k * 6, 0x08381090);
+            Art_Oval(dl, m->x, m->y + 4, 8, 5, 0x083810ff);
             Art_Oval(dl, m->x, m->y + 4, 7, 4, 0xffffffff);
-            Art_Circle(dl, m->x, m->y + 4, 3, 0x103818ff);
+            Art_Circle(dl, m->x, m->y + 4, 3.4f, 0x30a048ff);
+            Art_Circle(dl, m->x, m->y + 4, 1.8f, 0x000000ff);
+            Art_Circle(dl, m->x - 1.2f, m->y + 2.8f, 0.9f, 0xffffffff);
         }
         else if (m->kind == 1)
         {
             /* A corn chip, its cheese in specks */
             Art_Triangle(dl, m->x, m->y - 13, 14, 25, 0xa04808ff);
-            Art_Triangle(dl, m->x, m->y - 10, 11, 20, 0xff9828ff);
+            Art_Taper(dl, m->x, m->y - 10, 0, 11, 20, 0, 0xffc850ff, 0xf08018ff);
             Art_Glow(dl, m->x - 2, m->y + 2, 8, 0xffe080a0);
             for (int k = 0; k < 5; ++k)
                 Art_Circle(dl, m->x - 6 + k * 3, m->y + 7 - (k * 7) % 10, 1.f, 0xc83808ff);

@@ -115,7 +115,7 @@ static int Gear_On(int effect)
 
 static int Gear_LinkArrow(Actor* a)
 {
-    if (a->id != ACTOR_EN_ARROW || a->parent || !a->update || a->speed <= 0.f || Brawl_IsMine(a))
+    if (a->id != ACTOR_EN_ARROW || a->parent || !a->update || a->speed <= 0.f || (SHOT_FLAGS(a) & SHOT_MADE))
         return 0;
     return (a->params >= 0 && a->params <= 5) || a->params == ARROW_SEEDS;
 }
@@ -385,8 +385,9 @@ static void Gear_DrawStuckHud(PlayState* play, Player* link, Gfx** dl)
     pos.y += 30.f;
     if (!Pack_Project(play, &pos, &x, &y, &w))
         return;
-    s = (sGear.frames & 4) ? 26.f : 20.f;
-    Art_Text(dl, (int)(x - s * 0.5f), (int)(y - s), ART_B, 0xffffffff, s, ART_SHADOW);
+    s = (sGear.frames & 4) ? 13.f : 10.f;
+    Art_Glow(dl, x, y - 12.f, s * 2.f, 0x60ff6070);
+    Art_Button(dl, ART_B, x, y - 12.f, s, 0);
     Art_Bar(dl, x - 22.f, y + 4.f, x + 22.f, y + 11.f, (f32)(TUGS - sGear.tugs) / TUGS, 0xffb040ff);
 }
 
@@ -537,6 +538,7 @@ static void Gear_Ride(PlayState* play, Player* link)
     LINK_SPEED(link) = 0.f;
     Brawl_Turn(link, yaw);
     Brawl_BlockInput(Wild_Input(play));
+    Pack_Hold();
     ChaosBase_SafeFall();
     if (sGear.frames & 1)
     {
@@ -685,7 +687,7 @@ static void Gear_Garden(PlayState* play, Player* link)
             w->stage = a ? 2 : 3;
             w->age = 0;
             if (a)
-                Brawl_Mine(a);
+                SHOT_FLAGS(a) = SHOT_MADE;
             continue;
         }
         if (w->stage == 2)

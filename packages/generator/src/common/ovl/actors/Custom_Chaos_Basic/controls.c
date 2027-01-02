@@ -395,13 +395,15 @@ static void BasicCtl_DrawHud(PlayState* play, Gfx** dl)
         return;
     simon = &kSimon[sCtl.simonButton];
     /* A card in the middle: "Simon says", then the button big in its color */
-    width = Art_TextWidth(kSays, 13.f) + Art_TextWidth(simon->name, 20.f);
+    width = Art_TextWidth(kSays, 14.f) + 28.f;
     x = (SCREEN_W - width) / 2;
-    Art_Panel(dl, x - 12, 94, x + width + 12, 128, 0x302850e8, 0x100c20f0, 0xc0b0ffd0);
-    Art_Text(dl, x, 104, kSays, 0xffffffff, 13.f, ART_SHADOW);
-    Art_Glow(dl, x + Art_TextWidth(kSays, 13.f) + Art_TextWidth(simon->name, 20.f) * 0.5f, 109, 30, (simon->color << 8) | 0x60);
-    Art_Text(dl, x + Art_TextWidth(kSays, 13.f), 99, simon->name, (simon->color << 8) | 0xff, 20.f, ART_SHADOW);
-    Art_Bar(dl, x - 6, 121, x + width + 6, 125, slot->total ? (f32)slot->left / slot->total : 0.f, 0xff5050ff);
+    Art_Panel(dl, x - 14, 88, x + width + 14, 130, 0x443878f0, 0x181030f4, 0xd0c0ffff);
+    Art_Flow(dl, ART_DOTS, x - 12, 90, x + width + 12, 128, 0.f, gChaosState.ticks * 0.1f, 0.8f, 0xffffff10);
+    Art_Mark(dl, x + Art_TextWidth(kSays, 14.f) * 0.5f, 106, kSays, 0xffffffff, 14.f, ART_SHADOW);
+    /* The button, bobbing in its light */
+    Art_Glow(dl, x + width - 13, 105, 28, (simon->color << 8) | 0x80);
+    Art_Button(dl, simon->name, x + width - 13, 105 - fabsf(Math_SinS((s16)(gChaosState.ticks * 0xa00))) * 2.f, 13.f, 0);
+    Art_Bar(dl, x - 6, 121, x + width + 6, 126, slot->total ? (f32)slot->left / slot->total : 0.f, 0xff5050ff);
 }
 
 /* Link is on his own feet on the ground: the moves that press buttons for him */

@@ -21,7 +21,6 @@
 #include <combo/effect.h>
 
 #define MAX_SHOTS       12
-#define MAX_OURS        16
 #define MAX_FOES        48
 #define MAX_CUCCOS      4
 #define MAX_GOLD        24
@@ -50,7 +49,6 @@ typedef struct
     Vec3f   pos;            /* Where it was last seen */
     f32     speed;          /* Its speed when shot */
     u8      frames;
-    u8      ours;
 }
 CombatShot;
 
@@ -95,8 +93,6 @@ static struct
 {
     CombatShot  shots[MAX_SHOTS];
     u8          shotCount;
-    Actor*      ours[MAX_OURS];
-    u8          oursIndex;
 
     CombatFoe   foes[MAX_FOES];
     u8          foeCount;
@@ -174,29 +170,6 @@ static int Combat_Exists(PlayState* play, Actor* actor, int cat)
     return 0;
 }
 
-static int Combat_Ours(Actor* actor)
-{
-    for (int i = 0; i < MAX_OURS; ++i)
-    {
-        if (sCombat.ours[i] == actor)
-            return 1;
-    }
-    return 0;
-}
-
-static Actor* Combat_Shoot(PlayState* play, const Vec3f* pos, s16 pitch, s16 yaw, s16 params)
-{
-    Actor* arrow;
-
-    arrow = ChaosFx_Arrow(play, pos, pitch, yaw, params);
-    if (arrow)
-    {
-        sCombat.ours[sCombat.oursIndex] = arrow;
-        sCombat.oursIndex = (sCombat.oursIndex + 1) % MAX_OURS;
-    }
-    return arrow;
-}
-
 /* An arrow from `from` to the actor's middle */
 static void Combat_ShootAt(PlayState* play, Actor* target, f32 back, s16 params)
 {
@@ -211,7 +184,7 @@ static void Combat_ShootAt(PlayState* play, Actor* target, f32 back, s16 params)
     from.y = to.y + 10.f;
     from.z = to.z + back * Math_CosS(yaw);
     pitch = Math_Vec3f_Pitch(&from, &to);
-    Combat_Shoot(play, &from, -pitch, Math_Vec3f_Yaw(&from, &to), params);
+    Pack_Arrow(play, &from, -pitch, Math_Vec3f_Yaw(&from, &to), params);
 }
 
 static u8 Combat_AmmoMax(int i)
@@ -454,6 +427,7 @@ static void Combat_UpdateCuccos(PlayState* play)
 
 static void Combat_NewShot(PlayState* play, Player* link, Actor* arrow)
 {
+    Actor* more;
     s16 params;
 
     params = arrow->params;
@@ -466,8 +440,12 @@ static void Combat_NewShot(PlayState* play, Player* link, Actor* arrow)
     if (ChaosFx_Running(CHAOS_RAPID_FIRE) && (params <= ARROW_PLAIN || params == ARROW_SEEDS))
     {
         /* Two more, a little to each side */
-        Combat_Shoot(play, &arrow->world.pos, arrow->world.rot.x, arrow->world.rot.y + 0x400, params);
-        Combat_Shoot(play, &arrow->world.pos, arrow->world.rot.x, arrow->world.rot.y - 0x400, params);
+        for (int k = -1; k <= 1; k += 2)
+        {
+            more = Pack_Arrow(play, &arrow->world.pos, arrow->world.rot.x, arrow->world.rot.y + k * 0x400, params);
+            if (more)
+                SHOT_FLAGS(more) = SHOT_FLAGS(arrow);
+        }
     }
     if (ChaosFx_Running(CHAOS_HEAVY_RECOIL) && params != ARROW_NUT)
     {
@@ -531,7 +509,7 @@ static void Combat_UpdateShots(PlayState* play, Player* link)
     /* New ones: off the bow (no parent), already flying */
     for (a = play->actorCtx.actors[ACTORCAT_ITEMACTION].first; a; a = a->next)
     {
-        if (a->id != ACTOR_EN_ARROW || a->parent || !a->update || a->speed <= 0.f)
+        if (a->id != ACTOR_EN_ARROW || a->parent || !a->update || a->speed <= 0.f || (SHOT_FLAGS(a) & SHOT_MADE))
             continue;
         known = 0;
         for (int i = 0; i < sCombat.shotCount; ++i)
@@ -549,9 +527,11 @@ static void Combat_UpdateShots(PlayState* play, Player* link)
         s->pos = a->world.pos;
         s->speed = a->speed;
         s->frames = 0;
-        s->ours = Combat_Ours(a);
-        if (!s->ours)
+        if (!(SHOT_FLAGS(a) & SHOT_RAPID))
+        {
+            SHOT_FLAGS(a) |= SHOT_RAPID;
             Combat_NewShot(play, link, a);
+        }
     }
 }
 
@@ -727,7 +707,7 @@ static void Combat_Flame(PlayState* play, Player* link)
         pos = link->actor.world.pos;
         pos.y += 35.f;
         for (int i = -1; i <= 1; ++i)
-            Combat_Shoot(play, &pos, 0, link->actor.shape.rot.y + i * 0x600, ARROW_LIT);
+            Pack_Arrow(play, &pos, 0, link->actor.shape.rot.y + i * 0x600, ARROW_LIT);
         /* A breath of fire ahead */
         for (int i = 0; i < 12; ++i)
         {
@@ -1084,8 +1064,6 @@ static void BasicCombat_NewScene(void)
     sCombat.strikeLeft = 0;
     sCombat.blureSaved = 0;
     sCombat.goldCount = 0;
-    for (int i = 0; i < MAX_OURS; ++i)
-        sCombat.ours[i] = NULL;
     for (int i = 0; i < MAX_CUCCOS; ++i)
         sCombat.cuccos[i].left = 0;
 }
@@ -1135,14 +1113,17 @@ static void BasicCombat_DrawHud(PlayState* play, Gfx** dl)
     if (!sCombat.aimOn || !ChaosFx_Running(CHAOS_AUTO_AIM) || !gChaosState.ctrl || !Pack_Project(play, &sCombat.aimPos, &x, &y, &w))
         return;
     r = 13.f + 2.f * Math_SinS((s16)(gChaosState.ticks * 0xa00));
-    for (int i = 0; i < 4; ++i)
+    Art_Glow(dl, x, y, r + 8.f, 0xff301050);
+    Art_Ring(dl, x, y, r - 3.f, 1.f, 0xff806090);
+    /* (Dark first, then the red on it) */
+    for (int i = 0; i < 8; ++i)
     {
         sx = (i & 1) ? 1.f : -1.f;
         sy = (i & 2) ? 1.f : -1.f;
-        Art_Line(dl, x + sx * r, y + sy * r, x + sx * (r - 6.f), y + sy * r, 2.f, 0xff4030ff);
-        Art_Line(dl, x + sx * r, y + sy * r, x + sx * r, y + sy * (r - 6.f), 2.f, 0xff4030ff);
+        Art_Line(dl, x + sx * r, y + sy * r, x + sx * (r - 6.f), y + sy * r, (i < 4) ? 3.6f : 2.f, (i < 4) ? 0x200000a0 : 0xff4030ff);
+        Art_Line(dl, x + sx * r, y + sy * r, x + sx * r, y + sy * (r - 6.f), (i < 4) ? 3.6f : 2.f, (i < 4) ? 0x200000a0 : 0xff4030ff);
     }
-    Art_Circle(dl, x, y, 1.8f, 0xff4030ff);
+    Art_Badge(dl, ART_BALL, x, y, 2.6f, 0xff5040ff);
 }
 
 const ChaosPart kBasicCombat = {

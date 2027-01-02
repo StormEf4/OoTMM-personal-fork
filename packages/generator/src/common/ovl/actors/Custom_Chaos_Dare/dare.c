@@ -173,6 +173,7 @@ void Dare_BlockInput(Input* input)
     Dare_SetStick(input, 0, 0);
     Dare_Release(input, A_BUTTON | B_BUTTON | Z_TRIG | R_TRIG | U_CBUTTONS | D_CBUTTONS | L_CBUTTONS | R_CBUTTONS
         | U_JPAD | D_JPAD | L_JPAD | R_JPAD);
+    Pack_Hold();
 }
 
 int Dare_Pixels(f32 units, f32 w)
